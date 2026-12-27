@@ -9,6 +9,7 @@ import { createAttempts } from './services/attempts.ts'
 import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
 import { askPublic } from './services/outgoing.ts'
+import { prune } from './services/prune.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
 import { readAndroidApp } from './services/versions.ts'
@@ -46,6 +47,11 @@ const app = buildApp(
   },
   { logger: true },
 )
+
+const PRUNE_EVERY = 6 * 60 * 60 * 1000
+
+prune(handle.db, now())
+setInterval(() => prune(handle.db, now()), PRUNE_EVERY).unref()
 
 const PATIENCE = 3000
 

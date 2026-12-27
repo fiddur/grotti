@@ -11,8 +11,10 @@ import {
   setItemAmount,
   updateItem,
 } from '../services/list-items.ts'
+import { suggestThings } from '../services/suggestions.ts'
 
 export const items = {
+  suggest_things: handle(operations.suggest_things, suggestThings),
   add_items: handle(operations.add_items, addItems),
   update_item: handle(operations.update_item, updateItem),
   set_item_amount: handle(operations.set_item_amount, setItemAmount),

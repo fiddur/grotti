@@ -29,6 +29,8 @@ same person can use several apps. `isSamePerson` tells.
   the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
+- **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
+  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone

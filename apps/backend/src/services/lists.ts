@@ -25,7 +25,7 @@ import {
 import { authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING, writtenOf } from './changes.ts'
 import { sectionsOf } from './households.ts'
-import { readItems } from './items.ts'
+import { itemsOn } from './items.ts'
 import { giveNotice } from './notices.ts'
 import { peopleOn } from './people.ts'
 import { changingSight, logList } from './sight.ts'
@@ -54,17 +54,11 @@ export const getList = (call: Reading, list_id: string): ShoppingList => {
   const { db } = call.deps
   const seen = listSeen(db, call.viewer, list_id)
   const { household_id } = seen.list
-  const ids = db
-    .select({ id: item.id })
-    .from(item)
-    .where(and(eq(item.list_id, list_id), isNull(item.removed_at)))
-    .all()
-    .map(({ id }) => id)
 
   return {
     list: summaryOf(call, seen),
     sections: household_id === null ? [] : sectionsOf(db, household_id),
-    items: readItems(db, ids, call.viewer.account),
+    items: itemsOn(db, list_id, call.viewer.account),
     seen: lastSeq(db),
   }
 }

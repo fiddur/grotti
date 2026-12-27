@@ -68,6 +68,9 @@ export type ShoppingList = Of<'ShoppingListSchema'>
 export type Stock = Of<'StockSchema'>
 export type StockAdded = Of<'StockAddedSchema'>
 export type StockLevel = Of<'StockLevelSchema'>
+export type StreamHello = Of<'StreamHelloSchema'>
+export type StreamHere = Of<'StreamHereSchema'>
+export type StreamSeen = Of<'StreamSeenSchema'>
 export type Suggestion = Of<'SuggestionSchema'>
 export type Thing = Of<'ThingSchema'>
 export type ThingDetail = Of<'ThingDetailSchema'>
@@ -76,5 +79,13 @@ export type Touch = Of<'TouchSchema'>
 export type User = Of<'UserSchema'>
 export type VersionInfo = Of<'VersionInfoSchema'>
 export type Written = Of<'WrittenSchema'>
+
+export interface StreamEvents {
+  hello: StreamHello
+  change: Change
+  here: StreamHere
+  seen: StreamSeen
+  start_over: StreamSeen
+}
 
 export type { InputOf, OperationName, Operations, OutputOf, ReadInputOf } from './operations/index.ts'

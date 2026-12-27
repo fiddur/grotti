@@ -12,6 +12,7 @@ The examples use `https://grotti.example.org`. Change it to your server.
 - [An assistant](#an-assistant) over MCP
 - [What each right gives](#what-each-right-gives)
 - [Reading and writing](#reading-and-writing)
+- [Following what happens](#following-what-happens)
 - [Acting for people without an account](#acting-for-people-without-an-account)
 
 ## An API key
@@ -175,6 +176,45 @@ If an answer is lost, send the same thing with the same `id`. It is done once, a
 `made_at` is when the person did it, and `seen` the change number they had seen by then, so that a change kept
 while there was no connection does not undo what someone else did meanwhile. An app that sends changes at once
 can leave `change` out.
+
+## Following what happens
+
+`GET /api/lists/{list_id}` answers with `seen`, the number of the last change on the server. Two functions tell what has
+changed since then, on all the lists and in all the households that the caller sees:
+
+- **`GET /api/changes?after=1234`** answers at once, for an app that asks now and then. Use `seen` in the answer
+  as `after` the next time. If `more` is true, ask again at once.
+- **`GET /api/events?after=1234`** stays open and sends the changes as they happen, as
+  [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html). It needs `lists:read` or
+  `pantry:read`.
+
+```sh
+curl -N -H "Authorization: Bearer grotti_key_…" "https://grotti.example.org/api/events?after=1234"
+```
+
+| Event        | What it has                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                      |
+| `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now              |
+| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`     |
+| `seen`       | How far the stream has come. Sent every 25 seconds, so if nothing comes for a minute the connection is gone |
+| `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                  |
+
+`change`, `seen` and `start_over` have the change number as their `id`. A browser sends the last one back when it connects
+again, and other apps can do the same with `after` or the header `Last-Event-ID`. Then nothing is lost and nothing comes
+twice. Changes are kept for 30 days.
+
+What to do with a change depends on its `kind`:
+
+- `item`, `thing`, `list` and `household`: save it in place of what you had. Something changed several times comes
+  once, as it is now. A removed item or thing has `removed` filled in.
+- `list_added` and `household_added`: read the whole list or pantry.
+- `list_gone` and `household_gone`: forget it. The person, or the app, no longer sees it, and nothing more is sent
+  about it.
+- `notice`: something the person should know. It is empty when it has been dismissed.
+
+The stream ends when the access token does, so connect again with a new one. One person can have 50 open at a time.
+Grotti’s own apps add `open=` with the id of the list on the screen, so that others see who is there.
 
 ## Acting for people without an account
 

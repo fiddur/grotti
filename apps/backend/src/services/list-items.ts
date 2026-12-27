@@ -2,7 +2,7 @@ import type { Change, Item, ItemDeed, NewItem, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { isSamePerson, nameKey } from '@grotti/shared'
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -15,7 +15,7 @@ import { mustHave, pantrySeen } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { noteBought, settleNeeds } from './bought.ts'
 import { lastSeq, NOTHING, writtenOf } from './changes.ts'
-import { itemIdsNamed, readItems } from './items.ts'
+import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { changingList } from './lists.ts'
 import { readThings, sectionOfThing, thingIdOf, thingNamed } from './things.ts'
 import { changeThing, writeItem } from './writes.ts'
@@ -143,18 +143,6 @@ const isMeant = (call: SignedInCall): ((one: Item) => boolean) => {
   return ({ ticks }) => ticks.some((tick) => tick.seq <= seen || (isSamePerson(tick.by, by) && tick.at <= at))
 }
 
-const itemsOn = (db: Database, list_id: string, call: SignedInCall): Item[] =>
-  readItems(
-    db,
-    db
-      .select({ id: item.id })
-      .from(item)
-      .where(and(eq(item.list_id, list_id), isNull(item.removed_at)))
-      .all()
-      .map(({ id }) => id),
-    call.viewer.account,
-  )
-
 const pickedOn = (call: SignedInCall, list_id: string, item_ids: readonly string[]): Item[] => {
   const { deps, made, viewer } = call
   const ids = new Set(item_ids.flatMap((id) => itemIdsNamed(deps.db, list_id, id)))
@@ -173,7 +161,7 @@ export const clearTicked = (
     const { db } = call.deps
     const meant =
       item_ids === undefined
-        ? itemsOn(db, list_id, call).filter(isMeant(call))
+        ? itemsOn(db, list_id, call.viewer.account).filter(isMeant(call))
         : pickedOn(call, list_id, item_ids)
 
     return meant.map(({ id }) => takeOff(call, from, id, 'cleared'))

@@ -1,11 +1,11 @@
 import type { OperationName } from './index.ts'
 
 export const notBuilt = {
-  me: ['get_changes'],
+  me: [],
   households: [],
   invites: [],
   lists: [],
-  items: ['suggest_things', 'put_away', 'replace_needs'],
+  items: ['put_away', 'replace_needs'],
   comments: [],
   pantry: [
     'get_pantry',
