@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { AmountSchema, change, IdSchema, NameSchema, UnitSchema } from '../schemas/common.ts'
+import { AmountSchema, IdSchema, NameSchema, OptionalIdSchema, sent, UnitSchema } from '../schemas/common.ts'
 import { NewItemSchema } from '../schemas/items.ts'
 import { SuggestionsSchema, WrittenSchema } from '../schemas/lists.ts'
 import { named } from '../schemas/named.ts'
@@ -37,7 +37,7 @@ export const items = area({
     method: 'GET',
     path: '/api/lists/{list_id}/suggestions',
     about:
-      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself.',
+      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself. What is at home needs the right pantry:read too.',
     needs: { all: ['lists:read'] },
     reads: true,
     input: z.object({
@@ -58,7 +58,7 @@ export const items = area({
       'Put things on a list. A thing that is there already gets the amounts added up, and keeps each reason. Write the amount and the unit in their own fields: “2 dl vispgrädde” is name vispgrädde, amount 2, unit dl.',
     needs: { all: ['lists:add'] },
     reads: false,
-    input: z.object({ list_id: IdSchema, items: z.array(NewItemSchema).min(1).max(200), change }),
+    input: z.object({ list_id: IdSchema, items: z.array(NewItemSchema).min(1).max(200), ...sent }),
     output: WrittenSchema,
   },
   update_item: {
@@ -67,7 +67,12 @@ export const items = area({
     about: 'Change the name of an item, or the section of the store it is in.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ ...item, name: NameSchema.optional(), section_id: IdSchema.optional(), change }),
+    input: z.object({
+      ...item,
+      name: NameSchema.optional(),
+      section_id: OptionalIdSchema.optional().describe('An empty text: no section'),
+      ...sent,
+    }),
     output: WrittenSchema,
   },
   set_item_amount: {
@@ -77,7 +82,7 @@ export const items = area({
       'Write the whole amount of an item. It replaces what was added up. The names of its recipes stay. null for amount: no amount.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ ...item, amount: AmountSchema.nullable(), unit: UnitSchema.nullable(), change }),
+    input: z.object({ ...item, amount: AmountSchema.nullable(), unit: UnitSchema.nullable(), ...sent }),
     output: WrittenSchema,
   },
   tick_item: {
@@ -86,7 +91,7 @@ export const items = area({
     about: 'Tick off an item: it is in the cart.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ ...item, change }),
+    input: z.object({ ...item, ...sent }),
     output: WrittenSchema,
   },
   untick_item: {
@@ -95,7 +100,7 @@ export const items = area({
     about: 'Put a ticked item back among what is left to buy.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ ...item, change }),
+    input: z.object({ ...item, ...sent }),
     output: WrittenSchema,
   },
   remove_item: {
@@ -105,21 +110,21 @@ export const items = area({
       'Take an item off a list. If somebody else changed, ticked or commented on it and the person had not seen that, it is kept with a mark, and the answer shows kept.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ ...item, change }),
+    input: z.object({ ...item, ...sent }),
     output: WrittenSchema,
   },
   resolve_kept: {
     method: 'POST',
     path: '/api/kept',
     about:
-      'Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it. Give item_id or thing_id. Anyone who sees it may choose.',
+      'Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it. Give item_id, with the right lists:write, or thing_id, with pantry:write. Anyone who sees it may choose. When it was used up in one place, false empties that place.',
     needs: { one_of: ['lists:write', 'pantry:write'] },
     reads: false,
     input: z.object({
       item_id: IdSchema.optional(),
       thing_id: IdSchema.optional(),
       keep: z.boolean().describe('true: keep it. false: remove it'),
-      change,
+      ...sent,
     }),
     output: WrittenSchema,
   },
@@ -138,7 +143,7 @@ export const items = area({
         .describe(
           'Only these, so that nothing is cleared that the person did not see. Without it, all that are ticked',
         ),
-      change,
+      ...sent,
     }),
     output: WrittenSchema,
   },
@@ -149,7 +154,7 @@ export const items = area({
       'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Not for a list outside a household.',
     needs: { all: ['lists:write', 'pantry:write'] },
     reads: false,
-    input: z.object({ list_id: IdSchema, items: z.array(PutAwaySchema).min(1).max(1000), change }),
+    input: z.object({ list_id: IdSchema, items: z.array(PutAwaySchema).min(1).max(1000), ...sent }),
     output: WrittenSchema,
   },
   replace_needs: {
@@ -159,7 +164,7 @@ export const items = area({
       'For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ list_id: IdSchema, needs: z.array(NeedSchema).max(2000), change }),
+    input: z.object({ list_id: IdSchema, needs: z.array(NeedSchema).max(2000), ...sent }),
     output: WrittenSchema,
   },
 })

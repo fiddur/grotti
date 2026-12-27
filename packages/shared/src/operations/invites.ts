@@ -61,7 +61,7 @@ export const invites = area({
     method: 'POST',
     path: '/api/invites/accept',
     about: 'Join with an invitation, as the person who is signed in. The link then stops working.',
-    needs: { all: ['households:write'] },
+    needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ token: TokenSchema }),
     output: JoinedSchema,

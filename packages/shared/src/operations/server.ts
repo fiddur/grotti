@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
-import { ServerRoleSchema } from '../schemas/me.ts'
+import { OneTimeLinkSchema, ServerRoleSchema } from '../schemas/me.ts'
 import { ServerSettingsSchema, UserSchema, UsersSchema, WhoCanJoinSchema } from '../schemas/server.ts'
 import { area } from './define.ts'
 
@@ -11,7 +11,8 @@ export const server = area({
   list_users: {
     method: 'GET',
     path: '/api/server/users',
-    about: 'Everyone with an account on this server. For admins. What is on their lists is not shown.',
+    about:
+      'Everyone with an account on this server. For admins. What is on their lists is not shown. People who are invited are in list_invites.',
     needs,
     reads: true,
     input: z.object({}),
@@ -53,6 +54,26 @@ export const server = area({
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
+    output: DoneSchema,
+  },
+  make_sign_in_link: {
+    method: 'POST',
+    path: '/api/server/users/{account_id}/sign-in-link',
+    about:
+      'Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.',
+    needs,
+    reads: false,
+    input: z.object({ account_id: IdSchema }),
+    output: OneTimeLinkSchema,
+  },
+  send_test_email: {
+    method: 'POST',
+    path: '/api/server/test-email',
+    about: 'Send an email to the person who asks, to see that the settings work. For superadmins.',
+    needs,
+    reads: false,
+    asks_others: true,
+    input: z.object({}),
     output: DoneSchema,
   },
   get_server_settings: {

@@ -20,6 +20,12 @@ export const RecipeSourceSchema = named(
   }),
 )
 
+export const ApprovalSchema = named(
+  'Approval',
+  'Where the person goes to say yes',
+  z.object({ url: z.string() }),
+)
+
 export const RecipeSourcesSchema = named(
   'RecipeSources',
   'The Byggvirs that the person has connected',

@@ -11,6 +11,7 @@ import { buildApp } from '../app.ts'
 import { SESSION_COOKIE } from '../gateway/request.ts'
 import { testDeps } from '../testing/harness.ts'
 import { makeApp, makePerson } from '../testing/people.ts'
+import { inputReader } from './operations.ts'
 
 const bearer = ({ token }: Someone) => ({ authorization: `Bearer ${token}` })
 
@@ -39,7 +40,13 @@ describe('REST', () => {
     const app = makeApp(deps, makePerson(deps, 'Olle Ek'), { name: 'Byggvir', rights: ['lists:add'] })
     const answer = await buildApp(deps).inject({ url: '/api/me', headers: bearer(app) })
 
-    expect(answer.json()).toMatchObject({ name: 'Olle Ek', app: 'Byggvir', rights: ['lists:add'] })
+    expect(answer.json()).toMatchObject({
+      name: 'Olle Ek',
+      app: 'Byggvir',
+      rights: ['lists:add'],
+      email: null,
+      role: null,
+    })
   })
 
   it('refuses someone who is not signed in', async () => {
@@ -67,19 +74,23 @@ describe('REST', () => {
   it('does not let another site write with the person’s cookie', async () => {
     const deps = testDeps()
     const olle = makePerson(deps, 'Olle Ek')
-    const write = async (site: string) =>
+    const write = async (headers: Record<string, string>) =>
       (
         await buildApp(deps).inject({
           method: 'PATCH',
           url: '/api/me',
-          headers: { ...cookie(olle), 'sec-fetch-site': site },
+          headers: { ...cookie(olle), host: 'grotti.example.org', ...headers },
           payload: { name: 'Olof' },
         })
       ).statusCode
 
-    expect(await write('cross-site')).toBe(401)
-    expect(await write('same-site')).toBe(401)
-    expect(await write('same-origin')).toBe(501)
+    expect(await write({ 'sec-fetch-site': 'cross-site' })).toBe(401)
+    expect(await write({ 'sec-fetch-site': 'same-site' })).toBe(401)
+    expect(await write({ 'sec-fetch-site': 'same-origin' })).toBe(501)
+    expect(await write({ origin: 'https://evil.example' })).toBe(401)
+    expect(await write({ origin: 'null' })).toBe(401)
+    expect(await write({ origin: 'https://grotti.example.org' })).toBe(501)
+    expect(await write({})).toBe(501)
   })
 
   it('has a route for every operation, and says which are not built', async () => {
@@ -111,6 +122,15 @@ describe('REST', () => {
     expect(answer.json().error).toBe('not_built')
   })
 
+  it('says nothing about why the server failed', async () => {
+    const deps = testDeps()
+    const headers = cookie(makePerson(deps, 'Olle'))
+    deps.db.$client.close()
+    const answer = await buildApp(deps).inject({ url: '/api/me', headers })
+
+    expect([answer.statusCode, answer.json()]).toEqual([500, { error: 'failed' }])
+  })
+
   it('refuses a body that is not an object', async () => {
     const deps = testDeps()
     const answer = await buildApp(deps).inject({
@@ -132,6 +152,29 @@ describe('REST', () => {
         .map(({ operationId }) => operationId)
         .toSorted(),
     ).toEqual(operationNames.filter(isBuilt).toSorted())
+  })
+})
+
+describe('the input of a request', () => {
+  it('has numbers and yes or no from the address', () => {
+    const read = (query: object) => inputReader('list_lists')({ params: {}, query, body: undefined })
+
+    expect(read({ deleted: 'true', household_id: '17' })).toEqual({ deleted: true, household_id: '17' })
+    expect(read({ deleted: 'false' })).toEqual({ deleted: false })
+    expect(read({ deleted: 'maybe' })).toEqual({ deleted: 'maybe' })
+    expect(
+      inputReader('get_changes')({ params: {}, query: { after: '7', limit: '' }, body: undefined }),
+    ).toEqual({ after: 7, limit: '' })
+  })
+
+  it('takes a field in the path from there only', () => {
+    expect(
+      inputReader('update_list')({
+        params: { list_id: 'mine' },
+        query: { name: 'From the address' },
+        body: { list_id: 'yours', sort: 'name' },
+      }),
+    ).toEqual({ list_id: 'mine', sort: 'name' })
   })
 })
 

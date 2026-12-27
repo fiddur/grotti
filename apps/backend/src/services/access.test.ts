@@ -1,13 +1,25 @@
+import type { Right } from '@grotti/shared'
+
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import type { Someone } from '../testing/people.ts'
 
-import { list, member } from '../db/schema.ts'
+import { account, list, member } from '../db/schema.ts'
 import { refusalIn } from '../refusal.ts'
 import { testDeps } from '../testing/harness.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
-import { householdRun, householdSeen, householdsSeen, listManaged, listSeen, listsSeen } from './access.ts'
+import {
+  deletedLists,
+  householdRun,
+  householdSeen,
+  householdsSeen,
+  listManaged,
+  listSeen,
+  listsSeen,
+  listToRestore,
+  pantrySeen,
+} from './access.ts'
 
 const answerOf = (ask: () => unknown): string => {
   try {
@@ -93,17 +105,37 @@ describe('a list in a household', () => {
     })
   })
 
-  it('is seen only by those who may bring it back when it is deleted', () => {
+  it('is gone for everyone when it is deleted, and says so to those who saw it', () => {
     const house = ekbacken()
     house.db.update(list).set({ deleted_at: '2026-12-27T12:00:00.000Z' }).run()
+    const { db, list_id } = house
 
-    expect(askAll(house, (someone) => listSeen(house.db, someone.viewer(), house.list_id))).toEqual({
-      maker: 'yes',
-      runner: 'not_found',
-      person: 'not_found',
-      guest: 'not_found',
+    expect(askAll(house, (someone) => listSeen(db, someone.viewer(), list_id))).toEqual({
+      maker: 'deleted',
+      runner: 'deleted',
+      person: 'deleted',
+      guest: 'deleted',
       stranger: 'not_found',
     })
+    expect(Object.values(everyone(house)).flatMap((someone) => listsSeen(db, someone.viewer()))).toEqual([])
+  })
+
+  it('is brought back only by its maker', () => {
+    const house = ekbacken()
+    house.db.update(list).set({ deleted_at: '2026-12-27T12:00:00.000Z' }).run()
+    const { db, list_id } = house
+    const offered = Object.entries(everyone(house)).filter(
+      ([, someone]) => deletedLists(db, someone.viewer()).length > 0,
+    )
+
+    expect(askAll(house, (someone) => listToRestore(db, someone.viewer(), list_id))).toEqual({
+      maker: 'yes',
+      runner: 'not_allowed',
+      person: 'not_allowed',
+      guest: 'not_allowed',
+      stranger: 'not_found',
+    })
+    expect(offered.map(([who]) => who)).toEqual(['maker'])
   })
 })
 
@@ -122,11 +154,24 @@ describe('a list outside a household', () => {
   })
 })
 
+describe('a list whose maker has no account any more', () => {
+  it('can be managed by the guests when it has no household', () => {
+    const { deps, db, maker, guest, stranger } = ekbacken()
+    const list_id = makeList(deps, { maker, guests: [guest] })
+    db.delete(account).where(eq(account.id, maker.id)).run()
+
+    expect(answerOf(() => listManaged(db, guest.viewer(), list_id))).toBe('yes')
+    expect(answerOf(() => listManaged(db, stranger.viewer(), list_id))).toBe('not_found')
+  })
+})
+
 describe('all lists', () => {
   it('are the same ones as can be opened', () => {
     const house = ekbacken()
     const mine = makeList(house.deps, { maker: house.person })
-    const lists = [house.list_id, mine]
+    const gone = makeList(house.deps, { maker: house.maker, household_id: house.household_id })
+    house.db.update(list).set({ deleted_at: '2026-12-27T12:00:00.000Z' }).where(eq(list.id, gone)).run()
+    const lists = [house.list_id, mine, gone]
 
     for (const someone of Object.values(everyone(house))) {
       const viewer = someone.viewer()
@@ -186,15 +231,39 @@ describe('an app', () => {
     expect(householdSeen(db, viewer, household_id).role).toBe('member')
   })
 
-  it('does not see a picked list that its person has lost', () => {
-    const { deps, db, stranger, list_id, household_id } = ekbacken()
-    const viewer = makeApp(deps, stranger, {
+  it('does not see a picked list or household that its person has lost, not even when they come back', () => {
+    const { deps, db, person, list_id, household_id } = ekbacken()
+    const app = makeApp(deps, person, {
       rights: ['lists:write'],
       lists: [list_id],
       households: [household_id],
-    }).viewer()
+    })
 
-    expect(answerOf(() => listSeen(db, viewer, list_id))).toBe('not_found')
-    expect(answerOf(() => householdSeen(db, viewer, household_id))).toBe('not_found')
+    expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('yes')
+
+    db.delete(member).where(eq(member.account_id, person.id)).run()
+
+    expect(answerOf(() => listSeen(db, app.viewer(), list_id))).toBe('not_found')
+    expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('not_found')
+
+    db.insert(member)
+      .values({ household_id, account_id: person.id, role: 'member', joined_at: '2026-12-27T12:00:00.000Z' })
+      .run()
+
+    expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('not_found')
+  })
+
+  it('needs the right to the pantry, and its person has to be in the household', () => {
+    const { deps, db, person, guest, household_id } = ekbacken()
+    const ask = (someone: Someone, rights: Right[], right: 'pantry:read' | 'pantry:write') => {
+      const viewer = makeApp(deps, someone, { rights, households: 'every' }).viewer()
+
+      return answerOf(() => pantrySeen(db, viewer, household_id, right))
+    }
+
+    expect(ask(person, ['pantry:read'], 'pantry:read')).toBe('yes')
+    expect(ask(person, ['pantry:read'], 'pantry:write')).toBe('not_allowed')
+    expect(ask(person, ['lists:write'], 'pantry:read')).toBe('not_allowed')
+    expect(ask(guest, ['pantry:write'], 'pantry:read')).toBe('not_found')
   })
 })

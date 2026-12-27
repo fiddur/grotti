@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Right } from '../rights.ts'
+
 import { buildOpenApi, inputProperties } from '../openapi/index.ts'
 import { refusals } from '../refusals.ts'
 import { requestFor } from '../request.ts'
@@ -87,6 +89,14 @@ const everyObject = (held: unknown): Record<string, unknown>[] => {
   return [...own, ...Object.values(held).flatMap(everyObject)]
 }
 
+const everyField = (properties: unknown): [string, Record<string, unknown>][] =>
+  typeof properties === 'object' && properties !== null
+    ? Object.entries(properties).map(([field, held]) => [
+        field,
+        Object.fromEntries(Object.entries(held ?? {})),
+      ])
+    : []
+
 describe('every operation', () => {
   it('has a method and a path of its own', () => {
     const routes = operationNames
@@ -118,16 +128,6 @@ describe('every operation', () => {
         expect([name, field, ['string', 'integer', 'number', 'boolean'].some((one) => one === type)]).toEqual(
           [name, field, true],
         )
-      }
-    }
-  })
-
-  it('has no field that may be both left out and null, since an app cannot tell them apart', () => {
-    for (const name of operationNames) {
-      for (const [field, schema] of Object.entries(operationNamed(name).input.shape)) {
-        const both = schema.safeParse(undefined).success && schema.safeParse(null).success
-
-        expect([name, field, both]).toEqual([name, field, false])
       }
     }
   })
@@ -174,6 +174,19 @@ describe('openapi.json', () => {
     expect(Object.keys(openapi.components.schemas).filter((name) => KOTLIN_NAMES.includes(name))).toEqual([])
   })
 
+  it('has no field that may be both left out and null, since an app cannot tell them apart', () => {
+    const both = Object.entries(openapi.components.schemas).flatMap(([name, schema]) =>
+      everyObject(schema).flatMap(({ properties, required }) =>
+        everyField(properties)
+          .filter(([field]) => !(Array.isArray(required) && required.includes(field)))
+          .filter(([, held]) => held.nullable === true)
+          .map(([field]) => `${name}.${field}`),
+      ),
+    )
+
+    expect(both).toEqual([])
+  })
+
   it('names every choice, so that the Android app has one type for it', () => {
     const inside = [
       openapi.paths,
@@ -185,7 +198,7 @@ describe('openapi.json', () => {
 
   it('has no field that is a word of its own in Kotlin', () => {
     const fields = everyObject(openapi).flatMap(({ properties }) =>
-      typeof properties === 'object' && properties !== null ? Object.keys(properties) : [],
+      everyField(properties).map(([field]) => field),
     )
 
     expect(fields.filter((field) => KOTLIN_WORDS.includes(field))).toEqual([])
@@ -224,6 +237,45 @@ describe('a request', () => {
 })
 
 describe('rights', () => {
+  it('open an operation each', () => {
+    const wanted = operationNames.map(operationNamed).flatMap(({ needs }) => {
+      if (typeof needs === 'string') return []
+
+      return 'all' in needs ? needs.all : needs.one_of
+    })
+    const alone: Right = 'people:act'
+
+    expect(rights.filter((right) => !wanted.includes(right))).toEqual([alone])
+  })
+
+  it('to the person’s own account are needed for what an app should never do by the way', () => {
+    const own = operationNames.filter((name) => {
+      const { needs } = operationNamed(name)
+
+      return typeof needs === 'object' && 'all' in needs && needs.all.includes('account:write')
+    })
+
+    expect(own.toSorted()).toEqual(
+      [
+        'accept_invite',
+        'connect_ica',
+        'connect_recipe_source',
+        'create_api_key',
+        'disconnect_app',
+        'disconnect_ica',
+        'disconnect_recipe_source',
+        'link_ica_list',
+        'list_connected_apps',
+        'list_ica_lists',
+        'list_sign_ins',
+        'make_phone_link',
+        'remove_sign_in',
+        'update_connected_app',
+        'update_me',
+      ].toSorted(),
+    )
+  })
+
   it('to write give the rights to read and add', () => {
     expect(rights.filter((right) => hasRight(['lists:write'], right))).toEqual([
       'lists:read',

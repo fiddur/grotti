@@ -1,8 +1,10 @@
 import type { Kept, Removal, Right } from '@grotti/shared'
 
+import { deeds } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
   check,
+  foreignKey,
   index,
   integer,
   primaryKey,
@@ -163,6 +165,7 @@ export const list = sqliteTable(
   'list',
   {
     id: text('id').primaryKey(),
+    seq: integer('seq').notNull(),
     name: text('name').notNull(),
     sort: text('sort', { enum: ['store', 'name', 'added'] })
       .notNull()
@@ -270,11 +273,16 @@ export const connectionHousehold = sqliteTable(
     connection_id: text('connection_id')
       .notNull()
       .references(() => connection.id, { onDelete: 'cascade' }),
-    household_id: text('household_id')
-      .notNull()
-      .references(() => household.id, { onDelete: 'cascade' }),
+    household_id: text('household_id').notNull(),
+    account_id: text('account_id').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.connection_id, table.household_id] })],
+  (table) => [
+    primaryKey({ columns: [table.connection_id, table.household_id] }),
+    foreignKey({
+      columns: [table.household_id, table.account_id],
+      foreignColumns: [member.household_id, member.account_id],
+    }).onDelete('cascade'),
+  ],
 )
 
 export const oauthCode = sqliteTable('oauth_code', {
@@ -301,6 +309,7 @@ export const author = sqliteTable(
   },
   (table) => [
     uniqueIndex('author_idx').on(
+      table.kind,
       sql`coalesce(${table.account_id}, ${table.id})`,
       sql`coalesce(${table.app_key}, '')`,
       sql`coalesce(${table.outside_id}, '')`,
@@ -360,7 +369,7 @@ export const stock = sqliteTable(
     thing_id: text('thing_id')
       .notNull()
       .references(() => thing.id, { onDelete: 'cascade' }),
-    place_id: text('place_id').references(() => place.id, { onDelete: 'cascade' }),
+    place_id: text('place_id').references(() => place.id),
     level: text('level', { enum: ['plenty', 'some', 'out', 'not_counted'] }).notNull(),
     amount: real('amount'),
     unit: text('unit'),
@@ -441,18 +450,20 @@ export const needSet = sqliteTable(
   (table) => [uniqueIndex('need_set_idx').on(table.list_id, table.app_key)],
 )
 
-export const needSettled = sqliteTable(
-  'need_settled',
+export const needBought = sqliteTable(
+  'need_bought',
   {
+    id: text('id').primaryKey(),
     need_set_id: text('need_set_id')
       .notNull()
       .references(() => needSet.id, { onDelete: 'cascade' }),
     need_key: text('need_key').notNull(),
-    unit: text('unit').notNull().default(''),
+    by: authorId('by'),
+    at: text('at').notNull(),
     amount: real('amount'),
-    settled_at: text('settled_at').notNull(),
+    unit: text('unit'),
   },
-  (table) => [primaryKey({ columns: [table.need_set_id, table.need_key, table.unit] })],
+  (table) => [index('need_bought_idx').on(table.need_set_id, table.need_key)],
 )
 
 export const itemPart = sqliteTable(
@@ -491,6 +502,27 @@ export const itemTick = sqliteTable(
     seq: integer('seq').notNull(),
   },
   (table) => [primaryKey({ columns: [table.item_id, table.by] })],
+)
+
+export const touch = sqliteTable(
+  'touch',
+  {
+    id: text('id').primaryKey(),
+    item_id: text('item_id').references(() => item.id, { onDelete: 'cascade' }),
+    thing_id: text('thing_id').references(() => thing.id, { onDelete: 'cascade' }),
+    by: authorId('by'),
+    at: text('at').notNull(),
+    seq: integer('seq').notNull(),
+    did: text('did', { enum: deeds }).notNull(),
+    amount: real('amount'),
+    unit: text('unit'),
+    text: text('text'),
+    place_id: text('place_id'),
+  },
+  (table) => [
+    uniqueIndex('touch_idx').on(sql`coalesce(${table.item_id}, ${table.thing_id})`, table.by),
+    check('touch_target_check', sql`(${table.item_id} is null) <> (${table.thing_id} is null)`),
+  ],
 )
 
 export const comment = sqliteTable(
@@ -556,20 +588,24 @@ export const icaConnection = sqliteTable('ica_connection', {
   connected_at: text('connected_at').notNull(),
 })
 
-export const icaLink = sqliteTable('ica_link', {
-  list_id: text('list_id')
-    .primaryKey()
-    .references(() => list.id, { onDelete: 'cascade' }),
-  account_id: text('account_id')
-    .notNull()
-    .references(() => icaConnection.account_id, { onDelete: 'cascade' }),
-  ica_list_id: text('ica_list_id').notNull(),
-  ica_name: text('ica_name').notNull(),
-  state: text('state', { enum: ['in_step', 'waiting', 'sign_in_again'] }).notNull(),
-  last_sent_at: text('last_sent_at'),
-  last_fetched_at: text('last_fetched_at'),
-  agreed: json<unknown>('agreed'),
-})
+export const icaLink = sqliteTable(
+  'ica_link',
+  {
+    list_id: text('list_id')
+      .primaryKey()
+      .references(() => list.id, { onDelete: 'cascade' }),
+    account_id: text('account_id')
+      .notNull()
+      .references(() => icaConnection.account_id, { onDelete: 'cascade' }),
+    ica_list_id: text('ica_list_id').notNull(),
+    ica_name: text('ica_name').notNull(),
+    state: text('state', { enum: ['in_step', 'waiting', 'sign_in_again'] }).notNull(),
+    last_sent_at: text('last_sent_at'),
+    last_fetched_at: text('last_fetched_at'),
+    agreed: json<unknown>('agreed'),
+  },
+  (table) => [uniqueIndex('ica_link_idx').on(table.account_id, table.ica_list_id)],
+)
 
 export const change = sqliteTable(
   'change',
@@ -595,10 +631,11 @@ export const change = sqliteTable(
     list_id: text('list_id'),
     household_id: text('household_id'),
     account_id: text('account_id').references(() => account.id, { onDelete: 'cascade' }),
-    did: text('did'),
+    did: text('did', { enum: deeds }),
     amount: real('amount'),
     unit: text('unit'),
     text: text('text'),
+    place_id: text('place_id'),
   },
   (table) => [
     index('change_list_idx').on(table.list_id, table.seq),

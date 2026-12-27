@@ -1,25 +1,8 @@
 import { z } from 'zod'
 
+import { deeds } from '../deeds.ts'
 import { AuthorSchema, IdSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
-
-export const deeds = [
-  'added',
-  'amount',
-  'details',
-  'ticked',
-  'unticked',
-  'commented',
-  'kept',
-  'removed',
-  'cleared',
-  'put_away',
-  'used_up',
-  'counted',
-  'moved',
-  'restored',
-  'needs',
-] as const
 
 export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
 
@@ -34,13 +17,24 @@ export const TouchSchema = named(
     amount: z.number().nullable(),
     unit: z.string().nullable(),
     text: z.string().nullable().describe('The comment, or the new name'),
+    place_id: z.string().nullable().describe('Where, when it was counted, moved or used up in one place'),
   }),
 )
 
 export const RemovalSchema = named(
   'Removal',
   'Who took something away, and the last change number they had seen',
-  z.object({ seq: SeqSchema, seen: SeqSchema, by: AuthorSchema, at: TimeSchema, did: DeedSchema }),
+  z.object({
+    seq: SeqSchema,
+    seen: SeqSchema,
+    by: AuthorSchema,
+    at: TimeSchema,
+    did: DeedSchema,
+    place_id: z
+      .string()
+      .nullable()
+      .describe('The place where a thing was used up. Empty when it was removed altogether'),
+  }),
 )
 
 export const KeptSchema = named(
@@ -83,6 +77,17 @@ export const ItemPartSchema = named(
   }),
 )
 
+export const BoughtSchema = named(
+  'Bought',
+  'What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again',
+  z.object({
+    by: AuthorSchema,
+    at: TimeSchema,
+    amount: z.number().nullable().describe('Empty: everything that was needed then'),
+    unit: z.string().nullable(),
+  }),
+)
+
 const written = z
   .record(z.string(), TimeSchema)
   .describe('When each field was last written, by its name. The last one written wins')
@@ -101,6 +106,15 @@ export const ItemSchema = named(
     added_at: TimeSchema,
     parts: z.array(ItemPartSchema),
     total: z.array(QuantitySchema).describe('The parts added up, side by side when the units do not convert'),
+    bought: z.array(BoughtSchema),
+    to_buy: z
+      .array(QuantitySchema)
+      .describe(
+        'What is left to buy: the total, without what has been bought and what is at home of what another app needs. The server works it out for everyone, also those who do not see the pantry. When a change in the pantry changes it, the item gets a new seq',
+      ),
+    enough: z
+      .boolean()
+      .describe('Another app needs it, but nothing has to be bought. Shown apart, and not counted as left'),
     ticks: z.array(TickSchema),
     comments: z.array(CommentSchema),
     kept: KeptSchema.nullable(),

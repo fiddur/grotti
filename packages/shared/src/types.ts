@@ -6,8 +6,10 @@ type Schemas = typeof schemas
 
 type Of<Name extends keyof Schemas> = Schemas[Name] extends z.ZodType ? z.output<Schemas[Name]> : never
 
+export type ActingFor = Of<'ActingForSchema'>
 export type AndroidApp = Of<'AndroidAppSchema'>
 export type Author = Of<'AuthorSchema'>
+export type Bought = Of<'BoughtSchema'>
 export type Change = Of<'ChangeSchema'>
 export type ChangeKind = Change['kind']
 export type ChangeStamp = Of<'ChangeStampSchema'>

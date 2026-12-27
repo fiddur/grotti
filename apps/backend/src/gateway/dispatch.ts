@@ -1,21 +1,38 @@
+import type { ChangeStamp } from '@grotti/shared'
 import type { OperationName } from '@grotti/shared/operations'
 
-import { meets } from '@grotti/shared'
+import { hasRight, meets } from '@grotti/shared'
 import { isBuilt, operationNamed } from '@grotti/shared/operations'
-import { ChangeStampSchema } from '@grotti/shared/schemas'
+import { ActingForSchema, ChangeStampSchema } from '@grotti/shared/schemas'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
-import type { Call, Handler } from './handler.ts'
+import type { Call, Caller, Handler } from './handler.ts'
 import type { Viewer } from './viewer.ts'
 
 import { sentChange } from '../db/schema.ts'
 import { handlers } from '../handlers/index.ts'
 import { refused } from '../refusal.ts'
 
-const StampedSchema = z.object({ change: ChangeStampSchema })
+const SentSchema = z.object({
+  change: ChangeStampSchema.optional(),
+  acting_for: ActingForSchema.optional(),
+})
 
-const senderOf = ({ account, connection }: Viewer): string => `${account.id}/${connection?.id ?? ''}`
+const senderOf = ({ account, connection }: Viewer): string =>
+  connection === null || connection.kind === 'phone' ? account.id : `${account.id}/${connection.id}`
+
+const madeOf = (now: Date, change: ChangeStamp | undefined): Call['made'] =>
+  change === undefined
+    ? { at: now.toISOString(), seen: 'everything' }
+    : {
+        at: new Date(Math.min(Date.parse(change.made_at), now.getTime())).toISOString(),
+        seen: change.seen,
+      }
+
+const permitActing = (viewer: Viewer | null): void => {
+  if (!hasRight(viewer?.rights ?? [], 'people:act')) throw refused('not_allowed', 'Needs people:act')
+}
 
 const permit = (viewer: Viewer | null, name: OperationName): void => {
   const { needs } = operationNamed(name)
@@ -30,18 +47,21 @@ const permit = (viewer: Viewer | null, name: OperationName): void => {
 }
 
 export const runHandler = async (
-  call: Call,
+  caller: Caller,
   name: OperationName,
   handler: Handler,
   raw: unknown,
 ): Promise<unknown> => {
-  const { db } = call.deps
+  const { db } = caller.deps
   const { reads, input } = handler.operation
-  const change_id = 'change' in input.shape ? StampedSchema.safeParse(raw).data?.change.id : undefined
+  const { change, acting_for } = 'change' in input.shape ? (SentSchema.safeParse(raw).data ?? {}) : {}
+  if (acting_for !== undefined) permitActing(caller.viewer)
+
+  const call = { ...caller, made: madeOf(caller.now, change), acting_for: acting_for ?? null }
   const sent =
-    change_id === undefined || call.viewer === null
+    change === undefined || caller.viewer === null
       ? undefined
-      : { sender: senderOf(call.viewer), id: change_id }
+      : { sender: senderOf(caller.viewer), id: change.id }
 
   const earlier = () => {
     if (sent === undefined) return undefined
@@ -81,7 +101,7 @@ export const runHandler = async (
   )
 }
 
-export const dispatch = async (call: Call, name: OperationName, raw: unknown): Promise<unknown> => {
+export const dispatch = async (call: Caller, name: OperationName, raw: unknown): Promise<unknown> => {
   permit(call.viewer, name)
   if (!isBuilt(name)) throw refused('not_built', 'This version of Grotti cannot do this yet')
 

@@ -19,6 +19,8 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ')
 
+const BODY_LIMIT = 4 * 1024 * 1024
+
 const privateNetworks = () => {
   const networks = new BlockList()
   networks.addSubnet('10.0.0.0', 8)
@@ -48,6 +50,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   const app = Fastify({
     logger: logger && { serializers: { req: withoutQuery } },
     trustProxy: isProxyInFront(),
+    bodyLimit: BODY_LIMIT,
   })
 
   app.addHook('onRequest', (_request, reply, done) => {
@@ -73,6 +76,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
     }
 
     const status = failure.statusCode ?? 500
+    if (status === 413) return reply.code(status).send({ error: 'too_large' })
     if (status < 500) return reply.code(status).send({ error: 'bad_request' })
 
     request.log.error(failure)

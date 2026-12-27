@@ -46,10 +46,15 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   do answers `not_allowed`.
 - A write runs in one transaction with its `change` id, so a handler never starts one. An operation that has to
   ask another server first has `asks_others` and uses `handleAsking`.
+- A handler takes the time and what had been seen from `call.made`, never from the input, and who did it from
+  `authorOf(db, call)`, which knows people that an app acts for. Compare people by `account_id`, not by author.
+- The gateway checks the rights that an operation always needs. One that depends on the input, such as a comment
+  on a thing, is checked by the handler with `mustHave` or `pantrySeen`.
+- `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.
 - `openapi-oldest.json` is `openapi.json` as the oldest supported Android app knows it. CI stops a change that
-  would break that app. When such a change is needed, raise `oldestApp` and copy `openapi.json` over it. Until
+  would break that app, or the one in the last release. When such a change is needed, raise `oldestApp` and copy `openapi.json` over it. Until
   the first Android app is released, just copy it.
 
 ## The apps

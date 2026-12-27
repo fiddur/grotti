@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify'
 
 import type { Deps } from '../deps.ts'
-import type { Call } from './handler.ts'
+import type { Caller } from './handler.ts'
 import type { Viewer } from './viewer.ts'
 
 import { refused } from '../refusal.ts'
@@ -25,8 +25,13 @@ const cookieOf = (request: FastifyRequest, name: string): string | undefined =>
 const bearerOf = (request: FastifyRequest): string | undefined =>
   /^Bearer +(\S+)$/i.exec(request.headers.authorization ?? '')?.[1]
 
-const isFromElsewhere = (request: FastifyRequest): boolean =>
-  FROM_ELSEWHERE.some((site) => site === request.headers['sec-fetch-site'])
+const isFromElsewhere = ({ headers, host }: FastifyRequest): boolean => {
+  const site = headers['sec-fetch-site']
+  if (site !== undefined) return FROM_ELSEWHERE.some((one) => one === site)
+  if (headers.origin === undefined) return false
+
+  return !URL.canParse(headers.origin) || new URL(headers.origin).host !== host
+}
 
 const isRead = ({ method }: FastifyRequest): boolean => method === 'GET' || method === 'HEAD'
 
@@ -45,7 +50,7 @@ const viewerOf = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null
   return viewerBySession(deps.db, token, now)
 }
 
-export const callOf = (deps: Deps, request: FastifyRequest): Call => {
+export const callOf = (deps: Deps, request: FastifyRequest): Caller => {
   const now = deps.now()
 
   return { deps, now, viewer: viewerOf(deps, request, now) }

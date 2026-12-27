@@ -62,3 +62,17 @@ it('gives the right to the server only to admins, also through an app', () => {
     ['superadmin', true, true],
   ])
 })
+
+it('gives the right to the account only to Grotti’s own apps', () => {
+  const deps = testDeps()
+  const olle = makePerson(deps, 'Olle')
+  const kinds = (['phone', 'app', 'assistant', 'key'] as const).filter((kind) =>
+    makeApp(deps, olle, { kind, rights: ['account:write'] })
+      .viewer()
+      .rights.includes('account:write'),
+  )
+
+  expect(olle.viewer().rights).toContain('account:write')
+  expect(olle.viewer().rights).not.toContain('people:act')
+  expect(kinds).toEqual(['phone'])
+})

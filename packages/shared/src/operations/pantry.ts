@@ -1,11 +1,18 @@
 import { z } from 'zod'
 
-import { AmountSchema, change, IdSchema, NameSchema, NoteSchema, UnitSchema } from '../schemas/common.ts'
+import {
+  AmountSchema,
+  IdSchema,
+  NameSchema,
+  NoteSchema,
+  OptionalIdSchema,
+  sent,
+  UnitSchema,
+} from '../schemas/common.ts'
 import { HouseholdSchema } from '../schemas/households.ts'
 import { StockLevelSchema } from '../schemas/items.ts'
 import { WrittenSchema } from '../schemas/lists.ts'
 import {
-  DensitySchema,
   NewThingSchema,
   OtherNamesSchema,
   PantrySchema,
@@ -44,7 +51,7 @@ export const pantry = area({
     method: 'GET',
     path: '/api/things/{thing_id}',
     about:
-      'One thing: where it is, how much there is, its comments, and which lists have it. Also a removed one.',
+      'One thing: where it is, how much there is, its comments, and which lists have it. Also a removed one. An app sees only the lists it may read.',
     needs: { all: ['pantry:read'] },
     reads: true,
     input: z.object({ thing_id: IdSchema }),
@@ -54,10 +61,10 @@ export const pantry = area({
     method: 'POST',
     path: '/api/households/{household_id}/things',
     about:
-      'Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names.',
+      'Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names. always_at_home is for those who run the household.',
     needs: { all: ['pantry:write'] },
     reads: false,
-    input: z.object({ household_id: IdSchema, things: z.array(NewThingSchema).min(1).max(1000), change }),
+    input: z.object({ household_id: IdSchema, things: z.array(NewThingSchema).min(1).max(1000), ...sent }),
     output: WrittenSchema,
   },
   update_thing: {
@@ -72,11 +79,11 @@ export const pantry = area({
       name: NameSchema.optional(),
       other_names: OtherNamesSchema.optional().describe('All other names. They replace the old ones'),
       note: NoteSchema.optional().describe('An empty text removes the note'),
-      section_id: IdSchema.optional(),
+      section_id: OptionalIdSchema.optional().describe('An empty text: no section'),
       skips_pantry: z.boolean().optional(),
       always_at_home: z.boolean().optional(),
-      grams_per_dl: DensitySchema.optional(),
-      change,
+      grams_per_dl: z.number().min(0).max(3000).optional().describe('0: nobody knows'),
+      ...sent,
     }),
     output: WrittenSchema,
   },
@@ -87,7 +94,7 @@ export const pantry = area({
       'Remove a thing from the pantry. It can be brought back. If somebody else changed it and the person had not seen that, it is kept with a mark.',
     needs: { all: ['pantry:write'] },
     reads: false,
-    input: z.object({ thing_id: IdSchema, change }),
+    input: z.object({ thing_id: IdSchema, ...sent }),
     output: WrittenSchema,
   },
   restore_thing: {
@@ -96,7 +103,7 @@ export const pantry = area({
     about: 'Bring back a removed thing, with the same id.',
     needs: { all: ['pantry:write'] },
     reads: false,
-    input: z.object({ thing_id: IdSchema, change }),
+    input: z.object({ thing_id: IdSchema, ...sent }),
     output: WrittenSchema,
   },
   set_stock: {
@@ -114,7 +121,7 @@ export const pantry = area({
       amount: AmountSchema.optional(),
       unit: UnitSchema.optional(),
       spot: SpotSchema.optional(),
-      change,
+      ...sent,
     }),
     output: WrittenSchema,
   },
@@ -130,7 +137,7 @@ export const pantry = area({
       to_place_id: place,
       amount: AmountSchema.optional(),
       unit: UnitSchema.optional(),
-      change,
+      ...sent,
     }),
     output: WrittenSchema,
   },
@@ -141,7 +148,7 @@ export const pantry = area({
       'Mark a thing as used up in one place. If somebody else changed it and the person had not seen that, it is kept with a mark.',
     needs: { all: ['pantry:write'] },
     reads: false,
-    input: z.object({ thing_id: IdSchema, place_id: place, change }),
+    input: z.object({ thing_id: IdSchema, place_id: place, ...sent }),
     output: WrittenSchema,
   },
   add_place: {

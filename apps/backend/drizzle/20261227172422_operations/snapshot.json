@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "95c17e37-d5d1-4b63-9c0d-7e3e57f8cfbb",
+  "id": "926d1c20-d13e-4b5c-83ef-312e513b48c1",
   "prevIds": ["fd8f06ad-e648-4122-9436-0ac7e996c5f0"],
   "ddl": [
     {
@@ -93,11 +93,11 @@
       "entityType": "tables"
     },
     {
-      "name": "need_set",
+      "name": "need_bought",
       "entityType": "tables"
     },
     {
-      "name": "need_settled",
+      "name": "need_set",
       "entityType": "tables"
     },
     {
@@ -154,6 +154,10 @@
     },
     {
       "name": "thing_name",
+      "entityType": "tables"
+    },
+    {
+      "name": "touch",
       "entityType": "tables"
     },
     {
@@ -592,6 +596,16 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "place_id",
+      "entityType": "columns",
+      "table": "change"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "id",
       "entityType": "columns",
       "table": "comment"
@@ -833,6 +847,16 @@
       "default": null,
       "generated": null,
       "name": "household_id",
+      "entityType": "columns",
+      "table": "connection_household"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "account_id",
       "entityType": "columns",
       "table": "connection_household"
     },
@@ -1567,6 +1591,16 @@
       "table": "list"
     },
     {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "seq",
+      "entityType": "columns",
+      "table": "list"
+    },
+    {
       "type": "text",
       "notNull": true,
       "autoincrement": false,
@@ -1714,6 +1748,76 @@
       "generated": null,
       "name": "id",
       "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "need_set_id",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "need_key",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "by",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "at",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "amount",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "unit",
+      "entityType": "columns",
+      "table": "need_bought"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
       "table": "need_set"
     },
     {
@@ -1765,56 +1869,6 @@
       "name": "replaced_at",
       "entityType": "columns",
       "table": "need_set"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "need_set_id",
-      "entityType": "columns",
-      "table": "need_settled"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "need_key",
-      "entityType": "columns",
-      "table": "need_settled"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "name": "unit",
-      "entityType": "columns",
-      "table": "need_settled"
-    },
-    {
-      "type": "real",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "amount",
-      "entityType": "columns",
-      "table": "need_settled"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "settled_at",
-      "entityType": "columns",
-      "table": "need_settled"
     },
     {
       "type": "text",
@@ -2757,6 +2811,116 @@
       "table": "thing_name"
     },
     {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "item_id",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "thing_id",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "by",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "at",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "seq",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "did",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "real",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "amount",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "unit",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "text",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "place_id",
+      "entityType": "columns",
+      "table": "touch"
+    },
+    {
       "columns": ["account_id"],
       "tableTo": "account",
       "columnsTo": ["id"],
@@ -2900,13 +3064,13 @@
       "table": "connection_household"
     },
     {
-      "columns": ["household_id"],
-      "tableTo": "household",
-      "columnsTo": ["id"],
+      "columns": ["household_id", "account_id"],
+      "tableTo": "member",
+      "columnsTo": ["household_id", "account_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
-      "name": "fk_connection_household_household_id_household_id_fk",
+      "name": "fk_connection_household_household_id_account_id_member_household_id_account_id_fk",
       "entityType": "fks",
       "table": "connection_household"
     },
@@ -3230,6 +3394,28 @@
       "table": "member"
     },
     {
+      "columns": ["need_set_id"],
+      "tableTo": "need_set",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_need_bought_need_set_id_need_set_id_fk",
+      "entityType": "fks",
+      "table": "need_bought"
+    },
+    {
+      "columns": ["by"],
+      "tableTo": "author",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "name": "fk_need_bought_by_author_id_fk",
+      "entityType": "fks",
+      "table": "need_bought"
+    },
+    {
       "columns": ["list_id"],
       "tableTo": "list",
       "columnsTo": ["id"],
@@ -3239,17 +3425,6 @@
       "name": "fk_need_set_list_id_list_id_fk",
       "entityType": "fks",
       "table": "need_set"
-    },
-    {
-      "columns": ["need_set_id"],
-      "tableTo": "need_set",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_need_settled_need_set_id_need_set_id_fk",
-      "entityType": "fks",
-      "table": "need_settled"
     },
     {
       "columns": ["account_id"],
@@ -3399,7 +3574,7 @@
       "tableTo": "place",
       "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
+      "onDelete": "NO ACTION",
       "nameExplicit": false,
       "name": "fk_stock_place_id_place_id_fk",
       "entityType": "fks",
@@ -3483,6 +3658,39 @@
       "table": "thing_name"
     },
     {
+      "columns": ["item_id"],
+      "tableTo": "item",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_touch_item_id_item_id_fk",
+      "entityType": "fks",
+      "table": "touch"
+    },
+    {
+      "columns": ["thing_id"],
+      "tableTo": "thing",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_touch_thing_id_thing_id_fk",
+      "entityType": "fks",
+      "table": "touch"
+    },
+    {
+      "columns": ["by"],
+      "tableTo": "author",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "name": "fk_touch_by_author_id_fk",
+      "entityType": "fks",
+      "table": "touch"
+    },
+    {
       "columns": ["connection_id", "household_id"],
       "nameExplicit": false,
       "name": "connection_household_pk",
@@ -3530,13 +3738,6 @@
       "name": "member_pk",
       "entityType": "pks",
       "table": "member"
-    },
-    {
-      "columns": ["need_set_id", "need_key", "unit"],
-      "nameExplicit": false,
-      "name": "need_settled_pk",
-      "entityType": "pks",
-      "table": "need_settled"
     },
     {
       "columns": ["sender", "id"],
@@ -3660,6 +3861,13 @@
     {
       "columns": ["id"],
       "nameExplicit": false,
+      "name": "need_bought_pk",
+      "table": "need_bought",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
       "name": "need_set_pk",
       "table": "need_set",
       "entityType": "pks"
@@ -3749,7 +3957,18 @@
       "entityType": "pks"
     },
     {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "touch_pk",
+      "table": "touch",
+      "entityType": "pks"
+    },
+    {
       "columns": [
+        {
+          "value": "kind",
+          "isExpression": false
+        },
         {
           "value": "coalesce(\"account_id\", \"id\")",
           "isExpression": true
@@ -3939,6 +4158,24 @@
         {
           "value": "account_id",
           "isExpression": false
+        },
+        {
+          "value": "ica_list_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "name": "ica_link_idx",
+      "entityType": "indexes",
+      "table": "ica_link"
+    },
+    {
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
         }
       ],
       "isUnique": false,
@@ -4063,6 +4300,24 @@
       "name": "member_account_idx",
       "entityType": "indexes",
       "table": "member"
+    },
+    {
+      "columns": [
+        {
+          "value": "need_set_id",
+          "isExpression": false
+        },
+        {
+          "value": "need_key",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "need_bought_idx",
+      "entityType": "indexes",
+      "table": "need_bought"
     },
     {
       "columns": [
@@ -4275,6 +4530,24 @@
       "table": "thing_name"
     },
     {
+      "columns": [
+        {
+          "value": "coalesce(\"item_id\", \"thing_id\")",
+          "isExpression": true
+        },
+        {
+          "value": "by",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "name": "touch_idx",
+      "entityType": "indexes",
+      "table": "touch"
+    },
+    {
       "columns": ["access_hash"],
       "nameExplicit": false,
       "name": "connection_access_hash_unique",
@@ -4326,6 +4599,12 @@
       "name": "item_part_need_check",
       "entityType": "checks",
       "table": "item_part"
+    },
+    {
+      "value": "(\"item_id\" is null) <> (\"thing_id\" is null)",
+      "name": "touch_target_check",
+      "entityType": "checks",
+      "table": "touch"
     }
   ],
   "renames": []

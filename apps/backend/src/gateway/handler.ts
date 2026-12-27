@@ -1,4 +1,4 @@
-import type { Needs } from '@grotti/shared'
+import type { ActingFor, Needs } from '@grotti/shared'
 import type { Operation } from '@grotti/shared/operations'
 
 import { z } from 'zod'
@@ -8,10 +8,17 @@ import type { Viewer } from './viewer.ts'
 
 import { refused } from '../refusal.ts'
 
+export interface Made {
+  at: string
+  seen: number | 'everything'
+}
+
 export interface Call {
   deps: Deps
   now: Date
   viewer: Viewer | null
+  made: Made
+  acting_for: ActingFor | null
 }
 
 export interface SignedInCall extends Call {
@@ -19,6 +26,8 @@ export interface SignedInCall extends Call {
 }
 
 type Finish = () => unknown
+
+export type Caller = Pick<Call, 'deps' | 'now' | 'viewer'>
 
 export interface Handler {
   operation: Operation

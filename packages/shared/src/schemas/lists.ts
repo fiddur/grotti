@@ -23,6 +23,18 @@ export const LatestSchema = named(
   z.object({ by: AuthorSchema, at: TimeSchema, did: DeedSchema, name: z.string().nullable() }),
 )
 
+export const GuestSchema = named(
+  'Guest',
+  'Someone outside the household who sees a list',
+  z.object({ person: PersonSchema, joined_at: TimeSchema }),
+)
+
+export const FeedingAppSchema = named(
+  'FeedingApp',
+  'An app that keeps what it needs on a list up to date',
+  z.object({ name: z.string(), address: z.string().nullable(), last_sent_at: TimeSchema }),
+)
+
 const summary = {
   id: z.string(),
   seq: SeqSchema.describe('The number of its last change'),
@@ -35,10 +47,11 @@ const summary = {
   seen_as: SeenAsSchema,
   can_manage: z.boolean().describe('May delete it and choose who sees it'),
   made_by: PersonSchema.nullable(),
-  left: z.int().describe('How many things are not ticked off'),
+  left: z.int().describe('How many things are left to buy: neither ticked off nor enough at home'),
   ticked: z.int(),
   people: z.array(PersonSchema).describe('Everyone who sees it, guests too'),
-  guests: z.array(PersonSchema),
+  guests: z.array(GuestSchema),
+  fed_by: z.array(FeedingAppSchema).describe('The other apps that keep the list up to date'),
   here: z.array(PersonSchema).describe('Who has it open now'),
   ticking: PersonSchema.nullable().describe('Who is ticking things off right now'),
   latest: LatestSchema.nullable(),
@@ -46,7 +59,11 @@ const summary = {
   deleted_at: TimeSchema.nullable(),
 }
 
-export const ListSummarySchema = named('ListSummary', 'A list, without what is on it', z.object(summary))
+export const ListSummarySchema = named(
+  'ListSummary',
+  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking and latest are null',
+  z.object(summary),
+)
 
 export const ShoppingListsSchema = named(
   'ShoppingLists',

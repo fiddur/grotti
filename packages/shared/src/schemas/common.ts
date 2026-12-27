@@ -42,6 +42,12 @@ export const AuthorSchema = named(
     id: z.string(),
     name: z.string(),
     kind: AuthorKindSchema,
+    account_id: z
+      .string()
+      .nullable()
+      .describe(
+        'The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Empty for the others, and when the account is gone',
+      ),
     through: z.string().nullable().describe('The app it was done through, unless it was one of Grotti’s own'),
   }),
 )
@@ -68,8 +74,26 @@ export const ChangeStampSchema = named(
   }),
 )
 
+export const ActingForSchema = named(
+  'ActingFor',
+  'A person without a Grotti account, whom the app knows',
+  z.object({
+    id: z.string().min(1).max(200).describe('What the app calls this person. The same id is the same person'),
+    name: NameSchema.describe('Shown in Grotti, with the name of the app'),
+  }),
+)
+
 export const DoneSchema = named('Done', 'It is done', z.object({ done: z.literal(true) }))
 
 export const change = ChangeStampSchema.optional().describe(
   'Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything',
 )
+
+export const sent = {
+  change,
+  acting_for: ActingForSchema.optional().describe(
+    'Who did it, when it is not the person that the caller acts for. Needs the right people:act too',
+  ),
+}
+
+export const OptionalIdSchema = z.string().regex(/^[\w-]{0,60}$/)

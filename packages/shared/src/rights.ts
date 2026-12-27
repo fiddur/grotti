@@ -6,6 +6,7 @@ export const rights = [
   'pantry:write',
   'recipes:read',
   'households:write',
+  'account:write',
   'server:write',
   'people:act',
 ] as const

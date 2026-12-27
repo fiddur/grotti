@@ -60,6 +60,7 @@ CREATE TABLE `change` (
 	`amount` real,
 	`unit` text,
 	`text` text,
+	`place_id` text,
 	CONSTRAINT `fk_change_by_author_id_fk` FOREIGN KEY (`by`) REFERENCES `author`(`id`),
 	CONSTRAINT `fk_change_account_id_account_id_fk` FOREIGN KEY (`account_id`) REFERENCES `account`(`id`) ON DELETE CASCADE
 );
@@ -101,9 +102,10 @@ CREATE TABLE `connection` (
 CREATE TABLE `connection_household` (
 	`connection_id` text NOT NULL,
 	`household_id` text NOT NULL,
+	`account_id` text NOT NULL,
 	CONSTRAINT `connection_household_pk` PRIMARY KEY(`connection_id`, `household_id`),
 	CONSTRAINT `fk_connection_household_connection_id_connection_id_fk` FOREIGN KEY (`connection_id`) REFERENCES `connection`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_connection_household_household_id_household_id_fk` FOREIGN KEY (`household_id`) REFERENCES `household`(`id`) ON DELETE CASCADE
+	CONSTRAINT `fk_connection_household_household_id_account_id_member_household_id_account_id_fk` FOREIGN KEY (`household_id`,`account_id`) REFERENCES `member`(`household_id`,`account_id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
 CREATE TABLE `connection_list` (
@@ -241,6 +243,7 @@ CREATE TABLE `item_tick` (
 --> statement-breakpoint
 CREATE TABLE `list` (
 	`id` text PRIMARY KEY,
+	`seq` integer NOT NULL,
 	`name` text NOT NULL,
 	`sort` text DEFAULT 'store' NOT NULL,
 	`household_id` text,
@@ -272,6 +275,18 @@ CREATE TABLE `member` (
 	CONSTRAINT `fk_member_account_id_account_id_fk` FOREIGN KEY (`account_id`) REFERENCES `account`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
+CREATE TABLE `need_bought` (
+	`id` text PRIMARY KEY,
+	`need_set_id` text NOT NULL,
+	`need_key` text NOT NULL,
+	`by` text NOT NULL,
+	`at` text NOT NULL,
+	`amount` real,
+	`unit` text,
+	CONSTRAINT `fk_need_bought_need_set_id_need_set_id_fk` FOREIGN KEY (`need_set_id`) REFERENCES `need_set`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_need_bought_by_author_id_fk` FOREIGN KEY (`by`) REFERENCES `author`(`id`)
+);
+--> statement-breakpoint
 CREATE TABLE `need_set` (
 	`id` text PRIMARY KEY,
 	`list_id` text NOT NULL,
@@ -280,16 +295,6 @@ CREATE TABLE `need_set` (
 	`app_address` text,
 	`replaced_at` text NOT NULL,
 	CONSTRAINT `fk_need_set_list_id_list_id_fk` FOREIGN KEY (`list_id`) REFERENCES `list`(`id`) ON DELETE CASCADE
-);
---> statement-breakpoint
-CREATE TABLE `need_settled` (
-	`need_set_id` text NOT NULL,
-	`need_key` text NOT NULL,
-	`unit` text DEFAULT '' NOT NULL,
-	`amount` real,
-	`settled_at` text NOT NULL,
-	CONSTRAINT `need_settled_pk` PRIMARY KEY(`need_set_id`, `need_key`, `unit`),
-	CONSTRAINT `fk_need_settled_need_set_id_need_set_id_fk` FOREIGN KEY (`need_set_id`) REFERENCES `need_set`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
 CREATE TABLE `notice` (
@@ -401,7 +406,7 @@ CREATE TABLE `stock` (
 	`spot` text DEFAULT '' NOT NULL,
 	`spot_at` text,
 	CONSTRAINT `fk_stock_thing_id_thing_id_fk` FOREIGN KEY (`thing_id`) REFERENCES `thing`(`id`) ON DELETE CASCADE,
-	CONSTRAINT `fk_stock_place_id_place_id_fk` FOREIGN KEY (`place_id`) REFERENCES `place`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_stock_place_id_place_id_fk` FOREIGN KEY (`place_id`) REFERENCES `place`(`id`),
 	CONSTRAINT `fk_stock_counted_by_author_id_fk` FOREIGN KEY (`counted_by`) REFERENCES `author`(`id`)
 );
 --> statement-breakpoint
@@ -446,7 +451,25 @@ CREATE TABLE `thing_name` (
 	CONSTRAINT `fk_thing_name_thing_id_thing_id_fk` FOREIGN KEY (`thing_id`) REFERENCES `thing`(`id`) ON DELETE CASCADE
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `author_idx` ON `author` (coalesce("account_id", "id"),coalesce("app_key", ''),coalesce("outside_id", ''));--> statement-breakpoint
+CREATE TABLE `touch` (
+	`id` text PRIMARY KEY,
+	`item_id` text,
+	`thing_id` text,
+	`by` text NOT NULL,
+	`at` text NOT NULL,
+	`seq` integer NOT NULL,
+	`did` text NOT NULL,
+	`amount` real,
+	`unit` text,
+	`text` text,
+	`place_id` text,
+	CONSTRAINT `fk_touch_item_id_item_id_fk` FOREIGN KEY (`item_id`) REFERENCES `item`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_touch_thing_id_thing_id_fk` FOREIGN KEY (`thing_id`) REFERENCES `thing`(`id`) ON DELETE CASCADE,
+	CONSTRAINT `fk_touch_by_author_id_fk` FOREIGN KEY (`by`) REFERENCES `author`(`id`),
+	CONSTRAINT "touch_target_check" CHECK(("item_id" is null) <> ("thing_id" is null))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `author_idx` ON `author` (`kind`,coalesce("account_id", "id"),coalesce("app_key", ''),coalesce("outside_id", ''));--> statement-breakpoint
 CREATE INDEX `bought_household_idx` ON `bought` (`household_id`,`name_key`);--> statement-breakpoint
 CREATE INDEX `bought_account_idx` ON `bought` (`account_id`,`name_key`);--> statement-breakpoint
 CREATE INDEX `change_list_idx` ON `change` (`list_id`,`seq`);--> statement-breakpoint
@@ -457,6 +480,7 @@ CREATE INDEX `change_at_idx` ON `change` (`at`);--> statement-breakpoint
 CREATE INDEX `comment_item_idx` ON `comment` (`item_id`);--> statement-breakpoint
 CREATE INDEX `comment_thing_idx` ON `comment` (`thing_id`);--> statement-breakpoint
 CREATE INDEX `connection_account_idx` ON `connection` (`account_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `ica_link_idx` ON `ica_link` (`account_id`,`ica_list_id`);--> statement-breakpoint
 CREATE INDEX `identity_account_idx` ON `identity` (`account_id`);--> statement-breakpoint
 CREATE INDEX `item_list_idx` ON `item` (`list_id`,`name_key`);--> statement-breakpoint
 CREATE INDEX `item_thing_idx` ON `item` (`thing_id`);--> statement-breakpoint
@@ -466,6 +490,7 @@ CREATE INDEX `list_household_idx` ON `list` (`household_id`);--> statement-break
 CREATE INDEX `list_made_by_idx` ON `list` (`made_by`);--> statement-breakpoint
 CREATE INDEX `list_guest_account_idx` ON `list_guest` (`account_id`);--> statement-breakpoint
 CREATE INDEX `member_account_idx` ON `member` (`account_id`);--> statement-breakpoint
+CREATE INDEX `need_bought_idx` ON `need_bought` (`need_set_id`,`need_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `need_set_idx` ON `need_set` (`list_id`,`app_key`);--> statement-breakpoint
 CREATE INDEX `notice_account_idx` ON `notice` (`account_id`,`dismissed_at`);--> statement-breakpoint
 CREATE INDEX `passkey_account_idx` ON `passkey` (`account_id`);--> statement-breakpoint
@@ -478,4 +503,5 @@ CREATE UNIQUE INDEX `stock_place_idx` ON `stock` (`thing_id`,coalesce("place_id"
 CREATE INDEX `stock_place_id_idx` ON `stock` (`place_id`);--> statement-breakpoint
 CREATE INDEX `stock_added_idx` ON `stock_added` (`stock_id`);--> statement-breakpoint
 CREATE INDEX `thing_name_idx` ON `thing` (`household_id`,`name_key`);--> statement-breakpoint
-CREATE INDEX `thing_name_key_idx` ON `thing_name` (`name_key`);
+CREATE INDEX `thing_name_key_idx` ON `thing_name` (`name_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `touch_idx` ON `touch` (coalesce("item_id", "thing_id"),`by`);

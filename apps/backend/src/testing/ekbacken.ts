@@ -1,4 +1,7 @@
+import type { Deed } from '@grotti/shared'
+
 import { nameKey } from '@grotti/shared'
+import { eq } from 'drizzle-orm'
 
 import type { Deps } from '../deps.ts'
 import type { Someone } from './people.ts'
@@ -99,7 +102,7 @@ export const seedEkbacken = (deps: Deps): Ekbacken => {
   const gun = makePerson(deps, 'Gun Lindh')
   const nils = makePerson(deps, 'Nils Berg')
 
-  const authorId = (someone: Someone) => authorOf(db, someone.viewer()).id
+  const authorId = (someone: Someone) => authorOf(db, { viewer: someone.viewer(), acting_for: null }).id
 
   const startHousehold = (name: string, people: { who: Someone; role: 'runs' | 'member' }[]) => {
     const id = newId()
@@ -292,7 +295,7 @@ export const seedEkbacken = (deps: Deps): Ekbacken => {
       if (first === undefined) throw new Error(`${name} has no parts`)
       const id = newId()
       const known = household_id === ekbacken.id ? kept.get(name) : undefined
-      const log = (by: Someone, time: number, did: string) =>
+      const log = (by: Someone, time: number, did: Deed) =>
         logChange(db, {
           at: ago(time),
           made_at: ago(time),
@@ -336,7 +339,7 @@ export const seedEkbacken = (deps: Deps): Ekbacken => {
 
   const makeListFor = (name: string, maker: Someone, household_id?: string, guests?: Someone[]) => {
     const id = makeList(deps, { name, maker, household_id, guests })
-    logChange(db, {
+    const seq = logChange(db, {
       at: ago(30 * DAY),
       made_at: ago(30 * DAY),
       by: authorId(maker),
@@ -345,6 +348,7 @@ export const seedEkbacken = (deps: Deps): Ekbacken => {
       list_id: id,
       household_id,
     })
+    db.update(list).set({ seq }).where(eq(list.id, id)).run()
 
     return id
   }

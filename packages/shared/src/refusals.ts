@@ -4,6 +4,8 @@ export const refusals = {
   not_allowed: 403,
   not_found: 404,
   conflict: 409,
+  deleted: 410,
+  too_large: 413,
   app_too_old: 426,
   too_many: 429,
   failed: 500,

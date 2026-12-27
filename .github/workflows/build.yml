@@ -45,9 +45,20 @@ jobs:
         with:
           persist-credentials: false
       - name: The oldest supported Android app still works with this server
-        run: >-
-          go run github.com/oasdiff/oasdiff@v1.46.0 breaking openapi-oldest.json openapi.json
-          --fail-on ERR --severity-levels .github/oasdiff-levels.txt
+        run: |
+          compare() {
+            go run github.com/oasdiff/oasdiff@v1.46.0 breaking "$1" openapi.json \
+              --fail-on ERR --severity-levels .github/oasdiff-levels.txt
+          }
+          compare openapi-oldest.json
+          git fetch --depth 1 origin main
+          if git show FETCH_HEAD:openapi.json > released.json 2>/dev/null; then
+            oldest=$(jq -r .info.version openapi-oldest.json)
+            released=$(jq -r .info.version released.json)
+            if [ "$(printf '%s\n' "$oldest" "$released" | sort -V | head -n 1)" = "$oldest" ]; then
+              compare released.json
+            fi
+          fi
       - name: Make the Kotlin client from openapi.json and test it
         working-directory: apps/android
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test

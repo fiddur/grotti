@@ -1,7 +1,19 @@
 import type { OperationName } from './index.ts'
 
 export const notBuilt = {
-  me: ['update_me', 'list_connected_apps', 'disconnect_app', 'get_changes', 'list_notices', 'dismiss_notice'],
+  me: [
+    'update_me',
+    'list_connected_apps',
+    'update_connected_app',
+    'create_api_key',
+    'make_phone_link',
+    'list_sign_ins',
+    'remove_sign_in',
+    'disconnect_app',
+    'get_changes',
+    'list_notices',
+    'dismiss_notice',
+  ],
   households: [
     'list_households',
     'create_household',
@@ -55,6 +67,7 @@ export const notBuilt = {
   ],
   recipes: [
     'list_recipe_sources',
+    'connect_recipe_source',
     'disconnect_recipe_source',
     'search_recipes',
     'get_recipe',
@@ -63,6 +76,7 @@ export const notBuilt = {
   ],
   ica: [
     'get_ica_status',
+    'connect_ica',
     'list_ica_lists',
     'link_ica_list',
     'unlink_ica_list',
@@ -75,6 +89,8 @@ export const notBuilt = {
     'pause_user',
     'resume_user',
     'remove_user',
+    'make_sign_in_link',
+    'send_test_email',
     'get_server_settings',
     'update_server_settings',
   ],

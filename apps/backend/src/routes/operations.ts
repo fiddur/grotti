@@ -1,3 +1,4 @@
+import type { OperationName } from '@grotti/shared/operations'
 import type { FastifyInstance } from 'fastify'
 
 import { buildOpenApi, inputProperties } from '@grotti/shared/openapi'
@@ -23,12 +24,29 @@ const fieldsOf = (value: unknown): Fields => {
 }
 
 const typed = (value: unknown, type: unknown): unknown => {
-  if (type === 'array') return [value].flat()
   if (typeof value !== 'string') return value
   if (type === 'boolean') return value === 'true' ? true : value === 'false' ? false : value
   if (type === 'integer' || type === 'number') return value.trim() === '' ? value : Number(value)
 
   return value
+}
+
+export const inputReader = (name: OperationName) => {
+  const { method, path } = operationNamed(name)
+  const properties = inputProperties(name)
+  const inPath = pathFields(path)
+
+  return ({ params, query, body }: { params: unknown; query: unknown; body: unknown }): Fields => {
+    const held = fieldsOf(params)
+    const sent =
+      method === 'GET'
+        ? Object.fromEntries(
+            Object.entries(fieldsOf(query)).map(([field, value]) => [field, typed(value, properties[field])]),
+          )
+        : fieldsOf(body)
+
+    return { ...sent, ...Object.fromEntries(inPath.map((field) => [field, held[field]])) }
+  }
 }
 
 export const registerOperationRoutes = (app: FastifyInstance, deps: Deps): void => {
@@ -38,29 +56,16 @@ export const registerOperationRoutes = (app: FastifyInstance, deps: Deps): void 
 
   for (const name of operationNames) {
     const { method, path, needs } = operationNamed(name)
-    const properties = inputProperties(name)
-    const inPath = pathFields(path)
+    const read = inputReader(name)
 
     app.route({
       method,
       url: path.replaceAll(/\{(\w+)\}/g, ':$1'),
       handler: async (request, reply) => {
         if (needs !== 'nothing') refuseOldApp(request)
-
-        const params = fieldsOf(request.params)
-        const sent =
-          method === 'GET'
-            ? Object.fromEntries(
-                Object.entries(fieldsOf(request.query)).map(([field, value]) => [
-                  field,
-                  typed(value, properties[field]),
-                ]),
-              )
-            : fieldsOf(request.body)
-        const input = { ...sent, ...Object.fromEntries(inPath.map((field) => [field, params[field]])) }
         void reply.header('cache-control', 'no-store')
 
-        return dispatch(callOf(deps, request), name, input)
+        return dispatch(callOf(deps, request), name, read(request))
       },
     })
   }

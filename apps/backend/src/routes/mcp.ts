@@ -8,7 +8,7 @@ import { isBuilt, isOperation, operationNamed, operationNames } from '@grotti/sh
 import { createMcpHandler, Server } from '@modelcontextprotocol/server'
 
 import type { Deps } from '../deps.ts'
-import type { Call } from '../gateway/handler.ts'
+import type { Caller } from '../gateway/handler.ts'
 
 import { dispatch } from '../gateway/dispatch.ts'
 import { appViewer } from '../gateway/request.ts'
@@ -17,6 +17,8 @@ import { version } from '../version.ts'
 
 const INSTRUCTIONS =
   'Grotti keeps shared shopping lists and a household’s pantry. Start with list_lists to see the lists, and list_households for the households. Write the amount and the unit in their own fields, never in the name.'
+
+const TAKES_AWAY = /^(remove|delete|clear|leave|replace)_|^set_store_order$|^use_up$/
 
 const titleOf = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1).replaceAll('_', ' ')}`
 
@@ -30,7 +32,7 @@ const toolOf = (name: OperationName): Tool => {
     inputSchema: JSON.parse(JSON.stringify(toolSchema(name))),
     annotations: {
       readOnlyHint: reads,
-      destructiveHint: method === 'DELETE' || /^(remove|delete|clear)_/.test(name),
+      destructiveHint: method === 'DELETE' || TAKES_AWAY.test(name),
       openWorldHint: asks_others === true,
     },
   }
@@ -44,7 +46,7 @@ const textOf = (answer: unknown, isError: boolean): CallToolResult => ({
 export const registerMcpRoute = (app: FastifyInstance, deps: Deps): void => {
   const tools = operationNames.filter(isBuilt).map((name) => ({ name, tool: toolOf(name) }))
 
-  const serverFor = (call: Call, onFailure: (failure: unknown) => void) => {
+  const serverFor = (call: Caller, onFailure: (failure: unknown) => void) => {
     const { viewer } = call
     const server = new Server(
       { name: 'grotti', title: 'Grotti', version },
@@ -81,7 +83,12 @@ export const registerMcpRoute = (app: FastifyInstance, deps: Deps): void => {
 
       const handler = createMcpHandler(
         () => serverFor({ deps, now, viewer }, (failure) => request.log.error(failure)),
-        { responseMode: 'json', maxSubscriptions: 0, onerror: (failure) => request.log.warn(failure) },
+        {
+          responseMode: 'json',
+          maxSubscriptions: 0,
+          logger: {},
+          onerror: (failure) => request.log.warn(failure),
+        },
       )
       const headers = new Headers(
         Object.entries(request.headers).flatMap(([name, value]) =>

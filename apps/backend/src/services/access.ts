@@ -1,5 +1,7 @@
+import type { Right } from '@grotti/shared'
 import type { SQL } from 'drizzle-orm'
 
+import { hasRight } from '@grotti/shared'
 import { and, eq, isNotNull, or } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 
@@ -31,6 +33,9 @@ const seenAs = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenL
   return is_guest ? 'guest' : null
 }
 
+const isLeftBehind = ({ made_by, household_id }: SeenList['list']): boolean =>
+  made_by === null && household_id === null
+
 const listsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenList[] =>
   db
     .select({ list, role: mine.role, guest: listGuest.account_id, maker: makers.account_id })
@@ -51,24 +56,48 @@ const listsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): 
       const picked = connection === null || connection.every_list || connection.lists.includes(found.id)
       if (seen_as === null || !picked) return []
 
-      return [{ list: found, seen_as, can_manage: made || (role === 'runs' && maker === null) }]
+      return [
+        {
+          list: found,
+          seen_as,
+          can_manage: made || (maker === null && (role === 'runs' || isLeftBehind(found))),
+        },
+      ]
     })
 
-export const listsSeen = (db: Database, viewer: Viewer): SeenList[] => listsWhere(db, viewer)
+const isDeleted = ({ list: { deleted_at } }: SeenList): boolean => deleted_at !== null
 
-export const listSeen = (db: Database, viewer: Viewer, list_id: string): SeenList => {
+export const listsSeen = (db: Database, viewer: Viewer): SeenList[] =>
+  listsWhere(db, viewer).filter((found) => !isDeleted(found))
+
+export const deletedLists = (db: Database, viewer: Viewer): SeenList[] =>
+  listsWhere(db, viewer).filter((found) => isDeleted(found) && found.can_manage)
+
+export const listSeenOrDeleted = (db: Database, viewer: Viewer, list_id: string): SeenList => {
   const [found] = listsWhere(db, viewer, eq(list.id, list_id))
-  if (found === undefined || (found.list.deleted_at !== null && !found.can_manage)) throw refused('not_found')
+  if (found === undefined) throw refused('not_found')
 
   return found
 }
 
-export const listManaged = (db: Database, viewer: Viewer, list_id: string): SeenList => {
-  const found = listSeen(db, viewer, list_id)
+export const listSeen = (db: Database, viewer: Viewer, list_id: string): SeenList => {
+  const found = listSeenOrDeleted(db, viewer, list_id)
+  if (isDeleted(found)) throw refused('deleted', 'The list has been deleted')
+
+  return found
+}
+
+const managed = (found: SeenList): SeenList => {
   if (!found.can_manage) throw refused('not_allowed', 'Only for the one who made the list')
 
   return found
 }
+
+export const listManaged = (db: Database, viewer: Viewer, list_id: string): SeenList =>
+  managed(listSeen(db, viewer, list_id))
+
+export const listToRestore = (db: Database, viewer: Viewer, list_id: string): SeenList =>
+  managed(listSeenOrDeleted(db, viewer, list_id))
 
 const householdsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenHousehold[] =>
   db
@@ -98,4 +127,19 @@ export const householdRun = (db: Database, viewer: Viewer, household_id: string)
   if (found.role !== 'runs') throw refused('not_allowed', 'Only for those who run the household')
 
   return found
+}
+
+export const mustHave = ({ rights }: Viewer, right: Right): void => {
+  if (!hasRight(rights, right)) throw refused('not_allowed', `Needs ${right}`)
+}
+
+export const pantrySeen = (
+  db: Database,
+  viewer: Viewer,
+  household_id: string,
+  right: 'pantry:read' | 'pantry:write',
+): SeenHousehold => {
+  mustHave(viewer, right)
+
+  return householdSeen(db, viewer, household_id)
 }

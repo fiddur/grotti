@@ -74,7 +74,7 @@ export const makeApp = (
     db.insert(connectionList).values({ connection_id: id, list_id }).run()
   }
   for (const household_id of households === 'every' ? [] : households) {
-    db.insert(connectionHousehold).values({ connection_id: id, household_id }).run()
+    db.insert(connectionHousehold).values({ connection_id: id, household_id, account_id }).run()
   }
 
   return { id, token, viewer: () => present(viewerByAccessToken(db, token, now())) }
@@ -106,7 +106,7 @@ export const makeList = (
   const { name = 'Veckohandling', maker, household_id = null, guests = [] } = given
   const id = newId()
   const created_at = now().toISOString()
-  db.insert(list).values({ id, name, household_id, made_by: maker.id, created_at }).run()
+  db.insert(list).values({ id, seq: 0, name, household_id, made_by: maker.id, created_at }).run()
   for (const { id: account_id } of guests) {
     db.insert(listGuest).values({ list_id: id, account_id, joined_at: created_at }).run()
   }

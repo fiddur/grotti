@@ -1,6 +1,7 @@
 export * from './names.ts'
 export * from './lang.ts'
 export * from './refusals.ts'
+export * from './deeds.ts'
 export * from './request.ts'
 export * from './rights.ts'
 export * from './texts/index.ts'

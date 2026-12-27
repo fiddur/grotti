@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
-import { change, DoneSchema, IdSchema } from '../schemas/common.ts'
+import { DoneSchema, IdSchema, sent } from '../schemas/common.ts'
 import { WrittenSchema } from '../schemas/lists.ts'
 import {
+  ApprovalSchema,
   ComparisonSchema,
   IngredientSchema,
   RecipeSchema,
@@ -28,11 +29,22 @@ export const recipes = area({
     input: z.object({}),
     output: RecipeSourcesSchema,
   },
+  connect_recipe_source: {
+    method: 'POST',
+    path: '/api/recipe-sources',
+    about:
+      'Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. It has to be opened in the browser that is signed in to Grotti.',
+    needs: { all: ['account:write'] },
+    reads: false,
+    asks_others: true,
+    input: z.object({ address: z.url({ protocol: /^https?$/ }).max(300) }),
+    output: ApprovalSchema,
+  },
   disconnect_recipe_source: {
     method: 'DELETE',
     path: '/api/recipe-sources/{source_id}',
     about: 'Stop reading recipes from a Byggvir.',
-    needs: { all: ['households:write'] },
+    needs: { all: ['account:write'] },
     reads: false,
     asks_others: true,
     input: z.object({ source_id: IdSchema }),
@@ -66,7 +78,7 @@ export const recipes = area({
     method: 'POST',
     path: '/api/households/{household_id}/compare',
     about:
-      'See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, or ingredients for a recipe from anywhere.',
+      'See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, which needs the right recipes:read too, or ingredients for a recipe from anywhere.',
     needs: { all: ['pantry:read'] },
     reads: true,
     asks_others: true,
@@ -83,7 +95,7 @@ export const recipes = area({
     method: 'POST',
     path: '/api/lists/{list_id}/recipes',
     about:
-      'Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is not at home. On a list outside a household, everything.',
+      'Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is not at home, which needs the right pantry:read too. On a list outside a household, everything.',
     needs: { all: ['lists:add', 'recipes:read'] },
     reads: false,
     asks_others: true,
@@ -93,7 +105,7 @@ export const recipes = area({
       recipe_id: IdSchema,
       servings,
       ingredient_ids: z.array(IdSchema).max(300).optional(),
-      change,
+      ...sent,
     }),
     output: WrittenSchema,
   },

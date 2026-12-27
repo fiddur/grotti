@@ -3,7 +3,7 @@
   "info": {
     "title": "Grotti",
     "version": "0.1.0",
-    "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
+    "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
       "url": "https://www.gnu.org/licenses/agpl-3.0.html"
@@ -57,7 +57,7 @@
           "me"
         ],
         "summary": "Change the person’s name, which others see on what they do, or their language",
-        "description": "Change the person’s name, which others see on what they do, or their language.\n\nNeeds the right households:write.",
+        "description": "Change the person’s name, which others see on what they do, or their language.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": false,
           "content": {
@@ -99,7 +99,7 @@
           "me"
         ],
         "summary": "The apps, assistants, phones and API keys that act for the person, and what each may do",
-        "description": "The apps, assistants, phones and API keys that act for the person, and what each may do.\n\nNeeds the right households:write.",
+        "description": "The apps, assistants, phones and API keys that act for the person, and what each may do.\n\nNeeds the right account:write.",
         "responses": {
           "200": {
             "description": "Done",
@@ -125,13 +125,64 @@
       }
     },
     "/api/me/apps/{app_id}": {
+      "patch": {
+        "operationId": "update_connected_app",
+        "tags": [
+          "me"
+        ],
+        "summary": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use",
+        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. Nobody can give a right that they do not have.\n\nNeeds the right account:write.",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConnectedAppInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedApp"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "disconnect_app",
         "tags": [
           "me"
         ],
         "summary": "Take back what an app, an assistant, a phone or an API key may do",
-        "description": "Take back what an app, an assistant, a phone or an API key may do. It stops at once.\n\nNeeds the right households:write.",
+        "description": "Take back what an app, an assistant, a phone or an API key may do. It stops at once.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "app_id",
@@ -150,6 +201,155 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/keys": {
+      "post": {
+        "operationId": "create_api_key",
+        "tags": [
+          "me"
+        ],
+        "summary": "Make an API key for a script or a screen",
+        "description": "Make an API key for a script or a screen. It has no rights except those that are given.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewApiKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/phone-link": {
+      "post": {
+        "operationId": "make_phone_link",
+        "tags": [
+          "me"
+        ],
+        "summary": "Make a link, to show as a QR code, that signs the person in on the Android app",
+        "description": "Make a link, to show as a QR code, that signs the person in on the Android app. It works once and for 10 minutes, and replaces the last one.\n\nNeeds the right account:write.",
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTimeLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/sign-ins": {
+      "get": {
+        "operationId": "list_sign_ins",
+        "tags": [
+          "me"
+        ],
+        "summary": "The person’s ways to sign in",
+        "description": "The person’s ways to sign in. New ones are added in the browser.\n\nNeeds the right account:write.",
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignIns"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/sign-ins/{sign_in_id}": {
+      "delete": {
+        "operationId": "remove_sign_in",
+        "tags": [
+          "me"
+        ],
+        "summary": "Remove a way to sign in",
+        "description": "Remove a way to sign in. The last one cannot be removed.\n\nNeeds the right account:write.",
+        "parameters": [
+          {
+            "name": "sign_in_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignIns"
                 }
               }
             }
@@ -229,7 +429,7 @@
           "me"
         ],
         "summary": "What the person should know, such as a removed thing that was kept because someone else changed it",
-        "description": "What the person should know, such as a removed thing that was kept because someone else changed it.\n\nNeeds the right lists:read.",
+        "description": "What the person should know, such as a removed thing that was kept because someone else changed it. An app gets only what is about the lists and pantries it may read.\n\nNeeds the right lists:read.",
         "responses": {
           "200": {
             "description": "Done",
@@ -858,7 +1058,7 @@
           "invites"
         ],
         "summary": "Join with an invitation, as the person who is signed in",
-        "description": "Join with an invitation, as the person who is signed in. The link then stops working.\n\nNeeds the right households:write.",
+        "description": "Join with an invitation, as the person who is signed in. The link then stops working.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1319,7 +1519,7 @@
           "items"
         ],
         "summary": "Things to add to a list, from what is on it and what the household usually buys",
-        "description": "Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself.\n\nNeeds the right lists:read.",
+        "description": "Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself. What is at home needs the right pantry:read too.\n\nNeeds the right lists:read.",
         "parameters": [
           {
             "name": "list_id",
@@ -1735,7 +1935,7 @@
           "items"
         ],
         "summary": "Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it",
-        "description": "Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it. Give item_id or thing_id. Anyone who sees it may choose.\n\nNeeds one of the rights lists:write, pantry:write.",
+        "description": "Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it. Give item_id, with the right lists:write, or thing_id, with pantry:write. Anyone who sees it may choose. When it was used up in one place, false empties that place.\n\nNeeds one of the rights lists:write, pantry:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1936,7 +2136,7 @@
           "comments"
         ],
         "summary": "Write a comment on an item or on a thing in the pantry",
-        "description": "Write a comment on an item or on a thing in the pantry. Give item_id or thing_id.\n\nNeeds one of the rights lists:write, pantry:write.",
+        "description": "Write a comment on an item or on a thing in the pantry. Give item_id, with the right lists:write, or thing_id, with pantry:write.\n\nNeeds one of the rights lists:write, pantry:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1978,7 +2178,7 @@
           "comments"
         ],
         "summary": "Delete a comment that the person wrote",
-        "description": "Delete a comment that the person wrote.\n\nNeeds one of the rights lists:write, pantry:write.",
+        "description": "Delete a comment that the person wrote. On an item it needs the right lists:write, and on a thing pantry:write.\n\nNeeds one of the rights lists:write, pantry:write.",
         "parameters": [
           {
             "name": "comment_id",
@@ -2134,7 +2334,7 @@
           "pantry"
         ],
         "summary": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes",
-        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names.\n\nNeeds the right pantry:write.",
+        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names. always_at_home is for those who run the household.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -2187,7 +2387,7 @@
           "pantry"
         ],
         "summary": "One thing: where it is, how much there is, its comments, and which lists have it",
-        "description": "One thing: where it is, how much there is, its comments, and which lists have it. Also a removed one.\n\nNeeds the right pantry:read.",
+        "description": "One thing: where it is, how much there is, its comments, and which lists have it. Also a removed one. An app sees only the lists it may read.\n\nNeeds the right pantry:read.",
         "parameters": [
           {
             "name": "thing_id",
@@ -2716,6 +2916,46 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "connect_recipe_source",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Start connecting a Byggvir",
+        "description": "Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. It has to be opened in the browser that is signed in to Grotti.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectRecipeSourceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/recipe-sources/{source_id}": {
@@ -2725,7 +2965,7 @@
           "recipes"
         ],
         "summary": "Stop reading recipes from a Byggvir",
-        "description": "Stop reading recipes from a Byggvir.\n\nNeeds the right households:write.",
+        "description": "Stop reading recipes from a Byggvir.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "source_id",
@@ -2882,7 +3122,7 @@
           "recipes"
         ],
         "summary": "See what a recipe needs that is not at home",
-        "description": "See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, or ingredients for a recipe from anywhere.\n\nNeeds the right pantry:read.",
+        "description": "See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, which needs the right recipes:read too, or ingredients for a recipe from anywhere.\n\nNeeds the right pantry:read.",
         "parameters": [
           {
             "name": "household_id",
@@ -2935,7 +3175,7 @@
           "recipes"
         ],
         "summary": "Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing",
-        "description": "Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is not at home. On a list outside a household, everything.\n\nNeeds the right lists:add and recipes:read.",
+        "description": "Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is not at home, which needs the right pantry:read too. On a list outside a household, everything.\n\nNeeds the right lists:add and recipes:read.",
         "parameters": [
           {
             "name": "list_id",
@@ -2987,8 +3227,48 @@
         "tags": [
           "ica"
         ],
-        "summary": "Whether the person is signed in to ICA, and how the links between Grotti lists and ICA lists are doing",
-        "description": "Whether the person is signed in to ICA, and how the links between Grotti lists and ICA lists are doing.\n\nNeeds the right lists:read.",
+        "summary": "Whether the person is signed in to ICA, and how the links between ICA lists and the lists that the caller sees are doing",
+        "description": "Whether the person is signed in to ICA, and how the links between ICA lists and the lists that the caller sees are doing.\n\nNeeds the right lists:read.",
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcaStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "connect_ica",
+        "tags": [
+          "ica"
+        ],
+        "summary": "Sign in to ICA",
+        "description": "Sign in to ICA. The password is sent on to ICA and not saved. Grotti keeps an encrypted key that ICA gives.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectIcaInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done",
@@ -3018,7 +3298,7 @@
           "ica"
         ],
         "summary": "Sign out of ICA and stop all links that use the person’s ICA account",
-        "description": "Sign out of ICA and stop all links that use the person’s ICA account.\n\nNeeds the right lists:write.",
+        "description": "Sign out of ICA and stop all links that use the person’s ICA account.\n\nNeeds the right account:write.",
         "responses": {
           "200": {
             "description": "Done",
@@ -3050,7 +3330,7 @@
           "ica"
         ],
         "summary": "The person’s own lists in ICA",
-        "description": "The person’s own lists in ICA.\n\nNeeds the right lists:write.",
+        "description": "The person’s own lists in ICA.\n\nNeeds the right account:write.",
         "responses": {
           "200": {
             "description": "Done",
@@ -3082,7 +3362,7 @@
           "ica"
         ],
         "summary": "Link a list to an ICA list, through the person’s ICA account",
-        "description": "Link a list to an ICA list, through the person’s ICA account. Things, amounts and ticks then go both ways. Give ica_list_id, or new_name for a new list in ICA.\n\nNeeds the right lists:write.",
+        "description": "Link a list to an ICA list, through the person’s ICA account. Things, amounts and ticks then go both ways. Give ica_list_id, or new_name for a new list in ICA.\n\nNeeds the right lists:write and account:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -3133,7 +3413,7 @@
           "ica"
         ],
         "summary": "Stop the link to ICA",
-        "description": "Stop the link to ICA. Both lists keep what they have.\n\nNeeds the right lists:write.",
+        "description": "Stop the link to ICA. Both lists keep what they have. For the one whose ICA account it uses, and the one who made the list.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -3219,7 +3499,7 @@
           "server"
         ],
         "summary": "Everyone with an account on this server",
-        "description": "Everyone with an account on this server. For admins. What is on their lists is not shown.\n\nNeeds the right server:write.",
+        "description": "Everyone with an account on this server. For admins. What is on their lists is not shown. People who are invited are in list_invites.\n\nNeeds the right server:write.",
         "responses": {
           "200": {
             "description": "Done",
@@ -3426,6 +3706,81 @@
         }
       }
     },
+    "/api/server/users/{account_id}/sign-in-link": {
+      "post": {
+        "operationId": "make_sign_in_link",
+        "tags": [
+          "server"
+        ],
+        "summary": "Make a link that lets someone who is locked out in once, to add a new way to sign in",
+        "description": "Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.\n\nNeeds the right server:write.",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OneTimeLink"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/test-email": {
+      "post": {
+        "operationId": "send_test_email",
+        "tags": [
+          "server"
+        ],
+        "summary": "Send an email to the person who asks, to see that the settings work",
+        "description": "Send an email to the person who asks, to see that the settings work. For superadmins.\n\nNeeds the right server:write.",
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/server/settings": {
       "get": {
         "operationId": "get_server_settings",
@@ -3587,6 +3942,28 @@
           "token"
         ]
       },
+      "ActingFor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "What the app calls this person. The same id is the same person"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Shown in Grotti, with the name of the app"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "description": "A person without a Grotti account, whom the app knows"
+      },
       "AddCommentInput": {
         "type": "object",
         "properties": {
@@ -3615,6 +3992,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         },
         "required": [
@@ -3637,6 +4022,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -3695,6 +4088,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         },
         "required": [
@@ -3718,6 +4119,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -3755,6 +4164,18 @@
         ],
         "description": "phone: Grotti’s own app. key: made by hand for a script"
       },
+      "Approval": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "description": "Where the person goes to say yes"
+      },
       "Author": {
         "type": "object",
         "properties": {
@@ -3767,6 +4188,11 @@
           "kind": {
             "$ref": "#/components/schemas/AuthorKind"
           },
+          "account_id": {
+            "nullable": true,
+            "description": "The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Empty for the others, and when the account is gone",
+            "type": "string"
+          },
           "through": {
             "nullable": true,
             "description": "The app it was done through, unless it was one of Grotti’s own",
@@ -3777,6 +4203,7 @@
           "id",
           "name",
           "kind",
+          "account_id",
           "through"
         ],
         "description": "Who did something: a person with an account, a person that another app has named, or an app by itself"
@@ -3789,6 +4216,34 @@
           "app"
         ],
         "description": "person: has an account. outside_person: named by another app. app: an app by itself"
+      },
+      "Bought": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "nullable": true,
+            "description": "Empty: everything that was needed then",
+            "type": "number"
+          },
+          "unit": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "amount",
+          "unit"
+        ],
+        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again"
       },
       "Change": {
         "type": "object",
@@ -3990,6 +4445,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         }
       },
@@ -4129,6 +4592,39 @@
         ],
         "description": "What a recipe needs, compared with one household’s pantry"
       },
+      "ConnectIcaInput": {
+        "type": "object",
+        "properties": {
+          "personal_number": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 13,
+            "description": "Personnummer"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "personal_number",
+          "password"
+        ]
+      },
+      "ConnectRecipeSourceInput": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      },
       "ConnectedApp": {
         "type": "object",
         "properties": {
@@ -4216,6 +4712,52 @@
           "apps"
         ],
         "description": "Everything that acts for the person"
+      },
+      "CreateApiKeyInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rights": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Right"
+            }
+          },
+          "every_list": {
+            "description": "All lists that the person sees, new ones too",
+            "type": "boolean"
+          },
+          "list_ids": {
+            "description": "Only these lists",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          "every_household": {
+            "description": "The pantries of all the person’s households",
+            "type": "boolean"
+          },
+          "household_ids": {
+            "description": "Only the pantries of these households",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
       },
       "CreateHouseholdInput": {
         "type": "object",
@@ -4316,6 +4858,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         }
       },
@@ -4344,6 +4894,45 @@
           "always"
         ],
         "description": "enough: at home. short: less than needed. some: at home, but nobody knows how much. missing: not at home. always: always at home"
+      },
+      "FeedingApp": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "nullable": true,
+            "type": "string"
+          },
+          "last_sent_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "last_sent_at"
+        ],
+        "description": "An app that keeps what it needs on a list up to date"
+      },
+      "Guest": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "person",
+          "joined_at"
+        ],
+        "description": "Someone outside the household who sees a list"
       },
       "Household": {
         "type": "object",
@@ -4765,6 +5354,23 @@
             },
             "description": "The parts added up, side by side when the units do not convert"
           },
+          "bought": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bought"
+            }
+          },
+          "to_buy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Quantity"
+            },
+            "description": "What is left to buy: the total, without what has been bought and what is at home of what another app needs. The server works it out for everyone, also those who do not see the pantry. When a change in the pantry changes it, the item gets a new seq"
+          },
+          "enough": {
+            "type": "boolean",
+            "description": "Another app needs it, but nothing has to be bought. Shown apart, and not counted as left"
+          },
           "ticks": {
             "type": "array",
             "items": {
@@ -4826,6 +5432,9 @@
           "added_at",
           "parts",
           "total",
+          "bought",
+          "to_buy",
+          "enough",
           "ticks",
           "comments",
           "kept",
@@ -5038,7 +5647,7 @@
           },
           "left": {
             "type": "integer",
-            "description": "How many things are not ticked off"
+            "description": "How many things are left to buy: neither ticked off nor enough at home"
           },
           "ticked": {
             "type": "integer"
@@ -5053,8 +5662,15 @@
           "guests": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Person"
+              "$ref": "#/components/schemas/Guest"
             }
+          },
+          "fed_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedingApp"
+            },
+            "description": "The other apps that keep the list up to date"
           },
           "here": {
             "type": "array",
@@ -5104,13 +5720,14 @@
           "ticked",
           "people",
           "guests",
+          "fed_by",
           "here",
           "ticking",
           "latest",
           "ica_name",
           "deleted_at"
         ],
-        "description": "A list, without what is on it"
+        "description": "A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking and latest are null"
       },
       "Me": {
         "type": "object",
@@ -5123,13 +5740,20 @@
           },
           "email": {
             "nullable": true,
+            "description": "Empty for an app without the right account:write",
             "type": "string"
           },
           "lang": {
             "$ref": "#/components/schemas/Lang"
           },
           "role": {
-            "$ref": "#/components/schemas/ServerRole"
+            "nullable": true,
+            "description": "Empty for an app without the right account:write",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ServerRole"
+              }
+            ]
           },
           "app": {
             "nullable": true,
@@ -5216,6 +5840,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         },
         "required": [
@@ -5264,6 +5896,22 @@
           "name"
         ],
         "description": "Something another app needs on a list"
+      },
+      "NewApiKey": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/ConnectedApp"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "key"
+        ],
+        "description": "An API key. The key itself is only shown now"
       },
       "NewInvite": {
         "type": "object",
@@ -5533,6 +6181,23 @@
         ],
         "description": "What the person has not dismissed, newest first"
       },
+      "OneTimeLink": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "description": "A link that signs someone in once. It is only shown now"
+      },
       "Pantry": {
         "type": "object",
         "properties": {
@@ -5715,6 +6380,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -5946,6 +6619,8 @@
           "not_allowed",
           "not_found",
           "conflict",
+          "deleted",
+          "too_large",
           "app_too_old",
           "too_many",
           "failed",
@@ -6021,6 +6696,11 @@
           },
           "did": {
             "$ref": "#/components/schemas/Deed"
+          },
+          "place_id": {
+            "nullable": true,
+            "description": "The place where a thing was used up. Empty when it was removed altogether",
+            "type": "string"
           }
         },
         "required": [
@@ -6028,7 +6708,8 @@
           "seen",
           "by",
           "at",
-          "did"
+          "did",
+          "place_id"
         ],
         "description": "Who took something away, and the last change number they had seen"
       },
@@ -6042,6 +6723,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         }
       },
@@ -6053,6 +6742,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -6073,6 +6770,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -6103,6 +6808,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         },
         "required": [
@@ -6119,6 +6832,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         }
       },
@@ -6132,10 +6853,11 @@
           "pantry:write",
           "recipes:read",
           "households:write",
+          "account:write",
           "server:write",
           "people:act"
         ],
-        "description": "Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read"
+        "description": "Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read. account:write is the person’s own account and connections, and only for Grotti’s own apps"
       },
       "Section": {
         "type": "object",
@@ -6330,6 +7052,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         },
         "required": [
@@ -6400,6 +7130,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -6483,6 +7221,54 @@
           "lists"
         ],
         "description": "The lists that the caller sees"
+      },
+      "SignIn": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "passkey, google or oidc"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of the passkey, or the email address or name at the other service"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_used_at": {
+            "nullable": true,
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "description": "A way to sign in"
+      },
+      "SignIns": {
+        "type": "object",
+        "properties": {
+          "sign_ins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignIn"
+            }
+          }
+        },
+        "required": [
+          "sign_ins"
+        ],
+        "description": "The person’s ways to sign in"
       },
       "Stock": {
         "type": "object",
@@ -6874,6 +7660,14 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
           }
         }
       },
@@ -6907,6 +7701,11 @@
             "nullable": true,
             "description": "The comment, or the new name",
             "type": "string"
+          },
+          "place_id": {
+            "nullable": true,
+            "description": "Where, when it was counted, moved or used up in one place",
+            "type": "string"
           }
         },
         "required": [
@@ -6916,7 +7715,8 @@
           "did",
           "amount",
           "unit",
-          "text"
+          "text",
+          "place_id"
         ],
         "description": "The last thing one person did to an item or a thing. Grotti uses it to notice when a removal clashes with what somebody else did"
       },
@@ -6930,6 +7730,52 @@
                 "$ref": "#/components/schemas/ChangeStamp"
               }
             ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        }
+      },
+      "UpdateConnectedAppInput": {
+        "type": "object",
+        "properties": {
+          "rights": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Right"
+            }
+          },
+          "every_list": {
+            "description": "All lists that the person sees, new ones too",
+            "type": "boolean"
+          },
+          "list_ids": {
+            "description": "Only these lists",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          "every_household": {
+            "description": "The pantries of all the person’s households",
+            "type": "boolean"
+          },
+          "household_ids": {
+            "description": "Only the pantries of these households",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
           }
         }
       },
@@ -6959,14 +7805,23 @@
             "maxLength": 200
           },
           "section_id": {
+            "description": "An empty text: no section",
             "type": "string",
-            "pattern": "^[\\w-]{1,60}$"
+            "pattern": "^[\\w-]{0,60}$"
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -7147,8 +8002,9 @@
             "maxLength": 2000
           },
           "section_id": {
+            "description": "An empty text: no section",
             "type": "string",
-            "pattern": "^[\\w-]{1,60}$"
+            "pattern": "^[\\w-]{0,60}$"
           },
           "skips_pantry": {
             "type": "boolean"
@@ -7157,9 +8013,9 @@
             "type": "boolean"
           },
           "grams_per_dl": {
+            "description": "0: nobody knows",
             "type": "number",
             "minimum": 0,
-            "exclusiveMinimum": true,
             "maximum": 3000
           },
           "change": {
@@ -7167,6 +8023,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }
@@ -7186,6 +8050,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
               }
             ]
           }

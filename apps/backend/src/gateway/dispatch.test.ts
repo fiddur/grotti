@@ -1,7 +1,7 @@
 import type { Right } from '@grotti/shared'
 
 import { area, operations } from '@grotti/shared/operations'
-import { ChangeStampSchema, DoneSchema } from '@grotti/shared/schemas'
+import { ChangeStampSchema, DoneSchema, sent } from '@grotti/shared/schemas'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -24,7 +24,7 @@ const made = area({
     about: 'Write.',
     needs: 'sign_in',
     reads: false,
-    input: z.object({ key: z.string(), fail: z.boolean().optional(), change: ChangeStampSchema.optional() }),
+    input: z.object({ key: z.string(), fail: z.boolean().optional(), ...sent }),
     output: z.object({ key: z.string(), count: z.int() }),
   },
   ask: {
@@ -179,5 +179,65 @@ describe('a change that is sent again', () => {
       ]),
     ).toEqual([{ done: true }, { done: true }])
     expect(countOf(deps)).toBe(1)
+  })
+
+  it('is another change when another app sends the same id', async () => {
+    const deps = testDeps()
+    const olle = makePerson(deps, 'Olle')
+    const [one, other] = ['Byggvir', 'Claude'].map((name) => makeApp(deps, olle, { name, rights: [] }))
+    if (one === undefined || other === undefined) throw new Error('No apps')
+    await run(deps, one, write, { key: 'a', change })
+
+    expect(await run(deps, other, write, { key: 'b', change })).toEqual({ key: 'b', count: 2 })
+  })
+
+  it('is the same change when the phone has been signed in again meanwhile', async () => {
+    const deps = testDeps()
+    const olle = makePerson(deps, 'Olle')
+    const phone = () => makeApp(deps, olle, { kind: 'phone', rights: [] })
+    const first = await run(deps, phone(), write, { key: 'a', change })
+
+    expect(await run(deps, phone(), write, { key: 'a', change })).toEqual(first)
+    expect(countOf(deps)).toBe(1)
+  })
+})
+
+describe('what a handler is told', () => {
+  const now = new Date('2026-12-27T12:00:00.000Z')
+  const heard = async (raw: object, rights: Right[] = []) => {
+    const deps = testDeps({}, { now: () => now })
+    const told: unknown[] = []
+    const listen = handle(made.write, ({ made: when, acting_for }, { key }) => {
+      told.push({ when, acting_for })
+
+      return { key, count: 0 }
+    })
+    const app = makeApp(deps, makePerson(deps, 'Nils'), { rights })
+
+    return [await errorOf(run(deps, app, listen, { key: 'a', ...raw })), ...told]
+  }
+  const id = '0123456789abcdef'
+
+  it('is when the change was made, in one form, and never in the future', async () => {
+    const at = async (made_at: string) => {
+      const [, told] = await heard({ change: { id, made_at, seen: 7 } })
+
+      return told
+    }
+
+    expect(await at('2026-12-27T11:00:00Z')).toMatchObject({
+      when: { at: '2026-12-27T11:00:00.000Z', seen: 7 },
+    })
+    expect(await at('2027-01-01T11:00:00Z')).toMatchObject({ when: { at: now.toISOString(), seen: 7 } })
+    expect((await heard({}))[1]).toMatchObject({ when: { at: now.toISOString(), seen: 'everything' } })
+  })
+
+  it('is which person without an account did it, from an app that may say so', async () => {
+    const acting_for = { id: '17', name: 'Frida' }
+
+    expect(await heard({ acting_for }, ['lists:write'])).toEqual(['not_allowed'])
+    expect(await heard({ acting_for }, ['people:act'])).toMatchObject(['none', { acting_for }])
+    expect(await heard({}, ['people:act'])).toMatchObject(['none', { acting_for: null }])
+    expect(await heard({ acting_for: { id: '' } }, ['people:act'])).toEqual(['bad_request'])
   })
 })

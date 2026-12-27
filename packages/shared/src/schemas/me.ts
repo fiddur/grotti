@@ -6,7 +6,7 @@ import { named } from './named.ts'
 
 export const RightSchema = named(
   'Right',
-  'Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read',
+  'Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read. account:write is the person’s own account and connections, and only for Grotti’s own apps',
   z.enum(rights),
 )
 
@@ -28,9 +28,9 @@ export const MeSchema = named(
   z.object({
     id: z.string(),
     name: z.string(),
-    email: z.string().nullable(),
+    email: z.string().nullable().describe('Empty for an app without the right account:write'),
     lang: LangSchema,
-    role: ServerRoleSchema,
+    role: ServerRoleSchema.nullable().describe('Empty for an app without the right account:write'),
     app: z.string().nullable().describe('The connected app that is asking, if it is one'),
     rights: z.array(RightSchema),
   }),
@@ -65,4 +65,34 @@ export const ConnectedAppsSchema = named(
   'ConnectedApps',
   'Everything that acts for the person',
   z.object({ apps: z.array(ConnectedAppSchema) }),
+)
+
+export const NewApiKeySchema = named(
+  'NewApiKey',
+  'An API key. The key itself is only shown now',
+  z.object({ app: ConnectedAppSchema, key: z.string() }),
+)
+
+export const OneTimeLinkSchema = named(
+  'OneTimeLink',
+  'A link that signs someone in once. It is only shown now',
+  z.object({ url: z.string(), expires_at: TimeSchema }),
+)
+
+export const SignInSchema = named(
+  'SignIn',
+  'A way to sign in',
+  z.object({
+    id: z.string(),
+    kind: z.string().describe('passkey, google or oidc'),
+    name: z.string().describe('The name of the passkey, or the email address or name at the other service'),
+    created_at: TimeSchema,
+    last_used_at: TimeSchema.nullable(),
+  }),
+)
+
+export const SignInsSchema = named(
+  'SignIns',
+  'The person’s ways to sign in',
+  z.object({ sign_ins: z.array(SignInSchema) }),
 )

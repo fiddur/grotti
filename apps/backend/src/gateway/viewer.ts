@@ -29,6 +29,8 @@ const ONLY_FOR_APPS: Right = 'people:act'
 
 const ONLY_FOR_ADMINS: Right = 'server:write'
 
+const ONLY_FOR_OWN_APPS: Right = 'account:write'
+
 const allowed = (given: readonly Right[], role: Viewer['account']['role']): Right[] =>
   given.filter((right) => role !== 'user' || right !== ONLY_FOR_ADMINS)
 
@@ -67,7 +69,9 @@ export const viewerByAccessToken = (db: Database, token: string, now: Date): Vie
 
   return {
     account: found.account,
-    rights: allowed(found.connection.rights, found.account.role),
+    rights: allowed(found.connection.rights, found.account.role).filter(
+      (right) => right !== ONLY_FOR_OWN_APPS || found.connection.kind === 'phone',
+    ),
     connection: {
       ...found.connection,
       lists: db
