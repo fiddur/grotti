@@ -13,9 +13,13 @@ type Env = Record<string, string | undefined>
 
 const root = path.join(import.meta.dirname, '..', '..', '..')
 
-export const readConfig = (env: Env): Config => {
+const withoutEmpty = (env: Env): Env =>
+  Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ''))
+
+export const readConfig = (given: Env): Config => {
+  const env = withoutEmpty(given)
   const port = Number(env.PORT ?? 3000)
-  if (!Number.isInteger(port) || port < 0 || port > 65_535) {
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error(`PORT must be a port number, got "${env.PORT}"`)
   }
 

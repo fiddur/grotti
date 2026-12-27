@@ -7,8 +7,8 @@ Grotti is one container. It serves the web app and the API on port 3000 and save
 On the machine that runs Docker, in a folder for Grotti:
 
 ```sh
-curl -O https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
-docker compose up -d
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
+docker compose up -d --wait
 docker compose logs grotti | grep "Setup code"
 ```
 
@@ -18,44 +18,77 @@ starts.
 `curl http://localhost:3000/api/health` answers `{"ok":true,"build":"<commit>"}` when the server works, and
 Docker checks the same address by itself.
 
+Settings that Docker needs go in a file named `.env` beside `docker-compose.yml`. None are required, and
+[.env.example](../.env.example) lists them all. Everything else is set in the browser.
+
+### Before the first release
+
+The image `main` and the files on that branch come with the first release. Until then, use `develop`:
+
+```sh
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/develop/docker-compose.yml
+echo GROTTI_TAG=develop > .env
+docker compose up -d --wait
+```
+
 ## HTTPS with Apache on another machine
 
 Passkeys and offline use only work over HTTPS, so put a reverse proxy with a certificate in front.
-[apache.conf](apache.conf) is a complete site for Apache 2.4. On the Apache machine:
+[apache.conf](apache.conf) is a complete site for Apache 2.4. Get the certificate first, since Apache does not
+start with a site whose certificate is missing. Then, on the Apache machine:
 
 ```sh
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/main/docs/apache.conf
+nano apache.conf   # change the host name, the certificate and the address of the Docker machine
+sudo cp apache.conf /etc/apache2/sites-available/grotti.conf
 sudo a2enmod ssl proxy proxy_http headers http2
-sudo cp apache.conf /etc/apache2/sites-available/grotti.conf   # change the name, certificate and Docker address
 sudo a2ensite grotti
-sudo apachectl configtest && sudo systemctl reload apache2
+sudo apachectl configtest && sudo systemctl restart apache2
 ```
+
+If `configtest` finds an error, correct it or run `sudo a2dissite grotti`, so that Apache can start again.
 
 - **One host name of its own.** Grotti has to be at the root of its address, not in a folder under another site.
 - **Decide the address before the first account.** Passkeys are tied to it.
 - **Pass everything on**, also `/api/events`, `/mcp`, `/oauth/` and `/.well-known/`. A certificate tool that
   answers `/.well-known/acme-challenge/` itself is fine.
-- **Do not let the proxy buffer answers**, or live updates arrive late. Apache doesn't. In nginx it is
+- **HTTP/2 matters.** Each open tab keeps a connection for live updates, and browsers open only about six to a
+  site without it. Apache offers it with `mpm_event`, its default, but not with `mpm_prefork`, which mod_php uses.
+- **Another proxy than Apache** must not buffer answers, or live updates arrive late. In nginx it is
   `proxy_buffering off`.
 
-The traffic between the two machines is not encrypted, so keep it on a network you trust. Docker opens the port
-past firewalls such as ufw. To listen on one address only, copy
-[.env.example](../.env.example) to `.env` beside `docker-compose.yml` and set `GROTTI_LISTEN`. If Apache runs
-on the same machine as Docker, use `GROTTI_LISTEN=127.0.0.1:3000`.
+### The way between the machines
+
+The traffic between Apache and Grotti is not encrypted, so keep it on a network you trust.
+
+Grotti listens on all addresses of the Docker machine unless `.env` says otherwise. Set its address on the local
+network, such as `GROTTI_LISTEN=192.168.1.20:3000`. If Apache runs on the same machine, use
+`GROTTI_LISTEN=127.0.0.1:3000`.
+
+Docker opens the port past ufw. To let only the Apache machine in, here 192.168.1.10 on the network card `eth0`:
+
+```sh
+sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3000 --ctdir ORIGINAL ! -s 192.168.1.10 -j DROP
+```
+
+The rule is gone after a restart of the machine unless you save it, for example with `iptables-persistent`.
+[Docker's guide](https://docs.docker.com/engine/network/firewall-iptables/) explains more.
 
 ## Update
 
 ```sh
 docker compose pull
-docker compose up -d
+docker compose up -d --wait
 ```
 
 The database is brought up to date when the server starts. Images are published as:
 
-| Tag            | What it is                                  |
-| -------------- | ------------------------------------------- |
-| `main`         | The latest release                          |
-| `develop`      | The latest that is built, not yet a release |
-| `sha-<commit>` | One build, for staying on it or going back  |
+| Tag                     | What it is                                                     |
+| ----------------------- | -------------------------------------------------------------- |
+| `main`                  | The latest release                                             |
+| A version, like `0.1.0` | One release, for staying on it or going back                   |
+| `develop`               | The latest that is built, not yet a release                    |
+| `sha-<commit>`          | One build, by the whole commit hash that `/api/health` answers |
 
 Choose one with `GROTTI_TAG` in `.env`. Going back to an older image does not undo changes to the database, so
 take a backup first.
@@ -66,7 +99,8 @@ Everything is in the volume `grotti_data`. Stop the server while you copy it:
 
 ```sh
 docker compose stop
-docker run --rm -v grotti_data:/data:ro -v "$PWD":/backup alpine tar czf /backup/grotti-backup.tar.gz -C /data .
+docker run --rm -v grotti_data:/data:ro -v "$PWD":/backup alpine \
+  sh -c "umask 077 && tar czf /backup/grotti-backup.tar.gz -C /data ."
 docker compose start
 ```
 
@@ -78,14 +112,9 @@ docker run --rm -v grotti_data:/data -v "$PWD":/backup alpine tar xzf /backup/gr
 docker compose start
 ```
 
-Keep backups private, since they hold everything people have written.
+The backup belongs to root and only root can read it. It holds everything people have written, so keep it private.
 
-## Settings outside the browser
+## A folder instead of a volume
 
-None are needed. These environment variables exist for special cases:
-
-| Variable     | Meaning                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------- |
-| `SOURCE_URL` | Where “Source code” points. The AGPL asks you to change it if you run a modified Grotti.      |
-| `PORT`       | The port inside the container, 3000.                                                          |
-| `DATA_DIR`   | Where everything is saved, `/data`. A folder instead of a volume must belong to user id 1000. |
+Change `data:/data` in `docker-compose.yml` to a folder such as `./data:/data`, and give it to the user that
+Grotti runs as: `mkdir data && sudo chown 1000:1000 data`.

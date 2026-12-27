@@ -8,5 +8,10 @@ it('starts without any settings', () => {
 
 it('refuses a port that is not one', () => {
   expect(() => readConfig({ PORT: 'http' })).toThrow('PORT')
+  expect(() => readConfig({ PORT: '0' })).toThrow('PORT')
   expect(readConfig({ PORT: '8080' }).port).toBe(8080)
+})
+
+it('takes an empty setting as one that is not made', () => {
+  expect(readConfig({ PORT: '', SOURCE_URL: '' })).toEqual(readConfig({}))
 })

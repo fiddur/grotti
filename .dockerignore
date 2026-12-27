@@ -10,7 +10,8 @@ node_modules
 **/*.log
 **/*.test.ts
 **/*.test.tsx
-**/data
+data
+apps/backend/data
 **/*.sqlite
 **/*.sqlite-wal
 **/*.sqlite-shm

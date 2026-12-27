@@ -5,6 +5,9 @@ services:
     image: ghcr.io/fiddur/grotti:${GROTTI_TAG:-main}
     container_name: grotti
     restart: unless-stopped
+    init: true
+    environment:
+      SOURCE_URL: ${SOURCE_URL:-}
     ports:
       - '${GROTTI_LISTEN:-3000}:3000'
     volumes:

@@ -34,6 +34,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
+- Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more
   often than that.
 
@@ -50,7 +51,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   merged when its findings are settled and CI is green.
 - `main` is what people run. It only gets release pull requests from `develop`, which have been tried out and
   which Fredrik approves.
-- Both branches publish an image, `ghcr.io/fiddur/grotti:develop` and `:main`, and one per commit.
+- A release is merged with a merge commit, never squashed, so that the branches stay joined.
+- CI publishes `ghcr.io/fiddur/grotti:develop` and `:main`, each release by its version, and `:pr-<number>` for a
+  release pull request, so that it can be tried out. Builds also get `:sha-<commit>`, but when several merges
+  come close together some of them are skipped.
 
 ## Before pushing
 

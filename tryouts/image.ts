@@ -1,10 +1,11 @@
 import type { Page } from 'playwright-core'
 
 import { VersionInfoSchema } from '@grotti/shared/schemas'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { connect } from 'node:net'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 
@@ -18,7 +19,11 @@ const expectedVersion: unknown = createRequire(import.meta.url)('../package.json
 const docker = (...args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
-const logs = () => docker('logs', name)
+const logs = () => {
+  const { stdout, stderr } = spawnSync('docker', ['logs', name], { encoding: 'utf8' })
+
+  return `${stdout}${stderr}`
+}
 
 const ok = (held: boolean, what: string) => {
   if (!held) throw new Error(`Tryout failed: ${what}`)
@@ -28,6 +33,9 @@ const ok = (held: boolean, what: string) => {
 const until = async (what: string, check: () => boolean) => {
   const deadline = Date.now() + 60_000
   while (!check()) {
+    if (docker('inspect', '-f', '{{.State.Status}}', name) === 'exited') {
+      throw new Error(`Tryout failed: the container stopped before ${what}`)
+    }
     if (Date.now() > deadline) throw new Error(`Tryout failed: gave up waiting until ${what}`)
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
@@ -40,6 +48,15 @@ const setupCodes = () =>
   [...logs().matchAll(/Setup code: ([0-9A-Z]{4}-[0-9A-Z]{4})/g)].map((found) => found[1])
 
 const address = () => `http://${docker('port', name, '3000/tcp').split('\n')[0]}`
+
+const leaveRequestOpen = (base: string) =>
+  new Promise<void>((resolve, reject) => {
+    const socket = connect(Number(new URL(base).port), '127.0.0.1', () => {
+      socket.write('GET / HTTP/1.1\r\n', () => setTimeout(resolve, 200))
+    })
+    socket.once('error', reject)
+    socket.once('connect', () => socket.removeListener('error', reject).on('error', () => {}))
+  })
 
 const overflows = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
@@ -137,6 +154,7 @@ try {
     '--publish',
     '127.0.0.1::3000',
     '--read-only',
+    '--init',
     '--cap-drop',
     'ALL',
     '--security-opt',
@@ -157,6 +175,10 @@ try {
   const build = process.env.BUILD_SHA
   ok(build === undefined || version.build === build, `the server says it is build ${version.build}`)
 
+  await fetch(`${base}/nowhere?code=hush`)
+  await until('the log has the request', () => logs().includes('/nowhere'))
+  ok(!logs().includes('hush'), 'the log leaves out what comes after the question mark')
+
   await lookAround(base)
 
   docker('restart', name)
@@ -164,8 +186,12 @@ try {
   await until('the log has the setup code again', () => setupCodes().length === 2)
   ok(new Set(setupCodes()).size === 1, 'the setup code is the same after a restart')
 
+  await leaveRequestOpen(address())
   docker('stop', name)
-  ok(docker('inspect', '-f', '{{.State.ExitCode}}', name) === '0', 'the server stops when it is told to')
+  ok(
+    docker('inspect', '-f', '{{.State.ExitCode}}', name) === '0',
+    'the server stops when it is told to, also with a request open',
+  )
 } catch (failure) {
   console.error(logs())
   throw failure

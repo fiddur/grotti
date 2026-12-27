@@ -7,6 +7,7 @@ Shopping lists that stay in step between everyone who shops, and a pantry that k
 Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
 
 > **Being built.** The server starts and shows its first page. Accounts, lists and the pantry come next.
+> There is no release yet, so to look at it now, follow [Before the first release](docs/HOSTING.md#before-the-first-release).
 
 <p>
   <img src="docs/images/first-page.png" alt="Grotti in a wide window, light" height="300">
@@ -16,8 +17,8 @@ Self-hosted, on the web and Android, with the same functions for other apps and 
 ## Run it
 
 ```sh
-curl -O https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
-docker compose up -d
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
+docker compose up -d --wait
 docker compose logs grotti | grep "Setup code"
 ```
 

@@ -5,7 +5,8 @@ node_modules
 dist/
 coverage/
 shots/
-data/
+/data/
+/apps/backend/data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

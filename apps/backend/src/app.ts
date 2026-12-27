@@ -1,4 +1,4 @@
-import type { FastifyError } from 'fastify'
+import type { FastifyError, FastifyRequest } from 'fastify'
 
 import Fastify from 'fastify'
 
@@ -15,8 +15,19 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ')
 
+const PRIVATE_NETWORKS = ['loopback', 'linklocal', 'uniquelocal']
+
+const withoutQuery = (request: FastifyRequest) => ({
+  method: request.method,
+  url: request.url.split('?')[0],
+  remoteAddress: request.ip,
+})
+
 export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = {}) => {
-  const app = Fastify({ logger })
+  const app = Fastify({
+    logger: logger && { serializers: { req: withoutQuery } },
+    trustProxy: PRIVATE_NETWORKS,
+  })
 
   app.addHook('onRequest', (_request, reply, done) => {
     void reply

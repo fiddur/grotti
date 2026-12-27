@@ -14,7 +14,7 @@ const openDb = () => {
     return createDb(path.join(config.data_dir, 'grotti.sqlite'))
   } catch (cause) {
     throw new Error(
-      `Grotti cannot use ${config.data_dir}. The folder must be writable for user ${process.getuid?.()}.`,
+      `Grotti cannot open its database in ${config.data_dir}. The cause is below. If the file cannot be opened, check that user ${process.getuid?.()} may write in the folder.`,
       { cause },
     )
   }
@@ -26,7 +26,10 @@ runMigrations(handle)
 const android_app = readAndroidApp(config.apk_file)
 const app = buildApp({ db: handle.db, config, android_app }, { logger: true })
 
+const PATIENCE = 3000
+
 const stop = async () => {
+  setTimeout(() => app.server.closeAllConnections(), PATIENCE).unref()
   await app.close()
   handle.close()
   process.exit(0)

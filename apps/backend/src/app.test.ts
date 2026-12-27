@@ -45,6 +45,25 @@ describe('versions', () => {
   })
 })
 
+describe('behind a proxy', () => {
+  const addressOf = async (remoteAddress: string, forwarded: string) => {
+    const app = buildApp(testDeps())
+    app.get('/api/address', (request) => ({ ip: request.ip }))
+    const headers = { 'x-forwarded-for': forwarded }
+
+    return (await app.inject({ url: '/api/address', remoteAddress, headers })).json().ip
+  }
+
+  it('sees the visitor and not the proxy', async () => {
+    expect(await addressOf('192.168.1.10', '203.0.113.7')).toBe('203.0.113.7')
+  })
+
+  it('does not believe an address that the visitor made up', async () => {
+    expect(await addressOf('192.168.1.10', '198.51.100.1, 203.0.113.7')).toBe('203.0.113.7')
+    expect(await addressOf('203.0.113.7', '198.51.100.1')).toBe('203.0.113.7')
+  })
+})
+
 describe('the Android app', () => {
   it('is described and served when the server carries it', async () => {
     const apk = path.join(tempDir(), 'grotti.apk')
