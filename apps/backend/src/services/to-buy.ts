@@ -38,6 +38,11 @@ export const changingToBuy = (
   change: () => void,
 ): void => {
   const needing = itemsNeeding(db, thing_id)
+  if (needing.length === 0) {
+    change()
+
+    return
+  }
   const leftIn = () =>
     new Map(
       readItems(

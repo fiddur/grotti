@@ -50,6 +50,8 @@ Removing, clearing and putting away are the same here.
 - Someone who adds the same thing without knowing that somebody else took it away gets the mark. If they took it
   away themselves, with another app, it becomes a new item.
 - What someone did later, with another app, goes before their own removal.
+- **Putting away** counts in the pantry even if the item is kept, since it has been bought. If somebody else has put
+  the same item away already, it is not counted again, unless someone ticked it off after that.
 - Keeping something that was cleared or put away also takes away its ticks, since more of it is wanted.
 
 ## The pantry
@@ -92,4 +94,5 @@ server decides:
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
+- Two people put the same item away with different amounts or places. The first one counts.
 - One person uses two apps, and one of them is offline.

@@ -54,7 +54,7 @@ const membersOf = (db: Database, household_id: string) =>
     .all()
     .toSorted((one, other) => Number(other.role === 'runs') - Number(one.role === 'runs'))
 
-const placesOf = (db: Database, household_id: string) =>
+export const placesOf = (db: Database, household_id: string) =>
   db
     .select()
     .from(place)
@@ -62,7 +62,7 @@ const placesOf = (db: Database, household_id: string) =>
     .orderBy(asc(place.position), asc(place.name))
     .all()
 
-const sectionsOf = (db: Database, household_id: string) =>
+export const sectionsOf = (db: Database, household_id: string) =>
   db
     .select({ id: section.id, name: section.name })
     .from(section)

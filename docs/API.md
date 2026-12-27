@@ -176,6 +176,32 @@ If an answer is lost, send the same thing with the same `id`. It is done once, a
 while there was no connection does not undo what someone else did meanwhile. An app that sends changes at once
 can leave `change` out.
 
+## A whole pantry at once
+
+`add_things` takes up to 1000 things, each with every place it is in. Places can be given by name, and new names
+make new places when the person runs the household and the app has `households:write`:
+
+```json
+{
+  "things": [
+    {
+      "name": "Grötris",
+      "other_names": ["Rundkornigt ris"],
+      "stock": [
+        { "room": "Köket", "place": "Skafferiet", "amount": 300, "unit": "g" },
+        { "room": "Källaren", "place": "Källarhyllan", "amount": 1, "unit": "kg", "spot": "R2" }
+      ]
+    },
+    { "name": "Senap", "stock": [{ "place": "Kylskåpet" }] },
+    { "name": "Salt", "always_at_home": true }
+  ]
+}
+```
+
+Things that are there already are found by their names, so the same pantry can be sent again. The amounts are then
+counted anew in the places that are sent, and the other places stay as they are. If something is wrong with one
+thing, nothing is added.
+
 ## Acting for people without an account
 
 A site for a camp or a club can let its own users shop from a Grotti list, without accounts in Grotti. Someone

@@ -329,18 +329,24 @@ export const addThing = (
   call: SignedInCall,
   household_id: string,
   { id, name, details = {} }: Pick<AddedThing, 'id' | 'name'> & Partial<Pick<AddedThing, 'details'>>,
+  counts: readonly ThingDeed[] = [],
 ): Change => {
   checkThingId(db, household_id, id)
-  const checked = withDetailsChecked(details, checkedIn(db, call, household_id))
+  const inHousehold = checkedIn(db, call, household_id)
+  const checked = withDetailsChecked(details, inHousehold)
   const deed: AddedThing = { did: 'added', id, name, details: checked }
+  const counted = counts.map((one) => thingDeedChecked(one, inHousehold))
   const alike = readThings(db, thingIdsLike(db, household_id, deed))
 
   return writeThing(db, call, { id, household_id }, whatWasDone(deed), (made) => {
     const known = thingToAddTo(alike, made, deed)
 
-    return known === undefined
-      ? newThing(household_id, made, { id, name, ...checked })
-      : mergeThing(known, made, deed)
+    const added =
+      known === undefined
+        ? newThing(household_id, made, { id, name, ...checked })
+        : mergeThing(known, made, deed)
+
+    return counted.reduce((one, count) => mergeThing(one, made, count), added)
   })
 }
 
