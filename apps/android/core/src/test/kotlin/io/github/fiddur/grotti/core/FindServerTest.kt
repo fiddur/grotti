@@ -4,6 +4,8 @@ import io.github.fiddur.grotti.api.Grotti
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -56,10 +58,22 @@ class FindServerTest {
     }
 
     @Test
-    fun `tells when there is no safe connection`() {
-        val withoutHttps = Grotti(address.replace("http://", "https://"), "0.3.0", { null })
+    fun `tells when there is no safe connection`() = ServerSocket(0).use { withoutHttps ->
+        thread(isDaemon = true) {
+            while (!withoutHttps.isClosed) {
+                runCatching {
+                    withoutHttps.accept().use {
+                        it.getInputStream().read(ByteArray(16_384))
+                        it.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".encodeToByteArray())
+                        it.shutdownOutput()
+                        it.getInputStream().readBytes()
+                    }
+                }
+            }
+        }
+        val grotti = Grotti("https://localhost:${withoutHttps.localPort}", "0.3.0", { null })
 
-        assertEquals(Answer.NotSafe, runBlocking { askVersion(withoutHttps) })
+        assertEquals(Answer.NotSafe, runBlocking { askVersion(grotti) })
     }
 
     @Test
