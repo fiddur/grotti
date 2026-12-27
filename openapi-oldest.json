@@ -4229,7 +4229,7 @@
           },
           "amount": {
             "nullable": true,
-            "description": "Empty: everything that was needed then",
+            "description": "Empty when nobody knew how much was needed. It then covers all of it",
             "type": "number"
           },
           "unit": {
@@ -4243,7 +4243,7 @@
           "amount",
           "unit"
         ],
-        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again"
+        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. When it is put in the pantry with an amount it goes, since it then counts as at home"
       },
       "Change": {
         "type": "object",
