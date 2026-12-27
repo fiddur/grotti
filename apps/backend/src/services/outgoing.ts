@@ -1,0 +1,101 @@
+import type { LookupFunction } from 'node:net'
+
+import { lookup } from 'node:dns'
+import { request } from 'node:https'
+import { BlockList, isIP } from 'node:net'
+
+export interface OutsideAnswer {
+  status: number
+  body: string
+}
+
+export type AskOutside = (url: URL, options: { limit: number; patience: number }) => Promise<OutsideAnswer>
+
+const closed = () => {
+  const networks = new BlockList()
+  const ranges: [string, number][] = [
+    ['0.0.0.0', 8],
+    ['10.0.0.0', 8],
+    ['100.64.0.0', 10],
+    ['127.0.0.0', 8],
+    ['169.254.0.0', 16],
+    ['172.16.0.0', 12],
+    ['192.0.0.0', 24],
+    ['192.0.2.0', 24],
+    ['192.168.0.0', 16],
+    ['198.18.0.0', 15],
+    ['198.51.100.0', 24],
+    ['203.0.113.0', 24],
+    ['224.0.0.0', 4],
+    ['240.0.0.0', 4],
+  ]
+  for (const [network, bits] of ranges) networks.addSubnet(network, bits)
+  networks.addSubnet('2001::', 23, 'ipv6')
+  networks.addSubnet('2001:db8::', 32, 'ipv6')
+  networks.addSubnet('2002::', 16, 'ipv6')
+
+  return networks
+}
+
+const open = () => {
+  const networks = new BlockList()
+  networks.addSubnet('2000::', 3, 'ipv6')
+
+  return networks
+}
+
+const [closedNetworks, openNetworks] = [closed(), open()]
+
+export const isPublicAddress = (address: string): boolean => {
+  const version = isIP(address)
+  if (version === 4) return !closedNetworks.check(address)
+
+  return version === 6 && openNetworks.check(address, 'ipv6') && !closedNetworks.check(address, 'ipv6')
+}
+
+const publicLookup: LookupFunction = (host, options, done) => {
+  lookup(host, { ...options, all: true }, (failure, found) => {
+    if (failure !== null) return done(failure, '')
+    const [first] = found
+    if (first === undefined || !found.every(({ address }) => isPublicAddress(address))) {
+      return done(new Error(`${host} is not a public address`), '')
+    }
+
+    return options.all === true ? done(null, found) : done(null, first.address, first.family)
+  })
+}
+
+export const askPublic: AskOutside = (url, { limit, patience }) =>
+  new Promise((resolve, reject) => {
+    const host = url.hostname.replaceAll(/^\[|\]$/g, '')
+    if (url.protocol !== 'https:' || (isIP(host) !== 0 && !isPublicAddress(host))) {
+      reject(new Error(`${url.host} is not a public address`))
+
+      return
+    }
+
+    const asked = request(
+      url,
+      {
+        lookup: publicLookup,
+        agent: false,
+        signal: AbortSignal.timeout(patience),
+        headers: { accept: 'application/json', 'user-agent': 'Grotti' },
+      },
+      (answer) => {
+        const parts: Buffer[] = []
+        let size = 0
+        answer.on('data', (part: Buffer) => {
+          size += part.byteLength
+          if (size > limit) asked.destroy(new Error(`${url.host} answered with too much`))
+          else parts.push(part)
+        })
+        answer.on('end', () =>
+          resolve({ status: answer.statusCode ?? 0, body: Buffer.concat(parts).toString('utf8') }),
+        )
+        answer.on('error', reject)
+      },
+    )
+    asked.on('error', reject)
+    asked.end()
+  })

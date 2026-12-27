@@ -219,7 +219,7 @@ describe('MCP', () => {
 
   it('lists what is built, with its input', async () => {
     const deps = testDeps()
-    const app = makeApp(deps, makePerson(deps, 'Olle Ek'), { rights: [] })
+    const app = makeApp(deps, makePerson(deps, 'Olle Ek'), { kind: 'phone', rights: ['account:write'] })
     const { tools } = await (await connect(deps, bearer(app))).client.listTools()
 
     expect(tools.map(({ name }) => name).toSorted()).toEqual(operationNames.filter(isBuilt).toSorted())
@@ -253,6 +253,9 @@ describe('MCP', () => {
       payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     })
 
-    expect([answer.statusCode, answer.headers['www-authenticate']]).toEqual([401, 'Bearer'])
+    expect([answer.statusCode, answer.headers['www-authenticate']]).toEqual([
+      401,
+      'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"',
+    ])
   })
 })

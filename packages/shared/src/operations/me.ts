@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { DoneSchema, IdSchema, LangSchema, NameSchema, SeqSchema } from '../schemas/common.ts'
 import { ChangesSchema, NoticesSchema } from '../schemas/lists.ts'
 import {
+  AppOptionsSchema,
   ConnectedAppSchema,
   ConnectedAppsSchema,
   MeSchema,
@@ -51,11 +52,20 @@ export const me = area({
     input: z.object({}),
     output: ConnectedAppsSchema,
   },
+  get_app_options: {
+    method: 'GET',
+    path: '/api/me/app-options',
+    about: 'The rights, lists and households that the person can give to an app or an API key.',
+    needs: { all: ['account:write'] },
+    reads: true,
+    input: z.object({}),
+    output: AppOptionsSchema,
+  },
   update_connected_app: {
     method: 'PATCH',
     path: '/api/me/apps/{app_id}',
     about:
-      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. server:write can only be given by an admin, and account:write by nobody.',
+      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. server:write can only be given by an admin, and account:write by nobody.',
     needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ app_id: IdSchema, ...reach }),

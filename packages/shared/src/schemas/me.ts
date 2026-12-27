@@ -67,6 +67,28 @@ export const ConnectedAppsSchema = named(
   z.object({ apps: z.array(ConnectedAppSchema) }),
 )
 
+export const ListChoiceSchema = named(
+  'ListChoice',
+  'A list that the person can let an app use',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    household_name: z.string().nullable().describe('Empty for a list outside the households'),
+  }),
+)
+
+export const AppOptionsSchema = named(
+  'AppOptions',
+  'What the person can choose between when an app is let in or changed, or an API key is made',
+  z.object({
+    rights: z.array(RightSchema),
+    lists: z.array(ListChoiceSchema),
+    households: z.array(PickedSchema),
+    mcp_on: z.boolean().describe('Assistants can connect to /mcp on this server'),
+    keys_on: z.boolean().describe('People can make API keys'),
+  }),
+)
+
 export const NewApiKeySchema = named(
   'NewApiKey',
   'An API key. The key itself is only shown now',

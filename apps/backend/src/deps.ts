@@ -4,6 +4,7 @@ import type { Config } from './config.ts'
 import type { Database } from './db/client.ts'
 import type { Attempts } from './services/attempts.ts'
 import type { SendMail } from './services/mail.ts'
+import type { AskOutside } from './services/outgoing.ts'
 
 export interface Deps {
   db: Database
@@ -14,4 +15,5 @@ export interface Deps {
   attempts: Attempts
   fetch: typeof fetch
   send_mail: SendMail
+  ask_outside: AskOutside
 }

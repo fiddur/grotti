@@ -247,11 +247,17 @@ export const connection = sqliteTable(
     access_expires_at: text('access_expires_at'),
     refresh_hash: text('refresh_hash').unique(),
     refresh_expires_at: text('refresh_expires_at'),
+    earlier_refresh_hash: text('earlier_refresh_hash'),
+    renewed_at: text('renewed_at'),
+    renewal_used: yes('renewal_used').notNull().default(false),
     app_version: text('app_version'),
     created_at: text('created_at').notNull(),
     last_used_at: text('last_used_at'),
   },
-  (table) => [index('connection_account_idx').on(table.account_id)],
+  (table) => [
+    index('connection_account_idx').on(table.account_id),
+    uniqueIndex('connection_earlier_refresh_idx').on(table.earlier_refresh_hash),
+  ],
 )
 
 export const connectionList = sqliteTable(
