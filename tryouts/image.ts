@@ -69,16 +69,27 @@ const looks = [
 ] as const
 
 const words = {
-  'sv-SE': { start: 'Kvarnen är igång', pantry: 'Skafferi', news: 'Nyheter', lost: 'Sidan finns inte' },
+  'sv-SE': {
+    start: 'Kvarnen är igång',
+    pantry: 'Skafferi',
+    news: 'Nyheter',
+    lost: 'Sidan finns inte',
+    app: 'Grotti för Android',
+    download: 'Ladda ner appen',
+    scan: 'Skanna koden i appen',
+  },
   'en-GB': {
     start: 'The mill is running',
     pantry: 'Pantry',
     news: 'What’s new',
     lost: 'There is no such page',
+    app: 'Grotti for Android',
+    download: 'Download the app',
+    scan: 'Scan the code in the app',
   },
 }
 
-const lookAround = async (base: string) => {
+const lookAround = async (base: string, carriesApp: boolean) => {
   mkdirSync(shots, { recursive: true })
   const browser = await chromium.launch(
     process.env.CHROMIUM === undefined ? { channel: 'chrome' } : { executablePath: process.env.CHROMIUM },
@@ -131,6 +142,21 @@ const lookAround = async (base: string) => {
       await page.locator('.news li').first().waitFor()
       await shoot('changelog')
 
+      await page.goto(`${base}/app`)
+      await heading(say.app)
+      const download = page.getByRole('link', { name: say.download })
+      if (carriesApp) {
+        const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
+        ok(file.suggestedFilename() === 'grotti.apk', `${look}: the app can be downloaded`)
+      } else {
+        await page.locator('main .lead').waitFor()
+        ok((await download.count()) === 0, `${look}: no app is offered when the image has none`)
+      }
+      await shoot('app')
+      await page.goto(`${base}/app/link#code`)
+      await heading(say.scan)
+      await shoot('app-link')
+
       await page.goto(`${base}/nowhere`)
       await heading(say.lost)
 
@@ -179,7 +205,7 @@ try {
   await until('the log has the request', () => logs().includes('/nowhere'))
   ok(!logs().includes('hush'), 'the log leaves out what comes after the question mark')
 
-  await lookAround(base)
+  await lookAround(base, version.android_app !== null)
 
   docker('restart', name)
   await until('the container is healthy again after a restart', healthy)

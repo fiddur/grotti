@@ -12,7 +12,9 @@ val (major, minor, patch) = grottiVersion.split(".").map(String::toInt)
 
 android {
     namespace = "io.github.fiddur.grotti"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "io.github.fiddur.grotti"

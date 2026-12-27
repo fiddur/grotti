@@ -69,7 +69,7 @@ fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
                 if (found != null) {
                     PlainButton(
                         stringResource(R.string.source_code),
-                        onClick = { links.openUri(found.sourceUrl) },
+                        onClick = { links.openUri(found.sourceUrl.toString()) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
