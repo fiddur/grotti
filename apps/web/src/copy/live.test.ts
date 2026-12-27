@@ -56,6 +56,20 @@ const startLive = () => {
   return { live, state, store, waits, up }
 }
 
+it('sends what waits and stops listening before signing out, and goes on when that fails', async () => {
+  const { live, state, up } = startLive()
+  await live.catchUp()
+  const seen: [number, number][] = []
+
+  await live.leave(async () => seen.push([state.runs, up().length]))
+  expect(seen).toEqual([[2, 0]])
+  expect(up()).toHaveLength(0)
+
+  await expect(live.leave(async () => Promise.reject(new Error('no answer')))).rejects.toThrow('no answer')
+  await live.catchUp()
+  expect(up()).toHaveLength(1)
+})
+
 it('listens when it has reached the server, with the list that is open', async () => {
   const { live, up } = startLive()
   await live.catchUp()

@@ -63,7 +63,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
   const doing = useDoing(say)
   const [isAsking, setAsking] = useState(false)
   const leave = async () => {
-    await ask('POST', '/api/auth/sign-out', {})
+    await live.leave(() => ask('POST', '/api/auth/sign-out', {}))
     await live.clear()
     location.assign('/sign-in')
   }

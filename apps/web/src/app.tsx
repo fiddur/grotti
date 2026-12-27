@@ -136,7 +136,7 @@ const Pages = ({ now, live, known, outer }: { now: LiveNow; live: Live; known: K
   if (path === '/app/link') return <AppLinkPage say={outer.say} />
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
-  if (path === '/join') return <Join outer={outer} me={me ?? undefined} />
+  if (path === '/join') return <Join outer={outer} live={live} me={me ?? undefined} />
   if (path === '/sign-in/link') return <SignInLink outer={outer} />
   if (path === '/sign-in') {
     return me === null ? <SignIn outer={outer} /> : <GoTo path={localPath(query['next'])} />

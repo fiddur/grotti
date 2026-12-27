@@ -5,7 +5,6 @@ export const home = area({
     who_do_you_shop_with: 'Vem handlar du med?',
     first_household_text:
       'Starta ett hushåll för dem du bor med. Alla i det delar listor och skafferi. Har du fått en inbjudan använder du den i stället.',
-    lists_coming: 'Här kommer inköpslistorna att finnas. Den delen byggs just nu.',
     next_steps: 'Det här kan du göra nu',
     invite_those: 'Bjud in dem du handlar med',
     invite_those_text: 'Med länk, kod eller e-post.',
@@ -21,7 +20,6 @@ export const home = area({
     who_do_you_shop_with: 'Who do you shop with?',
     first_household_text:
       'Start a household for those you live with. Everyone in it shares lists and a pantry. If you got an invitation, use that instead.',
-    lists_coming: 'The shopping lists will be here. That part is being built.',
     next_steps: 'What you can do now',
     invite_those: 'Invite those you shop with',
     invite_those_text: 'By link, code or email.',

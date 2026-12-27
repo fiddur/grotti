@@ -130,7 +130,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every release to `main` raises it, which CI checks, since the image is published by version. It goes first in
   `apps/backend/src/changelog.ts`, in Swedish and English, in plain words.
 - `oldestApp` in `apps/backend/src/version.ts` is the oldest Android app the server syncs with. Raising it, or adding
-  to `inputSteps` in the Android app, takes a new minor version in `package.json` and the changelog, since builds of
+  to `inputSteps` in either app, takes a new minor version in `package.json` and the changelog, since builds of
   `develop` use the last number.
 
 ## Branches

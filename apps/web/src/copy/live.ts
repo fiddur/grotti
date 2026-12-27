@@ -156,6 +156,18 @@ export const createLive = ({
     await catchUp()
   }
 
+  const leave = async (signOut: () => Promise<unknown>): Promise<void> => {
+    await catchUp()
+    state.stopWaiting?.()
+    hangUp()
+    try {
+      await signOut()
+    } catch (failure) {
+      void catchUp()
+      throw failure
+    }
+  }
+
   store.follow(() => put({ copy: store.now() }))
 
   return {
@@ -168,6 +180,7 @@ export const createLive = ({
     make,
     catchUp,
     refresh,
+    leave,
     clear: sync.clear,
     keeps: store.keeps,
     forgetSent: () => put({ sent: undefined }),

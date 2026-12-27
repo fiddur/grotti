@@ -2,6 +2,7 @@ import type { Entered, InviteOffer, Me } from '@grotti/shared'
 
 import { useState } from 'preact/hooks'
 
+import type { Live } from '../copy/live.ts'
 import type { Outer, Words } from '../here.ts'
 
 import { ask, call, codeOf } from '../api.ts'
@@ -53,11 +54,21 @@ const Offer = ({ outer, offer, who }: { outer: Outer; offer: InviteOffer; who: s
   </div>
 )
 
-const JoinSignedIn = ({ outer: { say }, token, me }: { outer: Outer; token: string; me: Me }) => {
+const JoinSignedIn = ({
+  outer: { say },
+  live,
+  token,
+  me,
+}: {
+  outer: Outer
+  live: Live
+  token: string
+  me: Me
+}) => {
   const doing = useDoing(say)
   const join = async () => enter(await call('accept_invite', { token }))
   const signOut = async () => {
-    await ask('POST', '/api/auth/sign-out', {})
+    await live.leave(() => ask('POST', '/api/auth/sign-out', {}))
     location.reload()
   }
 
@@ -142,7 +153,17 @@ const OpenInApp = ({ outer: { say, state }, token }: { outer: Outer; token: stri
   )
 }
 
-const Joining = ({ outer, me, token }: { outer: Outer; me: Me | undefined; token: string }) => {
+const Joining = ({
+  outer,
+  live,
+  me,
+  token,
+}: {
+  outer: Outer
+  live: Live
+  me: Me | undefined
+  token: string
+}) => {
   const { say } = outer
   const { answer, load } = useAnswer(() => call('read_invite', { token }))
   const [told] = useState(() => signInProblem(say))
@@ -180,14 +201,14 @@ const Joining = ({ outer, me, token }: { outer: Outer; me: Me | undefined; token
       {me === undefined ? (
         <JoinAsNew outer={outer} token={token} who={who} />
       ) : (
-        <JoinSignedIn outer={outer} token={token} me={me} />
+        <JoinSignedIn outer={outer} live={live} token={token} me={me} />
       )}
     </Outside>
   )
 }
 
-export const Join = ({ outer, me }: { outer: Outer; me: Me | undefined }) => {
+export const Join = ({ outer, live, me }: { outer: Outer; live: Live; me: Me | undefined }) => {
   const token = useToken(tokenHere)
 
-  return <Joining key={token} outer={outer} me={me} token={token} />
+  return <Joining key={token} outer={outer} live={live} me={me} token={token} />
 }
