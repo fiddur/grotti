@@ -90,7 +90,6 @@ export const TextField = ({
   hint,
   value,
   onValue,
-  onLeave,
   options,
   ...input
 }: InputFields & {
@@ -98,7 +97,6 @@ export const TextField = ({
   hint?: string
   value: string
   onValue?: (value: string) => void
-  onLeave?: () => void
   options?: string[]
 }) => {
   const id = useId()
@@ -114,7 +112,6 @@ export const TextField = ({
         list={options === undefined ? undefined : `${id}-options`}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         onInput={(event) => onValue?.(event.currentTarget.value)}
-        onBlur={onLeave}
       />
       {options === undefined ? null : (
         <datalist id={`${id}-options`}>

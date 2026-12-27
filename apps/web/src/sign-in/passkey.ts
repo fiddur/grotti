@@ -61,3 +61,5 @@ export const passkeyProblem: typeof problemIn = (failure, say, special) => {
     ? say('passkey_failed')
     : problemIn(failure, say, special)
 }
+
+export const canMoveHere = (): boolean => location.protocol === 'https:' && !isNumber(location.hostname)

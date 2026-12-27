@@ -360,6 +360,34 @@ describe('someone who is locked out', () => {
     expect((await browser.post('/api/auth/recover', { code: late })).status).toBe(403)
   })
 
+  it('moves the server to the address where the new setup code is used', async () => {
+    const { deps, app } = await started()
+    const code = () => newSetupCode(deps.db, undefined, new Date()).slice(12, 21)
+    const browser = openBrowser(app)
+    const recover = async (body: Record<string, string>) =>
+      (await browser.post('/api/auth/recover', body)).status
+    const { address } = settingsOf(deps.db)
+
+    expect(await recover({ code: code() })).toBe(200)
+    expect(await recover({ code: 'AAAA-AAAA', address: 'https://new.example.org' })).toBe(403)
+    expect(await recover({ code: code(), address: 'https://new.example.org/path' })).toBe(400)
+    expect(settingsOf(deps.db).address).toBe(address)
+
+    expect(await recover({ code: code(), address: 'https://new.example.org' })).toBe(200)
+    expect(settingsOf(deps.db).address).toBe('https://new.example.org')
+    expect((await browser.ask('GET', '/api/auth/state')).body.signed_in).toBe(true)
+  })
+
+  it('does not move the server for someone who is no longer superadmin', async () => {
+    const { deps, app } = await started()
+    const { address } = settingsOf(deps.db)
+    const code = newSetupCode(deps.db, undefined, new Date()).slice(12, 21)
+    deps.db.update(account).set({ role: 'admin' }).run()
+
+    await openBrowser(app).post('/api/auth/recover', { code, address: 'https://new.example.org' })
+    expect(settingsOf(deps.db).address).toBe(address)
+  })
+
   it('cannot guess the new setup code for long', async () => {
     const { deps, app } = await started()
     const browser = openBrowser(app)
