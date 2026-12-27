@@ -4,12 +4,17 @@ import type { Lang, Say } from '@grotti/shared'
 
 import { pickLang, sayIn } from '@grotti/shared'
 import { render } from 'preact'
-import { LocationProvider, Route, Router } from 'preact-iso'
+import { LocationProvider, Route, Router, useLocation } from 'preact-iso'
 
+import { ConnectedApps } from './account/connected-apps.tsx'
 import { api } from './api.ts'
 import './app.css'
 import { Navigation } from './navigation.tsx'
+import { Page } from './page.tsx'
+import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
+import { ConnectPage } from './pages/connect.tsx'
+import { NewKeyPage } from './pages/new-key.tsx'
 import { NotBuilt } from './pages/not-built.tsx'
 import { NotFound } from './pages/not-found.tsx'
 import { Start } from './pages/start.tsx'
@@ -29,15 +34,25 @@ const About = ({ say }: { say: Say }) => {
   )
 }
 
-const App = ({ lang, say }: { lang: Lang; say: Say }) => (
-  <LocationProvider>
+const Inside = ({ lang, say }: { lang: Lang; say: Say }) => (
+  <>
     <Navigation say={say} />
     <div class="content">
       <main>
         <Router>
           <Route path="/" component={() => <Start say={say} />} />
+          <Route
+            path="/account"
+            component={() => (
+              <Page title={say('account')}>
+                <ConnectedApps lang={lang} say={say} />
+              </Page>
+            )}
+          />
+          <Route path="/account/apps/new" component={() => <NewKeyPage say={say} />} />
+          <Route path="/account/apps/:id" component={() => <ChangeAppPage say={say} />} />
           {[...home, ...own]
-            .filter(({ path }) => path !== '/')
+            .filter(({ path }) => path !== '/' && path !== '/account')
             .map(({ path, name }) => (
               <Route key={path} path={path} component={() => <NotBuilt name={name} say={say} />} />
             ))}
@@ -47,6 +62,15 @@ const App = ({ lang, say }: { lang: Lang; say: Say }) => (
       </main>
       <About say={say} />
     </div>
+  </>
+)
+
+const Pages = ({ lang, say }: { lang: Lang; say: Say }) =>
+  useLocation().path === '/connect' ? <ConnectPage say={say} /> : <Inside lang={lang} say={say} />
+
+const App = ({ lang, say }: { lang: Lang; say: Say }) => (
+  <LocationProvider>
+    <Pages lang={lang} say={say} />
   </LocationProvider>
 )
 
