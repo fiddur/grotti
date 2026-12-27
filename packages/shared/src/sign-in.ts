@@ -51,3 +51,23 @@ const PATH_HERE = /^\/(?![/\\])[^\s\\\p{Cc}]*$/u
 
 export const localPath = (wanted: string | null | undefined): string =>
   wanted !== null && wanted !== undefined && PATH_HERE.test(wanted) ? wanted : '/'
+
+export interface WebPlace {
+  origin: string
+  protocol: string
+  hostname: string
+}
+
+export type Move = 'stays' | 'moves' | 'moves_with_passkeys' | 'needs_https' | 'passkey_needs_name'
+
+export const isNumber = (hostname: string): boolean => /^[\d.]+$|^\[/.test(hostname)
+
+const isThisComputer = ({ hostname }: WebPlace): boolean => hostname === 'localhost'
+
+export const moveTo = (here: WebPlace, from: WebPlace | null): Move => {
+  if (from === null || from.origin === here.origin) return 'stays'
+  if (isNumber(here.hostname)) return 'passkey_needs_name'
+  if (here.protocol !== 'https:' && !(isThisComputer(here) && isThisComputer(from))) return 'needs_https'
+
+  return here.hostname === from.hostname ? 'moves_with_passkeys' : 'moves'
+}

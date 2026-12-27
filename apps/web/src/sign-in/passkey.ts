@@ -47,8 +47,6 @@ const wasCancelled = (failure: unknown): boolean =>
 
 const needsName = (code: string): boolean => ['ERROR_INVALID_DOMAIN', 'ERROR_INVALID_RP_ID'].includes(code)
 
-export const isNumber = (host: string): boolean => /^[\d.]+$|^\[/.test(host)
-
 export const passkeyProblem: typeof problemIn = (failure, say, special) => {
   if (isRefused(failure)) return problemIn(failure, say, { bad_request: 'passkey_rejected', ...special })
   if (failure instanceof WebAuthnError) {

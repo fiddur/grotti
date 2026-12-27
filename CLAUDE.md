@@ -22,7 +22,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   every write logs in. `services/stream.ts` and `routes/events.ts` send the same as it happens, and
   `services/live.ts` knows who is connected. `services/prune.ts` forgets what is older than 30 days.
 - `apps/backend/src/routes/sign-in.ts`: what only the browser does, so not operations: signing in, first start,
-  adding a way to sign in, and saving secrets.
+  moving the server to the address that is visited, adding a way to sign in, and saving secrets.
 - `apps/backend/src/testing/house.ts`: `whoMay` tries an operation as everyone in a household, a guest and a
   stranger. Use it for every rule about who may do what.
 - `apps/backend/src/services/oauth.ts` and `oauth-clients.ts`: how other apps get in, with the routes in
