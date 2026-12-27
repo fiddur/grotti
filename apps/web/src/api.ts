@@ -1,8 +1,24 @@
-import type { InputOf, OperationName, OutputOf, Refusal, RefusalCode, Say, TextKey } from '@grotti/shared'
+import type {
+  InputOf,
+  OperationName,
+  OutputOf,
+  Refusal,
+  RefusalCode,
+  Say,
+  SignInState,
+  TextKey,
+  Written,
+} from '@grotti/shared'
 
-import { refusals, requestFor } from '@grotti/shared'
+import { refusals, requestFor, requestWith } from '@grotti/shared'
+
+import type { Waiting } from './copy/waiting.ts'
 
 export const SIGNED_OUT = 'grotti_signed_out'
+
+export const ANSWERED = 'grotti_answered'
+
+const PATIENCE = 30 * 1000
 
 export interface Refused extends Error {
   refusal: Refusal
@@ -35,8 +51,10 @@ const answerTo = async (method: string, url: string, body: string | undefined) =
   const response = await fetch(url, {
     method,
     credentials: 'same-origin',
+    signal: AbortSignal.timeout(PATIENCE),
     ...(body === undefined ? {} : { body, headers: { 'content-type': 'application/json' } }),
   })
+  globalThis.dispatchEvent(new CustomEvent(ANSWERED, { detail: response.headers.get('date') }))
   if (!response.ok) {
     const refusal = await refusalFrom(response)
     if (refusal.error === 'not_signed_in') globalThis.dispatchEvent(new Event(SIGNED_OUT))
@@ -61,6 +79,14 @@ export const ask = async <Answer>(
   url: string,
   body?: object,
 ): Promise<Answer> => answerTo(method, url, body === undefined ? undefined : JSON.stringify(body))
+
+export const signInState = (): Promise<SignInState> => ask('GET', '/api/auth/state')
+
+export const send = async ({ operation, input, id, made_at, seen }: Waiting): Promise<Written> => {
+  const { method, url, body } = requestWith(operation, { ...input, change: { id, made_at, seen } })
+
+  return answerTo(method, url, body)
+}
 
 export type Problems = Partial<Record<RefusalCode, TextKey>>
 

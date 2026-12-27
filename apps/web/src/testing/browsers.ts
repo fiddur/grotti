@@ -1,0 +1,111 @@
+import type { InputOf, OperationName, OperationRequest, OutputOf } from '@grotti/shared'
+
+import { requestFor, requestWith } from '@grotti/shared'
+
+import type { Shelf } from '../copy/shelf.ts'
+import type { Making, Waiting } from '../copy/waiting.ts'
+
+import { buildApp } from '../../../backend/src/app.ts'
+import { SESSION_COOKIE } from '../../../backend/src/gateway/request.ts'
+import { openHouse } from '../../../backend/src/testing/house.ts'
+import { inTurn } from '../copy/alone.ts'
+import { emptyCopy, withWaiting } from '../copy/copy.ts'
+import { newId } from '../copy/new-id.ts'
+import { memoryShelf } from '../copy/shelf.ts'
+import { shownLists } from '../copy/shown.ts'
+import { createStore } from '../copy/store.ts'
+import { createSync } from '../copy/sync.ts'
+
+export type House = ReturnType<typeof openHouse>
+
+type Who = House['elin']
+
+const START = Date.parse('2026-12-27T14:30:00.000Z')
+
+export const openTimedHouse = () => {
+  const clock = { at: START }
+  const now = () => new Date(clock.at)
+  const pass = (minutes: number) => {
+    clock.at += minutes * 60 * 1000
+  }
+
+  return { ...openHouse({ now }), now, pass }
+}
+
+export type TimedHouse = ReturnType<typeof openTimedHouse>
+
+const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
+const methodNamed = (name: string) => {
+  const method = methods.find((one) => one === name)
+  if (method === undefined) throw new Error(`No method ${name}`)
+
+  return method
+}
+
+export const openBrowser = (
+  house: TimedHouse,
+  first: Who,
+  { shelf = memoryShelf(emptyCopy), build = 'one' }: { shelf?: Shelf; build?: string } = {},
+) => {
+  const app = buildApp(house.deps)
+  const state: { who: Who | null; is_online: boolean; loses_answers: boolean; asked: string[] } = {
+    who: first,
+    is_online: true,
+    loses_answers: false,
+    asked: [],
+  }
+
+  const reach = async ({ method, url, body }: OperationRequest) => {
+    state.asked.push(`${method} ${url}`)
+    if (!state.is_online) throw new TypeError('Failed to fetch')
+    const { statusCode, payload } = await app.inject({
+      method: methodNamed(method),
+      url,
+      headers: {
+        origin: 'https://grotti.example.org',
+        host: 'grotti.example.org',
+        ...(state.who === null ? {} : { cookie: `${SESSION_COOKIE}=${state.who.token}` }),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { payload: body }),
+    })
+    if (state.loses_answers) throw new TypeError('Failed to fetch')
+    const answer = JSON.parse(payload)
+    if (statusCode !== 200) throw Object.assign(new Error(payload), { refusal: answer })
+
+    return answer
+  }
+
+  const call = <Name extends OperationName>(name: Name, input: InputOf<Name>): Promise<OutputOf<Name>> =>
+    reach(requestFor(name, input))
+
+  const send = ({ operation, input, id, made_at, seen }: Waiting) =>
+    reach(requestWith(operation, { ...input, change: { id, made_at, seen } }))
+
+  const store = createStore(shelf, emptyCopy)
+  const sync = createSync({
+    store,
+    server: { call, send, signInState: () => reach({ method: 'GET', url: '/api/auth/state', body: undefined }) },
+    build,
+    now: house.now,
+    alone: inTurn(),
+  })
+
+  const make = async (...all: Making[]) => {
+    for (const made of all) {
+      const stamp = { id: newId(), at: house.now().getTime(), version: '0.1.0' }
+      await store.change((copy) => withWaiting(copy, stamp, made))
+    }
+  }
+
+  const shown = (list_id: string) => shownLists(store.now()).find(({ list }) => list.id === list_id)
+  const item = (name: string) =>
+    shownLists(store.now())
+      .flatMap(({ items }) => items)
+      .find((one) => one.name === name)
+
+  return { state, store, sync, make, shown, item, catchUp: sync.catchUp }
+}
+
+export type Browser = ReturnType<typeof openBrowser>

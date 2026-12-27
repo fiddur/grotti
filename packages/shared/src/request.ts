@@ -20,10 +20,7 @@ const queryOf = (fields: Fields): string => {
   return pairs.length === 0 ? '' : `?${pairs.join('&')}`
 }
 
-export const requestFor = <Name extends OperationName>(
-  name: Name,
-  input: InputOf<Name>,
-): OperationRequest => {
+export const requestWith = (name: OperationName, input: object): OperationRequest => {
   const [method, path]: readonly [string, string] = routes[name]
   const fields: Fields = Object.entries(input)
   const inPath = (field: string) => path.includes(`{${field}}`)
@@ -36,3 +33,6 @@ export const requestFor = <Name extends OperationName>(
     ? { method, url: `${url}${queryOf(rest)}`, body: undefined }
     : { method, url, body: rest.length === 0 ? undefined : JSON.stringify(Object.fromEntries(rest)) }
 }
+
+export const requestFor = <Name extends OperationName>(name: Name, input: InputOf<Name>): OperationRequest =>
+  requestWith(name, input)

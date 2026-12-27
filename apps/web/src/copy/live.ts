@@ -1,0 +1,193 @@
+import type { ListPresence, StreamHere } from '@grotti/shared'
+
+import type { Copy } from './copy.ts'
+import type { Store } from './store.ts'
+import type { Contact, Outcome, Sent, Sync } from './sync.ts'
+import type { Making } from './waiting.ts'
+
+import { withoutWaiting, withWaiting } from './copy.ts'
+
+export interface LiveNow {
+  copy: Copy
+  contact: Contact | 'asking'
+  sent: Sent | undefined
+  here: ListPresence[]
+}
+
+export interface Events {
+  onRing: (seq: number | undefined) => void
+  onHello: () => void
+  onHere: (here: StreamHere) => void
+  onLost: () => void
+}
+
+export type Listen = (open: string | null, events: Events) => () => void
+
+export type Later = (act: () => void, wait: number) => () => void
+
+const SOON = 1000
+const LONGEST = 60 * 1000
+
+const waitAfter = (failures: number): number => Math.min(SOON * 2 ** (failures - 1), LONGEST)
+
+export const createLive = ({
+  store,
+  sync,
+  listen,
+  later,
+  stamp,
+  isSeen,
+  onHello,
+}: {
+  store: Store
+  sync: Pick<Sync, 'catchUp' | 'clear' | 'doubt'>
+  listen: Listen
+  later: Later
+  stamp: () => { id: string; at: number; version: string }
+  isSeen: () => boolean
+  onHello: () => void
+}) => {
+  const state: {
+    now: LiveNow
+    failures: number
+    losses: number
+    running?: Promise<Outcome> | undefined
+    next?: Promise<Outcome> | undefined
+    stopWaiting?: (() => void) | undefined
+    hangUp?: (() => void) | undefined
+    open: string | null
+  } = {
+    now: { copy: store.now(), contact: 'asking', sent: undefined, here: [] },
+    failures: 0,
+    losses: 0,
+    open: null,
+  }
+  const followers = new Set<() => void>()
+
+  const put = (change: Partial<LiveNow>) => {
+    state.now = { ...state.now, ...change }
+    for (const tell of followers) tell()
+  }
+
+  const hangUp = () => {
+    state.hangUp?.()
+    state.hangUp = undefined
+    if (state.now.here.length > 0) put({ here: [] })
+  }
+
+  const tryAgain = (wait: number) => {
+    state.stopWaiting?.()
+    state.stopWaiting = later(() => void catchUp(), wait)
+  }
+
+  const listenAgain = () => {
+    hangUp()
+    if (!isSeen() || state.now.contact !== 'good') return
+    state.hangUp = listen(state.open, {
+      onHello: () => {
+        state.losses = 0
+        onHello()
+        void catchUp()
+      },
+      onRing: (seq) => {
+        if (seq === undefined || seq > store.now().seen) void catchUp()
+      },
+      onHere: ({ lists }) => put({ here: lists }),
+      onLost: () => {
+        hangUp()
+        state.losses += 1
+        tryAgain(waitAfter(state.losses))
+      },
+    })
+  }
+
+  const settle = ({ contact, sent }: Outcome) => {
+    const was = state.now.contact
+    state.failures = contact === 'good' ? 0 : state.failures + 1
+    const isHiccup = was === 'good' && contact !== 'signed_out' && state.failures === 1
+    const isWorthTelling = was !== 'good' && sent.count > 0
+    put({
+      contact: isHiccup && contact !== 'good' ? was : contact,
+      ...(isWorthTelling || sent.kept.length > 0 || sent.lists_gone.length > 0 ? { sent } : {}),
+    })
+    state.stopWaiting?.()
+    if (contact === 'good') {
+      if (state.hangUp === undefined) listenAgain()
+    } else {
+      hangUp()
+      if (contact !== 'signed_out') tryAgain(waitAfter(state.failures))
+    }
+  }
+
+  const run = async (): Promise<Outcome> => {
+    const outcome = await sync.catchUp()
+    settle(outcome)
+
+    return outcome
+  }
+
+  const catchUp = (): Promise<Outcome> => {
+    if (state.running === undefined) {
+      state.running = run().finally(() => {
+        state.running = undefined
+      })
+
+      return state.running
+    }
+    state.next ??= state.running.then(() => {
+      state.next = undefined
+
+      return catchUp()
+    })
+
+    return state.next
+  }
+
+  const make = async (...all: Making[]): Promise<void> => {
+    const stamps = all.map((made) => ({ made, stamped: stamp() }))
+    await store.change((copy) =>
+      stamps.reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy),
+    )
+    void catchUp()
+  }
+
+  const refresh = async (): Promise<void> => {
+    sync.doubt()
+    await catchUp()
+  }
+
+  store.follow(() => put({ copy: store.now() }))
+
+  return {
+    now: () => state.now,
+    follow: (tell: () => void) => {
+      followers.add(tell)
+
+      return () => followers.delete(tell)
+    },
+    make,
+    catchUp,
+    refresh,
+    clear: sync.clear,
+    forgetSent: () => put({ sent: undefined }),
+    forgetRefused: (ids: readonly string[]) => store.change((copy) => withoutWaiting(copy, ids)),
+    watch: (list_id: string | null) => {
+      if (state.open === list_id) return
+      state.open = list_id
+      if (state.hangUp !== undefined) listenAgain()
+    },
+    lookAgain: () => {
+      if (!isSeen()) return hangUp()
+      sync.doubt()
+
+      return void catchUp()
+    },
+    loseConnection: () => {
+      hangUp()
+      put({ contact: 'no_connection' })
+      tryAgain(SOON * 5)
+    },
+  }
+}
+
+export type Live = ReturnType<typeof createLive>

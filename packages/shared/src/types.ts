@@ -38,6 +38,7 @@ export type Item = Of<'ItemSchema'>
 export type ItemPart = Of<'ItemPartSchema'>
 export type Kept = Of<'KeptSchema'>
 export type ListChoice = Of<'ListChoiceSchema'>
+export type ListPresence = Of<'ListPresenceSchema'>
 export type ListSort = Of<'ListSortSchema'>
 export type ListSummary = Of<'ListSummarySchema'>
 export type Me = Of<'MeSchema'>

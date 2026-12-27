@@ -83,6 +83,28 @@ const drawings = {
   grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />,
   leave: <path d="M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5" />,
   tick: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  share: (
+    <>
+      <circle cx="6" cy="12" r="2.6" />
+      <circle cx="17.5" cy="5.5" r="2.6" />
+      <circle cx="17.5" cy="18.5" r="2.6" />
+      <path d="M8.3 10.7l6.9-3.9M8.3 13.3l6.9 3.9" />
+    </>
+  ),
+  more: <path d="M12 5.5h.01M12 12h.01M12 18.5h.01" stroke-width="3.5" />,
+  trash: <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
+  comment: <path d="M4 5h16v11h-9l-4 4v-4H4z" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5.3l3.3 2" />
+    </>
+  ),
+  no_signal: (
+    <path d="M4 4l16 16M2.5 9.5A14 14 0 0 1 7 6.6M10.5 5.6A14 14 0 0 1 21.5 9.5M5.8 13a9.3 9.3 0 0 1 4.2-2.3M14.5 11A9.3 9.3 0 0 1 18.2 13M9 16.3a4.5 4.5 0 0 1 5-.6M12 19.5h.01" />
+  ),
+  back: <path d="M20 12H4.5M11 5.5L4.5 12l6.5 6.5" />,
+  next: <path d="M9.5 6l6 6-6 6" />,
 } satisfies Record<string, ComponentChildren>
 
 export type IconName = keyof typeof drawings

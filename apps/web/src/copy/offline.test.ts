@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Browser, TimedHouse } from '../testing/browsers.ts'
+import type { Making } from './waiting.ts'
+
+import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
+import { newId } from './new-id.ts'
+
+const START = Date.parse('2026-12-27T14:30:00.000Z')
+
+const minute = (at: number) => new Date(START + at * 60_000).toISOString()
+
+const add = (list_id: string, name: string, amount?: number, unit?: string): Making => ({
+  operation: 'add_items',
+  input: { list_id, items: [{ id: newId(), name, amount, unit }] },
+})
+
+const startTwo = async () => {
+  const house = openTimedHouse()
+  const elin = openBrowser(house, house.elin)
+  const maja = openBrowser(house, house.maja)
+  await elin.make(add(house.list_id, 'Mjölk', 7, 'dl'))
+  await elin.catchUp()
+  await maja.catchUp()
+  const item_id = elin.item('Mjölk')?.id ?? ''
+
+  return { house, elin, maja, on: { list_id: house.list_id, item_id } }
+}
+
+type Two = Awaited<ReturnType<typeof startTwo>>
+
+const both = ({ elin, maja }: Two, name: string) => [elin, maja].map((one) => one.item(name))
+
+const whileElinIsAway = async (
+  two: Two,
+  { elins, majas }: { elins: (house: TimedHouse) => Making[]; majas: (house: TimedHouse) => Making[] },
+) => {
+  const { house, elin, maja } = two
+  elin.state.is_online = false
+  house.pass(1)
+  await elin.make(...elins(house))
+  expect((await elin.catchUp()).contact).toBe('no_connection')
+  house.pass(1)
+  await maja.make(...majas(house))
+  await maja.catchUp()
+  elin.state.is_online = true
+  house.pass(1)
+  const outcome = await elin.catchUp()
+  await maja.catchUp()
+
+  return outcome
+}
+
+const expectNothingWaits = (...all: Browser[]) => {
+  for (const { store } of all) expect(store.now().waiting).toEqual([])
+}
+
+describe('what happens without a connection', () => {
+  it('ticks off once when both ticked the same, with the name and time of the first', async () => {
+    const two = await startTwo()
+    const tick: Making = { operation: 'tick_item', input: two.on }
+    await whileElinIsAway(two, { elins: () => [tick], majas: () => [tick] })
+
+    for (const item of both(two, 'Mjölk')) {
+      expect(item?.ticks[0]).toMatchObject({ by: { name: 'Elin Ek' }, at: minute(1) })
+    }
+    expectNothingWaits(two.elin, two.maja)
+  })
+
+  it('keeps both when one ticked and the other changed the amount', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'tick_item', input: two.on }],
+      majas: () => [{ operation: 'set_item_amount', input: { ...two.on, amount: 2, unit: 'l' } }],
+    })
+
+    for (const item of both(two, 'Mjölk')) {
+      expect(item).toMatchObject({ total: [{ amount: 2, unit: 'l' }], ticks: [{ by: { name: 'Elin Ek' } }] })
+    }
+  })
+
+  it('takes the amount that was written last, not the one that was sent last', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'set_item_amount', input: { ...two.on, amount: 1, unit: 'l' } }],
+      majas: () => [{ operation: 'set_item_amount', input: { ...two.on, amount: 3, unit: 'l' } }],
+    })
+
+    for (const item of both(two, 'Mjölk')) expect(item?.total).toEqual([{ amount: 3, unit: 'l' }])
+  })
+
+  it('adds up what both added, and keeps both reasons', async () => {
+    const two = await startTwo()
+    const { list_id } = two.on
+    await whileElinIsAway(two, {
+      elins: () => [add(list_id, 'Vispgrädde', 2, 'dl')],
+      majas: () => [add(list_id, 'vispgrädde', 3, 'dl')],
+    })
+
+    const [here, there] = [two.elin, two.maja].map((one) =>
+      one.shown(list_id)?.items.filter(({ name }) => name.toLowerCase() === 'vispgrädde'),
+    )
+    expect(here).toEqual(there)
+    expect(here).toHaveLength(1)
+    expect(here?.[0]?.total).toEqual([{ amount: 5, unit: 'dl' }])
+    expect(here?.[0]?.parts.map(({ by }) => by.name).toSorted()).toEqual(['Elin Ek', 'Maja Ek'])
+  })
+
+  it.each([
+    ['changed', { operation: 'set_item_amount', input: { amount: 2, unit: 'l' } }],
+    ['commented', { operation: 'add_comment', input: { text: 'Laktosfri' } }],
+  ] as const)('keeps and marks what one removed and the other %s, and tells both', async (_, theirs) => {
+    const two = await startTwo()
+    const { sent } = await whileElinIsAway(two, {
+      elins: () => [{ operation: 'remove_item', input: two.on }],
+      majas: () => [
+        theirs.operation === 'add_comment'
+          ? { operation: 'add_comment', input: { item_id: two.on.item_id, ...theirs.input } }
+          : { operation: 'set_item_amount', input: { ...two.on, ...theirs.input } },
+      ],
+    })
+
+    for (const item of both(two, 'Mjölk')) {
+      expect(item?.kept?.removal.by.name).toBe('Elin Ek')
+      expect(item?.kept?.because.map(({ by }) => by.name)).toEqual(['Maja Ek'])
+    }
+    expect(sent).toMatchObject({ count: 1, kept: [{ name: 'Mjölk', who: 'Maja Ek' }] })
+    for (const { store } of [two.elin, two.maja]) {
+      expect(store.now().notices.map(({ kind, name }) => ({ kind, name }))).toEqual([
+        { kind: 'item_kept', name: 'Mjölk' },
+      ])
+    }
+  })
+
+  it('lets anyone settle the mark, and the notices go away', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'remove_item', input: two.on }],
+      majas: () => [{ operation: 'set_item_amount', input: { ...two.on, amount: 2, unit: 'l' } }],
+    })
+    await two.maja.make({ operation: 'resolve_kept', input: { item_id: two.on.item_id, keep: true } })
+    expect(two.maja.item('Mjölk')?.kept).toBeNull()
+    await two.maja.catchUp()
+    await two.elin.catchUp()
+
+    for (const item of both(two, 'Mjölk')) expect(item?.kept).toBeNull()
+    for (const { store } of [two.elin, two.maja]) expect(store.now().notices).toEqual([])
+  })
+
+  it('brings back what one removed when the other ticked it off without a connection', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'tick_item', input: two.on }],
+      majas: () => [{ operation: 'remove_item', input: two.on }],
+    })
+
+    for (const item of both(two, 'Mjölk')) {
+      expect(item).toMatchObject({
+        ticks: [{ by: { name: 'Elin Ek' } }],
+        kept: { removal: { by: { name: 'Maja Ek' } } },
+      })
+    }
+  })
+
+  it('removes at once what nobody has changed since', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'remove_item', input: two.on }],
+      majas: () => [add(two.on.list_id, 'Smör')],
+    })
+
+    expect(both(two, 'Mjölk')).toEqual([undefined, undefined])
+    expect(both(two, 'Smör').map((item) => item?.name)).toEqual(['Smör', 'Smör'])
+  })
+
+  it('leaves a deleted list among the deleted ones, and tells who deleted it that somebody changed it', async () => {
+    const two = await startTwo()
+    const { house, elin, maja } = two
+    const { list_id } = house
+    maja.state.is_online = false
+    await maja.make(add(list_id, 'Smör'))
+    await house.ask(house.elin, 'delete_list', { list_id })
+    maja.state.is_online = true
+    const { sent } = await maja.catchUp()
+    await elin.catchUp()
+
+    expect(sent.lists_gone).toHaveLength(1)
+    expect(maja.shown(list_id)).toBeUndefined()
+    expect(elin.shown(list_id)).toBeUndefined()
+    expect(elin.store.now().notices).toMatchObject([{ kind: 'deleted_list_changed', by: { name: 'Maja Ek' } }])
+    expectNothingWaits(elin, maja)
+  })
+})
+
+describe('what is shown before it is sent', () => {
+  it('has everything that was done, and says what is not sent', async () => {
+    const { house, elin, on } = await startTwo()
+    elin.state.is_online = false
+    const id = newId()
+    await elin.make(
+      { operation: 'add_items', input: { list_id: house.list_id, items: [{ id, name: 'Glögg' }] } },
+      { operation: 'set_item_amount', input: { list_id: house.list_id, item_id: id, amount: 1, unit: 'flaska' } },
+      { operation: 'add_comment', input: { item_id: id, text: 'Den röda' } },
+      { operation: 'tick_item', input: on },
+    )
+
+    const shown = elin.shown(house.list_id)
+    expect(shown?.list).toMatchObject({ left: 1, ticked: 1 })
+    expect(elin.item('Glögg')).toMatchObject({
+      id,
+      total: [{ amount: 1, unit: 'flaska' }],
+      comments: [{ text: 'Den röda', by: { name: 'Elin Ek' } }],
+    })
+    expect([...(shown?.unsent ?? [])].toSorted()).toEqual([id, on.item_id].toSorted())
+  })
+
+  it('is the same after it has been sent', async () => {
+    const { house, elin, on } = await startTwo()
+    elin.state.is_online = false
+    house.pass(1)
+    const comment_id = newId()
+    await elin.make(
+      add(house.list_id, 'mjölk', 1, 'l'),
+      { operation: 'update_item', input: { ...on, name: 'Havremjölk' } },
+      { operation: 'add_comment', input: { id: comment_id, item_id: on.item_id, text: 'Hoppsan' } },
+      { operation: 'delete_comment', input: { comment_id } },
+      add(house.list_id, 'Smör'),
+      { operation: 'tick_item', input: on },
+      { operation: 'untick_item', input: on },
+      { operation: 'tick_item', input: on },
+    )
+    const plain = () =>
+      elin
+        .shown(house.list_id)
+        ?.items.map(({ name, total, to_buy, ticks, comments, parts }) => ({
+          name,
+          total,
+          to_buy,
+          ticked: ticks.map(({ by, at }) => [by.name, at]),
+          comments,
+          parts: parts.map(({ kind, amount, unit }) => ({ kind, amount, unit })),
+        }))
+    const before = plain()
+    elin.state.is_online = true
+    await elin.catchUp()
+
+    expect(plain()).toEqual(before)
+    expect(before?.map(({ name }) => name)).toEqual(['Havremjölk', 'Smör'])
+  })
+
+  it('takes what is ticked off the list, but not what was ticked after that', async () => {
+    const { house, elin, on } = await startTwo()
+    await elin.make({ operation: 'tick_item', input: on }, add(house.list_id, 'Smör'))
+    await elin.make({ operation: 'clear_ticked', input: { list_id: house.list_id, item_ids: [on.item_id] } })
+
+    expect(elin.shown(house.list_id)?.items.map(({ name }) => name)).toEqual(['Smör'])
+    await elin.catchUp()
+    expect(elin.shown(house.list_id)?.items.map(({ name }) => name)).toEqual(['Smör'])
+  })
+})

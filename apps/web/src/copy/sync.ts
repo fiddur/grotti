@@ -1,0 +1,250 @@
+import type {
+  Change,
+  HouseholdSummary,
+  InputOf,
+  Me,
+  OperationName,
+  OutputOf,
+  RefusalCode,
+  SignInState,
+  Written,
+} from '@grotti/shared'
+
+import { isSamePerson } from '@grotti/shared'
+
+import type { Copy, Known } from './copy.ts'
+import type { Store } from './store.ts'
+import type { Waiting } from './waiting.ts'
+
+import { codeOf } from '../api.ts'
+import {
+  cleared,
+  unsentIn,
+  withChange,
+  withEverything,
+  withHousehold,
+  withKnown,
+  withList,
+  withoutWaiting,
+  withRefused,
+} from './copy.ts'
+import { authorOf } from './shown.ts'
+
+export type Contact = 'good' | 'no_connection' | 'trouble' | 'signed_out'
+
+export interface KeptItem {
+  item_id: string
+  list_id: string
+  name: string
+  who: string | null
+}
+
+export interface Sent {
+  count: number
+  kept: KeptItem[]
+  lists_gone: string[]
+}
+
+export interface Outcome {
+  contact: Contact
+  sent: Sent
+}
+
+export interface Server {
+  call: <Name extends OperationName>(name: Name, input: InputOf<Name>) => Promise<OutputOf<Name>>
+  send: (waiting: Waiting) => Promise<Written>
+  signInState: () => Promise<SignInState>
+}
+
+const ends: readonly (RefusalCode | undefined)[] = [
+  'bad_request',
+  'not_allowed',
+  'not_found',
+  'conflict',
+  'deleted',
+  'too_large',
+]
+
+const OFTEN = 30 * 1000
+
+const contactAfter = (failure: unknown): Contact => {
+  const code = codeOf(failure)
+  if (code === undefined) return 'no_connection'
+
+  return code === 'not_signed_in' ? 'signed_out' : 'trouble'
+}
+
+const isGone = (failure: unknown): boolean => ['not_found', 'deleted'].includes(codeOf(failure) ?? '')
+
+const keptIn = (copy: Copy, { operation }: Waiting, changes: readonly Change[]): KeptItem[] => {
+  const me = copy.person === null ? null : authorOf(copy.person)
+  if (me === null || (operation !== 'remove_item' && operation !== 'clear_ticked')) return []
+
+  return changes.flatMap(({ item }) =>
+    item?.kept && isSamePerson(item.kept.removal.by, me)
+      ? [
+          {
+            item_id: item.id,
+            list_id: item.list_id,
+            name: item.name,
+            who: item.kept.because.find(({ by }) => !isSamePerson(by, me))?.by.name ?? null,
+          },
+        ]
+      : [],
+  )
+}
+
+const nameOfList = ({ lists }: Copy, id: string): string[] =>
+  lists.flatMap(({ list }) => (list.id === id ? [list.name] : []))
+
+const everyHousehold = (kind: Change['kind']): boolean =>
+  kind === 'household' || kind === 'household_added' || kind === 'household_gone'
+
+export const createSync = ({
+  store,
+  server: { call, send, signInState },
+  build,
+  now,
+  alone,
+}: {
+  store: Store
+  server: Server
+  build: string
+  now: () => Date
+  alone: <Result>(work: () => Promise<Result>) => Promise<Result>
+}) => {
+  const checked = { is: false }
+
+  const knownNow = async (): Promise<Known> => {
+    const state = await signInState()
+    if (!state.signed_in) return { state, me: null, households: [] }
+    const [me, { households }]: [Me, { households: HouseholdSummary[] }] = await Promise.all([
+      call('get_me', {}),
+      call('list_households', {}),
+    ])
+
+    return { state, me, households }
+  }
+
+  const checkWho = async (): Promise<boolean> => {
+    const known = await knownNow()
+    await store.change((copy) => withKnown(copy, known))
+    checked.is = known.me !== null
+
+    return checked.is
+  }
+
+  const sendAll = async (sent: Sent): Promise<Contact> => {
+    for (;;) {
+      const [next] = unsentIn(store.now())
+      if (next === undefined) return 'good'
+      try {
+        const { changes } = await send(next)
+        const gone = changes.filter(({ kind }) => kind === 'list_gone')
+        sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
+        sent.kept.push(...keptIn(store.now(), next, changes))
+        sent.count += 1
+        await store.change((copy) => withoutWaiting(changes.reduce(withChange, copy), [next.id]))
+      } catch (failure) {
+        const code = codeOf(failure)
+        if (code === undefined || !ends.includes(code)) return contactAfter(failure)
+        await store.change((copy) => withRefused(copy, next.id, code))
+      }
+    }
+  }
+
+  const found = async <Read>(read: Promise<Read>): Promise<Read[]> => {
+    try {
+      return [await read]
+    } catch (failure) {
+      if (isGone(failure)) return []
+      throw failure
+    }
+  }
+
+  const readLists = async (ids: readonly string[]) =>
+    (await Promise.all(ids.map((list_id) => found(call('get_list', { list_id }))))).flat()
+
+  const readHouseholds = async (ids: readonly string[]) =>
+    (await Promise.all(ids.map((household_id) => found(call('get_household', { household_id }))))).flat()
+
+  const readEverything = async () => {
+    const { seen } = await call('get_changes', { after: Number.MAX_SAFE_INTEGER })
+    const [{ lists }, { households }, { notices }] = await Promise.all([
+      call('list_lists', {}),
+      call('list_households', {}),
+      call('list_notices', {}),
+    ])
+    const everything = {
+      seen,
+      notices,
+      lists: await readLists(lists.map(({ id }) => id)),
+      households: await readHouseholds(households.map(({ id }) => id)),
+    }
+    await store.change((copy) => withEverything(copy, build, everything))
+  }
+
+  const readChanges = async () => {
+    for (;;) {
+      const after = store.now().seen
+      const { changes, seen, more, start_over } = await call('get_changes', { after })
+      if (start_over || seen < after) {
+        await readEverything()
+        continue
+      }
+      const added = (kind: Change['kind']) => changes.filter((one) => one.kind === kind).map(({ id }) => id)
+      const lists = await readLists(added('list_added'))
+      const households = await readHouseholds(added('household_added'))
+      if (seen > after || changes.length > 0) {
+        await store.change((copy) => ({
+          ...lists.reduce(withList, households.reduce(withHousehold, changes.reduce(withChange, copy))),
+          seen,
+        }))
+      }
+      if (changes.some(({ kind }) => everyHousehold(kind))) await checkWho()
+      if (!more) return
+    }
+  }
+
+  const talk = async (sent: Sent): Promise<Contact> => {
+    try {
+      await store.look()
+      if (!checked.is && !(await checkWho())) return 'signed_out'
+      const contact = await sendAll(sent)
+      if (contact === 'signed_out' || contact === 'no_connection') return contact
+      if (store.now().read_by !== build) await readEverything()
+      await readChanges()
+      if (now().getTime() - Date.parse(store.now().read_at ?? '') < OFTEN) return contact
+      const read_at = now().toISOString()
+      await store.change((copy) => ({ ...copy, read_at }))
+
+      return contact
+    } catch (failure) {
+      return contactAfter(failure)
+    }
+  }
+
+  const catchUp = (): Promise<Outcome> =>
+    alone(async () => {
+      const sent: Sent = { count: 0, kept: [], lists_gone: [] }
+      const contact = await talk(sent)
+      if (contact !== 'good') checked.is = false
+
+      return { contact, sent }
+    })
+
+  const clear = (): Promise<Copy> =>
+    alone(() => {
+      checked.is = false
+
+      return store.change(cleared)
+    })
+
+  const doubt = (): void => {
+    checked.is = false
+  }
+
+  return { catchUp, clear, doubt }
+}
+
+export type Sync = ReturnType<typeof createSync>

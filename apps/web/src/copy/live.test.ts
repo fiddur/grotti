@@ -1,0 +1,140 @@
+import { expect, it } from 'vitest'
+
+import type { Events } from './live.ts'
+import type { Contact, Outcome } from './sync.ts'
+
+import { emptyCopy } from './copy.ts'
+import { createLive } from './live.ts'
+import { memoryShelf } from './shelf.ts'
+import { createStore } from './store.ts'
+
+const nothing = { count: 0, kept: [], lists_gone: [] }
+
+const startLive = () => {
+  const state = {
+    contact: 'good' as Contact,
+    sent: nothing,
+    runs: 0,
+    is_seen: true,
+    timers: new Set<{ act: () => void; wait: number }>(),
+    lines: [] as { open: string | null; events: Events; is_up: boolean }[],
+  }
+  const store = createStore(memoryShelf(emptyCopy), emptyCopy)
+  const live = createLive({
+    store,
+    sync: {
+      catchUp: async (): Promise<Outcome> => {
+        state.runs += 1
+        await Promise.resolve()
+
+        return { contact: state.contact, sent: state.sent }
+      },
+      clear: () => store.change(() => emptyCopy),
+      doubt: () => {},
+    },
+    listen: (open, events) => {
+      const line = { open, events, is_up: true }
+      state.lines.push(line)
+
+      return () => {
+        line.is_up = false
+      }
+    },
+    later: (act, wait) => {
+      const timer = { act, wait }
+      state.timers.add(timer)
+
+      return () => state.timers.delete(timer)
+    },
+    stamp: () => ({ id: 'a'.repeat(16), at: 0, version: '0.1.0' }),
+    isSeen: () => state.is_seen,
+    onHello: () => {},
+  })
+  const waits = () => [...state.timers].map(({ wait }) => wait)
+  const up = () => state.lines.filter(({ is_up }) => is_up)
+
+  return { live, state, store, waits, up }
+}
+
+it('listens when it has reached the server, with the list that is open', async () => {
+  const { live, up } = startLive()
+  await live.catchUp()
+  live.watch('list')
+
+  expect(up().map(({ open }) => open)).toEqual(['list'])
+})
+
+it('asks only when something is new', async () => {
+  const { live, state, store, up } = startLive()
+  await live.catchUp()
+  await store.change((copy) => ({ ...copy, seen: 7 }))
+  up()[0]?.events.onRing(7)
+  expect(state.runs).toBe(1)
+  up()[0]?.events.onRing(8)
+  expect(state.runs).toBe(2)
+})
+
+it('runs once more, and only once, for everything that comes while it is running', async () => {
+  const { live, state } = startLive()
+  await Promise.all([live.catchUp(), live.catchUp(), live.catchUp(), live.catchUp()])
+
+  expect(state.runs).toBe(2)
+})
+
+it('says that there is no connection first when it fails twice, and tries again more and more seldom', async () => {
+  const { live, state, waits, up } = startLive()
+  await live.catchUp()
+  state.contact = 'no_connection'
+  await live.catchUp()
+  expect(live.now().contact).toBe('good')
+  expect(up()).toEqual([])
+  expect(waits()).toEqual([1000])
+  await live.catchUp()
+  expect(live.now().contact).toBe('no_connection')
+  expect(waits()).toEqual([2000])
+  for (const _ of Array.from({ length: 10 })) await live.catchUp()
+  expect(waits()).toEqual([60_000])
+  state.contact = 'good'
+  await live.catchUp()
+  expect(live.now().contact).toBe('good')
+  expect(waits()).toEqual([])
+  expect(up()).toHaveLength(1)
+})
+
+it('tells what was sent only after it had to wait', async () => {
+  const { live, state } = startLive()
+  await live.catchUp()
+  state.sent = { ...nothing, count: 1 }
+  await live.catchUp()
+  expect(live.now().sent).toBeUndefined()
+  live.loseConnection()
+  state.sent = { ...nothing, count: 3 }
+  await live.catchUp()
+  expect(live.now().sent?.count).toBe(3)
+  live.forgetSent()
+  expect(live.now().sent).toBeUndefined()
+})
+
+it('hangs up when nobody looks at it, and catches up when somebody does', async () => {
+  const { live, state, up } = startLive()
+  await live.catchUp()
+  up()[0]?.events.onHere({ lists: [{ list_id: 'list', here: [{ id: 'olle', name: 'Olle' }], ticking: null }] })
+  expect(live.now().here).toHaveLength(1)
+  state.is_seen = false
+  live.lookAgain()
+  expect(up()).toEqual([])
+  expect(live.now().here).toEqual([])
+  state.is_seen = true
+  live.lookAgain()
+  await live.catchUp()
+  expect(up()).toHaveLength(1)
+})
+
+it('waits before it listens again when the line is cut', async () => {
+  const { live, state, waits, up } = startLive()
+  await live.catchUp()
+  up()[0]?.events.onLost()
+  expect(up()).toEqual([])
+  expect(state.runs).toBe(1)
+  expect(waits()).toEqual([1000])
+})
