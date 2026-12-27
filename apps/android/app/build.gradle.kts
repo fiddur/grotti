@@ -7,7 +7,8 @@ plugins {
 }
 
 val packageJson = providers.fileContents(rootProject.layout.projectDirectory.file("../../package.json")).asText.get()
-val grottiVersion = Regex(""""version":\s*"(\d+\.\d+\.\d+)"""").find(packageJson)!!.groupValues[1]
+val grottiVersion = providers.gradleProperty("grottiVersion").orNull
+    ?: Regex(""""version":\s*"(\d+\.\d+\.\d+)"""").find(packageJson)!!.groupValues[1]
 val (major, minor, patch) = grottiVersion.split(".").map(String::toInt)
 
 android {
@@ -24,6 +25,7 @@ android {
         versionName = grottiVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "PLAIN_HOSTS", "\"\"")
+        buildConfigField("boolean", "CHANGES_WITHIN_VERSION", "false")
     }
 
     signingConfigs {
@@ -41,6 +43,7 @@ android {
             applicationIdSuffix = ".develop"
             signingConfig = signingConfigs.getByName("test")
             buildConfigField("String", "PLAIN_HOSTS", "\"10.0.2.2,localhost\"")
+            buildConfigField("boolean", "CHANGES_WITHIN_VERSION", "true")
             matchingFallbacks += "release"
         }
     }
@@ -90,6 +93,7 @@ dependencies {
     implementation(libs.navigation.compose)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.mockwebserver)
     androidTestImplementation(libs.test.ext)
     androidTestImplementation(libs.test.runner)
 }

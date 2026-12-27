@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +45,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
     LISTS(R.string.lists, Icons.lists),
@@ -54,18 +60,35 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 private val WIDE = 600.dp
 
 @Composable
-fun HomeScreen(onThisPhone: () -> Unit) {
+fun HomeScreen(phone: Phone, onThisPhone: () -> Unit, onUpdate: () -> Unit) {
+    val asked by phone.asked.collectAsStateWithLifecycle()
+    val notNow by phone.notNow.collectAsStateWithLifecycle()
+    val notice: @Composable () -> Unit = {
+        UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
+    }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= WIDE) {
             Row(Modifier.fillMaxSize()) {
                 SideTabs(tab, onPick = { tab = it })
-                Content(tab, onThisPhone, WindowInsetsSides.Vertical + WindowInsetsSides.End, Modifier.weight(1f))
+                Content(
+                    tab,
+                    onThisPhone,
+                    WindowInsetsSides.Vertical + WindowInsetsSides.End,
+                    Modifier.weight(1f),
+                    notice,
+                )
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Content(tab, onThisPhone, WindowInsetsSides.Top + WindowInsetsSides.Horizontal, Modifier.weight(1f))
+                Content(
+                    tab,
+                    onThisPhone,
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    Modifier.weight(1f),
+                    notice,
+                )
                 BottomTabs(tab, onPick = { tab = it })
             }
         }
@@ -73,9 +96,18 @@ fun HomeScreen(onThisPhone: () -> Unit) {
 }
 
 @Composable
-private fun Content(tab: Tab, onThisPhone: () -> Unit, sides: WindowInsetsSides, modifier: Modifier = Modifier) =
+private fun Content(
+    tab: Tab,
+    onThisPhone: () -> Unit,
+    sides: WindowInsetsSides,
+    modifier: Modifier = Modifier,
+    notice: @Composable () -> Unit,
+) =
     Column(
-        modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
@@ -90,6 +122,9 @@ private fun Content(tab: Tab, onThisPhone: () -> Unit, sides: WindowInsetsSides,
             IconButton(onClick = onThisPhone, Modifier.size(48.dp)) {
                 Drawing(Icons.phone, label = stringResource(R.string.this_phone), size = 24.dp)
             }
+        }
+        if (tab == Tab.LISTS) {
+            Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { notice() }
         }
         Text(
             stringResource(R.string.not_built),
