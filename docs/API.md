@@ -254,6 +254,20 @@ thing, nothing is added. One call takes at most 3000 amounts in all, and
 makes at most 200 new places. A place given without its room is the one without a room, when several have the name. A note, a section or a density that a thing has
 already is kept: change it with `update_thing`.
 
+## Recipes
+
+A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on their account page. An app with
+`recipes:read` can then find recipes there with `search_recipes`, private ones too.
+
+- `compare_ingredients` tells what a household lacks. Give it a recipe in Byggvir, or `ingredients` from any other
+  site. It tells `short` and `missing` from `enough`, `some` (at home, but nobody has said how much) and `always`.
+  An ingredient is found by the names of the thing, so a new name goes in its `other_names`.
+- `add_recipe_to_list` puts what is short on a list, with the recipe's name on each thing. Others on the list see the
+  name of a private recipe but not its address. With `ingredient_ids` you choose what is added.
+
+Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
+the person connects it again.
+
 ## Acting for people without an account
 
 A site for a camp or a club can let its own users shop from a Grotti list, without accounts in Grotti. Someone

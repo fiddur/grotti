@@ -1,6 +1,7 @@
+import { createServer } from 'node:http'
 import { describe, expect, it } from 'vitest'
 
-import { areAllPublic, askPublic, isPublicAddress } from './outgoing.ts'
+import { areAllPublic, askOutside, isPublicAddress } from './outgoing.ts'
 
 describe('asking other servers', () => {
   it.each(['8.8.8.8', '172.15.0.1', '172.32.0.1', '2a00:1450:400f:80c::200e'])('may ask %s', (address) => {
@@ -41,9 +42,30 @@ describe('asking other servers', () => {
   it.each(['http://example.org/app', 'https://127.0.0.1/app', 'https://[::1]/app', 'https://localhost/app'])(
     'refuses %s before it connects',
     async (address) => {
-      await expect(askPublic(new URL(address), { limit: 10, patience: 1000 })).rejects.toThrow(
+      await expect(askOutside(new URL(address), { limit: 10, patience: 1000 })).rejects.toThrow(
         'is not a public address',
       )
     },
   )
+
+  it('asks an address on the own network that is trusted, and only that', async () => {
+    const seen: (string | undefined)[] = []
+    const server = createServer((request, answer) => {
+      request.setEncoding('utf8').on('data', (part: string) => {
+        seen.push(request.method, request.headers.authorization, part)
+      })
+      request.on('end', () => answer.writeHead(302, { location: 'http://example.org' }).end('there'))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const held = server.address()
+    const url = new URL(`http://127.0.0.1:${typeof held === 'object' ? held?.port : ''}/a`)
+    const asking = { limit: 10, patience: 1000, method: 'POST', body: 'åä' } as const
+
+    await expect(askOutside(url, asking)).rejects.toThrow('is not a public address')
+    expect(
+      await askOutside(url, { ...asking, is_trusted: true, headers: { authorization: 'Bearer a' } }),
+    ).toEqual({ status: 302, body: 'there' })
+    expect(seen).toEqual(['POST', 'Bearer a', 'åä'])
+    server.close()
+  })
 })

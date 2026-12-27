@@ -6,11 +6,13 @@
 Shopping lists that stay in step between everyone who shops, and a pantry that knows what is already at home.
 Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
 
-> **Being built.** Accounts and households work. Lists and the pantry come next.
+> **Being built.** Accounts, households and recipes from
+> [Byggvir](https://github.com/fiddur/byggvir) work. The pages for lists and the pantry come next.
 > There is no release yet, so to look at it now, follow [Before the first release](docs/HOSTING.md#before-the-first-release).
 
 <p>
   <img src="docs/images/household.png" alt="A household with its people, storage places and store order" height="300">
+  <img src="docs/images/recipe.png" alt="A recipe from Byggvir, with what is at home and what is short" height="300">
   <img src="docs/images/join-phone.png" alt="An invitation to a household, on a phone in dark mode" height="300">
 </p>
 

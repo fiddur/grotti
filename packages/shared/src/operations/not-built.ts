@@ -8,15 +8,7 @@ export const notBuilt = {
   items: ['replace_needs'],
   comments: [],
   pantry: [],
-  recipes: [
-    'list_recipe_sources',
-    'connect_recipe_source',
-    'disconnect_recipe_source',
-    'search_recipes',
-    'get_recipe',
-    'compare_ingredients',
-    'add_recipe_to_list',
-  ],
+  recipes: [],
   ica: [
     'get_ica_status',
     'connect_ica',

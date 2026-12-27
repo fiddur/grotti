@@ -8,6 +8,7 @@ import { ask, call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
 import { Card, Page } from '../page.tsx'
 import { useDoing } from '../use.ts'
+import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
@@ -79,6 +80,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
         <div>
           {state.offers_android_app ? <PhoneCard here={here} /> : null}
           <You here={here} />
+          <ByggvirCard lang={here.lang} say={say} />
         </div>
         <div>
           <Ways here={here} />

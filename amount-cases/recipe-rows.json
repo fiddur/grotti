@@ -1,0 +1,319 @@
+[
+  {
+    "about": "what is at home is shared, in the order of the rows",
+    "rows": [
+      {
+        "amount": 2,
+        "unit": "dl"
+      },
+      {
+        "amount": 2,
+        "unit": "dl"
+      },
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "short",
+        "to_buy": {
+          "amount": 1,
+          "unit": "dl"
+        }
+      },
+      {
+        "state": "short",
+        "to_buy": {
+          "amount": 5,
+          "unit": "dl"
+        }
+      }
+    ]
+  },
+  {
+    "about": "one row is compared as by itself",
+    "rows": [
+      {
+        "amount": 1,
+        "unit": "l"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "short",
+        "to_buy": {
+          "amount": 0.7,
+          "unit": "l"
+        }
+      }
+    ]
+  },
+  {
+    "about": "weight and volume of the same thing",
+    "rows": [
+      {
+        "amount": 100,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "dl"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 150,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 60,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "short",
+        "to_buy": {
+          "amount": 0.166667,
+          "unit": "dl"
+        }
+      }
+    ]
+  },
+  {
+    "about": "a row without an amount uses up nothing",
+    "rows": [
+      null,
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      null
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "enough",
+        "to_buy": null
+      }
+    ]
+  },
+  {
+    "about": "a unit that cannot be compared uses up nothing",
+    "rows": [
+      {
+        "amount": 1,
+        "unit": "msk"
+      },
+      {
+        "amount": 200,
+        "unit": "g"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 250,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "some",
+        "to_buy": null
+      },
+      {
+        "state": "enough",
+        "to_buy": null
+      }
+    ]
+  },
+  {
+    "about": "some without an amount takes nothing off when the rest is used up",
+    "rows": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      {
+        "amount": 2,
+        "unit": "dl"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      },
+      {
+        "level": "some",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "short",
+        "to_buy": {
+          "amount": 2,
+          "unit": "dl"
+        }
+      }
+    ]
+  },
+  {
+    "about": "plenty is enough for every row",
+    "rows": [
+      {
+        "amount": 3,
+        "unit": "kg"
+      },
+      {
+        "amount": 9,
+        "unit": "kg"
+      }
+    ],
+    "stock": [
+      {
+        "level": "plenty",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "enough",
+        "to_buy": null
+      },
+      {
+        "state": "enough",
+        "to_buy": null
+      }
+    ]
+  },
+  {
+    "about": "always at home for every row",
+    "rows": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      null
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "always_at_home": true,
+    "found": [
+      {
+        "state": "always",
+        "to_buy": null
+      },
+      {
+        "state": "always",
+        "to_buy": null
+      }
+    ]
+  },
+  {
+    "about": "not at home on any row",
+    "rows": [
+      {
+        "amount": 1,
+        "unit": "st"
+      },
+      null
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "found": [
+      {
+        "state": "missing",
+        "to_buy": {
+          "amount": 1,
+          "unit": "st"
+        }
+      },
+      {
+        "state": "missing",
+        "to_buy": null
+      }
+    ]
+  }
+]

@@ -27,7 +27,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   stranger. Use it for every rule about who may do what.
 - `apps/backend/src/services/oauth.ts` and `oauth-clients.ts`: how other apps get in, with the routes in
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
-  `deps.ask_outside`, which stops at anything that is not on the open internet.
+  `deps.ask_outside`, which stops at anything that is not on the open internet. Only a Byggvir that the superadmin has
+  listed may be elsewhere (`is_trusted`).
+- `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
+  Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
+  ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
@@ -145,7 +149,10 @@ docker build -t grotti:tried . && pnpm tryout grotti:tried
 When the Android app changed, in `apps/android`:
 `./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
 
-The tryout uses the installed Chrome, or the browser that `CHROMIUM` points at, and saves pictures in `shots/`.
+When anything about recipes changed, `pnpm tryout:byggvir <folder>`, with a folder where Byggvir is checked out and installed, or its image. It
+connects a real Byggvir and shops from it.
+
+The tryouts use the installed Chrome, or the browser that `CHROMIUM` points at, and save pictures in `shots/`.
 
 ## Documentation
 
