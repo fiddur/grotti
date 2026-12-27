@@ -7,9 +7,8 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 data=$(mktemp -d)
-released=$(node -p "require('$root/package.json').version")
-export GROTTI_VERSION="${GROTTI_VERSION:-$released}"
-if [ "$GROTTI_VERSION" = "$released" ]; then older=0.0.9; else older=$released; fi
+export GROTTI_VERSION="${GROTTI_VERSION:-$(node -p "require('$root/package.json').version")}"
+older=0.0.9
 
 export JAVA_HOME="${JAVA_HOME_21_X64:-${JAVA_HOME:-}}"
 
