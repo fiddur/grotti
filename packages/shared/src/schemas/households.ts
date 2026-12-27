@@ -3,13 +3,17 @@ import { z } from 'zod'
 import { AuthorSchema, PersonSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
-export const HouseholdRoleSchema = z
-  .enum(['runs', 'member'])
-  .describe('runs: may also change people, places, store order and what is always at home')
+export const HouseholdRoleSchema = named(
+  'HouseholdRole',
+  'runs: may also change people, places, store order and what is always at home',
+  z.enum(['runs', 'member']),
+)
 
-export const MeasuresSchema = z
-  .enum(['kitchen', 'metric'])
-  .describe('How weights and volumes are shown. kitchen: also krm, tsk, msk and dl. metric: g, kg, ml and l')
+export const MeasuresSchema = named(
+  'Measures',
+  'How weights and volumes are shown. kitchen: also krm, tsk, msk and dl. metric: g, kg, ml and l',
+  z.enum(['kitchen', 'metric']),
+)
 
 export const PlaceSchema = named(
   'Place',
@@ -67,9 +71,11 @@ export const HouseholdSchema = named(
   }),
 )
 
-export const InviteTargetSchema = z
-  .enum(['server', 'household', 'list'])
-  .describe('What the invited person gets into. All of them let someone new make an account')
+export const InviteTargetSchema = named(
+  'InviteTarget',
+  'What the invited person gets into. All of them let someone new make an account',
+  z.enum(['server', 'household', 'list']),
+)
 
 export const InviteSchema = named(
   'Invite',

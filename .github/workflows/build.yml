@@ -38,8 +38,22 @@ jobs:
           echo "main has '$released', this release is '$version'"
           test "$released" != "$version"
 
+  android-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The oldest supported Android app still works with this server
+        run: >-
+          go run github.com/oasdiff/oasdiff@v1.46.0 breaking openapi-oldest.json openapi.json
+          --fail-on ERR --severity-levels .github/oasdiff-levels.txt
+      - name: Make the Kotlin client from openapi.json and test it
+        working-directory: apps/android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test
+
   image:
-    needs: check
+    needs: [check, android-api]
     runs-on: ubuntu-latest
     permissions:
       contents: read

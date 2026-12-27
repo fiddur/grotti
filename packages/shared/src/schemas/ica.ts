@@ -3,6 +3,12 @@ import { z } from 'zod'
 import { PersonSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
+export const IcaLinkStateSchema = named(
+  'IcaLinkState',
+  'waiting: something has not been sent yet',
+  z.enum(['in_step', 'waiting', 'sign_in_again']),
+)
+
 export const IcaLinkSchema = named(
   'IcaLink',
   'A Grotti list and the ICA list it goes with',
@@ -10,7 +16,7 @@ export const IcaLinkSchema = named(
     list_id: z.string(),
     ica_name: z.string(),
     through: PersonSchema.describe('Whose ICA account it uses'),
-    state: z.enum(['in_step', 'waiting', 'sign_in_again']),
+    state: IcaLinkStateSchema,
     last_sent_at: TimeSchema.nullable(),
     last_fetched_at: TimeSchema.nullable(),
   }),

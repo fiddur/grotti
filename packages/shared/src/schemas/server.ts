@@ -37,7 +37,11 @@ export const PhoneSchema = named(
   }),
 )
 
-export const WhoCanJoinSchema = z.enum(['invited', 'anyone', 'nobody'])
+export const WhoCanJoinSchema = named(
+  'WhoCanJoin',
+  'Who may make an account',
+  z.enum(['invited', 'anyone', 'nobody']),
+)
 
 export const ServerSettingsSchema = named(
   'ServerSettings',

@@ -7,11 +7,19 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 - `packages/shared`: Zod schemas (`src/schemas`), their types, texts in Swedish and English (`src/texts`), and
   rules that the server and the apps share.
-- `apps/backend`: Fastify server. `services/<area>.ts` does the work, `routes/<area>.ts` answers HTTP.
+- `packages/shared/src/operations/<area>.ts`: every function of Grotti, defined once: its method, path, rights,
+  input and answer. REST, the MCP tools, `openapi.json`, the web app's `call` and the Kotlin client are all made
+  from it.
+- `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
+  operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
+  who sees and manages a list or a household.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
+- `apps/android/api`: the Kotlin client, made from `openapi.json` at build time.
 - `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
 - `tryouts/image.ts`: starts a built image on an empty volume and looks at it in a browser. CI runs it before
   anything is published.
+- `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
+  <folder>` puts it in a new data folder and prints cookies to sign in with.
 - `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs.
 
 ## Code
@@ -28,6 +36,21 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   migration that has reached `develop` is never changed.
 - Settings are made in the browser by the superadmin and saved in the database, not in environment variables.
 - Every function is offered over both REST and MCP, backed by the same service function.
+
+## Operations
+
+- To build one, add its handler and take its name out of `operations/not-built.ts`. Until then it answers 501,
+  and is not among the MCP tools. The list has to be empty at 1.0.
+- After a change to an operation or a schema, run `pnpm generate` and commit `openapi.json`.
+- What does not exist and what the caller may not see both answer `not_found`. What the caller sees but may not
+  do answers `not_allowed`.
+- A write runs in one transaction with its `change` id, so a handler never starts one. An operation that has to
+  ask another server first has `asks_others` and uses `handleAsking`.
+- An input field may be left out or be null, never both. Every object and every choice has a name, through
+  `named`, and no name or field is a word in Kotlin. A test checks this.
+- `openapi-oldest.json` is `openapi.json` as the oldest supported Android app knows it. CI stops a change that
+  would break that app. When such a change is needed, raise `oldestApp` and copy `openapi.json` over it. Until
+  the first Android app is released, just copy it.
 
 ## The apps
 

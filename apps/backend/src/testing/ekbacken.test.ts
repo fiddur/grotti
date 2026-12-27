@@ -10,7 +10,7 @@ it('gives each person their own lists', () => {
   const names = Object.entries(people).map(([who, someone]) => [
     who,
     listsSeen(deps.db, someone.viewer())
-      .map(({ list, as }) => `${list.name} (${as})`)
+      .map(({ list, seen_as }) => `${list.name} (${seen_as})`)
       .toSorted((one, other) => one.localeCompare(other, 'sv')),
   ])
 

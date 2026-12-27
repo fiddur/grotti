@@ -3,13 +3,19 @@ import { z } from 'zod'
 import { AmountSchema, NameSchema, NoteSchema, QuantitySchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
+export const RecipeSourceStateSchema = named(
+  'RecipeSourceState',
+  'If Grotti can read recipes there',
+  z.enum(['connected', 'sign_in_again']),
+)
+
 export const RecipeSourceSchema = named(
   'RecipeSource',
   'A Byggvir that the person has connected',
   z.object({
     id: z.string(),
     address: z.string(),
-    state: z.enum(['connected', 'sign_in_again']),
+    state: RecipeSourceStateSchema,
     connected_at: TimeSchema,
   }),
 )
@@ -77,6 +83,12 @@ export const IngredientSchema = named(
   }),
 )
 
+export const EnoughSchema = named(
+  'Enough',
+  'enough: at home. short: less than needed. some: at home, but nobody knows how much. missing: not at home. always: always at home',
+  z.enum(['enough', 'short', 'some', 'missing', 'always']),
+)
+
 export const ComparedSchema = named(
   'Compared',
   'An ingredient compared with what is at home. enough: nothing to buy. short: some of it is missing. some: it is there, but nobody has said how much. missing: not at home. always: the household always has it',
@@ -85,7 +97,7 @@ export const ComparedSchema = named(
     name: z.string(),
     thing_id: z.string().nullable(),
     needed: QuantitySchema.nullable(),
-    state: z.enum(['enough', 'short', 'some', 'missing', 'always']),
+    state: EnoughSchema,
     at_home: z.array(QuantitySchema),
     places: z.array(z.string()),
     to_buy: QuantitySchema.nullable().describe('What is short, or everything when it is missing'),

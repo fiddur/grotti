@@ -4,11 +4,23 @@ import { rights } from '../rights.ts'
 import { LangSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
-export const RightSchema = z.enum(rights)
+export const RightSchema = named(
+  'Right',
+  'Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read',
+  z.enum(rights),
+)
 
-export const ServerRoleSchema = z
-  .enum(['user', 'admin', 'superadmin'])
-  .describe('admin: may also invite, pause and remove users. superadmin: may also change settings and roles')
+export const AppKindSchema = named(
+  'AppKind',
+  'phone: Grotti’s own app. key: made by hand for a script',
+  z.enum(['app', 'assistant', 'phone', 'key']),
+)
+
+export const ServerRoleSchema = named(
+  'ServerRole',
+  'admin: may also invite, pause and remove users. superadmin: may also change settings and roles',
+  z.enum(['user', 'admin', 'superadmin']),
+)
 
 export const MeSchema = named(
   'Me',
@@ -35,7 +47,7 @@ export const ConnectedAppSchema = named(
   'An app, an assistant, a phone or an API key that acts for the person',
   z.object({
     id: z.string(),
-    kind: z.enum(['app', 'assistant', 'phone', 'key']),
+    kind: AppKindSchema,
     name: z.string(),
     address: z.string().nullable(),
     rights: z.array(RightSchema),

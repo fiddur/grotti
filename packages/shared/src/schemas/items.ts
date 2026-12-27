@@ -21,7 +21,7 @@ export const deeds = [
   'needs',
 ] as const
 
-export const DeedSchema = z.enum(deeds)
+export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
 
 export const TouchSchema = named(
   'Touch',
@@ -61,13 +61,19 @@ export const TickSchema = named(
   z.object({ seq: SeqSchema, by: AuthorSchema, at: TimeSchema }),
 )
 
+export const ItemPartKindSchema = named(
+  'ItemPartKind',
+  'added: someone put it there. total: someone wrote the whole amount by hand. recipe: from a recipe. need: another app keeps it up to date',
+  z.enum(['added', 'total', 'recipe', 'need']),
+)
+
 export const ItemPartSchema = named(
   'ItemPart',
-  'One reason why an item is on the list. added: someone put it there. total: someone wrote the whole amount by hand. recipe: from a recipe. need: another app keeps it up to date',
+  'One reason why an item is on the list',
   z.object({
     id: z.string(),
     seq: SeqSchema,
-    kind: z.enum(['added', 'total', 'recipe', 'need']),
+    kind: ItemPartKindSchema,
     by: AuthorSchema,
     at: TimeSchema,
     amount: z.number().nullable(),
@@ -111,7 +117,11 @@ export const ItemSchema = named(
 
 export const stockLevels = ['plenty', 'some', 'out', 'not_counted'] as const
 
-export const StockLevelSchema = z.enum(stockLevels)
+export const StockLevelSchema = named(
+  'StockLevel',
+  'plenty: nothing needs to be bought. some: there may be an amount. out: none left. not_counted: nobody knows',
+  z.enum(stockLevels),
+)
 
 export const StockAddedSchema = named(
   'StockAdded',

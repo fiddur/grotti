@@ -61,7 +61,7 @@ describe('a list in a household', () => {
   it('says why each of them sees it', () => {
     const { db, list_id, maker, runner, guest } = ekbacken()
 
-    expect([maker, runner, guest].map((someone) => listSeen(db, someone.viewer(), list_id).as)).toEqual([
+    expect([maker, runner, guest].map((someone) => listSeen(db, someone.viewer(), list_id).seen_as)).toEqual([
       'maker',
       'member',
       'guest',

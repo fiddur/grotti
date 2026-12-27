@@ -5,7 +5,17 @@ import { HouseholdSchema, SectionSchema } from './households.ts'
 import { DeedSchema, ItemSchema, KeptSchema, StockLevelSchema, ThingSchema } from './items.ts'
 import { named } from './named.ts'
 
-export const ListSortSchema = z.enum(['store', 'name', 'added'])
+export const ListSortSchema = named(
+  'ListSort',
+  'store: by the order you walk through the store. added: in the order things were added',
+  z.enum(['store', 'name', 'added']),
+)
+
+export const SeenAsSchema = named(
+  'SeenAs',
+  'Why the caller sees a list',
+  z.enum(['maker', 'member', 'guest']),
+)
 
 export const LatestSchema = named(
   'Latest',
@@ -22,7 +32,7 @@ const summary = {
     .string()
     .nullable()
     .describe('Everyone in this household sees the list. Empty for “Only me”, and for guests'),
-  as: z.enum(['maker', 'member', 'guest']).describe('Why the caller sees the list'),
+  seen_as: SeenAsSchema,
   can_manage: z.boolean().describe('May delete it and choose who sees it'),
   made_by: PersonSchema.nullable(),
   left: z.int().describe('How many things are not ticked off'),
@@ -75,12 +85,18 @@ export const SuggestionsSchema = named(
   z.object({ suggestions: z.array(SuggestionSchema) }),
 )
 
+export const NoticeKindSchema = named(
+  'NoticeKind',
+  'What a notice is about',
+  z.enum(['item_kept', 'thing_kept', 'deleted_list_changed', 'sign_in_link_made', 'app_stopped']),
+)
+
 export const NoticeSchema = named(
   'Notice',
   'Something the person should know',
   z.object({
     id: z.string(),
-    kind: z.enum(['item_kept', 'thing_kept', 'deleted_list_changed', 'sign_in_link_made', 'app_stopped']),
+    kind: NoticeKindSchema,
     at: TimeSchema,
     by: AuthorSchema.nullable(),
     name: z.string().describe('What it is about: the item, the thing, the list or the app'),
@@ -110,6 +126,8 @@ export const changeKinds = [
   'notice',
 ] as const
 
+export const ChangeKindSchema = named('ChangeKind', 'What a change is about', z.enum(changeKinds))
+
 export const ChangeSchema = named(
   'Change',
   'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in',
@@ -117,7 +135,7 @@ export const ChangeSchema = named(
     seq: SeqSchema,
     at: TimeSchema,
     by: AuthorSchema.nullable(),
-    kind: z.enum(changeKinds),
+    kind: ChangeKindSchema,
     id: z.string().describe('The id of the object'),
     list_id: z.string().nullable(),
     household_id: z.string().nullable(),

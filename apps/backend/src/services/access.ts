@@ -11,7 +11,7 @@ import { refused } from '../refusal.ts'
 
 export interface SeenList {
   list: typeof list.$inferSelect
-  as: 'maker' | 'member' | 'guest'
+  seen_as: 'maker' | 'member' | 'guest'
   can_manage: boolean
 }
 
@@ -24,7 +24,7 @@ const mine = alias(member, 'mine')
 
 const makers = alias(member, 'makers')
 
-const asOf = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenList['as'] | null => {
+const seenAs = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenList['seen_as'] | null => {
   if (is_maker) return 'maker'
   if (is_member) return 'member'
 
@@ -47,11 +47,11 @@ const listsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): 
     .all()
     .flatMap(({ list: found, role, guest, maker }) => {
       const made = found.made_by === account.id && (found.household_id === null || role !== null)
-      const as = asOf(role !== null, guest !== null, made)
+      const seen_as = seenAs(role !== null, guest !== null, made)
       const picked = connection === null || connection.every_list || connection.lists.includes(found.id)
-      if (as === null || !picked) return []
+      if (seen_as === null || !picked) return []
 
-      return [{ list: found, as, can_manage: made || (role === 'runs' && maker === null) }]
+      return [{ list: found, seen_as, can_manage: made || (role === 'runs' && maker === null) }]
     })
 
 export const listsSeen = (db: Database, viewer: Viewer): SeenList[] => listsWhere(db, viewer)

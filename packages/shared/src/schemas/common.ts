@@ -18,7 +18,7 @@ export const NameSchema = z.string().trim().min(1).max(200)
 
 export const NoteSchema = z.string().trim().max(2000)
 
-export const LangSchema = z.enum(langs)
+export const LangSchema = named('Lang', 'A language that Grotti speaks', z.enum(langs))
 
 export const AmountSchema = z.number().min(0).max(1_000_000)
 
@@ -29,13 +29,19 @@ export const UnitSchema = z
   .max(40)
   .describe('A unit that Grotti knows, such as g, kg, dl, l, msk, st or pkt, or any other text')
 
+export const AuthorKindSchema = named(
+  'AuthorKind',
+  'person: has an account. outside_person: named by another app. app: an app by itself',
+  z.enum(['person', 'outside_person', 'app']),
+)
+
 export const AuthorSchema = named(
   'Author',
   'Who did something: a person with an account, a person that another app has named, or an app by itself',
   z.object({
     id: z.string(),
     name: z.string(),
-    kind: z.enum(['person', 'outside_person', 'app']),
+    kind: AuthorKindSchema,
     through: z.string().nullable().describe('The app it was done through, unless it was one of Grotti’s own'),
   }),
 )

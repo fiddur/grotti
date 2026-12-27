@@ -45,6 +45,39 @@ const KOTLIN_NAMES = [
   'Unit',
 ]
 
+const KOTLIN_WORDS = [
+  'as',
+  'break',
+  'class',
+  'continue',
+  'do',
+  'else',
+  'false',
+  'for',
+  'fun',
+  'if',
+  'in',
+  'interface',
+  'is',
+  'null',
+  'object',
+  'package',
+  'return',
+  'super',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typealias',
+  'typeof',
+  'val',
+  'var',
+  'when',
+  'while',
+]
+
+const isTrue = (choices: unknown) => Array.isArray(choices) && choices.length === 1 && choices[0] === true
+
 const openapi = buildOpenApi('0.0.0')
 
 const everyObject = (held: unknown): Record<string, unknown>[] => {
@@ -139,6 +172,23 @@ describe('openapi.json', () => {
 
   it('uses no name that Kotlin has already', () => {
     expect(Object.keys(openapi.components.schemas).filter((name) => KOTLIN_NAMES.includes(name))).toEqual([])
+  })
+
+  it('names every choice, so that the Android app has one type for it', () => {
+    const inside = [
+      openapi.paths,
+      ...Object.values(openapi.components.schemas).map((held) => everyObject(held).slice(1)),
+    ]
+
+    expect(everyObject(inside).filter((held) => 'enum' in held && !isTrue(held.enum))).toEqual([])
+  })
+
+  it('has no field that is a word of its own in Kotlin', () => {
+    const fields = everyObject(openapi).flatMap(({ properties }) =>
+      typeof properties === 'object' && properties !== null ? Object.keys(properties) : [],
+    )
+
+    expect(fields.filter((field) => KOTLIN_WORDS.includes(field))).toEqual([])
   })
 
   it('refers only to what it holds', () => {
