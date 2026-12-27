@@ -1,0 +1,71 @@
+import type { FastifyError, FastifyRequest } from 'fastify'
+
+import Fastify from 'fastify'
+import { BlockList, isIPv6 } from 'node:net'
+
+import type { Deps } from './deps.ts'
+
+import { registerVersionRoutes } from './routes/versions.ts'
+import { registerWebRoutes } from './routes/web.ts'
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "img-src 'self' data: blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+const privateNetworks = () => {
+  const networks = new BlockList()
+  networks.addSubnet('10.0.0.0', 8)
+  networks.addSubnet('127.0.0.0', 8)
+  networks.addSubnet('172.16.0.0', 12)
+  networks.addSubnet('192.168.0.0', 16)
+  networks.addAddress('::1', 'ipv6')
+  networks.addSubnet('fc00::', 7, 'ipv6')
+
+  return networks
+}
+
+const isProxyInFront = () => {
+  const networks = privateNetworks()
+
+  return (address: string, hop: number) =>
+    hop === 0 && networks.check(address, isIPv6(address) ? 'ipv6' : 'ipv4')
+}
+
+const withoutQuery = (request: FastifyRequest) => ({
+  method: request.method,
+  url: request.url.split('?')[0],
+  remoteAddress: request.ip,
+})
+
+export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = {}) => {
+  const app = Fastify({
+    logger: logger && { serializers: { req: withoutQuery } },
+    trustProxy: isProxyInFront(),
+  })
+
+  app.addHook('onRequest', (_request, reply, done) => {
+    void reply
+      .header('content-security-policy', CONTENT_SECURITY_POLICY)
+      .header('referrer-policy', 'same-origin')
+      .header('x-content-type-options', 'nosniff')
+    done()
+  })
+
+  app.setErrorHandler<FastifyError>((failure, request, reply) => {
+    const status = failure.statusCode ?? 500
+    if (status < 500) return reply.code(status).send({ error: 'bad_request' })
+
+    request.log.error(failure)
+
+    return reply.code(500).send({ error: 'failed' })
+  })
+
+  registerVersionRoutes(app, deps)
+  registerWebRoutes(app, deps)
+
+  return app
+}

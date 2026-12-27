@@ -1,0 +1,48 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-on-dark.svg">
+  <img src="docs/images/logo.svg" alt="Grotti" height="72">
+</picture>
+
+Shopping lists that stay in step between everyone who shops, and a pantry that knows what is already at home.
+Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
+
+> **Being built.** The server starts and shows its first page. Accounts, lists and the pantry come next.
+> There is no release yet, so to look at it now, follow [Before the first release](docs/HOSTING.md#before-the-first-release).
+
+<p>
+  <img src="docs/images/first-page.png" alt="Grotti in a wide window, light" height="300">
+  <img src="docs/images/first-page-phone.png" alt="Grotti on a phone, dark" height="300">
+</p>
+
+## Run it
+
+```sh
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
+docker compose up -d --wait
+docker compose logs grotti | grep "Setup code"
+```
+
+The server needs:
+
+- **Docker** with Compose, on a 64-bit x86 machine.
+- **A volume** for `/data`, which Compose makes. Everything Grotti saves is there.
+- **HTTPS in front.** A reverse proxy handles the certificate and passes everything on to port 3000.
+
+There is no other database and nothing to configure in files. [Hosting](docs/HOSTING.md) has the Apache setup,
+updates and backup.
+
+## Work on it
+
+Node 24 and pnpm. The conventions are in [CLAUDE.md](CLAUDE.md).
+
+```sh
+pnpm install
+pnpm dev:backend   # http://localhost:3000
+pnpm dev:web       # http://localhost:5173, passes /api on to the backend
+pnpm check && pnpm test
+```
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE). The fonts Figtree and Gabarito are under the
+[SIL Open Font License](apps/web/public/licences).

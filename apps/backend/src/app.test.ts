@@ -1,0 +1,135 @@
+import { ChangelogSchema, VersionInfoSchema } from '@grotti/shared/schemas'
+import { createHash } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { buildApp } from './app.ts'
+import { readAndroidApp } from './services/versions.ts'
+import { tempDir, testDeps } from './testing/harness.ts'
+
+const builtWeb = () => {
+  const dist = tempDir()
+  mkdirSync(path.join(dist, 'assets'))
+  writeFileSync(path.join(dist, 'index.html'), '<title>Grotti</title>')
+  writeFileSync(path.join(dist, 'favicon.svg'), '<svg/>')
+  writeFileSync(path.join(dist, 'assets', 'index-abc.js'), 'let a')
+
+  return dist
+}
+
+describe('versions', () => {
+  it('answers health with the build', async () => {
+    const app = buildApp(testDeps({ BUILD_SHA: 'abc123' }))
+
+    expect((await app.inject('/api/health')).json()).toEqual({ ok: true, build: 'abc123' })
+  })
+
+  it('is not healthy when the database cannot be read', async () => {
+    const deps = testDeps()
+    deps.db.$client.close()
+
+    expect((await buildApp(deps).inject('/api/health')).statusCode).toBe(500)
+  })
+
+  it('answers get_version without an Android app', async () => {
+    const answer = await buildApp(testDeps()).inject('/api/version')
+
+    expect(VersionInfoSchema.parse(answer.json()).android_app).toBeNull()
+  })
+
+  it('answers get_changelog', async () => {
+    const answer = await buildApp(testDeps()).inject('/api/changelog')
+
+    expect(ChangelogSchema.parse(answer.json()).releases.length).toBeGreaterThan(0)
+  })
+})
+
+describe('behind a proxy', () => {
+  const addressOf = async (remoteAddress: string, forwarded: string) => {
+    const app = buildApp(testDeps())
+    app.get('/api/address', (request) => ({ ip: request.ip }))
+    const headers = { 'x-forwarded-for': forwarded }
+
+    return (await app.inject({ url: '/api/address', remoteAddress, headers })).json().ip
+  }
+
+  it('sees the visitor and not the proxy', async () => {
+    for (const proxy of [
+      '192.168.1.10',
+      '10.0.0.2',
+      '172.18.0.1',
+      '127.0.0.1',
+      '::1',
+      'fd00::2',
+      '::ffff:10.0.0.2',
+    ]) {
+      expect([proxy, await addressOf(proxy, '203.0.113.7')]).toEqual([proxy, '203.0.113.7'])
+    }
+  })
+
+  it('does not believe an address that the visitor made up', async () => {
+    expect(await addressOf('192.168.1.10', '198.51.100.1, 203.0.113.7')).toBe('203.0.113.7')
+    expect(await addressOf('203.0.113.7', '198.51.100.1')).toBe('203.0.113.7')
+    expect(await addressOf('192.168.1.10', '198.51.100.1, 192.168.1.50')).toBe('192.168.1.50')
+  })
+})
+
+describe('the Android app', () => {
+  it('is described and served when the server carries it', async () => {
+    const apk = path.join(tempDir(), 'grotti.apk')
+    writeFileSync(apk, 'not really an app')
+    const app = buildApp(testDeps({ APK_FILE: apk }, { android_app: readAndroidApp(apk) }))
+
+    expect((await app.inject('/api/version')).json().android_app).toEqual({
+      size: 17,
+      sha256: createHash('sha256').update('not really an app').digest('hex'),
+    })
+    const file = await app.inject('/app/grotti.apk')
+    expect(file.headers['content-type']).toBe('application/vnd.android.package-archive')
+    expect(file.body).toBe('not really an app')
+  })
+
+  it('is not found when the server carries none', async () => {
+    const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
+
+    expect((await app.inject('/app/grotti.apk')).statusCode).toBe(404)
+  })
+})
+
+describe('the web app', () => {
+  it('is served at the start page and at every page address', async () => {
+    const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
+
+    for (const url of ['/', '/pantry', '/lists/abc?from=mail', '/app']) {
+      const page = await app.inject(url)
+      expect([url, page.statusCode, page.body]).toEqual([url, 200, '<title>Grotti</title>'])
+      expect(page.headers['cache-control']).toBe('no-cache')
+      expect(page.headers['content-security-policy']).toContain("default-src 'self'")
+    }
+  })
+
+  it('lets browsers keep only the files with a hash in their name', async () => {
+    const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
+
+    expect((await app.inject('/assets/index-abc.js')).headers['cache-control']).toContain('immutable')
+    expect((await app.inject('/favicon.svg')).headers['cache-control']).toBe('no-cache')
+  })
+
+  it('does not answer a page for a missing file, an unknown operation or a write', async () => {
+    const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
+
+    for (const url of ['/api/nothing', '/api', '/assets/gone', '/old.js', '/mcp', '/.well-known/x']) {
+      const answer = await app.inject(url)
+      expect([url, answer.statusCode, answer.json()]).toEqual([url, 404, { error: 'not_found' }])
+    }
+    expect((await app.inject({ method: 'POST', url: '/pantry' })).statusCode).toBe(404)
+  })
+
+  it('says so when it has not been built', async () => {
+    const app = buildApp(testDeps({ WEB_DIST: path.join(tempDir(), 'missing') }))
+
+    expect((await app.inject('/')).statusCode).toBe(503)
+    expect((await app.inject('/api/health')).statusCode).toBe(200)
+  })
+})
