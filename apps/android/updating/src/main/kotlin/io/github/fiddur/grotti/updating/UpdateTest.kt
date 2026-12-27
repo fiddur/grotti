@@ -102,7 +102,7 @@ class UpdateTest {
         find(By.clazz("android.widget.EditText")).click()
         find(By.clazz("android.widget.EditText")).text = phoneLink()
         device.pressEnter()
-        press("Update")
+        press("Update now")
         find(By.text("Update Grotti"))
         press("Download and install")
         find(By.text("Allow updates"))

@@ -129,8 +129,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default, looks: update }
-          - { api: 36, target: google_apis, looks: update }
+          - { api: 26, target: default, looks: light update }
+          - { api: 36, target: google_apis, looks: light dark wide update }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
