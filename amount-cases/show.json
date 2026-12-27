@@ -1,0 +1,380 @@
+[
+  {
+    "quantity": {
+      "amount": 1.7,
+      "unit": "l"
+    },
+    "kitchen": {
+      "sv": "1,7 l",
+      "en": "1.7 l"
+    },
+    "metric": {
+      "sv": "1,7 l",
+      "en": "1.7 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.3,
+      "unit": "l"
+    },
+    "kitchen": {
+      "sv": "3 dl",
+      "en": "3 dl"
+    },
+    "metric": {
+      "sv": "300 ml",
+      "en": "300 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 17,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "1,7 l",
+      "en": "1.7 l"
+    },
+    "metric": {
+      "sv": "1,7 l",
+      "en": "1.7 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 5,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "5 dl",
+      "en": "5 dl"
+    },
+    "metric": {
+      "sv": "500 ml",
+      "en": "500 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "½ dl",
+      "en": "½ dl"
+    },
+    "metric": {
+      "sv": "50 ml",
+      "en": "50 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.25,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "¼ dl",
+      "en": "¼ dl"
+    },
+    "metric": {
+      "sv": "25 ml",
+      "en": "25 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 2.5,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "2½ dl",
+      "en": "2½ dl"
+    },
+    "metric": {
+      "sv": "250 ml",
+      "en": "250 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 3,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "3 msk",
+      "en": "3 tbsp"
+    },
+    "metric": {
+      "sv": "45 ml",
+      "en": "45 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.5,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "1½ tsk",
+      "en": "1½ tsp"
+    },
+    "metric": {
+      "sv": "7,5 ml",
+      "en": "7.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1,
+      "unit": "krm"
+    },
+    "kitchen": {
+      "sv": "1 krm",
+      "en": "1 ml"
+    },
+    "metric": {
+      "sv": "1 ml",
+      "en": "1 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 40,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "6 dl",
+      "en": "6 dl"
+    },
+    "metric": {
+      "sv": "600 ml",
+      "en": "600 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 33,
+      "unit": "cl"
+    },
+    "kitchen": {
+      "sv": "33 cl",
+      "en": "33 cl"
+    },
+    "metric": {
+      "sv": "330 ml",
+      "en": "330 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.3,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "1,3 kg",
+      "en": "1.3 kg"
+    },
+    "metric": {
+      "sv": "1,3 kg",
+      "en": "1.3 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.3,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "300 g",
+      "en": "300 g"
+    },
+    "metric": {
+      "sv": "300 g",
+      "en": "300 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1234,
+      "unit": "g"
+    },
+    "kitchen": {
+      "sv": "1,23 kg",
+      "en": "1.23 kg"
+    },
+    "metric": {
+      "sv": "1,23 kg",
+      "en": "1.23 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 58,
+      "unit": "g"
+    },
+    "kitchen": {
+      "sv": "58 g",
+      "en": "58 g"
+    },
+    "metric": {
+      "sv": "58 g",
+      "en": "58 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 5,
+      "unit": "hg"
+    },
+    "kitchen": {
+      "sv": "5 hg",
+      "en": "5 hg"
+    },
+    "metric": {
+      "sv": "500 g",
+      "en": "500 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "0 kg",
+      "en": "0 kg"
+    },
+    "metric": {
+      "sv": "0 kg",
+      "en": "0 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1,
+      "unit": "cup"
+    },
+    "kitchen": {
+      "sv": "1 cup",
+      "en": "1 cup"
+    },
+    "metric": {
+      "sv": "237 ml",
+      "en": "237 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1,
+      "unit": "lb"
+    },
+    "kitchen": {
+      "sv": "1 lb",
+      "en": "1 lb"
+    },
+    "metric": {
+      "sv": "454 g",
+      "en": "454 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 3,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "3",
+      "en": "3"
+    },
+    "metric": {
+      "sv": "3",
+      "en": "3"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "½",
+      "en": "½"
+    },
+    "metric": {
+      "sv": "½",
+      "en": "½"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.4,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "1,4",
+      "en": "1.4"
+    },
+    "metric": {
+      "sv": "1,4",
+      "en": "1.4"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 3,
+      "unit": "flaska"
+    },
+    "kitchen": {
+      "sv": "3 flaskor",
+      "en": "3 bottles"
+    },
+    "metric": {
+      "sv": "3 flaskor",
+      "en": "3 bottles"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1,
+      "unit": "burk"
+    },
+    "kitchen": {
+      "sv": "1 burk",
+      "en": "1 can"
+    },
+    "metric": {
+      "sv": "1 burk",
+      "en": "1 can"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "pkt"
+    },
+    "kitchen": {
+      "sv": "½ pkt",
+      "en": "½ packet"
+    },
+    "metric": {
+      "sv": "½ pkt",
+      "en": "½ packet"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 2,
+      "unit": "back"
+    },
+    "kitchen": {
+      "sv": "2 back",
+      "en": "2 back"
+    },
+    "metric": {
+      "sv": "2 back",
+      "en": "2 back"
+    }
+  }
+]

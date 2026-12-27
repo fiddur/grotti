@@ -1,0 +1,320 @@
+[
+  {
+    "about": "one unit",
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      {
+        "amount": 8,
+        "unit": "dl"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 11,
+        "unit": "dl"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "litres and decilitres become the largest of the units",
+    "quantities": [
+      {
+        "amount": 7,
+        "unit": "dl"
+      },
+      {
+        "amount": 1,
+        "unit": "l"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.7,
+        "unit": "l"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "grams and kilograms",
+    "quantities": [
+      {
+        "amount": 300,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.3,
+        "unit": "kg"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "spoons",
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": "tsk"
+      },
+      {
+        "amount": 1,
+        "unit": "msk"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 2,
+        "unit": "msk"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "a number is pieces",
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": null
+      },
+      {
+        "amount": 6,
+        "unit": "st"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 9,
+        "unit": "st"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "numbers without a unit stay without one",
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": null
+      },
+      {
+        "amount": 6,
+        "unit": null
+      }
+    ],
+    "sum": [
+      {
+        "amount": 9,
+        "unit": null
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "a unit by another name",
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "paket"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 3,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "a unit that Grotti does not know, however it is written",
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "Back"
+      },
+      {
+        "amount": 2,
+        "unit": "back"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 3,
+        "unit": "back"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "side by side when they do not convert",
+    "quantities": [
+      {
+        "amount": 2,
+        "unit": "pkt"
+      },
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "back"
+      },
+      {
+        "amount": 2,
+        "unit": "dl"
+      },
+      {
+        "amount": 4,
+        "unit": null
+      }
+    ],
+    "sum": [
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": 2,
+        "unit": "dl"
+      },
+      {
+        "amount": 4,
+        "unit": null
+      },
+      {
+        "amount": 1,
+        "unit": "back"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "weight and volume without a density",
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "dl"
+      },
+      {
+        "amount": 100,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 100,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "dl"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "weight and volume with a density, as the one there is most of",
+    "grams_per_dl": 60,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "dl"
+      },
+      {
+        "amount": 120,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 180,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "the same the other way",
+    "grams_per_dl": 60,
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      {
+        "amount": 60,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 4,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "as weight when there is as much of both",
+    "grams_per_dl": 60,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "dl"
+      },
+      {
+        "amount": 60,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 120,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "no dust from decimals",
+    "quantities": [
+      {
+        "amount": 0.1,
+        "unit": "kg"
+      },
+      {
+        "amount": 0.2,
+        "unit": "kg"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 0.3,
+        "unit": "kg"
+      }
+    ],
+    "grams_per_dl": null
+  },
+  {
+    "about": "nothing",
+    "quantities": [],
+    "sum": [],
+    "grams_per_dl": null
+  }
+]

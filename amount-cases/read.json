@@ -1,0 +1,274 @@
+[
+  {
+    "text": "2 dl vispgrädde",
+    "item": {
+      "name": "vispgrädde",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "Mjölk",
+    "item": {
+      "name": "Mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "  3   äpplen ",
+    "item": {
+      "name": "äpplen",
+      "amount": 3,
+      "unit": null
+    }
+  },
+  {
+    "text": "1,5 l mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 1.5,
+      "unit": "l"
+    }
+  },
+  {
+    "text": "1.5 l mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 1.5,
+      "unit": "l"
+    }
+  },
+  {
+    "text": "500g mjöl",
+    "item": {
+      "name": "mjöl",
+      "amount": 500,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "500 gram Mjöl",
+    "item": {
+      "name": "Mjöl",
+      "amount": 500,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "½ dl socker",
+    "item": {
+      "name": "socker",
+      "amount": 0.5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "1½ tsk salt",
+    "item": {
+      "name": "salt",
+      "amount": 1.5,
+      "unit": "tsk"
+    }
+  },
+  {
+    "text": "1 1/2 dl mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 1.5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "3/4 dl olja",
+    "item": {
+      "name": "olja",
+      "amount": 0.75,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "2-3 äpplen",
+    "item": {
+      "name": "äpplen",
+      "amount": 3,
+      "unit": null
+    }
+  },
+  {
+    "text": "ca 2 dl grädde",
+    "item": {
+      "name": "grädde",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "2 paket jäst",
+    "item": {
+      "name": "jäst",
+      "amount": 2,
+      "unit": "pkt"
+    }
+  },
+  {
+    "text": "1 förp. bacon",
+    "item": {
+      "name": "bacon",
+      "amount": 1,
+      "unit": "pkt"
+    }
+  },
+  {
+    "text": "2 burkar krossade tomater",
+    "item": {
+      "name": "krossade tomater",
+      "amount": 2,
+      "unit": "burk"
+    }
+  },
+  {
+    "text": "2 burkar",
+    "item": {
+      "name": "burkar",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "6 st ägg",
+    "item": {
+      "name": "ägg",
+      "amount": 6,
+      "unit": "st"
+    }
+  },
+  {
+    "text": "2 Dl grädde",
+    "item": {
+      "name": "grädde",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "2 fl oz rum",
+    "item": {
+      "name": "rum",
+      "amount": 2,
+      "unit": "floz"
+    }
+  },
+  {
+    "text": "2 cans tomatoes",
+    "item": {
+      "name": "tomatoes",
+      "amount": 2,
+      "unit": "burk"
+    }
+  },
+  {
+    "text": "2 gula lökar",
+    "item": {
+      "name": "gula lökar",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 x mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "2x mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "5 dl",
+    "item": {
+      "name": "",
+      "amount": 5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "7up",
+    "item": {
+      "name": "7up",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "3% mjölk",
+    "item": {
+      "name": "3% mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 % mjölk",
+    "item": {
+      "name": "2 % mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "3-minuters nudlar",
+    "item": {
+      "name": "3-minuters nudlar",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "12",
+    "item": {
+      "name": "12",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "7310865004703 ost",
+    "item": {
+      "name": "7310865004703 ost",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "1/0 dl mjölk",
+    "item": {
+      "name": "1/0 dl mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "Mjölk 2 l",
+    "item": {
+      "name": "Mjölk 2 l",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "",
+    "item": {
+      "name": "",
+      "amount": null,
+      "unit": null
+    }
+  }
+]
