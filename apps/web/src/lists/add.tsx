@@ -18,6 +18,7 @@ import { amountOf } from './words.ts'
 const howOften = (days: number, say: Say): string => {
   const weeks = Math.round(days / 7)
   if (days < 1.5) return say('every_day')
+  if (days < 2.5) return say('every_other_day')
   if (days < 5) return say('every_days', { days: Math.round(days) })
   if (weeks < 2) return say('every_week')
 

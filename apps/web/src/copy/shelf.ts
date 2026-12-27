@@ -27,9 +27,12 @@ const WRITTEN = 'written'
 const ORDER = 'order'
 const LIST = 'list '
 
+const PATIENCE = 4000
+
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
     const asked = indexedDB.open('grotti', 1)
+    setTimeout(() => reject(new Error('The database does not answer')), PATIENCE)
     asked.addEventListener('upgradeneeded', () => asked.result.createObjectStore(HELD))
     asked.addEventListener('success', () => resolve(asked.result))
     asked.addEventListener('error', () => reject(asked.error))

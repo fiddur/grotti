@@ -154,6 +154,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const [asked, setAsked] = useState<Asked>()
   const field = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
+  const was_open = useRef<string>()
   useTitle(list.name)
 
   useEffect(() => {
@@ -178,9 +179,13 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   }, [isAdding])
 
   useEffect(() => {
-    if (open !== undefined && isNarrow()) panel.current?.querySelector('h2')?.focus()
-    if (open === undefined && document.activeElement === document.body) {
-      document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true })
+    if (open !== undefined) {
+      panel.current?.querySelector('h2')?.focus({ preventScroll: !isNarrow() })
+      was_open.current = open
+    } else if (document.activeElement === document.body) {
+      const link = document.querySelector<HTMLElement>(`#thing-${was_open.current ?? 'none'} .open-it`)
+      const place = link ?? document.querySelector<HTMLElement>('main h1')
+      place?.focus({ preventScroll: true })
     }
   }, [open])
 

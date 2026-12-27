@@ -7,15 +7,15 @@ const without = (headers: IncomingHttpHeaders, names: readonly string[]): Incomi
   Object.fromEntries(Object.entries(headers).filter(([name]) => !names.includes(name)))
 
 const listening = async (base: string) => {
-  const state = { is_new: false }
+  const state = { times: 0 }
   const streams = new Set<ServerResponse>()
 
   const renewed = (url: string, body: string) =>
-    !state.is_new
+    state.times === 0
       ? body
       : url === '/sw.js'
-        ? body.replace("CACHE = 'grotti-", "CACHE = 'grotti-newer-")
-        : body.replace('</head>', '<meta name="tried" content="newer"></head>')
+        ? body.replace("CACHE = 'grotti-", `CACHE = 'grotti-newer-${state.times}-`)
+        : body.replace('</head>', `<meta name="tried" content="${state.times}"></head>`)
 
   const passOn = (asked: IncomingMessage, answer: ServerResponse) => {
     const url = asked.url ?? '/'
@@ -64,7 +64,7 @@ const listening = async (base: string) => {
   return {
     url: `http://localhost:${address.port}`,
     restartWithNew: () => {
-      state.is_new = true
+      state.times += 1
       for (const stream of streams) stream.destroy()
     },
     close: () => {
@@ -74,7 +74,16 @@ const listening = async (base: string) => {
   }
 }
 
-const isNewer = (page: Page) => page.locator('meta[name=tried]').count()
+const loaded = async (page: Page): Promise<number> =>
+  (await page.locator('meta[name=tried]').count()) === 0
+    ? 0
+    : Number(await page.locator('meta[name=tried]').getAttribute('content'))
+
+const isThere = (page: Page, times: number) =>
+  page.waitForFunction(
+    async (start) => (await caches.keys()).every((name) => name.startsWith(start)),
+    `grotti-newer-${times}-`,
+  )
 
 export const loadsNewVersion = async (
   ok: (held: boolean, what: string) => void,
@@ -91,12 +100,10 @@ export const loadsNewVersion = async (
     await field.fill('2 l mil')
 
     between.restartWithNew()
-    await page.waitForFunction(async () =>
-      (await caches.keys()).every((name) => name.startsWith('grotti-newer-')),
-    )
+    await isThere(page, 1)
     await page.waitForTimeout(5000)
     ok(
-      (await isNewer(page)) === 0 && (await field.inputValue()) === '2 l mil',
+      (await loaded(page)) === 0 && (await field.inputValue()) === '2 l mil',
       'a new version waits while someone is writing',
     )
     await field.fill('')
@@ -104,6 +111,21 @@ export const loadsNewVersion = async (
     await page.locator('meta[name=tried]').waitFor({ state: 'attached' })
     await page.locator('.thing').first().waitFor()
     ok(true, 'the new version is loaded by itself when nobody is writing')
+
+    await page.goto(`${between.url}/account/apps/new`)
+    const right = page.getByRole('checkbox').first()
+    const was = await right.isChecked()
+    await right.click()
+    between.restartWithNew()
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update())
+    await isThere(page, 2)
+    await page.waitForTimeout(7000)
+    ok(
+      (await loaded(page)) === 1 && (await right.isChecked()) !== was,
+      'a new version waits while someone picks what an app may do',
+    )
+    await page.goto(between.url)
+    ok((await loaded(page)) === 2, 'the next page that is opened is the new version')
   } finally {
     between.close()
   }

@@ -49,16 +49,28 @@ export const openBrowser = (
   { shelf = memoryShelf(emptyCopy), build = 'one' }: { shelf?: Shelf; build?: string } = {},
 ) => {
   const app = buildApp(house.deps)
-  const state: { who: Who | null; is_online: boolean; loses_answers: boolean; asked: string[] } = {
+  const state: {
+    who: Who | null
+    is_online: boolean
+    loses_answers: boolean
+    fails_on: string | null
+    late: number
+    asked: string[]
+  } = {
     who: first,
     is_online: true,
     loses_answers: false,
+    fails_on: null,
+    late: 0,
     asked: [],
   }
 
   const reach = async ({ method, url, body }: OperationRequest) => {
     state.asked.push(`${method} ${url}`)
     if (!state.is_online) throw new TypeError('Failed to fetch')
+    if (state.fails_on !== null && JSON.stringify(body ?? '').includes(state.fails_on)) {
+      throw Object.assign(new Error('failed'), { refusal: { error: 'failed' } })
+    }
     const { statusCode, payload } = await app.inject({
       method: methodNamed(method),
       url,
@@ -98,7 +110,7 @@ export const openBrowser = (
 
   const make = async (...all: Making[]) => {
     for (const made of all) {
-      const stamp = { id: newId(), at: house.now().getTime(), version: '0.1.0' }
+      const stamp = { id: newId(), at: house.now().getTime() - state.late, version: '0.1.0' }
       await store.change((copy) => withWaiting(copy, stamp, made))
     }
   }

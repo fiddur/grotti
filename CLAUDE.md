@@ -31,9 +31,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists as kept in the browser (IndexedDB), and the queue of changes that have not been sent.
   `copy.ts` is what is kept, `shown.ts` puts the queue on top of it with the shared merge rules, `sync.ts` sends and
-  reads, and `live.ts` decides when. `offline.test.ts` has a test for every way two people can change the same thing.
+  reads, and `live.ts` decides when. `offline.test.ts` tries what two people do to the same thing without a connection.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
-  of the build into it. `src/new-version.ts` loads a new version when nobody is writing.
+  of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page and the lists,
+  and when nobody is writing.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.

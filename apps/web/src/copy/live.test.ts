@@ -124,9 +124,18 @@ it('tells what was sent only after it had to wait', async () => {
   live.loseConnection()
   state.sent = { ...nothing, count: 3 }
   await live.catchUp()
-  expect(live.now().sent?.count).toBe(3)
+  expect(live.now().sent).toMatchObject({ count: 3, was_away: true })
   live.forgetSent()
   expect(live.now().sent).toBeUndefined()
+})
+
+it('tells what was kept without saying that it was away, when it was not', async () => {
+  const { live, state } = startLive()
+  await live.catchUp()
+  state.sent = { ...nothing, count: 1, lists_gone: ['Byggvaror'] }
+  await live.catchUp()
+
+  expect(live.now().sent).toMatchObject({ lists_gone: ['Byggvaror'], was_away: false })
 })
 
 it('hangs up when nobody looks at it, and catches up when somebody does', async () => {

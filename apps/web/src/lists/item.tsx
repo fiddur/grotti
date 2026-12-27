@@ -26,22 +26,30 @@ const Amount = ({ here, shown, item }: InItem) => {
   const now = amountOf(here, shown, item.total)
   const [text, setText] = useState(now)
   const [isWrong, setWrong] = useState(false)
-  const settled = useRef(now)
+  const settled = useRef({ text: now, isSent: false })
+
+  const followOthers = () => {
+    settled.current = { text: now, isSent: false }
+    setText(now)
+  }
 
   useEffect(() => {
-    if (text !== settled.current) return
-    settled.current = now
-    setText(now)
+    if (text === settled.current.text) followOthers()
   }, [now])
 
   const save = () => {
     const wanted = text.trim()
-    if (wanted === now || text === settled.current) return setWrong(false)
+    if (text === settled.current.text) {
+      setWrong(false)
+
+      return settled.current.isSent ? undefined : followOthers()
+    }
+    if (wanted === now) return setWrong(false)
     const quantity: Quantity | { amount: null; unit: null } | undefined =
       wanted === '' ? { amount: null, unit: null } : readQuantity(wanted)
     setWrong(quantity === undefined)
     if (quantity === undefined) return undefined
-    settled.current = text
+    settled.current = { text, isSent: true }
 
     return void live.make({
       operation: 'set_item_amount',
@@ -163,11 +171,12 @@ const Comments = ({ here, item }: { here: Here; item: Item }) => {
 
 const Details = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
   const { say, live } = here
-  const [name, setName] = useState(item.name)
-  const [section_id, setSection] = useState(item.section_id ?? '')
+  const [before] = useState({ name: item.name, section_id: item.section_id ?? '' })
+  const [name, setName] = useState(before.name)
+  const [section_id, setSection] = useState(before.section_id)
   const change = {
-    ...(name.trim() === item.name ? {} : { name: name.trim() }),
-    ...(section_id === (item.section_id ?? '') ? {} : { section_id }),
+    ...(name.trim() === before.name ? {} : { name: name.trim() }),
+    ...(section_id === before.section_id ? {} : { section_id }),
   }
   const save = () => {
     if (Object.keys(change).length > 0) {

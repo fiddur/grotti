@@ -4,11 +4,10 @@ import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
-import { ask, call } from '../api.ts'
-import { unsentIn } from '../copy/copy.ts'
-import { Confirm } from '../dialog.tsx'
+import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
 import { Card, Page } from '../page.tsx'
+import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
 import { ConnectedApps } from './connected-apps.tsx'
 import { PhoneCard } from './phone.tsx'
@@ -59,22 +58,9 @@ const You = ({ here: { say, me, refresh } }: { here: Here }) => {
 }
 
 export const AccountPage = ({ here }: { here: Here }) => {
-  const { say, me, state, copy, live } = here
+  const { say, me, state, live } = here
   const doing = useDoing(say)
-  const [isAsking, setAsking] = useState(false)
-  const leave = async () => {
-    await live.leave(() => ask('POST', '/api/auth/sign-out', {}))
-    await live.clear()
-    location.assign('/sign-in')
-  }
-  const signOut = async () => {
-    if (unsentIn(copy).length > 0) {
-      await live.catchUp()
-      if (unsentIn(live.now().copy).length > 0) return setAsking(true)
-    }
-
-    return leave()
-  }
+  const { signOut, question } = useSignOut({ live, say, onOut: () => location.assign('/sign-in') })
 
   return (
     <Page
@@ -87,16 +73,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
       }
     >
       {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
-      {isAsking ? (
-        <Confirm
-          title={say('sign_out_unsent')}
-          text={say('sign_out_unsent_text')}
-          action={say('sign_out')}
-          say={say}
-          onClose={() => setAsking(false)}
-          act={leave}
-        />
-      ) : null}
+      {question}
       <div class="columns">
         <div>
           {state.offers_android_app ? <PhoneCard here={here} /> : null}

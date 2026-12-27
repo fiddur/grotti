@@ -46,6 +46,7 @@ export const asWrittenNow = (
   version: string,
   steps: readonly InputStep[] = inputSteps,
 ): Waiting => {
+  if (!isOlder(waiting.version, version)) return waiting
   const made = steps
     .filter((step) => step.operation === waiting.operation && isOlder(waiting.version, step.version))
     .toSorted((one, other) => (isOlder(one.version, other.version) ? -1 : 1))

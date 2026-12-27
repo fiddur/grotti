@@ -29,6 +29,9 @@ interface Doing {
 
 export const isTicked = ({ ticks }: Item): boolean => ticks.length > 0
 
+export const clearable = (items: readonly Item[]): Item[] =>
+  items.filter((item) => isTicked(item) && item.kept === null)
+
 const doingsIn = (copy: Copy): Doing[] => {
   const { person, seen } = copy
   if (person === null) return []
@@ -165,12 +168,15 @@ export const isLeft = (item: Item): boolean => !isTicked(item) && !item.enough
 const sectionsOf = ({ households }: Copy, { list, sections }: HeldList): Section[] =>
   households.find(({ id }) => id === list.household_id)?.sections ?? sections
 
+const compareAdded = (one: Item, other: Item): number =>
+  Date.parse(one.added_at) - Date.parse(other.added_at) || (one.id < other.id ? -1 : 1)
+
 const showing = (copy: Copy, held: HeldList, doings: readonly Doing[]): ShownList => {
   const all = doings.reduce<Building>((so_far, doing) => doneTo(so_far, held.list.id, doing), {
     items: held.items,
     unsent: [],
   })
-  const items = all.items.filter(({ removed }) => removed === null)
+  const items = all.items.filter(({ removed }) => removed === null).toSorted(compareAdded)
 
   return {
     list: { ...held.list, left: items.filter(isLeft).length, ticked: items.filter(isTicked).length },

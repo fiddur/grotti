@@ -5,13 +5,14 @@ import { useState } from 'preact/hooks'
 import type { Live } from '../copy/live.ts'
 import type { Outer, Words } from '../here.ts'
 
-import { ask, call, codeOf } from '../api.ts'
+import { call, codeOf } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { INVITATION, keepHousehold } from '../here.ts'
 import { Icon } from '../icons.tsx'
 import { Outside } from '../outside.tsx'
 import { NotLoaded } from '../page.tsx'
+import { useSignOut } from '../sign-out.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
 import { deviceName, makePasskey, passkeyProblem } from './passkey.ts'
@@ -67,20 +68,20 @@ const JoinSignedIn = ({
 }) => {
   const doing = useDoing(say)
   const join = async () => enter(await call('accept_invite', { token }))
-  const signOut = async () => {
-    await live.leave(() => ask('POST', '/api/auth/sign-out', {}))
-    location.reload()
-  }
+  const { signOut, question } = useSignOut({ live, say, onOut: () => location.reload() })
 
   return (
-    <Form doing={doing} onSubmit={() => void doing.run(join, { not_found: 'problem_invite_gone' })}>
-      <Button look="main" type="submit" busy={doing.busy}>
-        {say('join_as', { name: me.name })}
-      </Button>
-      <button type="button" class="as-link" onClick={() => void doing.run(signOut)}>
-        {say('not_you')}
-      </button>
-    </Form>
+    <>
+      <Form doing={doing} onSubmit={() => void doing.run(join, { not_found: 'problem_invite_gone' })}>
+        <Button look="main" type="submit" busy={doing.busy}>
+          {say('join_as', { name: me.name })}
+        </Button>
+        <button type="button" class="as-link" onClick={() => void doing.run(signOut)}>
+          {say('not_you')}
+        </button>
+      </Form>
+      {question}
+    </>
   )
 }
 

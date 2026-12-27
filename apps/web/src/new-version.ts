@@ -1,5 +1,15 @@
 const QUIET = 3000
 
+const SCROLLED = 'grotti_scrolled'
+
+const isCalm = (path: string): boolean => /^\/(lists(\/.*)?)?$/.test(path)
+
+export const scrollBack = (): void => {
+  const scrolled = Number(sessionStorage.getItem(SCROLLED))
+  sessionStorage.removeItem(SCROLLED)
+  if (scrolled > 0) requestAnimationFrame(() => scrollTo(0, scrolled))
+}
+
 const isField = (element: Element | null): boolean =>
   element instanceof HTMLInputElement
     ? !['checkbox', 'radio', 'button'].includes(element.type)
@@ -12,7 +22,7 @@ export const keepNew = (): (() => void) => {
   const state = { touched_at: 0, is_new: false, has_one: serviceWorker.controller !== null }
 
   const isWriting = (): boolean =>
-    document.querySelector('dialog[open]') !== null ||
+    document.querySelector('dialog[open], [aria-busy=true]') !== null ||
     (document.visibilityState === 'visible' && isField(document.activeElement)) ||
     [...written].some(({ isConnected, value }) => isConnected && value !== '')
 
@@ -20,7 +30,9 @@ export const keepNew = (): (() => void) => {
     document.visibilityState === 'visible' && Date.now() - state.touched_at < QUIET
 
   const loadWhenQuiet = () => {
-    if (state.is_new && !isWriting() && !isBusy()) location.reload()
+    if (!state.is_new || !isCalm(location.pathname) || isWriting() || isBusy()) return
+    sessionStorage.setItem(SCROLLED, String(scrollY))
+    location.reload()
   }
 
   document.addEventListener('input', ({ target }) => {
@@ -28,7 +40,7 @@ export const keepNew = (): (() => void) => {
       written.add(target)
     }
   })
-  for (const kind of ['pointerdown', 'keydown']) {
+  for (const kind of ['pointerdown', 'keydown', 'scroll']) {
     document.addEventListener(kind, () => {
       state.touched_at = Date.now()
     })

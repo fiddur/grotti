@@ -67,6 +67,8 @@ const ends: readonly (RefusalCode | undefined)[] = [
 
 const OFTEN = 30 * 1000
 
+const TRIES = 5
+
 const contactAfter = (failure: unknown): Contact => {
   const code = codeOf(failure)
   if (code === undefined) return 'no_connection'
@@ -114,6 +116,7 @@ export const createSync = ({
   alone: <Result>(work: () => Promise<Result>) => Promise<Result>
 }) => {
   const checked = { is: false }
+  const failures = new Map<string, number>()
 
   const knownNow = async (): Promise<Known> => {
     const state = await signInState()
@@ -134,22 +137,39 @@ export const createSync = ({
     return checked.is
   }
 
+  const refuse = (id: string, code: RefusalCode) => store.change((copy) => withRefused(copy, id, code))
+
+  const sendOne = async (next: Waiting, sent: Sent): Promise<Contact | undefined> => {
+    try {
+      const { changes } = await send(next)
+      const gone = changes.filter(({ kind }) => kind === 'list_gone')
+      sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
+      sent.kept.push(...keptIn(store.now(), next, changes))
+      sent.count += 1
+      await store.change((copy) => withoutWaiting(changes.reduce(withChange, copy), [next.id]))
+    } catch (failure) {
+      const code = codeOf(failure)
+      if (code === undefined || !ends.includes(code)) {
+        if (code === 'failed') failures.set(next.id, (failures.get(next.id) ?? 0) + 1)
+
+        return contactAfter(failure)
+      }
+      await refuse(next.id, code)
+    }
+
+    return undefined
+  }
+
   const sendAll = async (sent: Sent): Promise<Contact> => {
     for (;;) {
-      const [next] = unsentIn(store.now())
-      if (next === undefined) return 'good'
-      try {
-        const { changes } = await send(next)
-        const gone = changes.filter(({ kind }) => kind === 'list_gone')
-        sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
-        sent.kept.push(...keptIn(store.now(), next, changes))
-        sent.count += 1
-        await store.change((copy) => withoutWaiting(changes.reduce(withChange, copy), [next.id]))
-      } catch (failure) {
-        const code = codeOf(failure)
-        if (code === undefined || !ends.includes(code)) return contactAfter(failure)
-        await store.change((copy) => withRefused(copy, next.id, code))
-      }
+      const [first, second] = unsentIn(store.now())
+      if (first === undefined) return 'good'
+      const problem = await sendOne(first, sent)
+      if (problem === undefined) continue
+      if (second === undefined || (failures.get(first.id) ?? 0) < TRIES) return problem
+      const other = await sendOne(second, sent)
+      if (other !== undefined) return other
+      await refuse(first.id, 'failed')
     }
   }
 

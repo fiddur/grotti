@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import type { Making, Waiting } from './waiting.ts'
 
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
-import { emptyCopy, opened } from './copy.ts'
+import { emptyCopy, opened, refusedIn, unsentIn } from './copy.ts'
 import { memoryShelf } from './shelf.ts'
 import { asWrittenNow } from './waiting.ts'
 
@@ -17,6 +17,14 @@ const namesOn = (browser: ReturnType<typeof openBrowser>, list_id: string) =>
     .shown(list_id)
     ?.items.map(({ name }) => name)
     .toSorted()
+
+const openCaughtUp = async () => {
+  const house = openTimedHouse()
+  const browser = openBrowser(house, house.elin)
+  await browser.catchUp()
+
+  return { house, browser, list_id: house.list_id }
+}
 
 it('reads every list once, and after that only what has changed', async () => {
   const house = openTimedHouse()
@@ -228,4 +236,72 @@ it('changes what an older version left waiting, step by step', () => {
   })
   expect(asWrittenNow(waiting, '0.2.0', steps.slice(1))).toMatchObject({ input: { item_id: 'first' } })
   expect(asWrittenNow(waiting, '0.1.0', steps.slice(2))).toMatchObject({ input: { item_id: 'item' } })
+})
+
+it('leaves a change of a newer version as it is', () => {
+  const newer = { ...waiting, version: '0.3.0' }
+
+  expect(asWrittenNow(newer, '0.2.0', [])).toEqual(newer)
+})
+
+it('puts a change aside that always fails, when the one after it gets through', async () => {
+  const { browser, list_id } = await openCaughtUp()
+  await browser.make(add(list_id, 'Trasig'), add(list_id, 'Smör'), add(list_id, 'Mjölk'))
+  browser.state.fails_on = 'Trasig'
+  for (const _ of Array.from({ length: 4 })) await browser.catchUp()
+  expect(unsentIn(browser.store.now())).toHaveLength(3)
+  expect(refusedIn(browser.store.now())).toEqual([])
+  await browser.catchUp()
+
+  expect(unsentIn(browser.store.now())).toEqual([])
+  expect(refusedIn(browser.store.now())).toMatchObject([{ refused: 'failed' }])
+  expect(namesOn(browser, list_id)).toEqual(expect.arrayContaining(['Mjölk', 'Smör']))
+})
+
+it('refuses nothing while the server fails at everything, and sends it all in order afterwards', async () => {
+  const { browser, list_id } = await openCaughtUp()
+  await browser.make(add(list_id, 'Smör'), add(list_id, 'Mjölk'))
+  browser.state.fails_on = 'name'
+  for (const _ of Array.from({ length: 12 })) await browser.catchUp()
+  expect(unsentIn(browser.store.now())).toHaveLength(2)
+  browser.state.fails_on = null
+  await browser.catchUp()
+
+  expect(browser.store.now().waiting).toEqual([])
+})
+
+it('leaves no lists behind when the sign-in has run out and only a refused change is left', async () => {
+  const { browser } = await openCaughtUp()
+  await browser.store.change((copy) => ({ ...copy, waiting: [{ ...waiting, refused: 'not_found' }] }))
+  browser.state.who = null
+  await browser.catchUp()
+  await browser.catchUp()
+
+  expect(browser.store.now()).toMatchObject({ person: null, lists: [], waiting: [] })
+})
+
+it('has things in the order they were added, also when they came later', async () => {
+  const { house, browser, list_id } = await openCaughtUp()
+  const maja = openBrowser(house, house.maja)
+  await maja.catchUp()
+  await maja.make(add(list_id, 'Först'))
+  house.pass(1)
+  await browser.make(add(list_id, 'Sen'))
+  await browser.catchUp()
+  await maja.catchUp()
+  await browser.catchUp()
+
+  for (const one of [browser, maja]) {
+    expect(one.shown(list_id)?.items.map(({ name }) => name)).toEqual(['Först', 'Sen'])
+  }
+})
+
+it('tells when the last change was made, not when it was sent', async () => {
+  const { house, browser, list_id } = await openCaughtUp()
+  await browser.make(add(list_id, 'Smör'))
+  const at = browser.store.now().waiting[0]?.made_at
+  house.pass(5)
+  await browser.catchUp()
+
+  expect(browser.shown(list_id)?.list.latest).toMatchObject({ at, did: 'added', name: 'Smör' })
 })

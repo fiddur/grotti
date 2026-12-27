@@ -34,7 +34,7 @@ export const inGroup = (page: Page, group: string, name: string) =>
 export const tick = (page: Page, name: string) =>
   page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).click()
 
-const backToList = async (page: Page) => {
+export const backToList = async (page: Page) => {
   const back = page.getByRole('button', { name: 'To the list', exact: true }).filter({ visible: true })
   if ((await back.count()) > 0) await back.click()
 }

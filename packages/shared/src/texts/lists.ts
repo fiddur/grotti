@@ -92,6 +92,7 @@ export const lists = area({
     add_as_written: 'Lägg till precis som det står',
     often_bought: 'Ni brukar köpa',
     every_day: 'Varje dag',
+    every_other_day: 'Varannan dag',
     every_days: 'Var {days}:e dag',
     every_week: 'Varje vecka',
     every_other_week: 'Varannan vecka',
@@ -163,7 +164,7 @@ export const lists = area({
     no_connection: 'Ingen anslutning.',
     server_away: 'Servern svarar inte.',
     saved_here:
-      'Allt du gör sparas i webbläsaren och skickas när anslutningen är tillbaka. Du kan stänga fliken.',
+      'Allt du gör sparas i webbläsaren. Du kan stänga fliken, och då skickas det nästa gång Grotti är öppet och har anslutning.',
     saved_page_only: 'Det du gör skickas när anslutningen är tillbaka. Stäng inte fliken innan dess.',
     waiting_one: '1 ändring väntar',
     waiting_many: '{count} ändringar väntar',
@@ -182,8 +183,10 @@ export const lists = area({
     look_at_it: 'Titta på den',
     refused_one: 'En ändring gick inte att göra',
     refused_many: '{count} ändringar gick inte att göra',
-    refused_text: 'Det de gällde finns inte längre, eller så får du inte ändra det: {what}.',
-    refused_text_plain: 'Det de gällde finns inte längre, eller så får du inte ändra det.',
+    refused_text:
+      'Det gällde {what}. Antingen finns det inte längre, eller så får du inte ändra det, eller så klarade servern det inte.',
+    refused_text_plain:
+      'Antingen finns det inte längre, eller så får du inte ändra det, eller så klarade servern det inte.',
     sign_out_unsent: 'Logga ut ändå?',
     sign_out_unsent_text: 'Du har ändringar som inte har skickats än. De försvinner om du loggar ut nu.',
 
@@ -284,6 +287,7 @@ export const lists = area({
     add_as_written: 'Add it just as written',
     often_bought: 'You often buy',
     every_day: 'Every day',
+    every_other_day: 'Every other day',
     every_days: 'Every {days} days',
     every_week: 'Every week',
     every_other_week: 'Every other week',
@@ -355,7 +359,7 @@ export const lists = area({
     no_connection: 'No connection.',
     server_away: 'The server does not answer.',
     saved_here:
-      'Everything you do is saved in this browser and sent when you are back online. You can close the tab.',
+      'Everything you do is saved in this browser. You can close the tab, and it is sent the next time Grotti is open with a connection.',
     saved_page_only: 'What you do is sent when you are back online. Do not close the tab before that.',
     waiting_one: '1 change waiting',
     waiting_many: '{count} changes waiting',
@@ -376,8 +380,9 @@ export const lists = area({
     look_at_it: 'Take a look',
     refused_one: 'One change could not be made',
     refused_many: '{count} changes could not be made',
-    refused_text: 'What they were about is gone, or you may not change it: {what}.',
-    refused_text_plain: 'What they were about is gone, or you may not change it.',
+    refused_text:
+      'It was about {what}. Either it is gone, or you may not change it, or the server could not do it.',
+    refused_text_plain: 'Either it is gone, or you may not change it, or the server could not do it.',
     sign_out_unsent: 'Sign out anyway?',
     sign_out_unsent_text: 'You have changes that have not been sent yet. They are lost if you sign out now.',
 

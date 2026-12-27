@@ -10,7 +10,7 @@ import { withoutWaiting, withWaiting } from './copy.ts'
 export interface LiveNow {
   copy: Copy
   contact: Contact | 'asking'
-  sent: Sent | undefined
+  sent: (Sent & { was_away: boolean }) | undefined
   here: ListPresence[]
 }
 
@@ -103,12 +103,15 @@ export const createLive = ({
 
   const settle = ({ contact, sent }: Outcome) => {
     const was = state.now.contact
+    const was_away = was !== 'good' || state.failures > 0
     state.failures = contact === 'good' ? 0 : state.failures + 1
     const isHiccup = was === 'good' && contact !== 'signed_out' && state.failures === 1
     const isWorthTelling = was !== 'good' && sent.count > 0
     put({
       contact: isHiccup && contact !== 'good' ? was : contact,
-      ...(isWorthTelling || sent.kept.length > 0 || sent.lists_gone.length > 0 ? { sent } : {}),
+      ...(isWorthTelling || sent.kept.length > 0 || sent.lists_gone.length > 0
+        ? { sent: { ...sent, was_away } }
+        : {}),
     })
     state.stopWaiting?.()
     if (contact === 'good') {

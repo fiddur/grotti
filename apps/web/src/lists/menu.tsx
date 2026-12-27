@@ -9,7 +9,7 @@ import type { Here } from '../here.ts'
 import type { IconName } from '../icons.tsx'
 
 import { call } from '../api.ts'
-import { isTicked } from '../copy/shown.ts'
+import { clearable } from '../copy/shown.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
@@ -69,12 +69,13 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
   const { list } = shown
   const isOff = contact !== 'good'
   const about = (text: string) => (isOff ? say('needs_connection') : text)
+  const count = clearable(shown.items).length
   const ticked =
-    list.ticked === 0
+    count === 0
       ? say('clear_nothing')
-      : list.ticked === 1
+      : count === 1
         ? say('clear_ticked_one')
-        : say('clear_ticked_many', { count: list.ticked })
+        : say('clear_ticked_many', { count })
 
   return (
     <Dialog title={list.name} say={say} onClose={onClose}>
@@ -96,7 +97,7 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
           icon="tick"
           title={say('clear_ticked')}
           text={ticked}
-          off={list.ticked === 0}
+          off={count === 0}
           onClick={() => onAsk('clear')}
         />
         {list.can_manage ? (
@@ -124,12 +125,17 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
 
 const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
   const { say, live, contact } = here
-  const [name, setName] = useState(list.name)
-  const [sort, setSort] = useState<ListSort>(list.sort)
+  const [before] = useState(list)
+  const [name, setName] = useState(before.name)
+  const [sort, setSort] = useState<ListSort>(before.sort)
   const doing = useDoing(say)
   const save = () =>
     void doing.run(async () => {
-      await call('update_list', { list_id: list.id, name, sort })
+      await call('update_list', {
+        list_id: list.id,
+        ...(name === before.name ? {} : { name }),
+        ...(sort === before.sort ? {} : { sort }),
+      })
       await live.catchUp()
       onClose()
     })
@@ -161,7 +167,7 @@ const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
 }
 
 const Clear = ({ here: { say, live }, shown: { list, items }, onClose }: InDialog) => {
-  const ticked = items.filter((item) => isTicked(item) && item.kept === null)
+  const ticked = clearable(items)
 
   return (
     <Confirm

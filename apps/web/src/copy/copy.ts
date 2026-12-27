@@ -80,7 +80,7 @@ export const refusedIn = ({ waiting }: Copy): Waiting[] => waiting.filter((one) 
 export const withKnown = (copy: Copy, known: Known): Copy => {
   const { me } = known
   if (me === null) {
-    return copy.waiting.length === 0
+    return unsentIn(copy).length === 0
       ? { ...emptyCopy, clock: copy.clock, known }
       : { ...copy, known, notices: [] }
   }
@@ -99,6 +99,22 @@ export interface Stamp {
   version: string
 }
 
+const A_LITTLE = 10 * 1000
+
+const afterWhatIsShown = ({ lists, waiting }: Copy, { input }: Making, at: number): number => {
+  const list_id = 'list_id' in input ? input.list_id : undefined
+  const items = lists.find(({ list }) => list.id === list_id)?.items ?? []
+  const shown = [
+    ...items.flatMap(({ touches }) => touches.map((one) => one.at)),
+    ...waiting.map((one) => one.made_at),
+  ]
+
+  return shown
+    .map((one) => Date.parse(one))
+    .filter((one) => one > at && one < at + A_LITTLE)
+    .reduce((latest, one) => Math.max(latest, one + 1), at)
+}
+
 export const withWaiting = (copy: Copy, { id, at, version }: Stamp, made: Making): Copy => ({
   ...copy,
   waiting: [
@@ -106,7 +122,7 @@ export const withWaiting = (copy: Copy, { id, at, version }: Stamp, made: Making
     {
       ...made,
       id,
-      made_at: new Date(at + copy.clock).toISOString(),
+      made_at: new Date(afterWhatIsShown(copy, made, at + copy.clock)).toISOString(),
       seen: copy.seen,
       version,
       refused: null,
@@ -139,12 +155,12 @@ const changeList = (copy: Copy, id: string | null, change: (held: HeldList) => H
   return held === undefined ? copy : { ...copy, lists: copy.lists.with(at, change(held)) }
 }
 
-const latestFrom = ({ by, at }: Change, item: Item): Pick<ListSummary, 'latest'> | undefined => {
+const latestFrom = ({ by, at, seq }: Change, item: Item): Pick<ListSummary, 'latest'> | undefined => {
   if (by === null) return undefined
 
-  return {
-    latest: { by, at, did: item.removed?.did ?? item.touches.at(-1)?.did ?? 'added', name: item.name },
-  }
+  const done = [...item.removals, ...item.touches].find((one) => one.seq === seq)
+
+  return { latest: { by, at: done?.at ?? at, did: done?.did ?? 'added', name: item.name } }
 }
 
 const withoutId = <One extends { id: string }>(all: readonly One[], id: string): One[] =>

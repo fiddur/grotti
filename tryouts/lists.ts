@@ -4,6 +4,7 @@ import type { Shopper } from './shopping.ts'
 
 import {
   add,
+  backToList,
   chooseInMenu,
   comment,
   inGroup,
@@ -198,6 +199,62 @@ const changed = async (ok: Ok, { page }: Shopper) => {
   await page.getByLabel('Add to the list', { exact: true }).fill('')
 }
 
+const inTwoTabs = async (ok: Ok, { page }: Shopper) => {
+  await openList(page, FOOD)
+  const other = await page.context().newPage()
+  await openList(other, FOOD)
+  await cut({ page, name: 'Elin' })
+  await add(page, '1 packet tea', '2 lemons')
+  await add(other, '3 pears')
+  await add(page, '4 plums')
+  for (const tab of [page, other]) {
+    await tab.getByText('4 changes waiting').waitFor()
+    for (const name of ['tea', 'lemons', 'pears', 'plums']) await thing(tab, name).waitFor()
+  }
+  ok(true, 'two tabs share what waits to be sent')
+
+  await page.context().setOffline(false)
+  for (const tab of [page, other]) await tab.getByText('4 changes waiting').waitFor({ state: 'detached' })
+  await other.close()
+  await openList(page, FOOD)
+  await thing(page, 'pears').getByText('3', { exact: true }).waitFor()
+  await thing(page, 'plums').getByText('4', { exact: true }).waitFor()
+  ok((await page.locator('.cut-off').count()) === 0, 'what two tabs sent is on the list once')
+}
+
+const withoutAPlaceToKeep = async (ok: Ok, { page }: Shopper) => {
+  const tab = await page.context().newPage()
+  await tab.addInitScript(() => {
+    indexedDB.open = () => {
+      throw new Error('Not allowed')
+    }
+  })
+  await openList(tab, FOOD)
+  await tick(tab, 'tea')
+  await inGroup(page, 'In the cart', 'tea').waitFor()
+  await tick(tab, 'tea')
+  await inGroup(page, 'In the cart', 'tea').waitFor({ state: 'detached' })
+  await tab.close()
+  ok(true, 'the lists work in a browser that keeps nothing')
+}
+
+const twoDialogs = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+  await openList(elin.page, FOOD)
+  await openItem(elin.page, 'tea')
+  await elin.page.getByRole('button', { name: 'Name and section' }).click()
+  await openList(olle.page, FOOD)
+  await openItem(olle.page, 'tea')
+  await olle.page.getByRole('button', { name: 'Name and section' }).click()
+  await olle.page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('green tea')
+  await olle.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await thing(elin.page, 'green tea').waitFor({ state: 'attached' })
+  await elin.page.getByRole('dialog').getByLabel('Section').selectOption({ label: 'Drinks' })
+  await elin.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await backToList(olle.page)
+  await inGroup(olle.page, 'Drinks', 'green tea').waitFor()
+  ok(true, 'one renames while another picks a section: both count')
+}
+
 export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) => {
   const people = [
     { page: elin, name: 'Elin' },
@@ -213,5 +270,8 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await tickedAtOnce(ok, ...people)
   await mergedLater(ok, shoot, ...people)
   await deletedMeanwhile(ok, shoot, ...people)
+  await inTwoTabs(ok, people[0])
+  await withoutAPlaceToKeep(ok, people[0])
+  await twoDialogs(ok, ...people)
   await changed(ok, people[0])
 }

@@ -195,6 +195,19 @@ describe('what happens without a connection', () => {
 })
 
 describe('what is shown before it is sent', () => {
+  it('is the last amount, also when the clock is a little slow', async () => {
+    const { elin, maja, on } = await startTwo()
+    await maja.make({ operation: 'set_item_amount', input: { ...on, amount: 3, unit: 'l' } })
+    await maja.catchUp()
+    await elin.catchUp()
+    elin.state.late = 4000
+    await elin.make({ operation: 'set_item_amount', input: { ...on, amount: 1, unit: 'l' } })
+
+    expect(elin.item('Mjölk')?.total).toEqual([{ amount: 1, unit: 'l' }])
+    await elin.catchUp()
+    expect(elin.item('Mjölk')?.total).toEqual([{ amount: 1, unit: 'l' }])
+  })
+
   it('has everything that was done, and says what is not sent', async () => {
     const { house, elin, on } = await startTwo()
     elin.state.is_online = false
@@ -251,10 +264,12 @@ describe('what is shown before it is sent', () => {
     expect(before?.map(({ name }) => name)).toEqual(['Havremjölk', 'Smör'])
   })
 
-  it('takes what is ticked off the list, but not what was ticked after that', async () => {
+  it('takes off only what was ticked when it was cleared', async () => {
     const { house, elin, on } = await startTwo()
     await elin.make({ operation: 'tick_item', input: on }, add(house.list_id, 'Smör'))
     await elin.make({ operation: 'clear_ticked', input: { list_id: house.list_id, item_ids: [on.item_id] } })
+    const id = elin.item('Smör')?.id ?? ''
+    await elin.make({ operation: 'tick_item', input: { list_id: house.list_id, item_id: id } })
 
     expect(elin.shown(house.list_id)?.items.map(({ name }) => name)).toEqual(['Smör'])
     await elin.catchUp()

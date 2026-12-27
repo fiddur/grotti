@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks'
 
-import type { KeptItem, Sent } from '../copy/sync.ts'
+import type { LiveNow } from '../copy/live.ts'
+import type { KeptItem } from '../copy/sync.ts'
 import type { Waiting } from '../copy/waiting.ts'
 import type { Here } from '../here.ts'
 
@@ -46,9 +47,9 @@ const goneText = ({ say }: Here, names: readonly string[]): string[] => {
   return [say(all.length === 1 ? 'lists_gone_one' : 'lists_gone_many', { name: all.join(', ') })]
 }
 
-const SentNow = ({ here, sent }: { here: Here; sent: Sent }) => {
+const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']> }) => {
   const { say, live } = here
-  const { count, kept, lists_gone } = sent
+  const { count, kept, lists_gone, was_away } = sent
   const [first] = kept
   const isCalm = kept.length === 0 && lists_gone.length === 0
 
@@ -64,9 +65,9 @@ const SentNow = ({ here, sent }: { here: Here; sent: Sent }) => {
       <Icon name="tick" />
       <p class="grow">
         <span>
-          <strong>{say('back_online')}</strong>{' '}
+          {was_away ? <strong>{say('back_online')} </strong> : null}
           {[
-            count === 1 ? say('sent_one') : say('sent_many', { count }),
+            ...(was_away ? [count === 1 ? say('sent_one') : say('sent_many', { count })] : []),
             ...keptText(here, kept),
             ...goneText(here, lists_gone),
           ].join(' ')}{' '}

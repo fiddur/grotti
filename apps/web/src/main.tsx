@@ -7,7 +7,7 @@ import './app.css'
 import { App } from './app.tsx'
 import { startLive } from './copy/start.ts'
 import './lists/lists.css'
-import { keepNew } from './new-version.ts'
+import { keepNew, scrollBack } from './new-version.ts'
 
 const root = document.querySelector('#app')
 if (root !== null) {
@@ -18,4 +18,5 @@ if (root !== null) {
     </LocationProvider>,
     root,
   )
+  scrollBack()
 }
