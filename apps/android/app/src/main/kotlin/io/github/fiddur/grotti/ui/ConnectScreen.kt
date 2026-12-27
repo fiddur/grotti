@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.journeyapps.barcodescanner.ScanContract
@@ -34,6 +36,8 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.ScanActivity
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.hostIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -56,6 +60,7 @@ private fun problemWith(result: Connecting?): String? = when (result) {
 
 /** Outlives a turned phone, so that an attempt goes on. */
 private class Attempt(private val phone: Phone) : ViewModel() {
+    private var running: Job? = null
     var looking by mutableStateOf(false)
         private set
     var result by mutableStateOf<Connecting?>(null)
@@ -65,12 +70,27 @@ private class Attempt(private val phone: Phone) : ViewModel() {
         result = null
     }
 
-    fun connectTo(address: String, isScanned: Boolean = false) {
-        if (looking || address.isBlank()) return
+    fun connectTo(address: String) {
+        if (!looking && address.isNotBlank()) look { phone.connectTo(address) }
+    }
+
+    fun connectByCode(scanned: String) {
+        if (!looking) look { phone.connectByCode(scanned) }
+    }
+
+    /** Instead of the address that someone may have written wrong, and still waits for. */
+    fun connectFromPage(address: String) {
+        running?.cancel()
+        look { phone.connectTo(address, isFromPage = true) }
+    }
+
+    private fun look(connect: suspend () -> Connecting) {
         looking = true
         result = null
-        viewModelScope.launch {
-            result = if (isScanned) phone.connectByCode(address) else phone.connectTo(address)
+        running = viewModelScope.launch {
+            val found = connect()
+            ensureActive()
+            result = found
             looking = false
         }
     }
@@ -83,8 +103,17 @@ fun ConnectScreen(phone: Phone) {
     val problem = problemWith(attempt.result)
     val connect = { attempt.connectTo(address) }
 
+    val wanted by phone.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted) {
+        wanted?.let {
+            address = it
+            attempt.connectFromPage(it)
+            phone.forgetWanted()
+        }
+    }
+
     val scan = rememberLauncherForActivityResult(ScanContract()) { scanned ->
-        scanned.contents?.let { attempt.connectTo(it, isScanned = true) }
+        scanned.contents?.let { attempt.connectByCode(it) }
     }
     val canScan = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     val prompt = stringResource(R.string.scan_prompt)

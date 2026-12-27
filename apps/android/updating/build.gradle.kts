@@ -36,4 +36,6 @@ dependencies {
     implementation(libs.test.ext)
     implementation(libs.test.runner)
     implementation(libs.uiautomator)
+    implementation(libs.mockwebserver)
+    implementation(libs.okhttp)
 }

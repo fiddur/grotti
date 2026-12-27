@@ -1,16 +1,25 @@
 package io.github.fiddur.grotti
 
 import android.content.Context.MODE_PRIVATE
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.core.hostIn
@@ -31,6 +40,9 @@ class FirstLookTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @get:Rule(order = 9)
+    val picture = PictureOfFailure()
+
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
 
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
@@ -39,7 +51,7 @@ class FirstLookTest {
 
     private fun write(address: String) = rule.onNode(hasSetTextAction()).performTextReplacement(address)
 
-    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performClick()
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
     @Before
     fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
@@ -60,8 +72,16 @@ class FirstLookTest {
 
         write(phoneLink())
         press(R.string.sign_in)
-        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
+        waitFor("Veckohandling")
+        waitFor(say(R.string.only_me))
         shoot("lists")
+
+        rule.onNodeWithText("Veckohandling").performScrollTo().performClick()
+        waitFor("Dill")
+        shoot("list")
+        ticksTheTopRowAndStaysThere()
+        rule.onNodeWithContentDescription(say(R.string.back)).performClick()
+        waitFor("Veckohandling")
 
         rule.onNodeWithText(say(R.string.pantry)).performClick()
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.pantry)))
@@ -73,6 +93,20 @@ class FirstLookTest {
 
         press(R.string.leave_server)
         waitFor(say(R.string.connect_headline))
+    }
+
+    private fun ticksTheTopRowAndStaysThere() {
+        val rows = rule.onNode(hasScrollToIndexAction())
+        rows.performScrollToIndex(1)
+        rule.onNodeWithText("Dill").assertIsOff().performClick()
+        rule.waitUntilExactlyOneExists(hasText("Gul lök"))
+        rule.waitUntil(20_000) { rule.onAllNodes(hasText("Dill") and isOff()).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Gul lök").assertIsDisplayed()
+
+        rows.performScrollToNode(hasText("Dill"))
+        rule.onNodeWithText("Dill").assertIsOn().performClick()
+        rows.performScrollToIndex(0)
+        rule.waitUntilExactlyOneExists(hasText("Dill") and isOff(), 20_000)
     }
 
     @Test

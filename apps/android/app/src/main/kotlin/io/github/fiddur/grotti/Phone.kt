@@ -11,10 +11,14 @@ import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
+import io.github.fiddur.grotti.core.isServerCode
 import io.github.fiddur.grotti.core.phoneLinkIn
 import io.github.fiddur.grotti.core.serverAddressIn
+import io.github.fiddur.grotti.core.serverToOpenIn
 import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -46,6 +50,7 @@ class Phone(
     private val currentAccount = MutableStateFlow(currentServer.value?.let(accountOn))
     private val lastSigningIn = MutableStateFlow<SigningIn?>(null)
     private val lastAsked = MutableStateFlow<Asked?>(null)
+    private val wantedServer = MutableStateFlow<String?>(null)
     private val saidNotNow = MutableStateFlow(saved.getString(NOT_NOW, null))
 
     val server: StateFlow<String?> = currentServer
@@ -57,27 +62,42 @@ class Phone(
     /** The hash of the update that someone said "not now" to. */
     val notNow: StateFlow<String?> = saidNotNow
 
+    /** The server that someone wants to connect to, by a button on its web pages. */
+    val wanted: StateFlow<String?> = wantedServer
+
     var isNewServer = false
         private set
 
     suspend fun connectByCode(scanned: String): Connecting =
-        if (phoneLinkIn(scanned, plainHosts) == null) Connecting.NotACode else connectTo(scanned)
+        if (isServerCode(scanned, plainHosts)) connectTo(scanned) else Connecting.NotACode
 
-    suspend fun connectTo(written: String): Connecting {
+    /** Someone who came by a button on a page has not chosen the server, so they see its name before they go to it. */
+    suspend fun connectTo(written: String, isFromPage: Boolean = false): Connecting {
         val link = phoneLinkIn(written, plainHosts)
         val address = link?.address ?: serverAddressIn(written, plainHosts) ?: return Connecting.NotAnAddress
         val asked = ask(address)
+        currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
         val account = accountOn(address)
         val signedIn = link?.let { account.signInWith(it) }
-        isNewServer = link == null
+        isNewServer = link == null && !isFromPage
         useServer(address, account, asked)
         lastSigningIn.value = signedIn
 
         return Connecting.Connected
     }
 
-    suspend fun finishSignIn(back: String) {
+    /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
+    suspend fun comeBack(link: String) {
+        if (link.startsWith(Account.SIGNED_IN)) finishSignIn(link)
+        serverToOpenIn(link, plainHosts)?.let { wantedServer.value = it }
+    }
+
+    fun forgetWanted() {
+        wantedServer.value = null
+    }
+
+    private suspend fun finishSignIn(back: String) {
         val account = currentAccount.value ?: return
         val result = account.finishSignIn(back)
         if (currentAccount.value !== account) return

@@ -65,3 +65,17 @@ fun phoneLinkIn(scanned: String, plainHosts: Set<String> = emptySet()): PhoneLin
 
     return serverAddressIn(page, plainHosts)?.let { PhoneLink(it, code) }
 }
+
+/** The server that the button "Open in the app" on its web pages names. */
+fun serverToOpenIn(link: String, plainHosts: Set<String> = emptySet()): String? {
+    if (!link.startsWith("grotti://connect?")) return null
+
+    return runCatching { fieldsIn(link) }.getOrNull()?.get("address")?.let { serverAddressIn(it, plainHosts) }
+}
+
+private val APP_PAGE = Regex("https?://[^/]+/app")
+
+/** The code on the account page signs the phone in, and the one on the page with the app only tells of the server. */
+fun isServerCode(scanned: String, plainHosts: Set<String> = emptySet()): Boolean =
+    phoneLinkIn(scanned, plainHosts) != null ||
+        APP_PAGE.matches(scanned.trim())

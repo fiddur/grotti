@@ -689,6 +689,7 @@ a.row:hover {
 }
 
 .row.apart {
+  flex-wrap: wrap;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -700,6 +701,10 @@ a.row:hover {
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.row.apart .grow {
+  flex-basis: 180px;
 }
 
 .grip {
@@ -1253,6 +1258,10 @@ nav .choices :focus-visible {
   min-width: 0;
   padding-top: 2px;
   overflow-wrap: anywhere;
+}
+
+.steps .button {
+  margin-top: 8px;
 }
 
 .steps strong {

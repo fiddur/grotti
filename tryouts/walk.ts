@@ -22,11 +22,14 @@ const wide = { width: 1280, height: 800 }
 
 const phone = { width: 390, height: 844 }
 
+const inAndroid =
+  'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
+
 export const looks = [
   { look: 'wide-light', locale: 'en-GB', colorScheme: 'light', viewport: wide },
   { look: 'wide-dark', locale: 'sv-SE', colorScheme: 'dark', viewport: wide },
-  { look: 'phone-light', locale: 'sv-SE', colorScheme: 'light', viewport: phone },
-  { look: 'phone-dark', locale: 'en-GB', colorScheme: 'dark', viewport: phone },
+  { look: 'phone-light', locale: 'sv-SE', colorScheme: 'light', viewport: phone, userAgent: inAndroid },
+  { look: 'phone-dark', locale: 'en-GB', colorScheme: 'dark', viewport: phone, userAgent: inAndroid },
 ] as const
 
 type Look = (typeof looks)[number]
@@ -331,7 +334,7 @@ const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) =
   ok(true, 'the app can be changed and removed on the account page')
 }
 
-const getApp = async (page: Page, shoot: Walking['shoot'], { has_app }: Server) => {
+const getApp = async ({ shoot, open }: Walking, page: Page, { has_app }: Server) => {
   await page.goto('/app')
   await heading(page, 'Grotti for Android')
   const download = page.getByRole('link', { name: 'Download the app' })
@@ -343,6 +346,15 @@ const getApp = async (page: Page, shoot: Walking['shoot'], { has_app }: Server) 
   }
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
   ok(file.suggestedFilename() === 'grotti.apk', 'the app can be downloaded')
+  await page.getByRole('img', { name: 'Code that opens this page in the phone' }).waitFor()
+  const inPhone = await open(phoneDark)
+  await inPhone.page.goto('/app')
+  const opened = await inPhone.page.getByRole('link', { name: 'Open in the app' }).getAttribute('href')
+  ok(
+    opened === `grotti://connect?address=${encodeURIComponent(new URL(page.url()).origin)}`,
+    'a phone can open the app with the address of the server',
+  )
+  await inPhone.context.close()
   await page.goto('/account')
   await press(page, 'Show the code')
   await page.locator('.qr').waitFor()
@@ -474,7 +486,7 @@ export const walk = async (server: Server) => {
     await signOutAndIn(elin.page)
     await recover(steps, server)
     await letAppIn(elin.page, steps.shoot, server)
-    await getApp(elin.page, steps.shoot, server)
+    await getApp(steps, elin.page, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
 

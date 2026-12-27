@@ -10,11 +10,15 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -25,6 +29,7 @@ import java.util.regex.Pattern
 private const val APP = "io.github.fiddur.grotti.develop"
 private const val WAIT = 30_000L
 private const val LONG_WAIT = 180_000L
+private const val WHOLE_TEST = 600_000L
 
 /**
  * Updates the installed app, which is an older build, to the one that the server carries, the way a person does it. It
@@ -36,6 +41,10 @@ class UpdateTest {
     private val arguments = InstrumentationRegistry.getArguments()
     private val device = UiDevice.getInstance(instrumentation)
     private val server = arguments.getString("server", "http://10.0.2.2:3000")
+    private val newVersion = requireNotNull(arguments.getString("newVersion"))
+
+    @get:Rule
+    val between = BetweenServer(server, newVersion)
 
     /** Android 8 knows of no app for a moment while it puts the new one in. */
     private fun version(): String? = try {
@@ -51,21 +60,65 @@ class UpdateTest {
         return found
     }
 
-    private fun press(text: String) = find(By.text(text)).click()
+    private fun press(text: String, by: (String) -> BySelector = By::text) = find(by(text)).click()
 
-    private fun phoneLink(): String {
-        val asked = URL("$server/api/me/phone-link").openConnection() as HttpURLConnection
-        asked.requestMethod = "POST"
-        asked.doOutput = true
-        asked.setRequestProperty("content-type", "application/json")
+    private fun ask(path: String, body: String? = null): JSONObject {
+        val asked = URL("$server$path").openConnection() as HttpURLConnection
+        asked.connectTimeout = WAIT.toInt()
+        asked.readTimeout = WAIT.toInt()
         asked.setRequestProperty("cookie", arguments.getString("cookie"))
-        asked.outputStream.use { it.write("{}".toByteArray()) }
+        if (body != null) {
+            asked.requestMethod = "POST"
+            asked.doOutput = true
+            asked.setRequestProperty("content-type", "application/json")
+            asked.outputStream.use { it.write(body.toByteArray()) }
+        }
 
-        return JSONObject(asked.inputStream.bufferedReader().readText()).getString("url")
+        return JSONObject(asked.inputStream.bufferedReader().readText())
+    }
+
+    private fun phoneLink(): String =
+        between.address + ask("/api/me/phone-link", "{}").getString("url").removePrefix(server)
+
+    private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+
+    private fun whoTicked(list: String, item: String): List<String> {
+        val id = ask("/api/lists").getJSONArray("lists").objects().single { it.getString("name") == list }.getString("id")
+        val found = ask("/api/lists/$id").getJSONArray("items").objects().single { it.getString("name") == item }
+
+        return found.getJSONArray("ticks").objects().map { it.getJSONObject("by").getString("name") }
+    }
+
+    private fun waitUntilTicked(list: String, item: String, by: List<String>) {
+        val end = System.currentTimeMillis() + WAIT
+        while (whoTicked(list, item) != by && System.currentTimeMillis() < end) Thread.sleep(500)
+        assertEquals(by, whoTicked(list, item))
+    }
+
+    private fun isTicked(item: String): Boolean {
+        find(By.text(item))
+
+        return device.findObjects(By.checkable(true)).single { it.text == item || it.hasObject(By.text(item)) }.isChecked
+    }
+
+    private fun swipe(down: Boolean) {
+        val (top, bottom) = device.displayHeight / 3 to device.displayHeight * 2 / 3
+        val middle = device.displayWidth / 2
+        device.swipe(middle, if (down) top else bottom, middle, if (down) bottom else top, 20)
+    }
+
+    private fun pressFurtherAway(text: String) {
+        find(By.text("Lists"))
+        val swipes = List(5) { false } + List(10) { true }
+        for (down in swipes) {
+            if (device.wait(Until.hasObject(By.text(text)), 2_000)) break
+            swipe(down)
+        }
+        press(text)
     }
 
     private fun open() {
-        device.executeShellCommand("am start -W -n $APP/io.github.fiddur.grotti.MainActivity")
+        device.executeShellCommand("am start -n $APP/io.github.fiddur.grotti.MainActivity")
         assertNotNull(device.wait(Until.hasObject(By.pkg(APP)), WAIT))
     }
 
@@ -93,17 +146,26 @@ class UpdateTest {
     @After
     fun leaveAPicture() = shoot("update-last")
 
-    @Test
+    @Test(timeout = WHOLE_TEST)
     fun updatesFromTheServerAndRemembersEverything() {
-        val newVersion = requireNotNull(arguments.getString("newVersion"))
         assertEquals(arguments.getString("oldVersion"), version())
 
         open()
         find(By.clazz("android.widget.EditText")).click()
         find(By.clazz("android.widget.EditText")).text = phoneLink()
         device.pressEnter()
-        press("Update now")
+        pressFurtherAway("Presenter")
+        find(By.text("Ullstrumpor"))
+        between.takesOldApp = false
+        press("Bok till Maja")
+        find(By.checked(true))
+        assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
+        shoot("update-waiting")
+        press("Back", By::desc)
+
+        pressFurtherAway("Update now")
         find(By.text("Update Grotti"))
+        assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
         press("Download and install")
         find(By.text("Allow updates"))
         press("Open the setting")
@@ -119,7 +181,17 @@ class UpdateTest {
         find(By.text("Lists"))
         assertNull(device.findObject(By.text("Sign in")))
         assertNull(device.findObject(By.text("Update now")))
+        waitUntilTicked("Presenter", "Bok till Maja", by = listOf("Elin Ek"))
         shoot("update-done")
+
+        between.stop()
+        device.executeShellCommand("am force-stop $APP")
+        open()
+        pressFurtherAway("Presenter")
+        assertTrue(isTicked("Bok till Maja"))
+        assertFalse(isTicked("Ullstrumpor"))
+        shoot("server-stopped")
+        press("Back", By::desc)
         find(By.desc("This phone")).click()
         find(By.textStartsWith("Elin Ek at "))
     }

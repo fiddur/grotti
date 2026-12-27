@@ -1,6 +1,8 @@
 package io.github.fiddur.grotti
 
 import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,8 +35,13 @@ class SignInTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @get:Rule(order = 9)
+    val picture = PictureOfFailure()
+
     @get:Rule(order = 2)
     val madeUp = MadeUpServer()
+
+    private val here get() = madeUp.address.removePrefix("http://")
 
     private val phone get() = rule.activity.phone
 
@@ -42,15 +50,18 @@ class SignInTest {
     private fun waitFor(id: Int, vararg given: Any) =
         rule.waitUntilExactlyOneExists(hasText(say(id, *given)), 20_000)
 
-    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performClick()
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
     private fun signInByLink() {
         rule.onNode(hasSetTextAction()).performTextReplacement(madeUp.phoneLink)
         press(R.string.sign_in)
     }
 
-    private fun comeBack(answer: String) =
-        rule.activity.startActivity(Intent(Intent.ACTION_VIEW, "${Account.SIGNED_IN}?$answer".toUri()))
+    private fun open(link: String) = rule.activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+
+    private fun comeBack(answer: String) = open("${Account.SIGNED_IN}?$answer")
+
+    private fun openInApp(address: String) = open("grotti://connect?address=${Uri.encode(address)}")
 
     @Before
     fun startWithoutServer() = runBlocking { phone.leaveServer() }
@@ -92,5 +103,40 @@ class SignInTest {
 
         waitFor(R.string.sign_in_again)
         shoot("sign-in-again")
+    }
+
+    @Test
+    fun connectsToTheServerWhoseButtonWasPressed() {
+        openInApp(madeUp.address)
+
+        waitFor(R.string.sign_in_text, here)
+        assertEquals(madeUp.address, phone.server.value)
+
+        openInApp("https://other.invalid")
+        waitFor(R.string.no_answer, "other.invalid")
+        assertEquals(madeUp.address, phone.server.value)
+    }
+
+    @Test
+    fun aButtonOnAPageComesBeforeAnAddressThatDoesNotAnswer() {
+        rule.onNode(hasSetTextAction()).performTextReplacement("https://192.0.2.1")
+        press(R.string.sign_in)
+        openInApp(madeUp.address)
+
+        waitFor(R.string.sign_in_text, here)
+    }
+
+    @Test
+    fun asksToLeaveTheServerBeforeItConnectsToAnother() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        openInApp("https://other.invalid")
+        waitFor(R.string.leave_server_first, "other.invalid", here)
+        shoot("leave-server-first")
+        assertEquals(madeUp.address, phone.server.value)
+
+        press(R.string.leave_server)
+        waitFor(R.string.no_answer, "other.invalid")
     }
 }

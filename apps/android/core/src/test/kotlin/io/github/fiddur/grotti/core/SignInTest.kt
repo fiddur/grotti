@@ -83,4 +83,26 @@ class SignInTest {
             assertNull(phoneLinkIn(it))
         }
     }
+
+    @Test
+    fun `finds the server that a web page wants to open`() {
+        val home = setOf("10.0.2.2")
+        fun opened(address: String) = serverToOpenIn("grotti://connect?address=$address", home)
+
+        assertEquals("https://grotti.example.org", opened("https%3A%2F%2Fgrotti.example.org"))
+        assertEquals("http://10.0.2.2:3000", opened("http%3A%2F%2F10.0.2.2%3A3000"))
+        assertEquals("https://grotti.example.org", opened("http%3A%2F%2Fgrotti.example.org"))
+        assertNull(opened(""))
+        assertNull(opened("%zz"))
+        assertNull(serverToOpenIn("grotti://join?address=https%3A%2F%2Fgrotti.example.org&token=abc"))
+        assertNull(serverToOpenIn("io.github.fiddur.grotti:/signed-in?code=abc&address=https%3A%2F%2Fgrotti.example.org"))
+    }
+
+    @Test
+    fun `knows the codes that name a server`() {
+        val good = listOf("https://grotti.example.org/app", "https://grotti.example.org/app/link#abc")
+        val bad = listOf("https://grotti.example.org/", "https://grotti.example.org/join#abc", "/app", "mjölk")
+
+        assertEquals(good, (good + bad).filter { isServerCode(it) })
+    }
 }

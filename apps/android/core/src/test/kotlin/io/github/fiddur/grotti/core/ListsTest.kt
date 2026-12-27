@@ -1,8 +1,10 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.ShoppingList
+import io.github.fiddur.grotti.api.models.Touch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
@@ -52,6 +54,18 @@ class ListsTest {
     }
 
     @Test
+    fun `a tick leaves the amounts as the server added them up`() {
+        val gramsAndLitres = listOf(Quantity(160.0, "g"))
+        copy.take(listOf(changed(item("milk", 6).copy(total = gramsAndLitres, toBuy = gramsAndLitres))))
+
+        lists.tick("week", "milk")
+        assertEquals(gramsAndLitres, shown("milk")?.toBuy)
+
+        lists.untick("week", "milk")
+        assertEquals(gramsAndLitres, shown("milk")?.total)
+    }
+
+    @Test
     fun `adds up what is added, and makes new items`() {
         wait("add_items", """{"list_id":"week","items":[{"name":"Milk","amount":1,"unit":"l"},{"name":"eggs"}]}""")
         wait("add_items", """{"list_id":"week","items":[{"name":"milk","amount":5,"unit":"dl","recipe_name":"Gröt"}]}""")
@@ -96,5 +110,16 @@ class ListsTest {
 
         assertEquals(emptyList(), shown("milk")?.ticks)
         assertNull(lists.list("gone"))
+    }
+
+    @Test
+    fun `knows when something was last done on a list, by others or on this phone`() {
+        fun latest() = lists.all().single { it.id == "week" }.latest?.let { "${it.did.value} ${it.name} ${it.at}" }
+        val touch = Touch(6, elin, "2026-12-27T11:00:00.000Z", Deed.AMOUNT, null, null, null, null)
+        copy.take(listOf(changed(item("milk", 6).copy(touches = listOf(touch)))))
+        assertEquals("amount milk 2026-12-27T11:00:00.000Z", latest())
+
+        lists.tick("week", "butter")
+        assertEquals("ticked butter 2026-12-27T12:01:00.000Z", latest())
     }
 }

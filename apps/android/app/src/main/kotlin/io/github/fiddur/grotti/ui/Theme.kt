@@ -41,6 +41,14 @@ data class Colors(
     val bar: Color,
     val barText: Color,
     val barTextSoft: Color,
+    val people: List<Color> = listOf(
+        Color(0xFF27607F),
+        Color(0xFF94420E),
+        Color(0xFF5B479B),
+        Color(0xFF8A2F5C),
+        Color(0xFF5A6118),
+    ),
+    val onPerson: Color = Color(0xFFFFFFFF),
     val accent: Color = Color(0xFFEFA738),
     val onAccent: Color = Color(0xFF15241D),
 )
@@ -115,6 +123,8 @@ object Type {
     )
     val title = display.copy(fontSize = 28.sp, lineHeight = 31.sp, letterSpacing = (-0.01).em)
     val heading = title.copy(fontSize = 20.sp, lineHeight = 24.sp)
+    val group = body.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+    val dial = body.copy(fontSize = 14.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
     val button = display.copy(fontSize = 18.sp, lineHeight = 22.sp, letterSpacing = 0.em)
 }
 

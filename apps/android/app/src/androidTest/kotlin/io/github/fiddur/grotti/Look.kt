@@ -13,6 +13,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.rules.ExternalResource
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import java.io.File
 
 private const val TIME_TO_DRAW = 700L
@@ -59,4 +61,9 @@ fun shoot(name: String) {
 
     folder.mkdirs()
     File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}
+
+/** Has to come after the rule that opens the app, so that the screen is still there. */
+class PictureOfFailure : TestWatcher() {
+    override fun failed(e: Throwable, description: Description) = shoot("failed-${description.methodName}")
 }

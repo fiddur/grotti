@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,6 +101,13 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
         }
     }
 
+    val wanted by phone.wanted.collectAsStateWithLifecycle()
+    val back = {
+        phone.forgetWanted()
+        onBack()
+    }
+
+    BackHandler(enabled = wanted != null, onBack = back)
     if (isAsking) {
         AskToLeave(
             whose.waiting,
@@ -119,12 +127,13 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
                 stringResource(R.string.this_phone),
                 whose.name?.let { stringResource(R.string.signed_in_as, it, hostIn(address)) }
                     ?: stringResource(R.string.connected_to, hostIn(address)),
-                onBack,
+                back,
             )
             Column(
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                wanted?.let { Problem(stringResource(R.string.leave_server_first, hostIn(it), hostIn(address))) }
                 Card {
                     Versions(found?.version)
                     if (asked != null && found == null) {

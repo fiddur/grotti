@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -14,7 +18,9 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
+import io.github.fiddur.grotti.Connecting
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.Updater
@@ -32,6 +38,9 @@ private object ThisPhone
 
 @Serializable
 private object UpdateApp
+
+@Serializable
+private data class OneList(val id: String)
 
 @Composable
 fun GrottiScreens(phone: Phone, updater: Updater) {
@@ -52,6 +61,32 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    val wanted by phone.wanted.collectAsStateWithLifecycle()
+
+    var told by rememberSaveable { mutableStateOf<String?>(null) }
+    var silent by rememberSaveable(address) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(wanted, signIn) {
+        val other = wanted
+        when {
+            other == null -> told = null
+
+            other == address -> phone.forgetWanted()
+
+            signIn == SignIn.NO -> {
+                silent = null
+                val result = phone.connectTo(other, isFromPage = true)
+                phone.forgetWanted()
+                if (result is Connecting.Failed) silent = other
+            }
+
+            told != other -> {
+                told = other
+                navigation.navigate(ThisPhone) { launchSingleTop = true }
+            }
+        }
+    }
 
     LifecycleStartEffect(account, signIn) {
         val talking = scope.launch {
@@ -76,9 +111,10 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     address,
                     onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
                     onUpdate = update,
+                    onOpen = { navigation.navigate(OneList(it.id)) { launchSingleTop = true } },
                 )
             } else {
-                SignInScreen(phone, account, address, onUpdate = update)
+                SignInScreen(phone, account, address, silent, onUpdate = update)
             }
         }
         composable<ThisPhone> {
@@ -89,6 +125,9 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onBack = dropUnlessResumed { navigation.popBackStack() },
             )
+        }
+        composable<OneList> {
+            ListScreen(account, it.toRoute<OneList>().id, onBack = dropUnlessResumed { navigation.popBackStack() })
         }
         composable<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = dropUnlessResumed { navigation.popBackStack() })

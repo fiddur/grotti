@@ -95,9 +95,10 @@ class SyncTest {
     private fun items() = copy.items("week").map { "${it.id} ${it.seq}" }.toSet()
 
     @Test
-    fun `reads everything the first time, and then only what is new`() {
+    fun `reads everything the first time, households first, and then only what is new`() {
         assertEquals(Contact.GOOD, catchUp())
         assertEquals(setOf("milk 2"), items())
+        assertTrue(asked.indexOf("GET /api/households/home") < asked.indexOf("GET /api/lists/week"), "$asked")
 
         asked.clear()
         changes(after = 5, Changes(listOf(changed(item("eggs", 6))), 6, more = true, startOver = false))

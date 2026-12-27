@@ -71,7 +71,7 @@ fun SignInAgain(phone: Phone, account: Account, address: String) {
 }
 
 @Composable
-fun SignInScreen(phone: Phone, account: Account, address: String, onUpdate: () -> Unit) {
+fun SignInScreen(phone: Phone, account: Account, address: String, silent: String?, onUpdate: () -> Unit) {
     val context = LocalContext.current
     val asked by phone.asked.collectAsStateWithLifecycle()
     val door = signInDoor(phone, account, address)
@@ -85,7 +85,8 @@ fun SignInScreen(phone: Phone, account: Account, address: String, onUpdate: () -
 
     OutsidePage(stringResource(R.string.sign_in_headline)) {
         if (update is Update.Needed) UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
-        door.problem?.let { Problem(it) }
+        val problem = door.problem ?: silent?.let { stringResource(R.string.no_answer, hostIn(it)) }
+        problem?.let { Problem(it) }
         Text(stringResource(R.string.sign_in_text, hostIn(address)), color = colors.textSoft)
         MainButton(stringResource(R.string.sign_in), onClick = door.open, modifier = Modifier.fillMaxWidth())
         PlainButton(

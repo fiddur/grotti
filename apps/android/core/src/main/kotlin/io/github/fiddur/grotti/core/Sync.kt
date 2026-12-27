@@ -122,15 +122,15 @@ class Sync(
     }
 
     private suspend fun readUnread() {
-        for (id in copy.unreadLists) {
-            when (val read = foundOrNull { grotti.lists.getList(id) }) {
-                null -> copy.listGone(id)
-                else -> copy.take(read)
-            }
-        }
         for (id in copy.unreadHouseholds) {
             when (val read = foundOrNull { grotti.households.getHousehold(id) }) {
                 null -> copy.householdGone(id)
+                else -> copy.take(read)
+            }
+        }
+        for (id in copy.unreadLists) {
+            when (val read = foundOrNull { grotti.lists.getList(id) }) {
+                null -> copy.listGone(id)
                 else -> copy.take(read)
             }
         }
