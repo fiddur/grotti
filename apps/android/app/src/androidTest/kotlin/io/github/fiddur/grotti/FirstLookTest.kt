@@ -60,8 +60,15 @@ class FirstLookTest {
 
         write(phoneLink())
         press(R.string.sign_in)
-        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
+        waitFor("Veckohandling")
+        waitFor(say(R.string.only_me))
         shoot("lists")
+
+        rule.onNodeWithText("Veckohandling").performScrollTo().performClick()
+        waitFor("Dill")
+        shoot("list")
+        rule.onNodeWithContentDescription(say(R.string.back)).performClick()
+        waitFor("Veckohandling")
 
         rule.onNodeWithText(say(R.string.pantry)).performClick()
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.pantry)))

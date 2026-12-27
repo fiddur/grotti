@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.core.EventStream
+import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.PhoneLink
@@ -88,6 +89,7 @@ class Account(
     private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
     private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).build()
     val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
+    val lists = Lists(copy, waiting)
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
     val live = Live(sync::catchUp, EventStream(calls, address)::listen)

@@ -1,0 +1,81 @@
+package io.github.fiddur.grotti.core
+
+import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Latest
+import io.github.fiddur.grotti.api.models.ListSort
+import io.github.fiddur.grotti.api.models.Section
+import io.github.fiddur.grotti.api.models.SeenAs
+import io.github.fiddur.grotti.api.models.Tick
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class OverviewTest {
+    private fun changedAt(id: String, at: String, household: String? = "home") =
+        list(id, household = household).copy(latest = Latest(elin, at, Deed.ADDED, null))
+
+    @Test
+    fun `groups the lists by who sees them, with what changed last first`() {
+        val lists = listOf(
+            changedAt("week", "2026-12-20T12:00:00.000Z"),
+            changedAt("party", "2026-12-27T12:00:00.000Z"),
+            list("presents", household = null).copy(seenAs = SeenAs.MAKER),
+            list("boat", household = null).copy(seenAs = SeenAs.GUEST),
+            changedAt("cabin", NOON, household = "cabin"),
+            list("gone").copy(deletedAt = NOON),
+        )
+        val homes = listOf(household().copy(id = "cabin", name = "Sommarstugan"), household(), household().copy(id = "x"))
+
+        assertEquals(
+            listOf(
+                WhoseLists.Of("Ekbacken") to listOf("party", "week"),
+                WhoseLists.Of("Sommarstugan") to listOf("cabin"),
+                WhoseLists.OnlyMine to listOf("presents"),
+                WhoseLists.AsGuest to listOf("boat"),
+            ),
+            overview(lists, homes).map { group -> group.whose to group.lists.map { it.id } },
+        )
+        assertEquals(emptyList(), overview(emptyList(), homes))
+    }
+
+    @Test
+    fun `a day is a day where the phone is`() {
+        val zone = ZoneId.of("Europe/Stockholm")
+        val now = Instant.parse("2026-12-27T12:00:00Z")
+        fun changed(at: String) = lastChanged(at, now, zone)
+
+        assertEquals(LastChanged.Today, changed("2026-12-26T23:30:00.000Z"))
+        assertEquals(LastChanged.Yesterday, changed("2026-12-26T22:30:00.000Z"))
+        assertEquals(LastChanged.On(LocalDate.parse("2026-12-21"), isThisWeek = true), changed("2026-12-21T12:00:00.000Z"))
+        assertEquals(LastChanged.On(LocalDate.parse("2026-12-20"), isThisWeek = false), changed("2026-12-20T12:00:00.000Z"))
+        assertEquals(LastChanged.Today, changed("2026-12-29T12:00:00.000Z"))
+    }
+
+    @Test
+    fun `sorts by the store, by name or by when it was added, with what is done last`() {
+        fun ticked(id: String, at: String) = item(id).copy(ticks = listOf(Tick(1, elin, at)))
+        val items = listOf(
+            item("milk").copy(sectionId = "dairy", addedAt = "2026-12-27T10:00:00.000Z"),
+            item("butter").copy(sectionId = "dairy", addedAt = "2026-12-27T11:00:00.000Z"),
+            item("apples").copy(sectionId = "fruit"),
+            item("candles").copy(sectionId = "elsewhere", addedAt = "2026-12-27T09:00:00.000Z"),
+            item("rice").copy(enough = true),
+            ticked("coffee", "2026-12-27T10:00:00.000Z"),
+            ticked("bananas", "2026-12-27T11:00:00.000Z"),
+        )
+        fun sorted(sort: ListSort) =
+            ShownList(list("week").copy(sort = sort), listOf("fruit", "dairy", "frozen").map { Section(it, it) }, items).sorted()
+        fun left(sort: ListSort) = sorted(sort).left.map { group -> group.section?.id to group.items.map { it.id } }
+
+        assertEquals(
+            listOf("fruit" to listOf("apples"), "dairy" to listOf("butter", "milk"), null to listOf("candles")),
+            left(ListSort.STORE),
+        )
+        assertEquals(listOf(null to listOf("apples", "butter", "candles", "milk")), left(ListSort.NAME))
+        assertEquals(listOf(null to listOf("candles", "milk", "butter", "apples")), left(ListSort.ADDED))
+        assertEquals(listOf("rice"), sorted(ListSort.STORE).enough.map { it.id })
+        assertEquals(listOf("bananas", "coffee"), sorted(ListSort.STORE).ticked.map { it.id })
+    }
+}

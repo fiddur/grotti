@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.SignIn
@@ -32,6 +33,9 @@ private object ThisPhone
 
 @Serializable
 private object UpdateApp
+
+@Serializable
+private data class OneList(val id: String)
 
 @Composable
 fun GrottiScreens(phone: Phone, updater: Updater) {
@@ -76,6 +80,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     address,
                     onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
                     onUpdate = update,
+                    onOpen = { navigation.navigate(OneList(it.id)) { launchSingleTop = true } },
                 )
             } else {
                 SignInScreen(phone, account, address, onUpdate = update)
@@ -89,6 +94,9 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onBack = dropUnlessResumed { navigation.popBackStack() },
             )
+        }
+        composable<OneList> {
+            ListScreen(account, it.toRoute<OneList>().id, onBack = dropUnlessResumed { navigation.popBackStack() })
         }
         composable<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = dropUnlessResumed { navigation.popBackStack() })

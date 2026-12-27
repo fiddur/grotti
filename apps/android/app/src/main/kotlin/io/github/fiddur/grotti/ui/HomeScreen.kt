@@ -52,6 +52,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
+import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -64,14 +65,22 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 private val WIDE = 600.dp
 
 @Composable
-fun HomeScreen(phone: Phone, account: Account, address: String, onThisPhone: () -> Unit, onUpdate: () -> Unit) {
+fun HomeScreen(
+    phone: Phone,
+    account: Account,
+    address: String,
+    onThisPhone: () -> Unit,
+    onUpdate: () -> Unit,
+    onOpen: (ListSummary) -> Unit,
+) {
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val notNow by phone.notNow.collectAsStateWithLifecycle()
-    val notice: @Composable () -> Unit = {
+    val lists: @Composable () -> Unit = {
         Column {
             if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
             UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
+            ListsOverview(account, onOpen, Modifier.padding(bottom = 24.dp))
         }
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
@@ -85,7 +94,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, onThisPhone: () 
                     onThisPhone,
                     WindowInsetsSides.Vertical + WindowInsetsSides.End,
                     Modifier.weight(1f),
-                    notice,
+                    lists,
                 )
             }
         } else {
@@ -95,7 +104,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, onThisPhone: () 
                     onThisPhone,
                     WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     Modifier.weight(1f),
-                    notice,
+                    lists,
                 )
                 BottomTabs(tab, onPick = { tab = it })
             }
@@ -109,7 +118,7 @@ private fun Content(
     onThisPhone: () -> Unit,
     sides: WindowInsetsSides,
     modifier: Modifier = Modifier,
-    notice: @Composable () -> Unit,
+    lists: @Composable () -> Unit,
 ) =
     Column(
         modifier
@@ -132,13 +141,14 @@ private fun Content(
             }
         }
         if (tab == Tab.LISTS) {
-            Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { notice() }
+            Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { lists() }
+        } else {
+            Text(
+                stringResource(R.string.not_built),
+                Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp),
+                color = colors.textSoft,
+            )
         }
-        Text(
-            stringResource(R.string.not_built),
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp),
-            color = colors.textSoft,
-        )
     }
 
 @Composable
