@@ -203,6 +203,13 @@ describe('MCP', () => {
     return JSON.parse(first?.type === 'text' ? first.text : '{}')
   }
 
+  it('says the version that its build was given', async () => {
+    const deps = testDeps({ GROTTI_VERSION: '0.1.57' })
+    const { client } = await connect(deps, bearer(makeApp(deps, makePerson(deps, 'Olle Ek'), { rights: [] })))
+
+    expect(client.getServerVersion()?.version).toBe('0.1.57')
+  })
+
   it('gives the same answer as REST', async () => {
     const deps = testDeps()
     const headers = bearer(makeApp(deps, makePerson(deps, 'Olle Ek'), { rights: ['lists:write'] }))

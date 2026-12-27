@@ -40,6 +40,8 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,10 +61,18 @@ jobs:
               compare released.json
             fi
           fi
+      - name: Give every build outside of main a version of its own
+        id: version
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "$GITHUB_REF" != refs/heads/main ]; then version="${version%.*}.$GITHUB_RUN_NUMBER"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Test, look for mistakes and build the app
         working-directory: apps/android
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :app:assembleRelease :updating:assembleDevelop
+        env:
+          GROTTI_VERSION: ${{ steps.version.outputs.version }}
       - name: Try the commands that make a key and sign with it, with a key that is thrown away
         run: apps/android/try-signing.sh apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -150,6 +160,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: apps/android/try.sh ${{ matrix.looks }}
+        env:
+          GROTTI_VERSION: ${{ needs.android.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -197,8 +209,6 @@ jobs:
       - if: github.ref != 'refs/heads/main'
         run: mv apk/app-develop.apk apk/grotti.apk
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
-      - id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -207,7 +217,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=pr
-            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=${{ needs.android.outputs.version }},enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=long,enable=${{ github.event_name == 'push' }}
       - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
@@ -215,7 +225,9 @@ jobs:
           pull: true
           load: true
           platforms: linux/amd64
-          build-args: BUILD_SHA=${{ github.sha }}
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            GROTTI_VERSION=${{ needs.android.outputs.version }}
           tags: ${{ env.TRIED }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -224,6 +236,7 @@ jobs:
         run: pnpm tryout "$TRIED"
         env:
           BUILD_SHA: ${{ github.sha }}
+          GROTTI_VERSION: ${{ needs.android.outputs.version }}
           EXPECT_APP: ${{ github.ref != 'refs/heads/main' || needs.sign.outputs.signed == 'true' }}
           SHOTS: ${{ github.workspace }}/shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

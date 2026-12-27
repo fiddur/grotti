@@ -31,6 +31,13 @@ class UpdatesTest {
     }
 
     @Test
+    fun `offers each new build of develop, also to an app from before builds had their own version`() {
+        assertEquals(Update.Ready("0.1.57", app), updateFor(InstalledApp("0.1.0", "a".repeat(64)), server("0.1.57")))
+        assertEquals(Update.Ready("0.1.58", app), updateFor(InstalledApp("0.1.57", "a".repeat(64)), server("0.1.58")))
+        assertEquals(Update.Ready("0.2.60", app), updateFor(InstalledApp("0.1.58", "a".repeat(64)), server("0.2.60")))
+    }
+
+    @Test
     fun `offers nothing when the server is as old or older, or carries no app`() {
         assertEquals(Update.None, updateFor(InstalledApp("1.5.0"), server("1.5.0")))
         assertEquals(Update.None, updateFor(InstalledApp("1.6.0"), server("1.5.0")))
