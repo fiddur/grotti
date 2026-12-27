@@ -119,6 +119,12 @@ const keep = (item: Item, made: Made): Item => {
   return withKept(wasBought ? withoutKnownTicks(item, made) : item, made)
 }
 
+const isMore = ({ id, amount, unit }: ItemPart, { parts }: Item): boolean => {
+  const before = parts.find((part) => part.id === id)
+
+  return before === undefined || before.unit !== unit || (amount ?? 0) > (before.amount ?? 0)
+}
+
 const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
   switch (deed.did) {
     case 'amount': {
@@ -147,7 +153,9 @@ const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
         parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...deed.parts]),
       }
 
-      return deed.parts.length === 0 ? changed : withTouch(changed, made, touchOf(made, 'needs'))
+      return deed.parts.some((part) => isMore(part, item))
+        ? withTouch(changed, made, touchOf(made, 'needs'))
+        : changed
     }
     case 'kept':
       return keep(item, made)
@@ -213,7 +221,10 @@ const isSameThing = (item: Item, { thing_id }: AddedItem): boolean =>
 const hasSameName = (item: Item, { name, thing_id }: AddedItem): boolean =>
   (item.thing_id === null || thing_id === null) && nameKey(item.name) === nameKey(name)
 
-const itemToAddTo = (items: readonly Item[], made: Made, deed: AddedItem): Item | undefined => {
+const itemToAddTo = (all: readonly Item[], made: Made, deed: AddedItem): Item | undefined => {
+  const items = all.toSorted(
+    (one, other) => compareTimes(one.added_at, other.added_at) || (one.id < other.id ? -1 : 1),
+  )
   const same = [
     ...items.filter((item) => isSameThing(item, deed)),
     ...items.filter((item) => hasSameName(item, deed)),

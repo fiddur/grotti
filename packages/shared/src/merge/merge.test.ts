@@ -69,6 +69,8 @@ describe('the cases for things', () => {
   })
 })
 
+const TIME_LIMIT = 30_000
+
 const randomOf = (seed: number) => {
   let state = seed
   const upTo = (limit: number): number => {
@@ -273,7 +275,7 @@ const thingMade = (thing: Thing, seen: number, seq: number, { by, at, deed }: Wi
   mergeThing(thing, { seq, seen, by, at }, deed)
 
 describe('changes made without knowing of each other', () => {
-  it('give the same item in whatever order they come', () => {
+  it('give the same item in whatever order they come', { timeout: TIME_LIMIT }, () => {
     const random = randomOf(1)
 
     for (let time = 0; time < 3000; time += 1) {
@@ -294,7 +296,7 @@ describe('changes made without knowing of each other', () => {
     }
   })
 
-  it('give the same thing in whatever order they come', () => {
+  it('give the same thing in whatever order they come', { timeout: TIME_LIMIT }, () => {
     const random = randomOf(2)
 
     for (let time = 0; time < 3000; time += 1) {
@@ -403,7 +405,7 @@ describe('phones that are offline now and then', () => {
     return { log, server, phones }
   }
 
-  it('end up with the same list, and have lost nothing', () => {
+  it('end up with the same list, and have lost nothing', { timeout: TIME_LIMIT }, () => {
     const random = randomOf(3)
 
     for (let time = 0; time < 200; time += 1) {

@@ -4281,6 +4281,246 @@
       }
     },
     {
+      "about": "an app that needs less of something does not bring it back",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "cleared"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 2,
+                "unit": "dl",
+                "label": "Hummus på fredag",
+                "url": null
+              }
+            ],
+            "drops": []
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "removed": {
+            "by": {
+              "id": "anna"
+            }
+          },
+          "kept": null,
+          "parts": [
+            {
+              "amount": 2,
+              "label": "Hummus på fredag"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "an app that needs more brings it back",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "cleared"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 7,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": []
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "removed": null,
+          "kept": null,
+          "parts": [
+            {
+              "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the first of two with the same name gets what is added",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": "thing-1",
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "oat",
+            "name": "Mjölk",
+            "thing_id": "thing-rice",
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk-3",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p3",
+              "kind": "added",
+              "amount": 3,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "also_ids": []
+        },
+        "oat": {
+          "also_ids": ["milk-3"]
+        }
+      }
+    },
+    {
       "about": "a whole amount by hand goes before what an app needs",
       "changes": [
         {

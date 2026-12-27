@@ -146,17 +146,11 @@ const moveAll = (from: Stock, to: Stock, made: Made, seq: number, added_id: stri
   ]
 }
 
-const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
+const moveStock = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
   const { from_place_id, to_place_id, added_id, amount, unit } = deed
-  if (from_place_id === to_place_id) return thing
-
-  const touched = [from_place_id, to_place_id].reduce(
-    (one, place_id) => touchPlace(one, made, touchOf(made, 'moved', { place_id, amount, unit })),
-    thing,
-  )
   const { by, at } = made
-  const from = stockIn(withLevels(touched), from_place_id)
-  const to = stockIn(touched, to_place_id)
+  const from = stockIn(withLevels(thing), from_place_id)
+  const to = stockIn(thing, to_place_id)
   const [left, there] =
     amount === null
       ? moveAll(from, to, made, thing.seq, added_id)
@@ -165,13 +159,25 @@ const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thi
           putIn(to, made, thing.seq, { id: `${added_id}-in`, by, at, amount, unit }),
         ]
 
-  return withStock(withStock(touched, left), there)
+  return withStock(withStock(thing, left), there)
+}
+
+const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
+  const { from_place_id, to_place_id, amount, unit } = deed
+  if (from_place_id === to_place_id) return thing
+
+  const touched = [from_place_id, to_place_id].reduce(
+    (one, place_id) => touchPlace(one, made, touchOf(made, 'moved', { place_id, amount, unit })),
+    thing,
+  )
+
+  return moveStock(touched, made, deed)
 }
 
 const removePlace = (thing: Thing, made: Made, deed: ThingDeed & { did: 'place_removed' }): Thing => {
   const { place_id, added_id } = deed
   const moved = thing.stock.some((stock) => stock.place_id === place_id)
-    ? move(thing, made, {
+    ? moveStock(thing, made, {
         did: 'moved',
         from_place_id: place_id,
         to_place_id: null,
@@ -249,12 +255,12 @@ export const newThing = (
   name,
   other_names: [],
   note: '',
-  section_id: null,
-  usual_place_id: null,
   skips_pantry: false,
   always_at_home: false,
   grams_per_dl: null,
   ...details,
+  section_id: details.section_id ?? null,
+  usual_place_id: details.usual_place_id ?? null,
   stock: [],
   comments: [],
   kept: null,

@@ -236,6 +236,28 @@ describe('what goes in an item', () => {
     expect(parts.map(({ label }) => label)).toEqual(['Hummus på fredag', null])
   })
 
+  it('can be changed by anyone, and is still needed by the same app', () => {
+    const { db, anna, olle, added_by, needs, write } = withNeeds()
+    needs('milk', needOf('need-1', added_by, 'Gröt'))
+    const needsIn = () =>
+      db
+        .select()
+        .from(itemPart)
+        .where(eq(itemPart.id, 'need-1'))
+        .all()
+        .map(({ need_set_id }) => need_set_id)
+
+    for (const deed of [
+      { did: 'ticked' },
+      { did: 'commented', comment_id: 'c', text: 'Hej' },
+      { did: 'cleared' },
+    ] as const) {
+      write(olle, { item_id: 'milk', deed })
+      expect(needsIn()).toEqual(['set'])
+    }
+    expect(readItems(db, ['milk'], anna)).toMatchObject([{ removed: { by: { name: 'Olle' } } }])
+  })
+
   it('is never a part of another item', () => {
     const { db, anna, added_by, needs, write } = withNeeds()
     write(anna, { deed: { ...milk, id: 'egg', name: 'Ägg', part: { ...milk.part, id: 'egg-part' } } })
@@ -320,6 +342,21 @@ describe('places, sections and things that are not there', () => {
     })
   })
 
+  it('leave what is there when a late change names one that is gone', () => {
+    const { anna, write, act } = withHouseholds()
+    write(anna, { deed: { ...milk, section_id: 'own-section' } })
+    const details = { section_id: 'own-section', usual_place_id: 'own-place' }
+    act(anna, 'own-thing', { did: 'details', details })
+    const gone = { section_id: 'gone', usual_place_id: 'gone' }
+
+    const renamed: ItemWrite = {
+      item_id: 'milk',
+      deed: { did: 'details', name: 'Lättmjölk', section_id: 'gone' },
+    }
+    expect(itemIn(write(anna, renamed, late))).toMatchObject({ section_id: 'own-section' })
+    expect(thingIn(act(anna, 'own-thing', { did: 'details', details: gone }, late))).toMatchObject(details)
+  })
+
   it('never lead to something else being used up or counted', () => {
     const { anna, act } = withHouseholds()
     const deeds: ThingDeed[] = [
@@ -375,6 +412,32 @@ it('lets a phone with a slow clock change what its owner had seen', () => {
   const slow = '2026-12-27T12:04:00.000Z'
   expect(itemIn(rename(anna, 6, 'Aptus', slow, added)).name).toBe('Havremjölk')
   expect(itemIn(rename(anna, 6, 'Aptus', slow, seen)).name).toBe('Aptus')
+})
+
+it('keeps the order of what a phone with a slow clock sends', () => {
+  const { db, list, household_id, anna, olle, callBy } = setup()
+  const later = new Date(NOW.getTime() + 600_000)
+  createThing(db, callBy(anna), household_id, { id: 'rice', name: 'Ris' })
+  const { seq: seen } = writeItem(db, { ...callBy(olle), now: later }, list, { deed: milk })
+  let second = 0
+  const slowCall = () => {
+    second += 1
+    const made_at = new Date(NOW.getTime() + second * 1000).toISOString()
+
+    return { ...callBy(anna, { made_at, seen }), now: new Date(NOW.getTime() + 900_000) }
+  }
+  const rename = (name: string) =>
+    itemIn(writeItem(db, slowCall(), list, { item_id: 'milk', deed: { did: 'details', name } })).name
+  const act = (deed: ThingDeed) => thingIn(changeThing(db, slowCall(), 'rice', deed)).stock
+  const count = { did: 'counted', place_id: null, level: 'some', unit: 'dl' } as const
+
+  expect([rename('Öl'), rename('Ale')]).toEqual(['Öl', 'Ale'])
+  act({ ...count, amount: 5 })
+  expect(act({ ...count, amount: 2 })).toMatchObject([{ amounts: [{ amount: 2 }] }])
+  expect(act({ did: 'used_up', place_id: null })).toMatchObject([{ level: 'out' }])
+  expect(act({ did: 'put_away', place_id: null, added_id: 'a', amount: 1, unit: 'dl' })).toMatchObject([
+    { level: 'some', amounts: [{ amount: 1 }] },
+  ])
 })
 
 it('forgets the text of a comment that is taken away, but not of another', () => {

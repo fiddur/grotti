@@ -33,8 +33,8 @@ same person can use several apps. `isSamePerson` tells.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
-- **What another app needs** is kept up to date by that app. Needing more counts as doing something to the item.
-  Needing less does not, so it brings nothing back.
+- **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
+  something to the item. Needing less does not, so it brings nothing back.
 
 ## Taking something away
 
@@ -61,7 +61,8 @@ Removing, clearing and putting away are the same here.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
   mark, and a later count settles it.
-- **A place that is taken away** leaves what was there without a place.
+- **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
+  it brings nothing back.
 - **Name, note and the other details:** each is by itself, and what was written last wins.
 
 ## The same moment
@@ -86,4 +87,4 @@ server decides:
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
-- One person uses two apps that are both offline.
+- One person uses two apps, and one of them is offline.

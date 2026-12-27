@@ -1,7 +1,7 @@
 import type { Change, Comment, ItemWrite, Made, Thing, ThingDeed, ThingDetails } from '@grotti/shared'
 
 import { mergeItem, mergeThing, newThing } from '@grotti/shared'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, gt, inArray, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -23,13 +23,20 @@ interface About {
   household_id: string | null
 }
 
-const afterWhatWasSeen = (db: Database, { made: { at, seen }, now }: SignedInCall): string => {
+const afterWhatWasSeen = (db: Database, { made: { at, seen }, now }: SignedInCall, by: AuthorRow): string => {
   if (seen === 'everything') return at
   const last = db.select({ at: change.at }).from(change).where(eq(change.seq, seen)).get()
 
   if (last === undefined || last.at < at) return at
 
-  return new Date(Math.min(Date.parse(last.at) + 1, now.getTime())).toISOString()
+  const own = db
+    .select({ at: max(change.made_at) })
+    .from(change)
+    .where(and(eq(change.by, by.id), gt(change.seq, seen)))
+    .get()
+  const latest = Math.max(Date.parse(last.at), Date.parse(own?.at ?? last.at))
+
+  return new Date(Math.min(latest + 1, now.getTime())).toISOString()
 }
 
 const startChange = (
@@ -40,7 +47,7 @@ const startChange = (
   logged: Logged,
 ): Made => {
   const { seen } = call.made
-  const at = afterWhatWasSeen(db, call)
+  const at = afterWhatWasSeen(db, call, by)
   const seq = logChange(db, {
     ...about,
     object_id: id,
@@ -161,18 +168,24 @@ const checkedIn = (db: Database, { made }: SignedInCall, household_id: string | 
 
       return null
     },
+    orLeftOut: (table: InHousehold, id: string | null | undefined): string | null | undefined => {
+      if (id === undefined || has(table, id)) return id
+      if (made.seen === 'everything') throw refused('not_found')
+
+      return undefined
+    },
   }
 }
 
 type Checked = ReturnType<typeof checkedIn>
 
-const withDetailsChecked = <Details extends { section_id?: string | null; usual_place_id?: string | null }>(
+const withDetailsChecked = <Details extends ThingDetails>(
   details: Details,
-  { orNone }: Checked,
+  { orLeftOut }: Checked,
 ): Details => ({
   ...details,
-  ...(details.section_id === undefined ? {} : { section_id: orNone(section, details.section_id) }),
-  ...(details.usual_place_id === undefined ? {} : { usual_place_id: orNone(place, details.usual_place_id) }),
+  section_id: orLeftOut(section, details.section_id),
+  usual_place_id: orLeftOut(place, details.usual_place_id),
 })
 
 const itemWriteChecked = (wanted: ItemWrite, checked: Checked): ItemWrite => {
@@ -189,7 +202,9 @@ const itemWriteChecked = (wanted: ItemWrite, checked: Checked): ItemWrite => {
   }
   const { item_id, deed } = wanted
 
-  return deed.did === 'details' ? { item_id, deed: withDetailsChecked(deed, checked) } : wanted
+  return deed.did === 'details'
+    ? { item_id, deed: { ...deed, section_id: checked.orLeftOut(section, deed.section_id) } }
+    : wanted
 }
 
 const thingDeedChecked = (deed: ThingDeed, checked: Checked): ThingDeed => {

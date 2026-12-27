@@ -3060,6 +3060,64 @@
       }
     },
     {
+      "about": "a place is taken away where a removed thing was",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "place_removed",
+            "place_id": "shelf",
+            "added_id": "m"
+          }
+        }
+      ],
+      "thing": {
+        "removed": {
+          "by": {
+            "id": "olle"
+          }
+        },
+        "kept": null,
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "about": "a place where the thing never was is taken away",
       "changes": [
         {

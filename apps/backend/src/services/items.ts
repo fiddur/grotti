@@ -1,7 +1,7 @@
 import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
 
 import { nameKey, withTotals } from '@grotti/shared'
-import { and, eq, inArray, notInArray, or } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
@@ -144,17 +144,23 @@ export type PartExtras = ReadonlyMap<
 >
 
 const saveParts = (db: Database, item_id: string, parts: readonly ItemPart[], extras: PartExtras): void => {
-  const ids = parts.map(({ id }) => id)
-  db.delete(itemPart)
-    .where(and(eq(itemPart.item_id, item_id), notInArray(itemPart.id, ids)))
-    .run()
-  for (const { by, ...part } of parts) {
-    const { seq, at, amount, unit, label, url } = part
-    const changed = { seq, at, amount, unit, label, ...(url === null ? {} : { url }), ...extras.get(part.id) }
-    db.insert(itemPart)
-      .values({ ...part, ...extras.get(part.id), item_id, by: by.id })
-      .onConflictDoUpdate({ target: itemPart.id, set: changed })
-      .run()
+  const kept = new Set(parts.map(({ id }) => id))
+  const saved = db.select({ id: itemPart.id }).from(itemPart).where(eq(itemPart.item_id, item_id)).all()
+  for (const { id } of saved) {
+    if (!kept.has(id)) db.delete(itemPart).where(eq(itemPart.id, id)).run()
+  }
+
+  const known = new Set(saved.map(({ id }) => id))
+  for (const { by, url, ...rest } of parts) {
+    const row = { ...rest, by: by.id, ...extras.get(rest.id) }
+    if (known.has(rest.id)) {
+      const changed = url === null ? row : { ...row, url }
+      db.update(itemPart).set(changed).where(eq(itemPart.id, rest.id)).run()
+    } else {
+      db.insert(itemPart)
+        .values({ ...row, url, item_id })
+        .run()
+    }
   }
 }
 
