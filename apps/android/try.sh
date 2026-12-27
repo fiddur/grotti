@@ -65,9 +65,17 @@ for look in "${@:-light}"; do
       adb shell wm size reset
       adb shell wm density reset
       adb shell cmd uimode night no || true
-      run light updating -PgrottiVersion="$older" \
-        -Pandroid.testInstrumentationRunnerArguments.oldVersion="$older" \
-        -Pandroid.testInstrumentationRunnerArguments.newVersion="$GROTTI_VERSION"
+      image=ghcr.io/fiddur/grotti:sha-8e927faacd9882ee2305b0685796d2194e88794d
+      docker cp "$(docker create "$image")":/app/apk/grotti.apk "$data/published.apk"
+      (cd "$here" && ./gradlew :updating:assembleDevelop)
+      adb uninstall io.github.fiddur.grotti.develop || true
+      adb install "$data/published.apk"
+      adb shell dumpsys package io.github.fiddur.grotti.develop | grep -E "versionCode|versionName"
+      adb install "$here/updating/build/outputs/apk/develop/updating-develop.apk"
+      adb shell am instrument -w -e cookie "'$cookie'" -e oldVersion 0.1.0 -e newVersion "$GROTTI_VERSION" \
+        io.github.fiddur.grotti.updating/androidx.test.runner.AndroidJUnitRunner | tee "$data/result"
+      adb shell dumpsys package io.github.fiddur.grotti.develop | grep -E "versionCode|versionName"
+      grep -q "^OK (1 test)" "$data/result"
       ;;
     *) echo "There is no look called $look" >&2 && exit 1 ;;
   esac
