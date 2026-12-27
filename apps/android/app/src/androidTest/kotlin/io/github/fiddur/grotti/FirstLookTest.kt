@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.fiddur.grotti.core.InstalledApp
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -78,7 +79,12 @@ class FirstLookTest {
         press(R.string.connect)
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
 
-        val afterRestart = Phone(rule.activity.getSharedPreferences("phone", MODE_PRIVATE), emptySet()) { error(it) }
+        val afterRestart = Phone(
+            saved = rule.activity.getSharedPreferences("phone", MODE_PRIVATE),
+            plainHosts = emptySet(),
+            installed = { InstalledApp(BuildConfig.VERSION_NAME) },
+            connect = { error(it) },
+        )
         assertEquals(server, afterRestart.server.value)
 
         rule.activityRule.scenario.recreate()

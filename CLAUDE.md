@@ -23,7 +23,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `deps.ask_outside`, which stops at anything that is not on the open internet.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
-  `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose.
+  `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
+  the outside.
   [docs/ANDROID.md](docs/ANDROID.md) tells how to build it and try it.
 - `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
 - `tryouts/image.ts`: starts a built image on an empty volume and looks at it in a browser. CI runs it before
@@ -113,7 +114,7 @@ docker build -t grotti:tried . && pnpm tryout grotti:tried
 ```
 
 When the Android app changed, in `apps/android`:
-`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop`.
+`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
 
 The tryout uses the installed Chrome, or the browser that `CHROMIUM` points at, and saves pictures in `shots/`.
 
