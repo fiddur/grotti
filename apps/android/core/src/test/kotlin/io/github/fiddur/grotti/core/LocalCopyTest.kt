@@ -21,8 +21,8 @@ class LocalCopyTest {
         copy.belongsTo(me())
         copy.startReading()
         copy.take(listOf(list("week"), list("tools")), listOf(household("fruit", "dairy")))
-        copy.take(listed("week", seen = 12, item("milk", 3), item("butter", 4)))
-        copy.take(listed("tools", seen = 10, item("nails", 5, list = "tools")))
+        copy.take(listed("week", seen = 10, item("milk", 3), item("butter", 4)))
+        copy.take(listed("tools", seen = 12, item("nails", 5, list = "tools")))
         copy.haveReadAll()
     }
 
@@ -35,7 +35,7 @@ class LocalCopyTest {
         assertEquals(listOf("tools", "week"), copy.lists().map { it.id })
         assertEquals(setOf("milk", "butter"), names())
         assertEquals(setOf("nails"), names("tools"))
-        assertEquals(emptyList(), copy.unread)
+        assertEquals(emptyList(), copy.unreadLists)
         assertTrue(copy.isComplete)
     }
 
@@ -50,7 +50,8 @@ class LocalCopyTest {
     fun `takes a newer item, and leaves an older one`() {
         read()
 
-        copy.take(listOf(changed(item("milk", 13, "oat milk")), changed(item("butter", 2, "margarine"))), upTo = 13)
+        copy.take(listOf(changed(item("milk", 13, "oat milk")), changed(item("butter", 2, "margarine"))))
+        copy.haveSeen(13)
 
         assertEquals(setOf("oat milk", "butter"), names())
         assertEquals(13, copy.seen)
@@ -94,11 +95,10 @@ class LocalCopyTest {
                 change(ChangeKind.LIST_GONE, "week", 15),
                 changed(item("late", 16)),
             ),
-            upTo = 16,
         )
 
         assertEquals(listOf("party", "tools"), copy.lists().map { it.id })
-        assertEquals(listOf("party"), copy.unread)
+        assertEquals(listOf("party"), copy.unreadLists)
         assertEquals(emptySet(), names())
     }
 
@@ -133,9 +133,9 @@ class LocalCopyTest {
         updated.take(listOf(list("week"), list("tools")), listOf(household("fruit")))
         updated.take(listed("week", seen = 95, item("milk", 80)))
         assertEquals(10, updated.seen)
-        assertEquals(listOf("tools"), updated.unread)
+        assertEquals(listOf("tools"), updated.unreadLists)
 
-        updated.take(listed("tools", seen = 92))
+        updated.take(listed("tools", seen = 96))
         updated.haveReadAll()
         assertEquals(90, updated.seen)
     }
@@ -147,7 +147,7 @@ class LocalCopyTest {
         copy.take(listed("week", seen = 5))
         copy.take(listOf(list("week"), list("party")), listOf(household("fruit")))
 
-        assertEquals(listOf("party"), copy.unread)
+        assertEquals(listOf("party"), copy.unreadLists)
         assertEquals(listOf("home"), copy.households().map { it.id })
     }
 
@@ -208,11 +208,49 @@ class LocalCopyTest {
 
         runCatching {
             copy.write {
-                copy.gone("week")
+                copy.listGone("week")
                 error("The battery is out")
             }
         }
 
         assertEquals(setOf("milk", "butter"), names())
+    }
+
+    @Test
+    fun `reads again what was read before the server was restored`() {
+        copy.startReading()
+        copy.take(listOf(list("week"), list("tools")), emptyList())
+        copy.take(listed("tools", seen = 50, item("nails", 48, list = "tools")))
+        copy.take(listed("week", seen = 30, item("milk", 3)))
+
+        assertEquals(emptyList(), copy.unreadLists)
+        copy.take(listOf(list("week"), list("tools")), emptyList())
+        assertEquals(listOf("tools"), copy.unreadLists)
+
+        copy.take(listed("tools", seen = 30, item("nails", 7, list = "tools")))
+        copy.haveReadAll()
+        assertEquals(listOf(7L), copy.items("tools").map { it.seq })
+        assertEquals(30, copy.seen)
+    }
+
+    @Test
+    fun `what waits has seen nothing of a server that was restored`() {
+        read()
+        val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-1" })
+        waiting.add("tick_item", JsonObject(emptyMap()))
+
+        copy.startReading(from = 40)
+        assertEquals(listOf(10L), waiting.all().map { it.stamp.seen })
+
+        copy.startReading(from = 4)
+        assertEquals(listOf(0L), waiting.all().map { it.stamp.seen })
+    }
+
+    @Test
+    fun `another version of the app does not go on with a reading that was cut off`() {
+        copy.startReading()
+
+        assertTrue(copy.isBeingRead)
+        assertFalse(LocalCopy(sql, "0.4.0").isBeingRead)
     }
 }

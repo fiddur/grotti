@@ -35,6 +35,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.SigningIn
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
@@ -85,6 +86,7 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
     val whose by produceState(Whose(null, 0), account, changes) {
         value = withContext(Dispatchers.IO) { Whose(account.copy.person?.name, account.waiting.all().count { it.refused == null }) }
     }
+    val signingIn by phone.signingIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
     var noBrowser by remember { mutableStateOf(false) }
@@ -160,6 +162,7 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
                         color = colors.warningText,
                     )
                 }
+                if (signingIn == SigningIn.NOT_SAVED) Problem(stringResource(R.string.not_saved))
                 PlainButton(
                     stringResource(R.string.leave_server),
                     onClick = { if (whose.waiting == 0) leave() else isAsking = true },

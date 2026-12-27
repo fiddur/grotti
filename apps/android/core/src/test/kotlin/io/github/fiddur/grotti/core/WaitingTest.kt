@@ -27,7 +27,7 @@ class WaitingTest {
     @Test
     fun `waits in the order it was made, also after the app has been closed`() {
         inApp("0.3.0") { copy, waiting ->
-            copy.take(emptyList(), upTo = 7)
+            copy.haveSeen(7)
             waiting.add("tick_item", ticking("milk"))
             waiting.add("tick_item", ticking("butter"))
         }

@@ -53,6 +53,16 @@ class TokensTest {
     }
 
     @Test
+    fun `gives the tokens away once when the person leaves`() = runBlocking {
+        val before = saved
+
+        assertEquals(before, keeper.forget())
+        assertNull(saved)
+        assertNull(keeper.access())
+        assertNull(keeper.forget())
+    }
+
+    @Test
     fun `changes a code for tokens, once`() = runBlocking {
         give(1)
         val started = SignInStarted("https://grotti.example.org", "state", "verifier")
@@ -140,4 +150,5 @@ class TokensTest {
 }
 
 private fun formIn(address: String): Map<String, String?> =
-    address.toHttpUrl().let { url -> url.queryParameterNames.associateWith(url::queryParameter) }
+    address.toHttpUrl().let { url -> url.queryParameterNames.associateWith(url::queryParameter)
+}

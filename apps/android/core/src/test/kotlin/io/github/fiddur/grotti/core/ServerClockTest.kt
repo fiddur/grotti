@@ -18,11 +18,11 @@ class ServerClockTest {
         times += 1
     }
 
-    private fun answerWith(date: String?) = MockWebServer().use { server ->
+    private fun answerWith(date: String?, through: ServerClock = clock) = MockWebServer().use { server ->
         server.enqueue(MockResponse.Builder().apply { date?.let { addHeader("Date", it) } }.build())
         server.start()
-        OkHttpClient.Builder().addInterceptor(clock).build()
-            .newCall(Request.Builder().url(server.url("/")).build()).execute().close()
+        OkHttpClient.Builder().addInterceptor(through).build()
+            .newCall(Request.Builder().url(server.url("/")).build()).execute().use { it.code }
     }
 
     @Test
@@ -53,5 +53,13 @@ class ServerClockTest {
         answerWith("Sun, 27 Dec 2026 12:00:00 GMT")
 
         assertEquals(phone, clock.now())
+    }
+
+    @Test
+    fun `answers also when the phone is too full to remember the difference`() {
+        val full = ServerClock({ phone }, { saved }) { error("The disk is full") }
+
+        assertEquals(200, answerWith("Sun, 27 Dec 2026 11:00:00 GMT", full))
+        assertEquals(phone, full.now())
     }
 }

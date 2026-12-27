@@ -70,6 +70,7 @@
     <string name="sign_in_text">%1$s öppnas i webbläsaren. När du har loggat in där skickas du tillbaka till appen.</string>
     <string name="sign_in_declined">Du sa nej i webbläsaren, så ingen är inloggad.</string>
     <string name="sign_in_used_up">Den inloggningen var redan använd eller för gammal. Försök en gång till.</string>
+    <string name="not_saved">Det gick inte att spara. Telefonen kan vara full. Frigör lite plats och försök igen.</string>
     <string name="other_server">Använd en annan server</string>
     <string name="sign_in_other_address">Servern har en annan adress än %1$s. Anslut till den som du använder i webbläsaren.</string>
     <string name="leave_server_ask">Koppla från ändå?</string>

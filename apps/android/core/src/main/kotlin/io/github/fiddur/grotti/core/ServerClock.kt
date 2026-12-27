@@ -19,10 +19,18 @@ class ServerClock(
         val response = chain.proceed(chain.request())
         response.headers.getInstant("Date")?.let { date ->
             val seen = Duration.between(phone(), date)
-            val differs = if (seen.abs() < UNSURE) Duration.ZERO else seen
-            if (differs.minus(remembered()).abs() >= UNSURE) remember(differs)
+            follow(if (seen.abs() < UNSURE) Duration.ZERO else seen)
         }
 
         return response
+    }
+
+    /** A full phone cannot remember it, but still gets its answer. */
+    private fun follow(differs: Duration) {
+        try {
+            if (differs.minus(remembered()).abs() >= UNSURE) remember(differs)
+        } catch (_: RuntimeException) {
+            return
+        }
     }
 }

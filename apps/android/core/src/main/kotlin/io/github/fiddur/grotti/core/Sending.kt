@@ -14,11 +14,10 @@ import io.github.fiddur.grotti.api.models.TickItemInput
 import io.github.fiddur.grotti.api.models.UntickItemInput
 import io.github.fiddur.grotti.api.models.UpdateItemInput
 import io.github.fiddur.grotti.api.models.Written
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonPrimitive
 
 /** Nothing on this phone can make a request of it, so trying again would not help. */
 class CannotBeSent(why: String) : Exception(why)
@@ -28,13 +27,13 @@ private inline fun <reified Input> WaitingChange.body(): Input {
 
     return try {
         apiJson.decodeFromJsonElement<Input>(JsonObject(input + ("change" to change)))
-    } catch (failure: SerializationException) {
+    } catch (failure: Exception) {
         throw CannotBeSent(failure.message.orEmpty())
     }
 }
 
 private fun WaitingChange.id(name: String): String =
-    input[name]?.jsonPrimitive?.contentOrNull ?: throw CannotBeSent("$operation has no $name")
+    (input[name] as? JsonPrimitive)?.contentOrNull ?: throw CannotBeSent("$operation has no $name")
 
 suspend fun Grotti.send(change: WaitingChange): Written {
     fun list() = change.id("list_id")

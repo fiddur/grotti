@@ -29,19 +29,32 @@ class Sync(
 ) {
     private val one = Mutex()
     private var isChecked = false
+    private var isOver = false
 
     suspend fun catchUp(): Contact = alone { talk() }
 
-    /** Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. */
-    suspend fun startAs(me: Me, save: suspend () -> Unit) = alone {
-        copy.belongsTo(me)
-        save()
-        isChecked = true
+    /**
+     * Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. When the server
+     * could not say who it is, that only works if nobody else has left anything here. Says if they are in.
+     */
+    suspend fun startAs(me: Me?, save: suspend () -> Unit): Boolean = alone {
+        val isIn = !isOver && (me != null || copy.person == null)
+        if (isIn) {
+            me?.let(copy::belongsTo)
+            save()
+            isChecked = me != null
+        }
+
+        isIn
     }
 
-    suspend fun end() = alone {
-        isChecked = false
+    /** Nobody can sign in here again after this. */
+    suspend fun <Left> end(forget: suspend () -> Left): Left = alone {
         copy.clear()
+        val left = forget()
+        isOver = true
+
+        left
     }
 
     private suspend fun <Result> alone(work: suspend () -> Result): Result =
@@ -83,7 +96,9 @@ class Sync(
                 when {
                     code != null && code in ends -> waiting.refused(change, code)
 
-                    failure is IOException || failure is CancellationException -> throw failure
+                    failure is SignedOut || failure is CancellationException -> throw failure
+
+                    failure is IOException -> return Contact.NO_CONNECTION
 
                     contactAfter(failure) != Contact.SERVER_TROUBLE -> throw failure
 
@@ -95,11 +110,11 @@ class Sync(
 
     private suspend fun readAll() {
         if (copy.isComplete) return
-        if (!copy.isBeingRead) copy.startReading()
+        if (copy.isBeingRead) copy.goOnReading() else copy.startReading()
         do {
             val households = grotti.households.listHouseholds().households
             copy.take(grotti.lists.listLists().lists, households.map { grotti.households.getHousehold(it.id) })
-            val hadUnread = copy.unread.isNotEmpty()
+            val hadUnread = copy.unreadLists.isNotEmpty()
             readUnread()
             // Once more, for a list or a household that changed before the first of the lists was read.
         } while (hadUnread)
@@ -107,15 +122,27 @@ class Sync(
     }
 
     private suspend fun readUnread() {
-        for (id in copy.unread) {
-            try {
-                copy.take(grotti.lists.getList(id))
-            } catch (failure: Exception) {
-                if (refusalIn(failure)?.error != RefusalCode.NOT_FOUND) throw failure
-                copy.gone(id)
+        for (id in copy.unreadLists) {
+            when (val read = foundOrNull { grotti.lists.getList(id) }) {
+                null -> copy.listGone(id)
+                else -> copy.take(read)
+            }
+        }
+        for (id in copy.unreadHouseholds) {
+            when (val read = foundOrNull { grotti.households.getHousehold(id) }) {
+                null -> copy.householdGone(id)
+                else -> copy.take(read)
             }
         }
     }
+
+    private suspend fun <Read> foundOrNull(read: suspend () -> Read): Read? =
+        try {
+            read()
+        } catch (failure: Exception) {
+            if (refusalIn(failure)?.error != RefusalCode.NOT_FOUND) throw failure
+            null
+        }
 
     private suspend fun readChanges() {
         do {
@@ -125,8 +152,9 @@ class Sync(
                 copy.startReading(answer.seen)
                 readAll()
             } else {
-                copy.take(answer.changes, answer.seen)
+                copy.take(answer.changes)
                 readUnread()
+                copy.haveSeen(answer.seen)
             }
         } while (startsOver || answer.more)
     }

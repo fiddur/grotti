@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti
 
 import android.content.SharedPreferences
+import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.ReleaseNote
@@ -79,6 +80,7 @@ class Phone(
     suspend fun finishSignIn(back: String) {
         val account = currentAccount.value ?: return
         val result = account.finishSignIn(back)
+        if (currentAccount.value !== account) return
         if (result != SigningIn.NOT_OURS || account.signIn.value != SignIn.YES) lastSigningIn.value = result
     }
 
@@ -104,7 +106,12 @@ class Phone(
 
     suspend fun leaveServer() {
         val account = currentAccount.value
-        val tokens = account?.signOut()
+        val tokens = try {
+            account?.signOut()
+        } catch (_: SQLException) {
+            lastSigningIn.value = SigningIn.NOT_SAVED
+            return
+        }
         useServer(null, null, null)
         if (tokens != null) account.giveBack(tokens)
     }

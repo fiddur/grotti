@@ -2,6 +2,7 @@ package io.github.fiddur.grotti
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.Me
@@ -43,7 +44,7 @@ private const val VERIFIER = "verifier"
 /** ENDED: the server has ended it, but the copy of the lists is still here. */
 enum class SignIn { YES, ENDED, NO }
 
-enum class SigningIn { DONE, DECLINED, NOT_OURS, OTHER_ADDRESS, USED_UP, NO_ANSWER }
+enum class SigningIn { DONE, DECLINED, NOT_OURS, OTHER_ADDRESS, USED_UP, NO_ANSWER, NOT_SAVED }
 
 @SuppressLint("ApplySharedPref", "UseKtx")
 private class SavedTokens(private val saved: SharedPreferences, private val address: String) : TokenShelf {
@@ -69,7 +70,7 @@ private class SavedTokens(private val saved: SharedPreferences, private val addr
                 .putString(REFRESH, tokens.refresh)
                 .putLong(UNTIL, tokens.until.toEpochMilli())
         }
-        if (!change.commit()) throw IOException("The sign-in could not be saved")
+        if (!change.commit() && tokens != null) throw IOException("The sign-in could not be saved")
     }
 }
 
@@ -131,8 +132,7 @@ class Account(
     /** Forgets everything here at once. The tokens that are left can be given [back] when there is time. */
     suspend fun signOut(): Tokens? {
         own.dispatcher.cancelAll()
-        val tokens = keeper.forget()
-        sync.end()
+        val tokens = sync.end(keeper::forget)
         forgetStarted()
 
         return tokens
@@ -158,11 +158,19 @@ class Account(
     }
 
     private suspend fun startAs(tokens: Tokens): SigningIn {
-        val me = whoseAre(tokens) ?: return SigningIn.NO_ANSWER
-        sync.startAs(me) { keeper.signedIn(tokens) }
+        val me = whoseAre(tokens)
+        val result = try {
+            if (sync.startAs(me) { keeper.signedIn(tokens) }) SigningIn.DONE else SigningIn.NO_ANSWER
+        } catch (_: IOException) {
+            SigningIn.NOT_SAVED
+        } catch (_: SQLException) {
+            SigningIn.NOT_SAVED
+        }
+        if (result == SigningIn.NOT_SAVED) keeper.forget()
+        if (result != SigningIn.DONE) desk.giveBack(tokens)
         lookAgain()
 
-        return SigningIn.DONE
+        return result
     }
 
     private suspend fun whoseAre(tokens: Tokens): Me? = try {

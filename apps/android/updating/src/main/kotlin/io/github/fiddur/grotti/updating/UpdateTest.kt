@@ -99,8 +99,9 @@ class UpdateTest {
         assertEquals(arguments.getString("oldVersion"), version())
 
         open()
+        find(By.clazz("android.widget.EditText")).click()
         find(By.clazz("android.widget.EditText")).text = phoneLink()
-        press("Sign in")
+        device.pressEnter()
         press("Update now")
         find(By.text("Update Grotti"))
         press("Download and install")

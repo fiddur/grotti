@@ -71,6 +71,7 @@
     <string name="sign_in_text">%1$s opens in the browser. When you have signed in there, you are sent back to the app.</string>
     <string name="sign_in_declined">You said no in the browser, so nobody is signed in.</string>
     <string name="sign_in_used_up">That sign-in had been used or was too old. Try once more.</string>
+    <string name="not_saved">It could not be saved. The phone may be full. Make some room and try again.</string>
     <string name="other_server">Use another server</string>
     <string name="sign_in_other_address">The server goes by another address than %1$s. Connect to the one that you use in the browser.</string>
     <string name="leave_server_ask">Disconnect anyway?</string>

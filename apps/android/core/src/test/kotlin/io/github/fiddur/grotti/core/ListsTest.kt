@@ -45,7 +45,7 @@ class ListsTest {
 
         assertEquals(listOf("elin"), shown("milk")?.ticks?.map { it.by.id })
         assertEquals(emptyList(), copy.items("week").flatMap { it.ticks })
-        assertEquals(listOf(0 to 0, 1 to 1), lists.all().map { it.left to it.ticked })
+        assertEquals(listOf(1 to 0, 1 to 1), lists.all().map { it.left to it.ticked })
 
         lists.untick("week", "milk")
         assertEquals(emptyList(), shown("milk")?.ticks)

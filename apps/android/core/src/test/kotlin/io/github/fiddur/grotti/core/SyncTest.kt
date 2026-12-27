@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.apiJson
+import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Changes
 import io.github.fiddur.grotti.api.models.HouseholdRole
 import io.github.fiddur.grotti.api.models.HouseholdSummary
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -21,13 +23,16 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import java.time.Instant
 import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SyncTest {
     private val json = apiJson
@@ -287,7 +292,14 @@ class SyncTest {
         catchUp()
         tick("milk")
 
-        runBlocking { sync.end() }
+        val tokens = runBlocking {
+            sync.end {
+                assertNull(copy.person)
+                "tokens"
+            }
+        }
+
+        assertEquals("tokens", tokens)
 
         assertNull(copy.person)
         assertEquals(emptyList(), copy.lists())
@@ -319,5 +331,110 @@ class SyncTest {
 
         assertEquals(Contact.GOOD, catchUp())
         assertEquals(40, copy.seen)
+    }
+
+    @Test
+    fun `nobody signs in after the person has left`() {
+        catchUp()
+        runBlocking { sync.end {} }
+
+        assertFalse(runBlocking { sync.startAs(me()) { error("Nothing may be saved") } })
+        assertNull(copy.person)
+    }
+
+    @Test
+    fun `lets someone in on a phone where nobody was, also when the server could not say who it is`() {
+        var saved = false
+        assertTrue(runBlocking { sync.startAs(null) { saved = true } })
+        assertTrue(saved)
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals("elin", copy.person?.id)
+        assertFalse(runBlocking { sync.startAs(null) { error("Nothing may be saved") } })
+    }
+
+    @Test
+    fun `reads a household it gets, and forgets it if it is gone already`() {
+        catchUp()
+        val households = listOf("cabin", "gone").map { change(ChangeKind.HOUSEHOLD_ADDED, it, 6) }
+        changes(after = 5, Changes(households, 6, more = false, startOver = false))
+        answer("GET /api/households/cabin", household("tools").copy(id = "cabin"))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("cabin", "home"), copy.households().map { it.id })
+        assertEquals(emptyList(), copy.unreadHouseholds)
+    }
+
+    @Test
+    fun `has not seen a list that it has yet to read`() {
+        catchUp()
+        val added = change(ChangeKind.LIST_ADDED, "week", 50, list = list("week", seq = 50))
+        changes(after = 5, Changes(listOf(added), 50, more = false, startOver = false))
+        changes(after = 50, Changes(emptyList(), 50, more = false, startOver = false))
+        answers["GET /api/lists/week"] = { refusal(500, "failed") }
+
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+        assertEquals(5, copy.seen)
+
+        lists(listed("week", seen = 50, item("milk", 49)))
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(setOf("milk 49"), items())
+        assertEquals(50, copy.seen)
+    }
+
+    @Test
+    fun `reads what others did even when a change gets no answer`() {
+        catchUp()
+        tick("milk")
+        answers["POST /api/lists/week/items/milk/tick"] =
+            { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
+        changes(after = 5, Changes(listOf(changed(item("eggs", 6))), 6, more = false, startOver = false))
+
+        assertEquals(Contact.NO_CONNECTION, catchUp())
+        assertEquals(setOf("milk 2", "eggs 6"), items())
+        assertEquals(listOf(null), waiting.all().map { it.refused })
+    }
+
+    @Test
+    fun `gives up on an address that is none and an id that is no text, and still shows the list`() {
+        catchUp()
+        val item = JsonObject(mapOf("name" to JsonPrimitive("Eggs"), "recipe_url" to JsonPrimitive("http://a b")))
+        waiting.add(
+            "add_items",
+            JsonObject(mapOf("list_id" to JsonPrimitive("week"), "items" to JsonArray(listOf(item)))),
+        )
+        assertEquals(listOf("milk"), Lists(copy, waiting).list("week")?.items?.map { it.id })
+        waiting.add("tick_item", JsonObject(mapOf("list_id" to JsonObject(emptyMap()), "item_id" to JsonPrimitive("milk"))))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(List<RefusalCode?>(2) { RefusalCode.BAD_REQUEST }, waiting.all().map { it.refused })
+    }
+
+    @Test
+    fun `asks for the lists once more, for what changed before the first of them was read`() {
+        answers.getValue("GET /api/lists/week").let { whole ->
+            answers["GET /api/lists/week"] = {
+                lists(listed("week", seen = 5, item("milk", 2)), listed("party", seen = 5))
+                whole(it)
+            }
+        }
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("party", "week"), copy.lists().map { it.id })
+        assertTrue(copy.hasRead("party"))
+    }
+
+    @Test
+    fun `reads a list that was gone and came back while the first reading was cut off`() {
+        answer("GET /api/lists", ShoppingLists(listOf(list("back"), list("week"))))
+        val whole = answers.getValue("GET /api/lists/week")
+        answers["GET /api/lists/week"] = { refusal(500, "failed") }
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+
+        lists(listed("back", seen = 5, item("flour", 4, list = "back")), listed("week", seen = 5))
+        answers["GET /api/lists/week"] = whole
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("flour"), copy.items("back").map { it.id })
     }
 }

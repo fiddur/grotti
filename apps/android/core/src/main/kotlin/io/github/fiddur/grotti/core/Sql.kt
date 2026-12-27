@@ -28,7 +28,7 @@ private val steps: List<List<String>> = listOf(
         )
         """,
         "create index held_in_list on held (list_id)",
-        "create table unread (list_id text primary key, done integer not null)",
+        "create table unread (kind text not null, id text not null, done integer not null, primary key (kind, id))",
         """
         create table waiting (
             place integer primary key autoincrement, id text not null unique, operation text not null,

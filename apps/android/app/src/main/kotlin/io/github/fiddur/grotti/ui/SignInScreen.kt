@@ -31,6 +31,7 @@ private fun problemWith(result: SigningIn?, address: String): String? = when (re
     SigningIn.DECLINED -> stringResource(R.string.sign_in_declined)
     SigningIn.OTHER_ADDRESS -> stringResource(R.string.sign_in_other_address, hostIn(address))
     SigningIn.NOT_OURS, SigningIn.USED_UP -> stringResource(R.string.sign_in_used_up)
+    SigningIn.NOT_SAVED -> stringResource(R.string.not_saved)
     SigningIn.NO_ANSWER -> stringResource(R.string.no_answer, hostIn(address))
 }
 

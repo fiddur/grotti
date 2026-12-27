@@ -36,7 +36,7 @@ class Lists(private val copy: LocalCopy, private val waiting: Waiting) {
 
         copy.lists().map { list ->
             val own = changes.filter { it.change.isAbout(list.id) }
-            if (own.isEmpty()) list else counted(list, shown(list.id, own))
+            if (copy.hasRead(list.id)) counted(list, shown(list.id, own)) else list
         }
     }
 
@@ -117,8 +117,14 @@ private fun isMeant(item: Item, change: WaitingChange): Boolean {
     return change.text("item_id")?.let(item::hasId) ?: item.comments.any { it.id == comment }
 }
 
-private fun addedIn(change: WaitingChange): List<AddedItem> =
+private fun newItemsIn(change: WaitingChange): List<NewItem> = try {
     apiJson.decodeFromJsonElement<List<NewItem>>(change.input["items"] ?: JsonArray(emptyList()))
+} catch (_: Exception) {
+    emptyList()
+}
+
+private fun addedIn(change: WaitingChange): List<AddedItem> =
+    newItemsIn(change)
         .mapIndexed { at, new ->
             val id = "${change.stamp.id}-$at"
             val kind = if (new.recipeName == null) ItemPartKind.ADDED else ItemPartKind.RECIPE
