@@ -1,0 +1,28 @@
+import { operations } from '@grotti/shared/operations'
+
+import { handle } from '../gateway/handler.ts'
+import {
+  appOptions,
+  connectedApps,
+  createApiKey,
+  disconnectApp,
+  updateConnectedApp,
+} from '../services/apps.ts'
+
+export const apps = {
+  list_connected_apps: handle(operations.list_connected_apps, ({ deps, viewer }) => ({
+    apps: connectedApps(deps.db, viewer),
+  })),
+  get_app_options: handle(operations.get_app_options, ({ deps, viewer }) => appOptions(deps.db, viewer)),
+  update_connected_app: handle(operations.update_connected_app, ({ deps, viewer }, input) =>
+    updateConnectedApp(deps.db, viewer, input),
+  ),
+  create_api_key: handle(operations.create_api_key, ({ deps, viewer, now }, input) =>
+    createApiKey(deps.db, viewer, input, now),
+  ),
+  disconnect_app: handle(operations.disconnect_app, ({ deps, viewer }, { app_id }) => {
+    disconnectApp(deps.db, viewer, app_id)
+
+    return { done: true as const }
+  }),
+}

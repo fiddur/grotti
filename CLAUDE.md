@@ -16,6 +16,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
   operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
   who sees and manages a list or a household.
+- `apps/backend/src/services/oauth.ts` and `oauth-clients.ts`: how other apps get in, with the routes in
+  `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
+  `deps.ask_outside`, which stops at anything that is not on the open internet.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
@@ -26,7 +29,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   anything is published.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
   <folder>` puts it in a new data folder and prints cookies to sign in with.
-- `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs.
+- `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs. `docs/API.md`: what someone who
+  connects an app needs.
 
 ## Code
 

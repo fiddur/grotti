@@ -13,6 +13,7 @@ import type { Caller } from '../gateway/handler.ts'
 import { dispatch } from '../gateway/dispatch.ts'
 import { appViewer } from '../gateway/request.ts'
 import { refusalIn, refused } from '../refusal.ts'
+import { settingsOf } from '../services/settings.ts'
 import { version } from '../version.ts'
 
 const INSTRUCTIONS =
@@ -77,6 +78,7 @@ export const registerMcpRoute = (app: FastifyInstance, deps: Deps): void => {
     method: ['GET', 'POST', 'DELETE'],
     url: '/mcp',
     handler: async (request, reply) => {
+      if (!settingsOf(deps.db).mcp_on) throw refused('not_found', 'MCP is switched off on this server')
       const now = deps.now()
       const viewer = appViewer(deps, request, now)
       if (viewer === null) throw refused('not_signed_in')

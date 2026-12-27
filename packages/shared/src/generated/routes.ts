@@ -3,6 +3,7 @@ export const routes = {
   get_me: ['GET', '/api/me'],
   update_me: ['PATCH', '/api/me'],
   list_connected_apps: ['GET', '/api/me/apps'],
+  get_app_options: ['GET', '/api/me/app-options'],
   update_connected_app: ['PATCH', '/api/me/apps/{app_id}'],
   create_api_key: ['POST', '/api/me/keys'],
   make_phone_link: ['POST', '/api/me/phone-link'],

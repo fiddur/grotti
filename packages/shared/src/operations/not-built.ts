@@ -3,13 +3,9 @@ import type { OperationName } from './index.ts'
 export const notBuilt = {
   me: [
     'update_me',
-    'list_connected_apps',
-    'update_connected_app',
-    'create_api_key',
     'make_phone_link',
     'list_sign_ins',
     'remove_sign_in',
-    'disconnect_app',
     'get_changes',
     'list_notices',
     'dismiss_notice',
