@@ -1,10 +1,17 @@
-import type { HouseholdSummary, ListSummary, OutputOf, Recipe, Say, Showing } from '@grotti/shared'
+import type { Compared, HouseholdSummary, ListSummary, OutputOf, Recipe, Say, Showing } from '@grotti/shared'
 
-import { neededFor, servingsIn, showNumber, showQuantity } from '@grotti/shared'
+import {
+  isShort,
+  MOST_SERVINGS,
+  neededFor,
+  servingsIn,
+  showNumber,
+  showQuantity,
+  statusOf,
+} from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
-import type { Compared } from './status.ts'
 
 import { call, problemIn } from '../api.ts'
 import { focusNow } from '../focus-now.ts'
@@ -13,7 +20,7 @@ import { Card, Loaded } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 import { AddTo, NEW_LIST } from './add-to.tsx'
 import { HaveIt } from './have-it.tsx'
-import { isShort, statusOf } from './status.ts'
+import { reading, telling } from './problems.ts'
 import { useLatest } from './use-latest.ts'
 
 type Ingredient = Recipe['ingredients'][number]
@@ -56,9 +63,9 @@ const Stepper = ({
         type="button"
         class="round"
         aria-label={say('recipe_more')}
-        aria-disabled={servings >= 1000 || undefined}
+        aria-disabled={servings >= MOST_SERVINGS || undefined}
         onClick={() => {
-          if (servings < 1000) onServings(Math.floor(servings) + 1)
+          if (servings < MOST_SERVINGS) onServings(Math.floor(servings) + 1)
         }}
       >
         +
@@ -71,6 +78,7 @@ const Row = ({
   ingredient,
   times,
   compared,
+  is_used_above,
   is_picked,
   onPick,
   onHaveIt,
@@ -80,6 +88,7 @@ const Row = ({
   ingredient: Ingredient
   times: number
   compared: Compared | undefined
+  is_used_above: boolean
   is_picked: boolean
   onPick: (is_picked: boolean) => void
   onHaveIt: () => void
@@ -93,6 +102,7 @@ const Row = ({
       <label>
         <input
           type="checkbox"
+          id={`pick-${ingredient.id}`}
           checked={is_picked}
           onChange={(event) => onPick(event.currentTarget.checked)}
         />
@@ -102,7 +112,9 @@ const Row = ({
           {ingredient.note === null ? null : <small>{ingredient.note}</small>}
         </span>
         {compared === undefined ? null : (
-          <span class={isShort(compared) ? 'status warn' : 'status'}>{statusOf(compared, say, showing)}</span>
+          <span class={isShort(compared) ? 'status warn' : 'status'}>
+            {statusOf(compared, is_used_above, say, showing)}
+          </span>
         )}
       </label>
       {compared?.state === 'missing' && compared.thing_id === null ? (
@@ -151,9 +163,14 @@ const compareWith = async (
   return { compared, measures }
 }
 
-const useCompared = (household: HouseholdSummary | undefined, found: Recipe, servings: number) => {
+const useCompared = (
+  household: HouseholdSummary | undefined,
+  found: Recipe,
+  servings: number,
+  onRefused: () => void,
+) => {
   const { answer, is_waiting, load } = useLatest(
-    () => compareWith(household, found, servings),
+    () => telling(() => compareWith(household, found, servings), onRefused),
     [household?.id, servings],
     250,
   )
@@ -183,11 +200,7 @@ const NotCompared = ({
 }) => (
   <div class="stack">
     <Problem>
-      {say('recipe_not_compared')}{' '}
-      {problemIn(failure, say, {
-        other_server_failed: 'byggvir_unread',
-        conflict: 'byggvir_sign_in_again_text',
-      })}
+      {say('recipe_not_compared')} {problemIn(failure, say, reading)}
     </Problem>
     <div class="buttons">
       <Button onClick={onAgain} busy={busy}>
@@ -202,11 +215,15 @@ const Ingredients = ({
   found,
   lists,
   wanted_list,
+  onLists,
+  onRefused,
 }: {
   here: Here
   found: Recipe
   lists: ListSummary[]
   wanted_list: string | undefined
+  onLists: (lists: ListSummary[]) => void
+  onRefused: () => void
 }) => {
   const { say, lang } = here
   const { recipe, ingredients } = found
@@ -215,14 +232,24 @@ const Ingredients = ({
   const [picks, setPicks] = useState<Record<string, boolean>>({})
   const [asked_for, setAskedFor] = useState<Ingredient>()
   const household = householdOf(list_id, lists, here)
-  const { compared, failure, is_unknown, is_waiting, load } = useCompared(household, found, servings)
+  const { compared, failure, is_unknown, is_waiting, load } = useCompared(
+    household,
+    found,
+    servings,
+    onRefused,
+  )
   const showing: Showing = { lang, measures: compared?.measures ?? 'kitchen' }
 
   const rows = ingredients.map((ingredient) => {
     const own = compared?.compared.ingredients.find(({ id }) => id === ingredient.id)
     const is_short = own === undefined ? !is_unknown : isShort(own)
 
-    return { ingredient, compared: own, is_short, is_picked: picks[ingredient.id] ?? is_short }
+    const is_used_above =
+      own !== undefined &&
+      own.thing_id !== null &&
+      compared?.compared.ingredients.find(({ thing_id }) => thing_id === own.thing_id)?.id !== own.id
+
+    return { ingredient, compared: own, is_used_above, is_short, is_picked: picks[ingredient.id] ?? is_short }
   })
   const pickAll = (is_picked: boolean) =>
     setPicks(Object.fromEntries(ingredients.map(({ id }) => [id, is_picked])))
@@ -260,12 +287,13 @@ const Ingredients = ({
       ) : (
         <>
           <ul class="ingredients" aria-busy={is_waiting}>
-            {rows.map(({ ingredient, compared: own, is_picked }) => (
+            {rows.map(({ ingredient, compared: own, is_used_above, is_picked }) => (
               <Row
                 key={ingredient.id}
                 ingredient={ingredient}
                 times={servings / servingsIn(found)}
                 compared={own}
+                is_used_above={is_used_above}
                 is_picked={is_picked}
                 onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
                 onHaveIt={() => setAskedFor(ingredient)}
@@ -285,10 +313,13 @@ const Ingredients = ({
             is_waiting={is_waiting || is_unknown}
             pickAll={pickAll}
             pickShort={() => setPicks({})}
+            onMade={(list) => {
+              onLists([...lists, list])
+              setListId(list.id)
+            }}
+            onRefused={onRefused}
           />
-          <p class="hint">
-            {say(household === undefined && list_id !== NEW_LIST ? 'recipe_text_all' : 'recipe_text')}
-          </p>
+          <p class="hint">{say(household === undefined ? 'recipe_text_all' : 'recipe_text')}</p>
         </>
       )}
       {asked_for === undefined || household === undefined ? null : (
@@ -300,6 +331,7 @@ const Ingredients = ({
           onMade={() => {
             setAskedFor(undefined)
             load()
+            setTimeout(() => document.querySelector<HTMLElement>(`#pick-${asked_for.id}`)?.focus())
           }}
         />
       )}
@@ -312,27 +344,21 @@ export const RecipeCard = ({
   source_id,
   recipe_id,
   wanted_list,
+  onRefused,
 }: {
   here: Here
   source_id: string
   recipe_id: string
   wanted_list: string | undefined
+  onRefused: () => void
 }) => {
   const { say } = here
-  const asked = useAnswer(
-    () => Promise.all([call('get_recipe', { source_id, recipe_id }), call('list_lists', {})]),
-    [source_id, recipe_id],
-  )
+  const read = () => Promise.all([call('get_recipe', { source_id, recipe_id }), call('list_lists', {})])
+  const asked = useAnswer(() => telling(read, onRefused), [source_id, recipe_id])
   if (asked.answer.state === 'failed') {
     return (
       <Card>
-        <Problem>
-          {problemIn(asked.answer.failure, say, {
-            not_found: 'recipe_gone',
-            other_server_failed: 'byggvir_unread',
-            conflict: 'byggvir_sign_in_again_text',
-          })}
-        </Problem>
+        <Problem>{problemIn(asked.answer.failure, say, reading)}</Problem>
         <div class="buttons">
           <Button onClick={() => void asked.load()}>{say('try_again')}</Button>
         </div>
@@ -343,7 +369,14 @@ export const RecipeCard = ({
   return (
     <Loaded asked={asked} say={say}>
       {([found, { lists }]) => (
-        <Ingredients here={here} found={found} lists={lists} wanted_list={wanted_list} />
+        <Ingredients
+          here={here}
+          found={found}
+          lists={lists}
+          wanted_list={wanted_list}
+          onLists={(next) => asked.put([found, { lists: next }])}
+          onRefused={onRefused}
+        />
       )}
     </Loaded>
   )

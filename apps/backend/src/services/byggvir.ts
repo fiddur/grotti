@@ -33,10 +33,11 @@ export const listedByggvirs = ({ byggvir_addresses }: Settings): string[] => [
   ...new Set(byggvir_addresses.map((address) => new URL(address).origin)),
 ]
 
-const isTrusted = (db: Database, address: string): boolean => {
+const isTrusted = (db: Database, address: string, is_leaving: boolean): boolean => {
   const settings = settingsOf(db)
-  if (!settings.byggvir_on) throw refused('conflict', 'Byggvir is turned off on this server')
+  if (!settings.byggvir_on && !is_leaving) throw refused('conflict', 'Byggvir is turned off on this server')
   if (listedByggvirs(settings).includes(address)) return true
+  if (is_leaving) return false
   if (!settings.byggvir_any_address || !address.startsWith('https:')) {
     throw refused('not_allowed', 'The superadmin has not listed this Byggvir')
   }
@@ -51,9 +52,9 @@ const ask = async (
   { db, ask_outside }: Asker,
   address: string,
   path: string,
-  asking: Partial<Asking> = {},
+  { is_leaving = false, ...asking }: Partial<Asking> & { is_leaving?: boolean } = {},
 ): Promise<OutsideAnswer> => {
-  const is_trusted = isTrusted(db, address)
+  const is_trusted = isTrusted(db, address, is_leaving)
 
   return ask_outside(new URL(path, address), {
     limit: SMALL,
@@ -87,10 +88,14 @@ const ServerSchema = z.object({
 
 type AuthorizationServer = z.output<typeof ServerSchema>
 
-const authorizationServer = async (deps: Asker, address: string): Promise<AuthorizationServer> => {
+const authorizationServer = async (
+  deps: Asker,
+  address: string,
+  is_leaving = false,
+): Promise<AuthorizationServer> => {
   const { issuer, ...endpoints } = read(
     ServerSchema,
-    await ask(deps, address, '/.well-known/oauth-authorization-server'),
+    await ask(deps, address, '/.well-known/oauth-authorization-server', { is_leaving }),
   )
   if (![issuer, ...Object.values(endpoints)].every((one) => new URL(one).origin === address)) {
     throw failedToAnswer(new Error(`${address} says that it is ${issuer}`))
@@ -138,11 +143,18 @@ const TokensSchema = z.object({
 
 export type Tokens = z.output<typeof TokensSchema>
 
-const send = (deps: Asker, address: string, endpoint: string, form: Record<string, string>) =>
+const send = (
+  deps: Asker,
+  address: string,
+  endpoint: string,
+  form: Record<string, string>,
+  is_leaving = false,
+) =>
   ask(deps, address, endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(form).toString(),
+    is_leaving,
   })
 
 export const tokensForCode = async (
@@ -187,8 +199,8 @@ export const takeBack = async (
   address: string,
   form: { token: string; client_id: string },
 ): Promise<void> => {
-  const { revocation_endpoint } = await authorizationServer(deps, address)
-  await send(deps, address, revocation_endpoint, form)
+  const { revocation_endpoint } = await authorizationServer(deps, address, true)
+  await send(deps, address, revocation_endpoint, form, true)
 }
 
 const MOST = 1_000_000
@@ -222,13 +234,17 @@ const SummarySchema = z.object({
   categories: z.array(z.object({ name: z.string() })),
 })
 
+const MOST_ROWS = 300
+
 const DetailSchema = SummarySchema.extend({
   servings: z.number().positive().max(MOST).nullable().catch(null),
   servings_text: TextSchema,
-  ingredients: z.array(RowSchema),
+  ingredients: z.array(RowSchema).max(MOST_ROWS),
 })
 
-const LONGEST = { name: 200, unit: 40 }
+const LONGEST = { name: 200, unit: 40, note: 2000, category: 100, servings: 100 }
+
+const MOST_CATEGORIES = 50
 
 const shortened = (text: string, length: number): string => text.slice(0, length).trim()
 
@@ -244,7 +260,7 @@ const asSummary = (
   id,
   source_id,
   title: shortened(title ?? slug, LONGEST.name),
-  categories: categories.map(({ name }) => name),
+  categories: categories.slice(0, MOST_CATEGORIES).map(({ name }) => shortened(name, LONGEST.category)),
   is_private: !is_public || is_draft,
   url: `${address}/r/${encodeURIComponent(slug)}`,
 })
@@ -263,7 +279,7 @@ const asIngredient = ({ id, text, amount, amount_max, unit, food, note, g_per_dl
           amount,
           amount_max,
           unit: unit === null ? null : shortened(unit, LONGEST.unit),
-          note,
+          note: note === null ? null : shortened(note, LONGEST.note),
           grams_per_dl: g_per_dl,
         },
       ]
@@ -275,7 +291,7 @@ const asRecipe = (
 ): Recipe => ({
   recipe: asSummary(source, recipe),
   servings,
-  servings_text,
+  servings_text: servings_text === null ? null : shortened(servings_text, LONGEST.servings),
   ingredients: ingredients.filter(({ is_header }) => !is_header).flatMap(asIngredient),
 })
 

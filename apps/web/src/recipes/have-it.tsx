@@ -26,8 +26,9 @@ const Things = ({
   const found = things
     .filter((thing) => [thing.name, ...thing.other_names].some((one) => nameKey(one).includes(wanted)))
     .toSorted((one, other) => one.name.localeCompare(other.name, 'sv'))
-  const remember = async ({ id, other_names }: Thing) => {
-    await call('update_thing', { thing_id: id, other_names: [...other_names, name] })
+  const remember = async (chosen: Thing) => {
+    const { thing } = await call('get_thing', { thing_id: chosen.id })
+    await call('update_thing', { thing_id: chosen.id, other_names: [...thing.other_names, name] })
     onMade()
   }
   if (things.length === 0) return <p>{say('recipe_no_things')}</p>

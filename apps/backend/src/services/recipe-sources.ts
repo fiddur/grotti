@@ -1,6 +1,7 @@
 import type { ByggvirAnswer, Recipe, RecipeSource, RecipeSummary } from '@grotti/shared'
 import type { OutputOf, ReadInputOf } from '@grotti/shared/operations'
 
+import { hasRight } from '@grotti/shared'
 import { and, asc, eq } from 'drizzle-orm'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
@@ -77,7 +78,7 @@ export const listSources = (db: Database, viewer: Viewer): OutputOf<'list_recipe
     sources: sourcesOf(db, viewer).map(asSource),
     can_connect: settings.byggvir_on,
     any_address: settings.byggvir_any_address,
-    addresses: listedByggvirs(settings),
+    addresses: hasRight(viewer.rights, 'account:write') ? listedByggvirs(settings) : [],
   }
 }
 

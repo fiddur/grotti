@@ -33,7 +33,11 @@ export const RecipeSourcesSchema = named(
     sources: z.array(RecipeSourceSchema),
     can_connect: z.boolean().describe('false: the superadmin has turned Byggvir off'),
     any_address: z.boolean().describe('Any Byggvir on the internet, not only the listed ones'),
-    addresses: z.array(z.string()).describe('The Byggvirs that the superadmin has listed'),
+    addresses: z
+      .array(z.string())
+      .describe(
+        'The Byggvirs that the superadmin has listed. Empty for other apps, which cannot connect any',
+      ),
   }),
 )
 

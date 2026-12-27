@@ -4123,7 +4123,7 @@
             "type": "number",
             "minimum": 0,
             "exclusiveMinimum": true,
-            "maximum": 1000
+            "maximum": 10000
           },
           "ingredient_ids": {
             "maxItems": 300,
@@ -4600,7 +4600,7 @@
             "type": "number",
             "minimum": 0,
             "exclusiveMinimum": true,
-            "maximum": 1000
+            "maximum": 10000
           },
           "ingredients": {
             "maxItems": 300,
@@ -6717,7 +6717,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The Byggvirs that the superadmin has listed"
+            "description": "The Byggvirs that the superadmin has listed. Empty for other apps, which cannot connect any"
           }
         },
         "required": [

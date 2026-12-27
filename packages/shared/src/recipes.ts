@@ -2,6 +2,8 @@ import type { Quantity, Recipe } from './types.ts'
 
 import { tidy } from './amounts.ts'
 
+export const MOST_SERVINGS = 10_000
+
 type Written = Pick<Recipe['ingredients'][number], 'amount' | 'amount_max' | 'unit'>
 
 export const servingsIn = ({ servings }: Pick<Recipe, 'servings'>): number =>

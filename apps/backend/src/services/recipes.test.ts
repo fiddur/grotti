@@ -134,6 +134,54 @@ describe('comparing a recipe with the pantry', () => {
     ])
   })
 
+  it('takes a note for a name only when it says which kind it is', async () => {
+    const { ask, elin, household_id } = await open()
+    await ask(elin, 'add_things', { household_id, things: [{ name: 'Saft' }, { name: 'Vispgrädde' }] })
+    const { ingredients } = await ask(elin, 'compare_ingredients', {
+      household_id,
+      ingredients: [
+        { name: 'citron', note: 'saft' },
+        { name: 'grädde', note: 'kall, vispgrädde' },
+      ],
+    })
+
+    expect(ingredients.map(({ thing_id }) => thing_id !== null)).toEqual([false, true])
+  })
+
+  it('goes by the name of a thing before the other names of another', async () => {
+    const { ask, elin, household_id } = await open()
+    await ask(elin, 'add_things', { household_id, things: [{ name: 'Ris', other_names: ['jasminris'] }] })
+    const { things } = await ask(elin, 'get_pantry', { household_id })
+    const { ingredients } = await ask(elin, 'compare_ingredients', {
+      household_id,
+      ingredients: [{ name: 'ris', note: 'grötris' }, { name: 'Jasminris' }],
+    })
+    const rice = things.find(({ name }) => name === 'Ris')?.id
+
+    expect(ingredients.map(({ thing_id }) => thing_id)).toEqual([rice, rice])
+  })
+
+  it('manages a long note and a big batch, and refuses a recipe without an end', async () => {
+    const opened = await open()
+    const { ask, answerTo, elin, household_id, byggvir, source_id } = opened
+    const long = byggvir.add({
+      title: 'Lång',
+      servings: 1500,
+      ingredients: [{ food: 'mjölk', amount: 1500, unit: 'g', note: 'mjölk,'.repeat(100_000) }],
+    })
+    const { ingredients } = await ask(elin, 'compare_ingredients', {
+      household_id,
+      source_id,
+      recipe_id: long.id,
+      servings: 1501,
+    })
+    expect(ingredients[0]?.needed).toEqual({ amount: 1501, unit: 'g' })
+
+    const endless = byggvir.add({ title: 'Oändlig', ingredients: Array.from({ length: 301 }, () => 'Rad') })
+    const input = { household_id, source_id, recipe_id: endless.id }
+    expect(await answerTo(elin, 'compare_ingredients', input)).toBe('other_server_failed')
+  })
+
   it('is for those in the household, and needs the right to recipes for a recipe', async () => {
     const opened = await open()
     const { answerTo, deps, elin, maja, nils, sten, household_id } = opened

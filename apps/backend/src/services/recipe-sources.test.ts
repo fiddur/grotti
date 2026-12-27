@@ -157,10 +157,12 @@ describe('connecting a Byggvir', () => {
   })
 
   it('needs a right that no other app can have', async () => {
-    const { answerTo, deps, elin, byggvir } = open()
+    const { ask, answerTo, db, deps, elin, byggvir } = open()
+    saveSettings(db, { byggvir_addresses: ['http://10.0.0.7:3000'] })
     const app = makeApp(deps, elin, { rights: ['recipes:read', 'account:write'] })
 
-    expect(await answerTo(app, 'list_recipe_sources', {})).toBe('yes')
+    expect((await ask(app, 'list_recipe_sources', {})).addresses).toEqual([])
+    expect((await ask(elin, 'list_recipe_sources', {})).addresses).toEqual(['http://10.0.0.7:3000'])
     expect(await answerTo(app, 'connect_recipe_source', { address: byggvir.address })).toBe('not_allowed')
     expect(await answerTo(app, 'disconnect_recipe_source', { source_id: 'a' })).toBe('not_allowed')
     expect(await answerTo(makeApp(deps, elin, { rights: ['lists:read'] }), 'search_recipes', {})).toBe(
@@ -178,6 +180,15 @@ describe('connecting a Byggvir', () => {
 
     await ask(elin, 'disconnect_recipe_source', { source_id })
     expect((await ask(elin, 'list_recipe_sources', {})).sources).toEqual([])
+    await vi.waitFor(() => expect(byggvir.refresh.size).toBe(0))
+  })
+
+  it('takes the approval back also when Byggvir has been turned off', async () => {
+    const { ask, db, elin, byggvir, connect } = open()
+    const { source_id } = await connect(elin)
+    saveSettings(db, { byggvir_on: false, byggvir_any_address: false })
+
+    await ask(elin, 'disconnect_recipe_source', { source_id })
     await vi.waitFor(() => expect(byggvir.refresh.size).toBe(0))
   })
 })

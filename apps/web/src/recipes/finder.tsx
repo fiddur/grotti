@@ -6,6 +6,7 @@ import { call, problemIn } from '../api.ts'
 import { Button, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { shortAddress } from './address.ts'
+import { reading } from './problems.ts'
 import { useLatest } from './use-latest.ts'
 
 const MOST = 100
@@ -90,12 +91,7 @@ export const Finder = ({
       {answer.state === 'waiting' ? <p class="soft">{say('waiting')}</p> : null}
       {answer.state === 'failed' ? (
         <>
-          <Problem>
-            {problemIn(answer.failure, say, {
-              other_server_failed: 'byggvir_unread',
-              conflict: 'byggvir_sign_in_again_text',
-            })}
-          </Problem>
+          <Problem>{problemIn(answer.failure, say, reading)}</Problem>
           <div class="buttons">
             <Button onClick={load} busy={is_waiting}>
               {say('try_again')}

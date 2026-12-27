@@ -4,10 +4,11 @@ import { useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
-import { call } from '../api.ts'
+import { call, codeOf } from '../api.ts'
 import { Button, Choice, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { useDoing } from '../use.ts'
+import { adding, telling } from './problems.ts'
 
 export const NEW_LIST = 'new'
 
@@ -20,6 +21,15 @@ interface Picked {
 interface Added {
   list: Pick<ListSummary, 'id' | 'name'>
   count: number
+}
+
+const listThere = async (list_id: string) => {
+  try {
+    return await call('get_list', { list_id })
+  } catch (failure) {
+    if (codeOf(failure) !== 'not_found') throw failure
+    throw Object.assign(new Error('The list is gone'), { refusal: { error: 'deleted' as const } })
+  }
 }
 
 const useSameId = () => {
@@ -48,6 +58,8 @@ export const AddTo = ({
   is_waiting,
   pickAll,
   pickShort,
+  onMade,
+  onRefused,
 }: {
   here: Here
   found: Recipe
@@ -59,9 +71,11 @@ export const AddTo = ({
   is_waiting: boolean
   pickAll: (is_picked: boolean) => void
   pickShort: () => void
+  onMade: (list: ListSummary) => void
+  onRefused: () => void
 }) => {
   const [new_name, setNewName] = useState(recipe.title)
-  const [made, setMade] = useState<ListSummary>()
+  const tried_name = useRef<string>()
   const [added, setAdded] = useState<Added>()
   const { idFor, forget } = useSameId()
   const doing = useDoing(say)
@@ -75,12 +89,23 @@ export const AddTo = ({
     return other === undefined ? name : `${name}, ${other.name}`
   }
 
+  const listMade = async (wanted: Pick<ListSummary, 'name' | 'household_id'>) =>
+    (await call('list_lists', {})).lists.find(
+      ({ id, name, household_id }) =>
+        name === wanted.name &&
+        household_id === wanted.household_id &&
+        !lists.some((known) => known.id === id),
+    )
+
   const wantedList = async (): Promise<Added['list']> => {
     const known = lists.find(({ id }) => id === list_id)
     if (known !== undefined) return known
-    if (made !== undefined) return made
-    const { list } = await call('create_list', { name: new_name, household_id: household?.id ?? null })
-    setMade(list)
+    const wanted = { name: new_name.trim(), household_id: household?.id ?? null }
+    const made = tried_name.current === wanted.name ? await listMade(wanted) : undefined
+    tried_name.current = wanted.name
+    const list = made ?? (await call('create_list', wanted)).list
+    tried_name.current = undefined
+    onMade(list)
 
     return list
   }
@@ -88,7 +113,7 @@ export const AddTo = ({
   const add = async () => {
     setAdded(undefined)
     const list = await wantedList()
-    const { seen } = await call('get_list', { list_id: list.id })
+    const { seen } = await listThere(list.id)
     const input = {
       list_id: list.id,
       source_id: recipe.source_id,
@@ -97,7 +122,8 @@ export const AddTo = ({
       ingredient_ids: picked.map(({ ingredient }) => ingredient.id),
     }
     const id = idFor(JSON.stringify(input))
-    await call('add_recipe_to_list', { ...input, change: { id, made_at: new Date().toISOString(), seen } })
+    const change = { id, made_at: new Date().toISOString(), seen }
+    await telling(() => call('add_recipe_to_list', { ...input, change }), onRefused)
     forget()
     pickAll(false)
     setAdded({ list, count: picked.length })
@@ -110,12 +136,7 @@ export const AddTo = ({
         onSubmit={(event) => {
           event.preventDefault()
           if (doing.busy || is_waiting || picked.length === 0) return
-          void doing.run(add, {
-            not_found: 'recipe_list_gone',
-            deleted: 'recipe_list_gone',
-            conflict: 'recipe_changed',
-            other_server_failed: 'byggvir_unread',
-          })
+          void doing.run(add, adding)
         }}
       >
         <Choice
@@ -123,7 +144,7 @@ export const AddTo = ({
           value={list_id}
           options={[
             ...lists.map((list) => ({ value: list.id, label: labelOf(list) })),
-            { value: NEW_LIST, label: made?.name ?? say('recipe_new_list') },
+            { value: NEW_LIST, label: say('recipe_new_list') },
           ]}
           busy={doing.busy}
           onValue={(next) => {
@@ -131,7 +152,7 @@ export const AddTo = ({
             onList(next)
           }}
         />
-        {list_id === NEW_LIST && made === undefined ? (
+        {list_id === NEW_LIST ? (
           <TextField
             label={say('recipe_list_name')}
             value={new_name}

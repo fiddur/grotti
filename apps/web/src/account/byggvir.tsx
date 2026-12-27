@@ -2,7 +2,7 @@ import type { ByggvirAnswer, Lang, OutputOf, RecipeSource, Say, TextKey } from '
 
 import { byggvirAnswers } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import { call } from '../api.ts'
 import { dayOf } from '../dates.ts'
@@ -21,10 +21,19 @@ const answers: Record<ByggvirAnswer, TextKey> = {
   failed: 'byggvir_answer_failed',
 }
 
-const Answered = ({ say }: { say: Say }) => {
-  const { query } = useLocation()
-  const answer = byggvirAnswers.find((one) => one === query['byggvir'])
-  if (answer === undefined) return null
+const useAnswered = () => {
+  const { path, query, route } = useLocation()
+  const [answered, setAnswered] = useState(() => byggvirAnswers.find((one) => one === query['byggvir']))
+  const is_asked = query['byggvir'] !== undefined
+
+  useEffect(() => {
+    if (is_asked) route(path, true)
+  }, [is_asked])
+
+  return { answered, forget: () => setAnswered(undefined) }
+}
+
+const Answered = ({ answer, say }: { answer: ByggvirAnswer; say: Say }) => {
   if (answer !== 'connected') return <Problem>{say(answers[answer])}</Problem>
 
   return (
@@ -39,13 +48,13 @@ const Source = ({
   can_connect,
   lang,
   say,
-  load,
+  onGone,
 }: {
   source: RecipeSource
   can_connect: boolean
   lang: Lang
   say: Say
-  load: () => Promise<void>
+  onGone: () => Promise<void>
 }) => {
   const [is_sure, setSure] = useState(false)
   const connecting = useConnecting(say)
@@ -84,7 +93,7 @@ const Source = ({
           onClose={() => setSure(false)}
           act={async () => {
             await call('disconnect_recipe_source', { source_id: id })
-            await load()
+            await onGone()
           }}
         />
       ) : null}
@@ -151,6 +160,7 @@ const Connect = ({
 
 export const ByggvirCard = ({ lang, say }: { lang: Lang; say: Say }) => {
   const { answer, load } = useAnswer(() => call('list_recipe_sources', {}))
+  const { answered, forget } = useAnswered()
   if (answer.state === 'waiting') return null
   if (answer.state === 'failed') {
     return (
@@ -164,7 +174,7 @@ export const ByggvirCard = ({ lang, say }: { lang: Lang; say: Say }) => {
 
   return (
     <Card title="Byggvir" text={say('byggvir_text')}>
-      <Answered say={say} />
+      {answered === undefined ? null : <Answered answer={answered} say={say} />}
       {sources.length === 0 ? null : (
         <ul class="rows">
           {sources.map((source) => (
@@ -174,7 +184,10 @@ export const ByggvirCard = ({ lang, say }: { lang: Lang; say: Say }) => {
               can_connect={can_connect}
               lang={lang}
               say={say}
-              load={load}
+              onGone={async () => {
+                forget()
+                await load()
+              }}
             />
           ))}
         </ul>

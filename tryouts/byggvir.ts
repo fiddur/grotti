@@ -10,10 +10,13 @@ import path from 'node:path'
 
 import { answerOf, heading, looks, ok, openBrowser, press, textIn, walking, write } from './walk.ts'
 
-const byggvir = process.argv.at(2)
-if (byggvir === undefined) {
+const asked_for = process.argv.at(2)
+if (asked_for === undefined) {
   throw new Error('Usage: pnpm tryout:byggvir <image, or folder with the source of Byggvir>')
 }
+
+const source_folder = path.resolve(process.env.INIT_CWD ?? '.', asked_for)
+const byggvir = existsSync(source_folder) ? source_folder : asked_for
 
 const root = path.join(import.meta.dirname, '..')
 const folder = mkdtempSync(path.join(tmpdir(), 'grotti-byggvir-'))
@@ -224,6 +227,12 @@ const rememberName = async (page: Page) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Smör', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'We have skirat smör' }).waitFor({ state: 'detached' })
+  ok(
+    await page
+      .getByRole('checkbox', { name: /skirat smör/ })
+      .evaluate((box) => box === document.activeElement),
+    'the keyboard is still at that ingredient',
+  )
   ok(true, 'someone says what an ingredient is at home, and Grotti remembers it')
 }
 

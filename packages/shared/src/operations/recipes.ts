@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MOST_SERVINGS } from '../recipes.ts'
 import { DoneSchema, IdSchema, sent } from '../schemas/common.ts'
 import { WrittenSchema } from '../schemas/lists.ts'
 import {
@@ -15,7 +16,7 @@ import { area } from './define.ts'
 const servings = z
   .number()
   .positive()
-  .max(1000)
+  .max(MOST_SERVINGS)
   .optional()
   .describe(
     'Without it, what the recipe is written for. For a recipe that does not say, 2 is twice what it is written for',

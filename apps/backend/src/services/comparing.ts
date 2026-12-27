@@ -5,7 +5,7 @@ import { addUp, compareRowsWithHome, nameKey } from '@grotti/shared'
 import type { Database } from '../db/client.ts'
 
 import { placesOf } from './households.ts'
-import { readThings, thingNamed } from './things.ts'
+import { readThings, thingsByName } from './things.ts'
 
 export interface Row {
   id: string
@@ -17,25 +17,21 @@ export interface Row {
 
 const inside = /\(([^()]*)\)/g
 
+const MOST_NAMES = 20
+
+const withoutInside = (text: string): string => text.replaceAll(inside, ' ')
+
+const insideOf = (text: string): string[] => [...text.matchAll(inside)].map(([, one = '']) => one)
+
 const namesIn = ({ name, note }: Pick<Row, 'name' | 'note'>): string[] => {
-  const texts = [name, note ?? '']
-  const found = [
-    ...texts,
-    ...texts.map((text) => text.replaceAll(inside, ' ')),
-    ...texts.flatMap((text) => [...text.matchAll(inside)].map(([, one = '']) => one)),
-    ...(note ?? '').split(','),
-  ]
+  const called = [name, withoutInside(name), ...insideOf(name)].map(nameKey)
+  const kind = nameKey(withoutInside(name)).split(' ').at(-1) ?? ''
+  const noted =
+    note === null ? [] : [note, withoutInside(note), ...insideOf(note), ...note.split(',')].map(nameKey)
 
-  return [...new Set(found.map(nameKey))].filter((one) => one !== '')
-}
-
-const thingFor = (db: Database, household_id: string, row: Row): string | null => {
-  for (const name of namesIn(row)) {
-    const found = thingNamed(db, household_id, name)
-    if (found !== null) return found
-  }
-
-  return null
+  return [...new Set([...called, ...noted.filter((one) => one.includes(kind))])]
+    .filter((one) => one !== '')
+    .slice(0, MOST_NAMES)
 }
 
 const NOTHING_AT_HOME = { stock: [], always_at_home: false }
@@ -70,7 +66,11 @@ const compareSame = (
 }
 
 export const compareRows = (db: Database, household_id: string, rows: readonly Row[]): Comparison => {
-  const matched = rows.map((row) => ({ row, thing_id: thingFor(db, household_id, row) }))
+  const named = thingsByName(db, household_id)
+  const matched = rows.map((row) => ({
+    row,
+    thing_id: namesIn(row).flatMap((name) => named.get(name) ?? [])[0] ?? null,
+  }))
   const ids = [...new Set(matched.flatMap(({ thing_id }) => thing_id ?? []))]
   const things = new Map(readThings(db, ids).map((one) => [one.id, one]))
   const places = new Map(placesOf(db, household_id).map(({ id, name }) => [id, name]))

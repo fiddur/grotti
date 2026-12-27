@@ -1,13 +1,14 @@
-import type { OutputOf, Say, Showing } from '@grotti/shared'
+import type { Showing } from './shown.ts'
+import type { Say } from './texts/index.ts'
+import type { Compared } from './types.ts'
 
-import { showQuantities, showQuantity } from '@grotti/shared'
-
-export type Compared = OutputOf<'compare_ingredients'>['ingredients'][number]
+import { showQuantities, showQuantity } from './shown.ts'
 
 export const isShort = ({ state }: Compared): boolean => state === 'short' || state === 'missing'
 
 export const statusOf = (
   { state, at_home, places, to_buy }: Compared,
+  is_used_above: boolean,
   say: Say,
   showing: Showing,
 ): string => {
@@ -21,9 +22,13 @@ export const statusOf = (
     case 'always':
       return say('recipe_always')
     case 'enough':
-      return say(is_somewhere ? 'recipe_enough' : 'recipe_enough_home', { amount, places: where })
+      return amount === ''
+        ? say(is_somewhere ? 'recipe_plenty' : 'recipe_plenty_home', { places: where })
+        : say(is_somewhere ? 'recipe_enough' : 'recipe_enough_home', { amount, places: where })
     case 'short': {
       const short = to_buy === null ? '' : showQuantity(to_buy, showing)
+
+      if (is_used_above) return say('recipe_short_shared', { short })
 
       return say(is_somewhere ? 'recipe_short' : 'recipe_short_home', { short, amount, places: where })
     }

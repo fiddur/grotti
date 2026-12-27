@@ -1,10 +1,12 @@
 import type { OutputOf, RecipeSource, RecipeSummary, Say } from '@grotti/shared'
 
 import { useLocation } from 'preact-iso'
+import { useEffect, useRef } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
 import { call } from '../api.ts'
+import { focusSomewhere } from '../dialog.tsx'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { Card, Loaded, Page } from '../page.tsx'
@@ -53,6 +55,12 @@ const Browse = ({
   const kept = wanted_list === undefined ? '' : `?list=${encodeURIComponent(wanted_list)}`
   const linkTo = (recipe: RecipeSummary) => `/recipes/${recipe.source_id}/${recipe.id}${kept}`
   const is_chosen = source_id !== undefined && recipe_id !== undefined
+  const was_chosen = useRef(is_chosen)
+
+  useEffect(() => {
+    if (was_chosen.current && !is_chosen) focusSomewhere()
+    was_chosen.current = is_chosen
+  }, [is_chosen])
 
   return (
     <div class={is_chosen ? 'recipes chosen' : 'recipes'}>
@@ -69,6 +77,7 @@ const Browse = ({
             source_id={source_id}
             recipe_id={recipe_id}
             wanted_list={wanted_list}
+            onRefused={onRefused}
           />
         </div>
       ) : (
