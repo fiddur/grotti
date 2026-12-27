@@ -19,7 +19,7 @@ cd apps/android
 
 The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id
 `io.github.fiddur.grotti.develop`, and is signed with the test key `test.p12`, which is public. It can be installed
-beside the real app. It also takes `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
+beside the real app. It also takes `http://localhost:3000` and `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
 other address needs https.
 
 The version comes from the root `package.json`. Android's own build number is made from it: 10500 for 1.5.0.
@@ -34,7 +34,7 @@ apps/android/try.sh light dark wide
 ```
 
 It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
-`shots/`. On a real phone, first run `adb reverse tcp:3000 tcp:3000` and add
+`shots/`. Afterwards the phone switches between light and dark by itself. On a real phone, first run `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
 
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and

@@ -81,9 +81,10 @@ The rule is gone after a restart of the machine unless you save it, for example 
 
 ## The Android app
 
-The image carries the Android app that fits it, and `/app` on your server is the page to download it from. There is
-nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that phones
-trust, such as one from Let's Encrypt. An image without the app says so on that page.
+From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
+page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that phones
+trust, such as one from Let's Encrypt. A certificate from an authority of your own does not
+work.
 
 The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
 

@@ -9,7 +9,9 @@
     <string name="leave_server">Koppla från servern</string>
     <string name="leave_server_text">Sedan kan du ansluta till en annan.</string>
     <string name="lists">Listor</string>
-    <string name="no_answer">Inget svar från %1$s. Kontrollera adressen och anslutningen. Servern måste använda https.</string>
+    <string name="no_answer">Inget svar från %1$s. Kontrollera adressen och anslutningen.</string>
+    <string name="no_browser">Det finns ingen webbläsare i telefonen att öppna sidan med.</string>
+    <string name="not_safe">Det finns ingen säker anslutning till %1$s. Servern behöver https, med ett certifikat som Android litar på.</string>
     <string name="not_an_address">Det där är ingen adress. Den ser ut som grotti.example.org.</string>
     <string name="not_built">Den här delen är inte byggd än. Den kommer i en senare version.</string>
     <string name="not_grotti">Det finns ingen Grotti på %1$s.</string>

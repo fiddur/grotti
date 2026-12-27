@@ -13,17 +13,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.hostIn
+import io.github.fiddur.grotti.core.sourcePageOf
 
 @Composable
 private fun Version(label: String, version: String, modifier: Modifier = Modifier) =
@@ -35,6 +42,14 @@ private fun Version(label: String, version: String, modifier: Modifier = Modifie
 @Composable
 fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
     val links = LocalUriHandler.current
+    var noBrowser by remember { mutableStateOf(false) }
+    val open = { page: String ->
+        try {
+            links.openUri(page)
+        } catch (_: IllegalArgumentException) {
+            noBrowser = true
+        }
+    }
     val answer by produceState<Answer?>(null, address) { value = phone.askServer(address) }
     val found = (answer as? Answer.Found)?.version
 
@@ -63,14 +78,21 @@ fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
                 }
                 PlainButton(
                     stringResource(R.string.whats_new),
-                    onClick = { links.openUri("$address/changelog") },
+                    onClick = { open("$address/changelog") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (found != null) {
+                found?.let(::sourcePageOf)?.let { page ->
                     PlainButton(
                         stringResource(R.string.source_code),
-                        onClick = { links.openUri(found.sourceUrl.toString()) },
+                        onClick = { open(page) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (noBrowser) {
+                    Text(
+                        stringResource(R.string.no_browser),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.warningText,
                     )
                 }
                 PlainButton(

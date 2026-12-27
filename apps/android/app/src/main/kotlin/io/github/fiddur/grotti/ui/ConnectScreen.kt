@@ -28,8 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +44,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fiddur.grotti.Connecting
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
@@ -60,9 +61,35 @@ private fun problemWith(result: Connecting?): String? = when (result) {
     Connecting.NotAnAddress -> stringResource(R.string.not_an_address)
 
     is Connecting.Failed -> stringResource(
-        if (result.answer == Answer.NotGrotti) R.string.not_grotti else R.string.no_answer,
+        when (result.answer) {
+            Answer.NotGrotti -> R.string.not_grotti
+            Answer.NotSafe -> R.string.not_safe
+            Answer.NoAnswer, is Answer.Found -> R.string.no_answer
+        },
         hostIn(result.address),
     )
+}
+
+/** Outlives a turned phone, so that an attempt goes on. */
+private class Attempt(private val phone: Phone) : ViewModel() {
+    var looking by mutableStateOf(false)
+        private set
+    var result by mutableStateOf<Connecting?>(null)
+        private set
+
+    fun forget() {
+        result = null
+    }
+
+    fun connectTo(address: String) {
+        if (looking || address.isBlank()) return
+        looking = true
+        result = null
+        viewModelScope.launch {
+            result = phone.connectTo(address)
+            looking = false
+        }
+    }
 }
 
 /** The top of the screen is dark in both looks, so the clock above it has to be light. */
@@ -81,21 +108,10 @@ private fun LightClock() {
 
 @Composable
 fun ConnectScreen(phone: Phone) {
-    val scope = rememberCoroutineScope()
+    val attempt = viewModel { Attempt(phone) }
     var address by rememberSaveable { mutableStateOf("") }
-    var looking by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<Connecting?>(null) }
-    val problem = problemWith(result)
-    val connect = {
-        if (!looking && address.isNotBlank()) {
-            looking = true
-            result = null
-            scope.launch {
-                result = phone.connectTo(address)
-                looking = false
-            }
-        }
-    }
+    val problem = problemWith(attempt.result)
+    val connect = { attempt.connectTo(address) }
 
     LightClock()
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
@@ -132,12 +148,13 @@ fun ConnectScreen(phone: Phone) {
                 value = address,
                 onValueChange = {
                     address = it
-                    result = null
+                    attempt.forget()
                 },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = Type.body,
                 label = { Text(stringResource(R.string.server_address)) },
                 placeholder = { Text(stringResource(R.string.server_address_example)) },
+                readOnly = attempt.looking,
                 isError = problem != null,
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -152,6 +169,7 @@ fun ConnectScreen(phone: Phone) {
                     focusedContainerColor = colors.surface,
                     unfocusedContainerColor = colors.surface,
                     errorContainerColor = colors.surface,
+                    focusedLabelColor = colors.link,
                     focusedPlaceholderColor = colors.placeholder,
                     unfocusedPlaceholderColor = colors.placeholder,
                 ),
@@ -164,10 +182,10 @@ fun ConnectScreen(phone: Phone) {
                 )
             }
             MainButton(
-                stringResource(if (looking) R.string.connecting else R.string.connect),
+                stringResource(if (attempt.looking) R.string.connecting else R.string.connect),
                 onClick = connect,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !looking && address.isNotBlank(),
+                enabled = !attempt.looking && address.isNotBlank(),
             )
         }
     }

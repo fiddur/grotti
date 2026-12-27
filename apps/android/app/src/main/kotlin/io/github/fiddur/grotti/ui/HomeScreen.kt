@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.fiddur.grotti.R
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -157,5 +159,7 @@ private fun TabButton(tab: Tab, chosen: Boolean, onPick: (Tab) -> Unit, modifier
             color = if (chosen) colors.text else colors.textSoft,
             style = if (chosen) Type.tab.copy(fontWeight = FontWeight.Bold) else Type.tab,
             maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = Type.tab.fontSize, stepSize = 0.5.sp),
         )
     }

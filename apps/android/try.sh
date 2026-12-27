@@ -14,6 +14,7 @@ server=$!
 clean_up() {
   adb shell wm size reset || true
   adb shell wm density reset || true
+  adb shell cmd uimode night auto > /dev/null || true
   kill "$server" || true
   cat "$data/server.log"
   rm -rf "$data"

@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti
 
+import android.content.Context.MODE_PRIVATE
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +77,9 @@ class FirstLookTest {
         write(server)
         press(R.string.connect)
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
+
+        val afterRestart = Phone(rule.activity.getSharedPreferences("phone", MODE_PRIVATE), emptySet()) { error(it) }
+        assertEquals(server, afterRestart.server.value)
 
         rule.activityRule.scenario.recreate()
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)))
