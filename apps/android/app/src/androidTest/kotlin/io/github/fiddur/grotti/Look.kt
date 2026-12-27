@@ -1,0 +1,46 @@
+package io.github.fiddur.grotti
+
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.rules.ExternalResource
+import java.io.File
+
+private const val TIME_TO_DRAW = 700L
+
+private val arguments = InstrumentationRegistry.getArguments()
+
+private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+
+private fun shell(command: String): String =
+    ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
+        it.readBytes().decodeToString()
+    }
+
+val server: String = arguments.getString("server", "http://10.0.2.2:3000")
+
+/** Sets the language and the light that the arguments `language` and `night` ask for, before the app opens. */
+class Look : ExternalResource() {
+    override fun before() {
+        val language = arguments.getString("language", "en-GB")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            shell("cmd locale set-app-locales ${BuildConfig.APPLICATION_ID} --user 0 --locales $language")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            shell("cmd uimode night ${arguments.getString("night", "no")}")
+        }
+    }
+}
+
+/** Saves a picture of the screen, which Gradle copies to `build/outputs` when the tests are done. */
+fun shoot(name: String) {
+    val folder = File(arguments.getString("additionalTestOutputDir") ?: return)
+    InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    SystemClock.sleep(TIME_TO_DRAW)
+    val picture = automation.takeScreenshot() ?: return
+
+    folder.mkdirs()
+    File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+}

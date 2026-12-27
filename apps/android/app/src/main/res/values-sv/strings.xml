@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Tillbaka</string>
+    <string name="connect">Anslut</string>
+    <string name="connect_headline">Listor för alla hemma</string>
+    <string name="connect_text">Grotti finns på en egen server. Adressen är den du använder i webbläsaren.</string>
+    <string name="connecting">Letar efter servern…</string>
+    <string name="household">Hushåll</string>
+    <string name="leave_server">Koppla från servern</string>
+    <string name="leave_server_text">Sedan kan du ansluta till en annan.</string>
+    <string name="lists">Listor</string>
+    <string name="no_answer">Inget svar från %1$s. Kontrollera adressen och anslutningen.</string>
+    <string name="no_browser">Det finns ingen webbläsare i telefonen att öppna sidan med.</string>
+    <string name="not_safe">Det finns ingen säker anslutning till %1$s. Servern behöver https, med ett certifikat som Android litar på.</string>
+    <string name="not_an_address">Det där är ingen adress. Den ser ut som grotti.example.org.</string>
+    <string name="not_built">Den här delen är inte byggd än. Den kommer i en senare version.</string>
+    <string name="not_grotti">Det finns ingen Grotti på %1$s.</string>
+    <string name="on_this_phone">I telefonen</string>
+    <string name="on_your_server">På servern</string>
+    <string name="pantry">Skafferi</string>
+    <string name="recipes">Recept</string>
+    <string name="server_address">Din servers adress</string>
+    <string name="server_no_answer">Servern svarar inte just nu.</string>
+    <string name="source_code">Källkod</string>
+    <string name="this_phone">Den här telefonen</string>
+    <string name="connected_to">Ansluten till %1$s</string>
+    <string name="whats_new">Nyheter</string>
+</resources>

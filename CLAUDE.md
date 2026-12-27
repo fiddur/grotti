@@ -20,7 +20,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
   `deps.ask_outside`, which stops at anything that is not on the open internet.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
-- `apps/android/api`: the Kotlin client, made from `openapi.json` at build time.
+- `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
+  `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose.
+  [docs/ANDROID.md](docs/ANDROID.md) tells how to build it and try it.
 - `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
 - `tryouts/image.ts`: starts a built image on an empty volume and looks at it in a browser. CI runs it before
   anything is published.
@@ -73,6 +75,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
+- The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
+  same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
 - A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more
   often than that.
 
@@ -102,7 +106,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 docker build -t grotti:tried . && pnpm tryout grotti:tried
 ```
 
-It uses the installed Chrome, or the browser that `CHROMIUM` points at, and saves pictures in `shots/`.
+When the Android app changed, in `apps/android`:
+`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop`.
+
+The tryout uses the installed Chrome, or the browser that `CHROMIUM` points at, and saves pictures in `shots/`.
 
 ## Documentation
 
