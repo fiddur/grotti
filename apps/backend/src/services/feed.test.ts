@@ -8,7 +8,7 @@ import type { Someone } from '../testing/people.ts'
 
 import { change, thing } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
-import { makeApp, makeList } from '../testing/people.ts'
+import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
 
 const following = async ({ ask, list_id }: House, who: Someone) => {
   const { seen } = await ask(who, 'get_list', { list_id })
@@ -168,9 +168,11 @@ describe('what is told to whom', () => {
   it('tells a new member about the household and its lists', async () => {
     const house = openHouse()
     const { ask, elin, maja, household_id, list_id } = house
-    await add(house, 'Mjölk')
     await ask(elin, 'remove_member', { household_id, account_id: maja.id })
     const { seen } = await ask(maja, 'get_changes', { after: 0 })
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    addThing(house, 'flour')
+    await ask(elin, 'add_comment', { thing_id: 'flour', text: 'Special' })
     const { token } = await ask(elin, 'create_invite', { to: 'household', household_id })
     await ask(maja, 'accept_invite', { token })
 
@@ -181,7 +183,7 @@ describe('what is told to whom', () => {
         ['list_added', list_id],
       ]),
     )
-    expect(changes.some(({ kind }) => kind === 'item')).toBe(false)
+    expect(changes.some(({ kind }) => kind === 'item' || kind === 'thing')).toBe(false)
   })
 
   it('tells about a notice, and when it has been dismissed', async () => {
@@ -198,6 +200,80 @@ describe('what is told to whom', () => {
     expect(told?.notice).toMatchObject({ kind: 'item_kept', name: 'Mjölk', kept: { because: [{}] } })
     await ask(elin, 'dismiss_notice', { notice_id: told?.id ?? '' })
     expect(await missed()).toEqual([expect.objectContaining({ kind: 'notice', id: told?.id, notice: null })])
+  })
+})
+
+describe('a list that moves to another household', () => {
+  it('is told to those who live there, and comes before nothing that they read anyway', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, maja, sten, list_id } = house
+    const other = makeHousehold(deps, { name: 'Stugan', runs: [elin], members: [sten] })
+    const { seen } = await ask(sten, 'get_changes', { after: 0 })
+    const missed = await following(house, maja)
+    await add(house, 'Mjölk')
+    await ask(elin, 'set_list_household', { list_id, household_id: other })
+
+    expect(said((await ask(sten, 'get_changes', { after: seen })).changes)).toEqual([['list_added', list_id]])
+    expect(said(await missed())).toEqual([['list_gone', list_id]])
+  })
+})
+
+describe('a notice about something that is no longer seen', () => {
+  const keptBy = async (house: House) => {
+    const { ask, elin, nils, list_id } = house
+    const milk = await add(house, 'Mjölk')
+    const { seen } = await ask(elin, 'get_list', { list_id })
+    await ask(nils, 'tick_item', { list_id, item_id: milk })
+    const stamp = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(elin, 'remove_item', { list_id, item_id: milk, change: stamp })
+
+    return milk
+  }
+
+  it('is gone, and so is what others write later', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, list_id } = house
+    const milk = await keptBy(house)
+    expect((await ask(nils, 'list_notices', {})).notices).toHaveLength(1)
+    const missed = await following(house, nils)
+    await ask(elin, 'remove_guest', { list_id, account_id: nils.id })
+    await ask(maja, 'add_comment', { item_id: milk, text: 'Hemligt' })
+
+    expect((await ask(nils, 'list_notices', {})).notices).toEqual([])
+    const changes = await missed()
+    expect(changes.map(({ kind, notice }) => [kind, notice])).toEqual([
+      ['list_gone', null],
+      ['notice', null],
+    ])
+  })
+
+  it('comes back with the list', async () => {
+    const house = openHouse()
+    const { ask, elin, nils, list_id } = house
+    await keptBy(house)
+    const app = makeApp(house.deps, nils, { rights: ['lists:read'], lists: [list_id] })
+    const missedBy = [await following(house, nils), await following(house, app)]
+    await ask(elin, 'delete_list', { list_id })
+    for (const missed of missedBy) await missed()
+    await ask(elin, 'restore_list', { list_id })
+
+    for (const missed of missedBy) {
+      expect((await missed()).find(({ kind }) => kind === 'notice')?.notice).toMatchObject({ name: 'Mjölk' })
+    }
+  })
+
+  it('is taken back when the household is closed', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, household_id } = house
+    await keptBy(house)
+    const missed = await following(house, nils)
+    await ask(maja, 'leave_household', { household_id })
+    await ask(elin, 'leave_household', { household_id, and_delete: true })
+
+    expect((await missed()).map(({ kind, notice }) => [kind, notice])).toEqual([
+      ['list_gone', null],
+      ['notice', null],
+    ])
   })
 })
 
@@ -228,8 +304,8 @@ describe('what is told to an app', () => {
     await ask(elin, 'update_connected_app', { app_id: app.id, list_ids: [other] })
 
     expect(said(await missed())).toEqual([
-      ['list_added', other],
       ['list_gone', list_id],
+      ['list_added', other],
     ])
     expect(await missedByPerson()).toEqual([])
   })
@@ -245,5 +321,157 @@ describe('what is told to an app', () => {
 
     expect(said((await ask(forPantry, 'get_changes', { after: 0 })).changes)).toEqual([['thing', 'flour']])
     expect(said((await ask(forLists, 'get_changes', { after: 0 })).changes)).toEqual([['item', milk]])
+  })
+
+  it('says what it lost and got when it goes between everything and what was picked', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, household_id, list_id } = house
+    const other = makeList(deps, { maker: elin, household_id })
+    const app = makeApp(deps, elin, {
+      rights: ['lists:read', 'pantry:read'],
+      lists: 'every',
+      households: 'every',
+    })
+    const missed = await following(house, app)
+    const update = (input: object) => ask(elin, 'update_connected_app', { app_id: app.id, ...input })
+
+    await update({ list_ids: [list_id] })
+    expect(said(await missed())).toEqual([['list_gone', other]])
+    await update({ every_list: true })
+    expect(said(await missed())).toEqual([['list_added', other]])
+    await update({ household_ids: [] })
+    expect(said(await missed())).toEqual([
+      ['household_gone', household_id],
+      ['list_added', list_id],
+      ['list_added', other],
+    ])
+    await update({ every_household: true })
+    expect(said(await missed())).toEqual([
+      ['household_added', household_id],
+      ['list_added', list_id],
+      ['list_added', other],
+    ])
+  })
+
+  it('still says what the person lost when its picks change before it asks', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, nils, list_id } = house
+    const own = makeList(deps, { maker: nils })
+    const app = makeApp(deps, nils, { rights: ['lists:read'], lists: 'every' })
+    const missed = await following(house, app)
+    await ask(elin, 'remove_guest', { list_id, account_id: nils.id })
+    await ask(nils, 'update_connected_app', { app_id: app.id, list_ids: [own] })
+
+    expect(said(await missed())).toEqual([['list_gone', list_id]])
+  })
+
+  it('says when it gets or loses the right to read', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, household_id, list_id } = house
+    const app = makeApp(deps, elin, {
+      rights: ['lists:read', 'households:write'],
+      lists: [list_id],
+      households: [household_id],
+    })
+    const missed = await following(house, app)
+    const give = (...rights: ('lists:read' | 'pantry:read' | 'households:write')[]) =>
+      ask(elin, 'update_connected_app', { app_id: app.id, rights })
+
+    await give('lists:read', 'pantry:read', 'households:write')
+    expect(said(await missed())).toEqual([
+      ['household_gone', household_id],
+      ['household_added', household_id],
+      ['list_added', list_id],
+    ])
+    await give('pantry:read')
+    expect(said(await missed())).toEqual([['list_gone', list_id]])
+  })
+
+  it('has no notices about items without the right to read lists', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, nils, household_id, list_id } = house
+    const milk = await add(house, 'Mjölk')
+    const { seen } = await ask(elin, 'get_list', { list_id })
+    await ask(nils, 'add_comment', { item_id: milk, text: 'Hemligt' })
+    const stamp = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(elin, 'remove_item', { list_id, item_id: milk, change: stamp })
+    const app = makeApp(deps, elin, {
+      rights: ['lists:add', 'pantry:read'],
+      lists: [list_id],
+      households: [household_id],
+    })
+
+    expect((await ask(app, 'get_changes', { after: 0 })).changes).toEqual([])
+  })
+
+  it('loses a notice also when the person got it again meanwhile', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, nils, list_id } = house
+    const milk = await add(house, 'Mjölk')
+    const { seen } = await ask(elin, 'get_list', { list_id })
+    await ask(nils, 'tick_item', { list_id, item_id: milk })
+    const stamp = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(elin, 'remove_item', { list_id, item_id: milk, change: stamp })
+    const app = makeApp(deps, nils, { rights: ['lists:read'], lists: [list_id] })
+    const missed = await following(house, app)
+    await ask(elin, 'remove_guest', { list_id, account_id: nils.id })
+    const { token } = await ask(elin, 'create_invite', { to: 'list', list_id })
+    await ask(nils, 'accept_invite', { token })
+    await ask(elin, 'delete_list', { list_id })
+    await ask(elin, 'restore_list', { list_id })
+
+    expect((await missed()).map(({ kind, notice }) => [kind, notice])).toEqual([
+      ['list_gone', null],
+      ['notice', null],
+    ])
+  })
+
+  it('reads its lists again when it gets the pantry that their items are in', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, household_id, list_id } = house
+    const app = makeApp(deps, elin, { rights: ['lists:read', 'pantry:read'], lists: [list_id] })
+    const missed = await following(house, app)
+    await ask(elin, 'update_connected_app', { app_id: app.id, household_ids: [household_id] })
+
+    expect(said(await missed())).toEqual([
+      ['household_added', household_id],
+      ['list_added', list_id],
+    ])
+  })
+
+  it('is asked to read again when the store order changes, unless it hears about the household', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, maja, nils, household_id, list_id } = house
+    const reads = { rights: ['lists:read' as const], lists: [list_id] }
+    const [ofMember, ofGuest] = [makeApp(deps, maja, reads), makeApp(deps, nils, reads)]
+    const knowing = makeApp(deps, maja, {
+      ...reads,
+      rights: ['lists:read', 'pantry:read'],
+      households: [household_id],
+    })
+    const missedBy = {
+      ofMember: await following(house, ofMember),
+      ofGuest: await following(house, ofGuest),
+      nils: await following(house, nils),
+      knowing: await following(house, knowing),
+    }
+    await ask(elin, 'set_store_order', { household_id, sections: [{ name: 'Bröd' }] })
+
+    expect(said(await missedBy.ofMember())).toEqual([['list_added', list_id]])
+    expect(said(await missedBy.ofGuest())).toEqual([['list_added', list_id]])
+    expect(said(await missedBy.nils())).toEqual([['list_added', list_id]])
+    expect(said(await missedBy.knowing())).toEqual([['household', household_id]])
+  })
+})
+
+describe('what a write answers', () => {
+  it('has the number of its own change only, and never one that somebody else made', async () => {
+    const house = openHouse()
+    const { ask, elin, nils, list_id } = house
+    await add(house, 'Mjölk')
+
+    expect(await ask(nils, 'clear_ticked', { list_id })).toEqual({ changes: [], seen: 0 })
+    const { changes, seen } = await ask(elin, 'add_items', { list_id, items: [{ name: 'Te' }] })
+    expect(seen).toBe(changes[0]?.seq)
   })
 })

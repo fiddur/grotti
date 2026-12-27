@@ -50,8 +50,16 @@ const app = buildApp(
 
 const PRUNE_EVERY = 6 * 60 * 60 * 1000
 
-prune(handle.db, now())
-setInterval(() => prune(handle.db, now()), PRUNE_EVERY).unref()
+const pruneNow = () => {
+  try {
+    prune(handle.db, now())
+  } catch (failure) {
+    app.log.error(failure, 'Could not forget what is old')
+  }
+}
+
+pruneNow()
+setInterval(pruneNow, PRUNE_EVERY).unref()
 
 const PATIENCE = 3000
 

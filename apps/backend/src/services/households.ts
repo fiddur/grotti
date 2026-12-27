@@ -25,7 +25,7 @@ import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun, householdSeen, householdsSeen } from './access.ts'
 import { logChange } from './changes.ts'
-import { askGuestsToReadAgain, changingSight, logHousehold, logPeopleIn, logThings } from './sight.ts'
+import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
 
 const usualSections = [
   'section_fruit',
@@ -311,7 +311,7 @@ export const setStoreOrder = (
       .run()
   }
   logHousehold(db, household_id, doing)
-  askGuestsToReadAgain(db, household_id, doing)
+  tellToReadAgain(db, household_id, doing)
 
   return getHousehold(db, viewer, household_id)
 }

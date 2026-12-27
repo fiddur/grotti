@@ -79,7 +79,7 @@ export const createStream = ({
     if (call === null) return
     const seen = told.seen ?? lastSeq(call.deps.db)
     told.seen = seen
-    send('hello', { version, seen })
+    send('hello', { version, seen }, seen)
     look()
   }
 

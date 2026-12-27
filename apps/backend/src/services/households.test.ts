@@ -134,7 +134,6 @@ describe('the people of a household', () => {
     expect(await changesDuring(remove)).toEqual([
       { kind: 'list_gone', object_id: list_id, account_id: maja.id },
       { kind: 'household_gone', object_id: household_id, account_id: maja.id },
-      { kind: 'list_gone', object_id: list_id, account_id: maja.id, connection_id: app.id },
       { kind: 'household_gone', object_id: household_id, account_id: maja.id, connection_id: app.id },
       { kind: 'household', object_id: household_id, account_id: null },
       { kind: 'list', object_id: list_id, account_id: null },

@@ -122,7 +122,7 @@ export const me = area({
     method: 'GET',
     path: '/api/changes',
     about:
-      'What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens. When a guest gets list_added for a list they have already, read it again: the sections may be new.',
+      'What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens. When list_added comes for a list that the caller has already, read it again.',
     needs: { one_of: ['lists:read', 'pantry:read'] },
     reads: true,
     input: z.object({

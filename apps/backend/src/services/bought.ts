@@ -41,7 +41,7 @@ export const settleNeeds = (db: Database, call: SignedInCall, { id, thing_id }: 
     const now_bought = amount === null ? [{ amount: null, unit: null }] : to_buy
     for (const one of enough ? [] : now_bought) {
       db.insert(needBought)
-        .values({ id: newId(), need_set_id, need_key, by, at, ...one })
+        .values({ id: newId(), need_set_id, need_key, item_id: id, by, at, ...one })
         .run()
     }
   }

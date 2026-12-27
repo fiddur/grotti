@@ -25,7 +25,7 @@ export const oldestSeq = (db: Database): number =>
     .from(change)
     .get()?.seq ?? lastSeq(db) + 1
 
-export const writtenOf = (db: Database, changes: Change[]): Written => ({
+export const writtenOf = (changes: Change[]): Written => ({
   changes,
-  seen: Math.max(...changes.map(({ seq }) => seq), 0) || lastSeq(db),
+  seen: Math.max(0, ...changes.map(({ seq }) => seq)),
 })

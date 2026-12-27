@@ -26,6 +26,7 @@ import { asAuthor, authorOf } from './authors.ts'
 import { logChange, NOTHING } from './changes.ts'
 import { itemIdsLike, itemIdsNamed, readItems, saveItem } from './items.ts'
 import { tellAboutKept } from './kept.ts'
+import { needAgain } from './need-again.ts'
 import { readThings, saveThing, thingIdOf, thingIdsLike, thingNamed } from './things.ts'
 import { changingToBuy } from './to-buy.ts'
 
@@ -36,7 +37,11 @@ interface About {
   household_id: string | null
 }
 
-const afterWhatWasSeen = (db: Database, { made: { at, seen }, now }: SignedInCall, by: AuthorRow): string => {
+export const afterWhatWasSeen = (
+  db: Database,
+  { made: { at, seen }, now }: SignedInCall,
+  by: AuthorRow,
+): string => {
   if (seen === 'everything') return at
   const last = db.select({ at: change.at }).from(change).where(eq(change.seq, seen)).get()
 
@@ -294,6 +299,7 @@ export const writeItem = (
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
   const earlier = before.find(({ id }) => id === merged.id)
   saveItem(db, linkedByName(db, household_id, earlier, merged), extras)
+  needAgain(db, earlier, merged, deed.did)
   tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
     by: by.id,
     at: call.now.toISOString(),

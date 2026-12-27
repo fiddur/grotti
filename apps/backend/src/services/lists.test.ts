@@ -6,6 +6,8 @@ import type { House } from '../testing/house.ts'
 import { item, list, listGuest, member, needSet, notice } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
+import { NOTHING } from './changes.ts'
+import { changingList } from './lists.ts'
 
 const on = ({ list_id }: House) => ({ list_id })
 
@@ -175,6 +177,23 @@ describe('a deleted list', () => {
     ])
     expect(db.select().from(item).all()).toEqual([])
     expect(await answerTo(nils, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })).toBe('deleted')
+  })
+
+  it('does what has to be done anyway before it says that the list is gone', () => {
+    const { deps, db, elin, list_id } = openHouse()
+    db.update(list).set({ deleted_at: '2026-12-27T12:00:00.000Z' }).run()
+    const now = deps.now()
+    const made = { at: now.toISOString(), seen: 0 }
+    const call = { deps, now, viewer: elin.viewer(), made, acting_for: null }
+    const other = { ...NOTHING, seq: 1, at: made.at, by: null, id: 'flour', household_id: 'h', list_id: null }
+    const { changes } = changingList(
+      call,
+      list_id,
+      () => [],
+      () => [{ ...other, kind: 'thing' }],
+    )
+
+    expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'list_gone'])
   })
 
   it('says nothing to someone who changed a list that they deleted themselves', async () => {

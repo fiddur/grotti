@@ -406,7 +406,7 @@
           "me"
         ],
         "summary": "What has changed on the lists and in the households that the caller sees, after a change number",
-        "description": "What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens. When a guest gets list_added for a list they have already, read it again: the sections may be new.\n\nNeeds one of the rights lists:read, pantry:read.",
+        "description": "What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens. When list_added comes for a list that the caller has already, read it again.\n\nNeeds one of the rights lists:read, pantry:read.",
         "parameters": [
           {
             "name": "after",
@@ -4466,7 +4466,7 @@
             "type": "integer",
             "minimum": 0,
             "format": "int64",
-            "description": "The last change number the person had seen when they did it"
+            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change"
           }
         },
         "required": [
@@ -8464,7 +8464,7 @@
             "type": "integer",
             "minimum": 0,
             "format": "int64",
-            "description": "The number of the last of these changes, for the change stamp of the next one. Others may have changed something before it, so keep reading from the number that get_changes gave"
+            "description": "The number of the last of these changes, or 0 when there are none. Others may have changed something before it, so never read on from this number or put it in a change stamp. What the same person did before counts as seen anyway"
           }
         },
         "required": [

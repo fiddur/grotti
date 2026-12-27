@@ -88,6 +88,36 @@ describe('what is older than 30 days', () => {
     expect(await answerTo(elin, 'restore_list', { list_id })).toBe('not_found')
   })
 
+  it('forgets an item only when nobody can miss that it was removed', async () => {
+    const { ask, db, maja, nils, list_id, goTo, pruned } = openedOn(1)
+    const { changes } = await ask(maja, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    const item_id = changes[0]?.id ?? ''
+    await ask(nils, 'add_comment', { item_id, text: 'Två' })
+    await ask(maja, 'remove_item', { list_id, item_id })
+    db.update(change).set({ at: '2026-01-31T00:00:00.000Z' }).where(eq(change.seq, 3)).run()
+    goTo(32)
+    pruned()
+
+    expect(db.select().from(item).all()).toHaveLength(1)
+    expect((await ask(nils, 'get_changes', { after: 2 })).changes[0]?.item?.removed).not.toBeNull()
+  })
+
+  it('takes the notices about a list with it, and says so', async () => {
+    const { ask, elin, nils, list_id, goTo, pruned } = openedOn(1)
+    await ask(elin, 'delete_list', { list_id })
+    const stamp = { id: crypto.randomUUID(), made_at: '2026-01-01T00:00:00Z', seen: 0 }
+    await ask(nils, 'add_items', { list_id, items: [{ name: 'Mjölk' }], change: stamp })
+    expect((await ask(elin, 'list_notices', {})).notices).toHaveLength(1)
+    goTo(32)
+    const { seen } = await ask(elin, 'get_changes', { after: 0 })
+    pruned()
+
+    expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
+    expect((await ask(elin, 'get_changes', { after: seen })).changes).toEqual([
+      expect.objectContaining({ kind: 'notice', notice: null }),
+    ])
+  })
+
   it('takes away notices only when they have been dismissed', async () => {
     const { ask, db, elin, goTo, pruned } = openedOn(1)
     const at = '2026-01-01T00:00:00.000Z'

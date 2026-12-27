@@ -74,6 +74,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   read with `readItems` and `readThings`. A handler checks first that the caller may do it, and makes the ids of
   parts itself. `writes.ts` checks that places, sections and things belong to the household. Call it with
   `place_removed` for each thing in a place before the place is deleted.
+- Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`, which tell each of them
+  what came and went. `services/following.test.ts` makes random changes and checks that everyone who follows them has
+  the same as someone who reads everything again.
 - Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
   that their apps do not get it back by themselves.
 - A handler that changes a list or what is on it goes through `changingList`, which also answers for a list that has

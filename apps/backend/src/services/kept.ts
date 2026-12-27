@@ -33,12 +33,15 @@ export const tellAboutKept = (
   doing: Doing,
 ): void => {
   const earlier = before?.kept ?? null
-  if (earlier?.removal.seq === kept?.removal.seq) return
-
-  dropNotices(db, about, doing)
+  const isSame = earlier !== null && earlier.removal.seq === kept?.removal.seq
+  if (!isSame) dropNotices(db, about, doing)
   if (kept === null) return
+
+  const told = isSame ? involvedIn(earlier) : []
   const kind = 'item_id' in about ? 'item_kept' : 'thing_kept'
-  for (const account_id of involvedIn(kept).filter((id) => sees(db, about, id))) {
-    giveNotice(db, { account_id, kind, name, ...about }, doing)
+  for (const account_id of involvedIn(kept)) {
+    if (!told.includes(account_id) && sees(db, about, account_id)) {
+      giveNotice(db, { account_id, kind, name, ...about }, doing)
+    }
   }
 }

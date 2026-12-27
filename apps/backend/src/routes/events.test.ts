@@ -35,6 +35,12 @@ const serving = async () => {
   return { ...house, app, address, send, add }
 }
 
+const tickingHouse = (clock: { ahead: number }) => {
+  const house = openHouse({ now: () => new Date(Date.now() + clock.ahead) })
+
+  return { ...house, live: house.deps.live }
+}
+
 describe('live events', () => {
   it('show two people each other’s changes', async () => {
     const { address, add, elin, nils } = await serving()
@@ -42,7 +48,7 @@ describe('live events', () => {
     expect(forElin.headers.get('content-type')).toContain('text/event-stream')
     expect(forElin.headers.get('cache-control')).toBe('no-store')
     expect(forElin.headers.get('content-security-policy')).toContain("default-src 'self'")
-    expect(await forElin.next()).toEqual({ kind: 'hello', id: null, data: { version, seen: 0 } })
+    expect(await forElin.next()).toEqual({ kind: 'hello', id: 0, data: { version, seen: 0 } })
 
     await add(elin, 'Mjölk')
     expect((await forNils.nextOf('change')).item?.name).toBe('Mjölk')
@@ -140,6 +146,37 @@ describe('who is here', () => {
     expect(await namesHere()).toEqual([['Elin Ek', 'Nils Berg']])
     forNils.stop()
     expect(await namesHere()).toEqual([['Elin Ek']])
+  })
+
+  it('is not told to an app that may not read lists', async () => {
+    const { address, add, deps, elin, nils, household_id, list_id } = await serving()
+    const app = makeApp(deps, elin, {
+      rights: ['lists:add', 'pantry:read'],
+      lists: [list_id],
+      households: [household_id],
+    })
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    await openEvents(address, nils, { query: `?open=${list_id}` })
+    const events = await openEvents(address, app, { by: 'app' })
+    await add(elin, 'Mjölk')
+    vi.advanceTimersByTime(25_000)
+
+    expect((await events.next()).kind).toBe('hello')
+    expect((await events.next()).kind).toBe('seen')
+  })
+
+  it('stops saying that someone ticks two minutes after the last time', async () => {
+    const clock = { ahead: 0 }
+    const { deps, live, ask, elin, nils, list_id } = tickingHouse(clock)
+    const ticking = async () => (await ask(elin, 'get_list', { list_id })).list.ticking?.name ?? null
+    live.join({ account_id: nils.id, list_id, look: () => {}, end: () => {} })
+    const { changes } = await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    await ask(nils, 'tick_item', { list_id, item_id: changes[0]?.id ?? '' })
+
+    expect(await ticking()).toBe('Nils Berg')
+    clock.ahead = 3 * 60_000
+    expect(await ticking()).toBeNull()
+    expect(deps.live).toBe(live)
   })
 
   it('says who is ticking things off', async () => {

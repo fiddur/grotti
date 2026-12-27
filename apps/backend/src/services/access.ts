@@ -1,4 +1,4 @@
-import type { Right } from '@grotti/shared'
+import type { Item, Right } from '@grotti/shared'
 import type { SQL } from 'drizzle-orm'
 
 import { hasRight } from '@grotti/shared'
@@ -170,6 +170,21 @@ export const householdForLists = (db: Database, viewer: Viewer, household_id: st
   if (found === undefined || !mayUse) throw refused('not_found')
 
   return household_id
+}
+
+export const itemFor = (
+  { rights, connection }: Viewer,
+  { seen_as, list: { household_id } }: SeenList,
+  found: Item,
+): Item => {
+  const seesThings =
+    seen_as !== 'guest' &&
+    hasRight(rights, 'pantry:read') &&
+    (connection === null ||
+      connection.every_household ||
+      (household_id !== null && connection.households.includes(household_id)))
+
+  return seesThings ? found : { ...found, thing_id: null }
 }
 
 export const mustHave = ({ rights }: Viewer, right: Right): void => {

@@ -181,7 +181,7 @@ export const WrittenSchema = named(
   z.object({
     changes: z.array(ChangeSchema),
     seen: SeqSchema.describe(
-      'The number of the last of these changes, for the change stamp of the next one. Others may have changed something before it, so keep reading from the number that get_changes gave',
+      'The number of the last of these changes, or 0 when there are none. Others may have changed something before it, so never read on from this number or put it in a change stamp. What the same person did before counts as seen anyway',
     ),
   }),
 )

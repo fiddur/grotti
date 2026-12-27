@@ -15,6 +15,8 @@ import { createStream, mayStream } from '../services/stream.ts'
 
 const BEAT_EVERY = 25 * 1000
 
+const LAST_WORDS = 5 * 1000
+
 const NumberSchema = z
   .string()
   .regex(/^\d{1,15}$/)
@@ -32,7 +34,7 @@ const askedIn = ({ query, headers }: FastifyRequest): z.output<typeof AskedSchem
 
 export const registerEventsRoute = (app: FastifyInstance, deps: Deps): void => {
   app.addHook('onResponse', (request, _reply, done) => {
-    if (request.method !== 'GET' && request.method !== 'HEAD') deps.live.wake()
+    if (request.method !== 'GET' || request.url.startsWith('/api/auth/')) deps.live.wake()
     done()
   })
   app.addHook('preClose', (done) => {
@@ -58,7 +60,11 @@ export const registerEventsRoute = (app: FastifyInstance, deps: Deps): void => {
       const out = new PassThrough()
       const send: Send = (kind, data, id) =>
         out.write(`event: ${kind}\n${id === undefined ? '' : `id: ${id}\n`}data: ${JSON.stringify(data)}\n\n`)
-      const end = () => void out.end()
+      const end = () => {
+        leave()
+        out.end()
+        setTimeout(() => out.destroy(), LAST_WORDS).unref()
+      }
       const stream = createStream({ caller: () => callOf(deps, request), after, send, end })
 
       const safely = (run: () => void) => () => {

@@ -2,16 +2,17 @@ import type { Item, StockLevel, Suggestion, Thing } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { addUp, hasRight, nameKey } from '@grotti/shared'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 import type { SeenList } from './access.ts'
 import type { Reading } from './summaries.ts'
 
-import { bought, thing } from '../db/schema.ts'
-import { householdsSeen, listSeen } from './access.ts'
+import { bought, thing, thingName } from '../db/schema.ts'
+import { householdsSeen, itemFor, listSeen, listsSeen } from './access.ts'
 import { itemsOn } from './items.ts'
+import { groupBy } from './saved.ts'
 import { readThings } from './things.ts'
 
 const MOST = 20
@@ -24,65 +25,100 @@ interface Candidate {
   thing_id: string | null
   days: string[]
   item: Item | null
-  thing: Thing | null
+  is_known: boolean
 }
 
-const boughtBefore = (db: Database, { list, seen_as }: SeenList) => {
-  if (seen_as === 'guest') return []
-  const { household_id, made_by } = list
+interface Named {
+  id: string
+  names: string[]
+}
+
+const householdSeen = (
+  db: Database,
+  viewer: Viewer,
+  { list: { household_id }, seen_as }: SeenList,
+): string | null =>
+  seen_as !== 'guest' && householdsSeen(db, viewer).some(({ household }) => household.id === household_id)
+    ? household_id
+    : null
+
+const boughtBefore = (db: Database, viewer: Viewer, seen: SeenList) => {
+  const { household_id, made_by } = seen.list
+  if (seen.seen_as === 'guest') return []
+  const { connection } = viewer
+  const seesAll = connection === null || connection.every_list || householdSeen(db, viewer, seen) !== null
+  const lists = listsSeen(db, viewer).map(({ list: { id } }) => id)
   const whose =
     household_id === null
       ? and(isNull(bought.household_id), eq(bought.account_id, made_by ?? ''))
       : eq(bought.household_id, household_id)
 
-  return db.select().from(bought).where(whose).orderBy(asc(bought.at)).all()
+  return db
+    .select()
+    .from(bought)
+    .where(and(whose, seesAll ? undefined : inArray(bought.list_id, lists)))
+    .orderBy(asc(bought.at))
+    .all()
 }
 
-const thingsSeen = (db: Database, viewer: Viewer, { list: { household_id }, seen_as }: SeenList): Thing[] => {
-  const isSeen =
-    seen_as !== 'guest' &&
-    hasRight(viewer.rights, 'pantry:read') &&
-    householdsSeen(db, viewer).some(({ household }) => household.id === household_id)
-  if (!isSeen || household_id === null) return []
-  const ids = db
-    .select({ id: thing.id })
-    .from(thing)
-    .where(and(eq(thing.household_id, household_id), isNull(thing.removed_at)))
+const thingsIn = (db: Database, household_id: string | null): Named[] => {
+  if (household_id === null) return []
+  const isThere = and(eq(thing.household_id, household_id), isNull(thing.removed_at))
+  const things = db.select({ id: thing.id, name: thing.name }).from(thing).where(isThere).all()
+  const others = db
+    .select({ id: thingName.thing_id, name: thingName.name })
+    .from(thingName)
+    .innerJoin(thing, eq(thing.id, thingName.thing_id))
+    .where(isThere)
+    .orderBy(thingName.position)
     .all()
+  const othersOf = groupBy(others, ({ id }) => id)
 
-  return readThings(
-    db,
-    ids.map(({ id }) => id),
-  )
+  return things.map(({ id, name }) => ({
+    id,
+    names: [name, ...(othersOf.get(id) ?? []).map((other) => other.name)],
+  }))
 }
 
 const candidatesFrom = (
   items: readonly Item[],
-  things: readonly Thing[],
+  things: readonly Named[],
   history: ReturnType<typeof boughtBefore>,
 ): Candidate[] => {
   const found = new Map<string, Candidate>()
   const keys = new Map<string, string>()
 
-  const put = (name: string, thing_id: string | null, more: (before: Candidate) => Partial<Candidate>) => {
+  const candidateFor = (name: string, thing_id: string | null): Candidate => {
     const name_key = nameKey(name)
     const key = (thing_id === null ? undefined : keys.get(thing_id)) ?? keys.get(name_key) ?? name_key
-    const before = found.get(key) ?? { name, names: [], thing_id, days: [], item: null, thing: null }
-    const after = { ...before, thing_id: before.thing_id ?? thing_id, ...more(before) }
-    found.set(key, { ...after, names: [...new Set([...after.names, name_key])] })
-    keys.set(name_key, key)
+    const candidate = found.get(key) ?? {
+      name,
+      names: [],
+      thing_id,
+      days: [],
+      item: null,
+      is_known: false,
+    }
+    found.set(key, candidate)
+    keys.set(name_key, keys.get(name_key) ?? key)
     if (thing_id !== null) keys.set(thing_id, key)
+    if (!candidate.names.includes(name_key)) candidate.names.push(name_key)
+
+    return candidate
   }
 
-  for (const one of things) {
-    put(one.name, one.id, () => ({ thing: one, names: one.other_names.map(nameKey) }))
-    for (const other of one.other_names) {
-      keys.set(nameKey(other), keys.get(nameKey(other)) ?? keys.get(one.id) ?? one.id)
-    }
+  for (const { id, names } of things) {
+    for (const name of names) candidateFor(name, id).is_known = true
   }
-  for (const item of items) put(item.name, item.thing_id, () => ({ item, name: item.name }))
+  for (const item of items) {
+    const candidate = candidateFor(item.name, item.thing_id)
+    candidate.item = item
+    candidate.name = item.name
+  }
   for (const { name, thing_id, at } of history) {
-    put(name, thing_id, ({ days }) => ({ days: [...new Set([...days, at.slice(0, 10)])] }))
+    const { days } = candidateFor(name, thing_id)
+    const day = at.slice(0, 10)
+    if (days.at(-1) !== day) days.push(day)
   }
 
   return [...found.values()]
@@ -97,8 +133,8 @@ const everyDays = (days: readonly string[]): number | null => {
 
 const levels: readonly StockLevel[] = ['plenty', 'some', 'not_counted', 'out']
 
-const atHome = (found: Thing | null): Pick<Suggestion, 'level' | 'at_home'> =>
-  found === null
+const atHome = (found: Thing | undefined): Pick<Suggestion, 'level' | 'at_home'> =>
+  found === undefined
     ? { level: null, at_home: [] }
     : {
         level: levels.find((level) => found.stock.some((one) => one.level === level)) ?? 'not_counted',
@@ -119,33 +155,38 @@ export const suggestThings = (
   { list_id, q = '' }: ReadInputOf<'suggest_things'>,
 ): { suggestions: Suggestion[] } => {
   const seen = listSeen(db, viewer, list_id)
+  const pantry_of = hasRight(viewer.rights, 'pantry:read') ? householdSeen(db, viewer, seen) : null
   const all = candidatesFrom(
-    itemsOn(db, list_id, viewer.account),
-    thingsSeen(db, viewer, seen),
-    boughtBefore(db, seen),
+    itemsOn(db, list_id, viewer.account).map((one) => itemFor(viewer, seen, one)),
+    thingsIn(db, pantry_of),
+    boughtBefore(db, viewer, seen),
   )
   const wanted = nameKey(q)
-  const fitting =
+  const fitting = (
     wanted === ''
       ? all.filter(({ item, days }) => item === null && days.length > 0)
       : all.filter((one) => matchOf(one, wanted) > 0)
+  )
+    .toSorted(
+      (one, other) =>
+        matchOf(other, wanted) - matchOf(one, wanted) ||
+        other.days.length - one.days.length ||
+        one.name.localeCompare(other.name, 'sv'),
+    )
+    .slice(0, MOST)
+  const known = readThings(
+    db,
+    fitting.flatMap(({ is_known, thing_id }) => (is_known && thing_id !== null ? [thing_id] : [])),
+  )
 
   return {
-    suggestions: fitting
-      .toSorted(
-        (one, other) =>
-          matchOf(other, wanted) - matchOf(one, wanted) ||
-          other.days.length - one.days.length ||
-          one.name.localeCompare(other.name, 'sv'),
-      )
-      .slice(0, MOST)
-      .map(({ name, thing_id, item, days, thing: known }) => ({
-        name,
-        thing_id,
-        item_id: item?.id ?? null,
-        on_list: item?.total ?? [],
-        bought_every_days: everyDays(days),
-        ...atHome(known),
-      })),
+    suggestions: fitting.map(({ name, thing_id, item, days, is_known }) => ({
+      name,
+      thing_id: is_known ? thing_id : null,
+      item_id: item?.id ?? null,
+      on_list: item?.total ?? [],
+      bought_every_days: everyDays(days),
+      ...atHome(known.find(({ id }) => id === thing_id)),
+    })),
   }
 }

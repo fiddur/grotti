@@ -115,6 +115,32 @@ describe('who may change what is on a list', () => {
     expect(await answerTo(mayOnlyAdd, 'tick_item', { list_id, item_id })).toBe('not_allowed')
   })
 
+  it('deletes only their own comments in the pantry too', async () => {
+    const house = openHouse()
+    const { ask, answerTo, elin, maja } = house
+    addThing(house, 'flour', 'Mjöl')
+    const { changes } = await ask(maja, 'add_comment', { thing_id: 'flour', text: 'Special' })
+    const comment_id = changes[0]?.thing?.comments[0]?.id ?? ''
+
+    expect(await answerTo(elin, 'delete_comment', { comment_id })).toBe('not_allowed')
+    expect(await answerTo(house.nils, 'delete_comment', { comment_id })).toBe('not_found')
+    expect(await answerTo(maja, 'delete_comment', { comment_id })).toBe('yes')
+  })
+
+  it('tells a guest neither which household it is nor what is in its pantry', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, list_id, household_id } = house
+    addThing(house, 'whisky', 'Whisky')
+    const written = await ask(nils, 'add_items', { list_id, items: [{ name: 'Whisky' }] })
+    expect(itemIn(written).thing_id).toBeNull()
+    expect(JSON.stringify(written)).not.toContain(household_id)
+    const listFor = async (who: typeof elin) => (await ask(who, 'get_list', { list_id })).items[0]?.thing_id
+    expect(await listFor(nils)).toBeNull()
+    expect(await listFor(maja)).toBe('whisky')
+    const app = makeApp(house.deps, maja, { rights: ['lists:read'], lists: [list_id] })
+    expect(await listFor(app)).toBeNull()
+  })
+
   it('lets only the household comment on what is in its pantry', async () => {
     expect(
       await whoMay('add_comment', (house) => {
@@ -280,6 +306,39 @@ describe('taking things off', () => {
     }
   })
 
+  it('tells someone who turns out to be a part of it later', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, list_id } = house
+    const { id: item_id } = await add(house)
+    const stamp = await seenNow(house)
+    await ask(nils, 'tick_item', { list_id, item_id })
+    await ask(elin, 'remove_item', { list_id, item_id, ...stamp() })
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+    await ask(maja, 'add_comment', { item_id, text: 'Två, tack', ...stamp() })
+
+    for (const who of [elin, maja, nils]) expect((await ask(who, 'list_notices', {})).notices).toHaveLength(1)
+  })
+
+  it('leaves an item that somebody else has chosen to keep, for someone with an old screen', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, list_id } = house
+    const { id: item_id } = await add(house)
+    const stamp = await seenNow(house)
+    await ask(nils, 'tick_item', { list_id, item_id })
+    await ask(elin, 'remove_item', { list_id, item_id, ...stamp() })
+    const late = await seenNow(house)
+    await ask(maja, 'resolve_kept', { item_id, keep: true })
+
+    expect(itemIn(await ask(elin, 'resolve_kept', { item_id, keep: false }))).toMatchObject({
+      removed: null,
+      kept: null,
+    })
+    expect(itemIn(await ask(elin, 'resolve_kept', { item_id, keep: false, ...late() }))).toMatchObject({
+      removed: null,
+      kept: { because: [{ did: 'kept' }] },
+    })
+  })
+
   it('tells nobody who no longer sees the list', async () => {
     const house = openHouse()
     const { ask, elin, nils, list_id } = house
@@ -332,6 +391,24 @@ describe('taking things off', () => {
 
     expect(itemIn(cleared)).toMatchObject({ removed: null, kept: { because: [{ did: 'unticked' }] } })
     expect(db.select().from(bought).all()).toEqual([])
+  })
+
+  it('clears what the same person ticked just before, also when their clock is slow', async () => {
+    const house = openHouse()
+    const { ask, elin, list_id } = house
+    const { id: item_id } = await add(house)
+    const stamp = await seenNow(house, 5)
+    await ask(elin, 'tick_item', { list_id, item_id, ...stamp() })
+    await ask(elin, 'clear_ticked', { list_id, ...stamp() })
+
+    expect((await ask(elin, 'get_list', { list_id })).items).toEqual([])
+  })
+
+  it('counts as bought only what was ticked', async () => {
+    const house = openHouse()
+    await house.ask(house.maja, 'remove_item', await withItem(house))
+
+    expect(house.db.select().from(bought).all()).toEqual([])
   })
 
   it('clears only the items that are named, and skips those it does not know', async () => {
@@ -405,6 +482,28 @@ describe('what another app needs', () => {
     expect(house.db.select().from(needBought).all()).toEqual([expect.objectContaining({ amount: null })])
   })
 
+  it('is needed again when what was removed comes back', async () => {
+    const house = openHouse()
+    const { ask, db, elin, nils, list_id } = house
+    const item_id = await withNeed(house, 400)
+    const undone = async () => itemIn(await ask(elin, 'resolve_kept', { item_id, keep: true }))
+    const stamp = await seenNow(house)
+    const removed = itemIn(await ask(elin, 'remove_item', { list_id, item_id }))
+    expect(removed.bought).toEqual([expect.objectContaining({ amount: 400, unit: 'g' })])
+    expect(await undone()).toMatchObject({
+      to_buy: [{ amount: 400, unit: 'g' }],
+      enough: false,
+      removed: null,
+    })
+
+    await ask(elin, 'tick_item', { list_id, item_id })
+    await ask(elin, 'clear_ticked', { list_id })
+    expect(db.select().from(needBought).all()).toHaveLength(1)
+    const late = await ask(nils, 'add_comment', { item_id, text: 'Torkade', ...stamp() })
+    expect(itemIn(late)).toMatchObject({ kept: { removal: { did: 'cleared' } }, bought: [] })
+    expect(await undone()).toMatchObject({ to_buy: [{ amount: 400, unit: 'g' }], ticks: [] })
+  })
+
   it('is not bought as long as the item is kept', async () => {
     const house = openHouse()
     const { ask, db, elin, nils, list_id } = house
@@ -436,4 +535,23 @@ it('keeps a pantry thing that somebody else changed, and tells whoever did until
   const { changes } = await ask(elin, 'resolve_kept', { thing_id: 'flour', keep: false })
   expect(changes[0]?.thing).toMatchObject({ kept: null, removed: { did: 'removed' } })
   expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+})
+
+it('knows a late choice about a pantry thing by what the other one chose', async () => {
+  const house = openHouse()
+  const { ask, deps, db, elin, maja, household_id } = house
+  addThing(house, 'flour', 'Mjöl')
+  await ask(maja, 'add_comment', { thing_id: 'flour', text: 'Special' })
+  const now = deps.now()
+  const made = { at: now.toISOString(), seen: 0 }
+  const { seq } = changeThing(db, { deps, now, viewer: elin.viewer(), made, acting_for: null }, 'flour', {
+    did: 'removed',
+  })
+  const change = () => ({ id: crypto.randomUUID(), made_at: new Date().toISOString(), seen: seq })
+  await ask(maja, 'resolve_kept', { thing_id: 'flour', keep: true, change: change() })
+
+  const unmarked = await ask(elin, 'resolve_kept', { thing_id: 'flour', keep: false })
+  expect(unmarked.changes[0]).toMatchObject({ household_id, thing: { kept: null, removed: null } })
+  const late = await ask(elin, 'resolve_kept', { thing_id: 'flour', keep: false, change: change() })
+  expect(late.changes[0]?.thing).toMatchObject({ removed: null, kept: { because: [{ did: 'kept' }] } })
 })

@@ -6,6 +6,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
+import type { Viewer } from '../gateway/viewer.ts'
 import type { SeenList } from './access.ts'
 import type { Doing } from './sight.ts'
 import type { Reading } from './summaries.ts'
@@ -16,6 +17,7 @@ import { newId } from '../tokens.ts'
 import {
   deletedLists,
   householdForLists,
+  itemFor,
   listManaged,
   listSeen,
   listSeenOrDeleted,
@@ -58,7 +60,7 @@ export const getList = (call: Reading, list_id: string): ShoppingList => {
   return {
     list: summaryOf(call, seen),
     sections: household_id === null ? [] : sectionsOf(db, household_id),
-    items: itemsOn(db, list_id, call.viewer.account),
+    items: itemsOn(db, list_id, call.viewer.account).map((one) => itemFor(call.viewer, seen, one)),
     seen: lastSeq(db),
   }
 }
@@ -305,24 +307,26 @@ const goneFor = ({ deps: { db }, viewer, now }: SignedInCall, list_id: string): 
   }
 }
 
+const shownIn = (viewer: Viewer, seen: SeenList, one: Change): Change => ({
+  ...one,
+  household_id: seen.seen_as === 'guest' ? null : one.household_id,
+  item: one.item !== null && hasRight(viewer.rights, 'lists:read') ? itemFor(viewer, seen, one.item) : null,
+})
+
 export const changingList = (
   call: SignedInCall,
   list_id: string,
   run: (seen: SeenList) => Change[],
+  whenDeleted: (seen: SeenList) => Change[] = () => [],
 ): Written => {
   const { deps, viewer, made } = call
   const { db } = deps
   const seen = listSeenOrDeleted(db, viewer, list_id)
   if (seen.list.deleted_at === null) {
-    const changes = run(seen)
-
-    return writtenOf(
-      db,
-      hasRight(viewer.rights, 'lists:read') ? changes : changes.map((one) => ({ ...one, item: null })),
-    )
+    return writtenOf(run(seen).map((one) => shownIn(viewer, seen, one)))
   }
   if (made.seen === 'everything') throw refused('deleted', 'The list has been deleted')
   tellWhoDeleted(call, seen.list)
 
-  return writtenOf(db, [goneFor(call, list_id)])
+  return writtenOf([...whenDeleted(seen).map((one) => shownIn(viewer, seen, one)), goneFor(call, list_id)])
 }

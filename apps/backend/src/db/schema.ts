@@ -492,12 +492,16 @@ export const needBought = sqliteTable(
       .notNull()
       .references(() => needSet.id, { onDelete: 'cascade' }),
     need_key: text('need_key').notNull(),
+    item_id: text('item_id').references(() => item.id, { onDelete: 'set null' }),
     by: authorId('by'),
     at: text('at').notNull(),
     amount: real('amount'),
     unit: text('unit'),
   },
-  (table) => [index('need_bought_idx').on(table.need_set_id, table.need_key)],
+  (table) => [
+    index('need_bought_idx').on(table.need_set_id, table.need_key),
+    index('need_bought_item_idx').on(table.item_id),
+  ],
 )
 
 export const itemPart = sqliteTable(

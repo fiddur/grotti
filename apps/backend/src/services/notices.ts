@@ -16,7 +16,7 @@ import { logChange } from './changes.ts'
 
 type NewNotice = Omit<typeof notice.$inferInsert, 'id' | 'at' | 'by' | 'dismissed_at'>
 
-const logNotice = (db: Database, id: string, account_id: string, { by, at }: Doing): void => {
+export const logNotice = (db: Database, id: string, account_id: string, { by, at }: Doing): void => {
   logChange(db, { at, made_at: at, by, kind: 'notice', object_id: id, account_id })
 }
 
@@ -29,17 +29,20 @@ export const giveNotice = (db: Database, made: NewNotice, doing: Doing): void =>
 }
 
 const mayRead = (db: Database, viewer: Viewer): ((row: typeof notice.$inferSelect) => boolean) => {
-  if (hasRight(viewer.rights, 'account:write')) return () => true
-
-  const lists = new Set(listsSeen(db, viewer).map(({ list: { id } }) => id))
+  const { rights } = viewer
+  const lists = new Set(
+    hasRight(rights, 'lists:read') ? listsSeen(db, viewer).map(({ list: { id } }) => id) : [],
+  )
   const households = new Set(
-    hasRight(viewer.rights, 'pantry:read')
-      ? householdsSeen(db, viewer).map(({ household: { id } }) => id)
-      : [],
+    hasRight(rights, 'pantry:read') ? householdsSeen(db, viewer).map(({ household: { id } }) => id) : [],
   )
 
-  return ({ list_id, household_id }) =>
-    list_id === null ? household_id !== null && households.has(household_id) : lists.has(list_id)
+  return ({ kind, list_id, household_id }) => {
+    if (list_id !== null && lists.has(list_id)) return true
+    if (list_id === null && household_id !== null) return households.has(household_id)
+
+    return hasRight(rights, 'account:write') && (list_id === null || kind === 'deleted_list_changed')
+  }
 }
 
 const noticesOf = (db: Database, viewer: Viewer): Notice[] => {

@@ -36,7 +36,8 @@ same person can use several apps. `isSamePerson` tells.
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
 - **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item. Needing less does not, so it brings nothing back.
+  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
+  counted as bought is needed again.
 
 ## Taking something away
 

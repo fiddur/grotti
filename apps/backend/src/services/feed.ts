@@ -9,7 +9,7 @@ import type { SeenList } from './access.ts'
 import type { Reading } from './summaries.ts'
 
 import { author, change } from '../db/schema.ts'
-import { householdsSeen, listsSeen } from './access.ts'
+import { householdsSeen, itemFor, listsSeen } from './access.ts'
 import { asAuthor } from './authors.ts'
 import { lastSeq, NOTHING, oldestSeq } from './changes.ts'
 import { getHousehold } from './households.ts'
@@ -39,25 +39,17 @@ const inSightOf = (db: Database, viewer: Viewer): InSight => {
   }
 }
 
-const ownRows = ({ account, connection, rights }: Viewer) => {
-  const isOwnApp = connection === null || connection.kind === 'phone'
-  const forLists = isOwnApp || connection.every_list
-  const forHouseholds = isOwnApp || connection.every_household
-  const isFor = (everything: boolean) =>
-    everything || connection === null ? isNull(change.connection_id) : eq(change.connection_id, connection.id)
-  const seesHouseholds = hasRight(rights, 'pantry:read') || hasRight(rights, 'households:write')
+const isOwnApp = ({ connection }: Viewer): boolean => connection === null || connection.kind === 'phone'
+
+const ownRows = (viewer: Viewer) => {
+  const { account, connection } = viewer
+  const forAll = isNull(change.connection_id)
 
   return and(
     eq(change.account_id, account.id),
-    or(
-      and(eq(change.kind, 'notice'), isNull(change.connection_id)),
-      hasRight(rights, 'lists:read')
-        ? and(inArray(change.kind, ['list_added', 'list_gone']), isFor(forLists))
-        : undefined,
-      seesHouseholds
-        ? and(inArray(change.kind, ['household_added', 'household_gone']), isFor(forHouseholds))
-        : undefined,
-    ),
+    connection === null || isOwnApp(viewer)
+      ? forAll
+      : or(eq(change.connection_id, connection.id), and(eq(change.kind, 'notice'), forAll)),
   )
 }
 
@@ -76,7 +68,7 @@ const latestAfter = (db: Database, viewer: Viewer, sight: InSight, after: number
         ),
       ),
     )
-    .groupBy(change.kind, change.object_id)
+    .groupBy(change.kind, change.object_id, change.connection_id)
     .orderBy(asc(max(change.seq)))
     .limit(limit)
     .as('latest')
@@ -125,9 +117,23 @@ const showing = (call: Reading, sight: InSight, rows: readonly Row[]) => {
     }
   }
 
-  const contentOf = ({ kind, object_id: id }: Row['change']): Partial<Change> | undefined => {
+  const contentOf = ({
+    kind,
+    object_id: id,
+    list_id,
+    connection_id,
+  }: Row['change']): Partial<Change> | undefined => {
+    if (kind === 'notice' && (isOwnApp(viewer) || connection_id !== null)) {
+      return { notice: notices.get(id) ?? null }
+    }
     if (kind !== 'item' && kind !== 'thing' && kind !== 'notice') return inFull(kind, id)
-    const found = { item: items.get(id), thing: things.get(id), notice: notices.get(id) }[kind]
+    const list = sight.lists.get(list_id ?? '')
+    const item = items.get(id)
+    const found = {
+      item: item && list && itemFor(viewer, list, item),
+      thing: things.get(id),
+      notice: notices.get(id),
+    }[kind]
 
     return found === undefined ? undefined : { [kind]: found }
   }

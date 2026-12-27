@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
 
-import { bought, stock, thing } from '../db/schema.ts'
+import { bought, stock, thing, thingName } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeList } from '../testing/people.ts'
 
@@ -102,8 +102,39 @@ describe('suggestions', () => {
     }
 
     expect(await levelFor(['lists:read'], [household_id])).toEqual([null])
-    expect(await levelFor(['lists:read', 'pantry:read'], [])).toEqual([null])
+    expect(await levelFor(['lists:read', 'pantry:read'], [])).toEqual([])
     expect(await levelFor(['lists:read', 'pantry:read'], [household_id])).toEqual(['some'])
+  })
+
+  it('tell an app nothing about what was bought on lists that it was not given', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, list_id, household_id } = house
+    const other = makeList(deps, { maker: elin, household_id })
+    buy(house, 'Te', ['2026-12-01'], { list_id })
+    buy(house, 'Present till Maja', ['2026-12-01'], { list_id: other })
+    const namesFor = async (lists: string[] | 'every', households: string[] = []) => {
+      const app = makeApp(deps, elin, { rights: ['lists:read'], lists, households })
+
+      return (await ask(app, 'suggest_things', { list_id })).suggestions.map(({ name }) => name).toSorted()
+    }
+
+    expect(await namesFor([list_id])).toEqual(['Te'])
+    expect(await namesFor([list_id, other])).toEqual(['Present till Maja', 'Te'])
+    expect(await namesFor('every')).toEqual(['Present till Maja', 'Te'])
+    expect(await namesFor([list_id], [household_id])).toEqual(['Present till Maja', 'Te'])
+  })
+
+  it('know a thing by its other names', async () => {
+    const house = openHouse()
+    const { ask, db, maja, list_id } = house
+    milkIn(house)
+    db.insert(thingName)
+      .values({ thing_id: 'milk', name: 'Standardmjölk', name_key: 'standardmjölk', position: 0 })
+      .run()
+
+    expect((await ask(maja, 'suggest_things', { list_id, q: 'stand' })).suggestions).toEqual([
+      expect.objectContaining({ name: 'Mjölk', thing_id: 'milk', level: 'some', bought_every_days: 7 }),
+    ])
   })
 
   it('on a list of one’s own come from what was bought there', async () => {
