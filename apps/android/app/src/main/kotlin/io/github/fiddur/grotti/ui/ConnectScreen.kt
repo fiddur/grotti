@@ -12,6 +12,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.journeyapps.barcodescanner.ScanContract
@@ -82,6 +84,15 @@ fun ConnectScreen(phone: Phone) {
     var address by rememberSaveable { mutableStateOf("") }
     val problem = problemWith(attempt.result)
     val connect = { attempt.connectTo(address) }
+
+    val wanted by phone.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(wanted) {
+        wanted?.let {
+            address = it
+            attempt.connectTo(it)
+            phone.forgetWanted()
+        }
+    }
 
     val scan = rememberLauncherForActivityResult(ScanContract()) { scanned ->
         scanned.contents?.let { attempt.connectTo(it, isScanned = true) }

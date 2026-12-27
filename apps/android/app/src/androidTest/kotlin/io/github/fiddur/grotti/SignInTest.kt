@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -49,8 +50,11 @@ class SignInTest {
         press(R.string.sign_in)
     }
 
-    private fun comeBack(answer: String) =
-        rule.activity.startActivity(Intent(Intent.ACTION_VIEW, "${Account.SIGNED_IN}?$answer".toUri()))
+    private fun open(link: String) = rule.activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+
+    private fun comeBack(answer: String) = open("${Account.SIGNED_IN}?$answer")
+
+    private fun openInApp(address: String) = open("grotti://connect?address=${Uri.encode(address)}")
 
     @Before
     fun startWithoutServer() = runBlocking { phone.leaveServer() }
@@ -92,5 +96,28 @@ class SignInTest {
 
         waitFor(R.string.sign_in_again)
         shoot("sign-in-again")
+    }
+
+    @Test
+    fun connectsToTheServerWhoseButtonWasPressed() {
+        openInApp(madeUp.address)
+
+        rule.waitUntil(20_000) { phone.server.value == madeUp.address }
+        rule.waitUntil(20_000) { phone.wanted.value == null }
+    }
+
+    @Test
+    fun asksToLeaveTheServerBeforeItConnectsToAnother() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        openInApp("https://other.invalid")
+        val here = madeUp.address.removePrefix("http://")
+        waitFor(R.string.leave_server_first, "other.invalid", here)
+        shoot("leave-server-first")
+        assertEquals(madeUp.address, phone.server.value)
+
+        press(R.string.leave_server)
+        waitFor(R.string.no_answer, "other.invalid")
     }
 }

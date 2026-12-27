@@ -24,10 +24,10 @@ class MainActivity : ComponentActivity() {
         comeBack(intent)
     }
 
-    /** From the sign-in page in the browser. Opened from the recent apps it is an old answer. */
+    /** From a page in the browser. Opened from the recent apps it is an old link. */
     private fun comeBack(intent: Intent) {
         val back = intent.dataString ?: return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        scope.launch { phone.finishSignIn(back) }
+        scope.launch { phone.comeBack(back) }
     }
 }

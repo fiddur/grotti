@@ -5,12 +5,14 @@ import { call } from '../api.ts'
 import logo from '../assets/logo-on-dark.svg'
 import { Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { isAndroid, OpenApp } from '../open-app.tsx'
 import { useTitle } from '../page.tsx'
+import { Qr } from '../qr.tsx'
 import { type Answer, useAnswer } from '../use.ts'
 
 const steps = [
   ['app_open_file', 'app_open_file_text'],
-  ['app_connect', 'app_connect_text'],
+  ['app_connect', isAndroid ? 'app_connect_text' : 'app_connect_scan'],
   ['app_by_itself', 'app_by_itself_text'],
 ] as const
 
@@ -25,6 +27,12 @@ const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
 
   return (
     <>
+      {isAndroid ? null : (
+        <div class="scan">
+          <Qr text={`${location.origin}/app`} label={say('app_qr')} />
+          <p class="soft">{say('app_qr_text')}</p>
+        </div>
+      )}
       <div class="download">
         <a class="button main" href="/app/grotti.apk" download="grotti.apk">
           <Icon name="download" />
@@ -37,7 +45,8 @@ const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
           <li key={title}>
             <div>
               <strong>{say(title)}</strong>
-              <p>{say(text, { address: location.origin })}</p>
+              <p>{say(text)}</p>
+              {title === 'app_connect' && isAndroid ? <OpenApp say={say} look="plain" /> : null}
             </div>
           </li>
         ))}
@@ -90,7 +99,8 @@ export const AppPage = ({ say }: { say: Say }) => {
 
 export const AppLinkPage = ({ say }: { say: Say }) => (
   <Alone title={say('app_scan_title')} lead={say('app_scan_text')} say={say}>
-    <a class="button main" href="/app">
+    {isAndroid ? <OpenApp say={say} /> : null}
+    <a class={isAndroid ? 'button plain' : 'button main'} href="/app">
       {say('app_get_first')}
     </a>
   </Alone>

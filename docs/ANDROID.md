@@ -49,8 +49,10 @@ wide. They are saved with each run as `phone-26` and `phone-36`.
 
 ## How people sign in
 
-They scan the QR code on their account page, or write the server's address and sign in on its own page in the phone's
-browser. The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey.
+They scan the QR code on their account page, or press "Open in the app" on `/app` or the account page in the phone's own
+browser. That button is a link, `grotti://connect?address=<the server>`, which only tells the app of the server. People
+then sign in on the server's own page, since another app could take a link that signs someone in. They can also write
+the address, or scan the code on `/app`. The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey.
 It saves a new refresh token before it uses the access token that came with it, since the old one stops working.
 
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a

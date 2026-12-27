@@ -7,6 +7,7 @@ import type { Here } from '../here.ts'
 import { call } from '../api.ts'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { isAndroid, OpenApp } from '../open-app.tsx'
 import { Qr } from '../qr.tsx'
 import { useDoing } from '../use.ts'
 
@@ -34,10 +35,11 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
         {isShown ? <Qr text={link.url} label={say('phone')} /> : null}
         <div class="stack">
           <h2>{say('phone')}</h2>
-          <p class="soft">{say('phone_text')}</p>
+          <p class="soft">{say(isAndroid ? 'phone_text_here' : 'phone_text')}</p>
           {link !== undefined && isOld ? <p role="status">{say('code_old')}</p> : null}
           {isShown ? null : (
             <div class="buttons">
+              {isAndroid ? <OpenApp say={say} /> : null}
               <Button icon="phone" busy={doing.busy} onClick={() => void doing.run(make)}>
                 {say(link === undefined ? 'show_code' : 'new_code')}
               </Button>

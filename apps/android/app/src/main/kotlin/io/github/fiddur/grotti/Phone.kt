@@ -11,8 +11,10 @@ import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
+import io.github.fiddur.grotti.core.isServerCode
 import io.github.fiddur.grotti.core.phoneLinkIn
 import io.github.fiddur.grotti.core.serverAddressIn
+import io.github.fiddur.grotti.core.serverToOpenIn
 import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,7 @@ class Phone(
     private val currentAccount = MutableStateFlow(currentServer.value?.let(accountOn))
     private val lastSigningIn = MutableStateFlow<SigningIn?>(null)
     private val lastAsked = MutableStateFlow<Asked?>(null)
+    private val wantedServer = MutableStateFlow<String?>(null)
     private val saidNotNow = MutableStateFlow(saved.getString(NOT_NOW, null))
 
     val server: StateFlow<String?> = currentServer
@@ -57,11 +60,14 @@ class Phone(
     /** The hash of the update that someone said "not now" to. */
     val notNow: StateFlow<String?> = saidNotNow
 
+    /** The server that someone wants to connect to, by a button on its web pages. */
+    val wanted: StateFlow<String?> = wantedServer
+
     var isNewServer = false
         private set
 
     suspend fun connectByCode(scanned: String): Connecting =
-        if (phoneLinkIn(scanned, plainHosts) == null) Connecting.NotACode else connectTo(scanned)
+        if (isServerCode(scanned, plainHosts)) connectTo(scanned) else Connecting.NotACode
 
     suspend fun connectTo(written: String): Connecting {
         val link = phoneLinkIn(written, plainHosts)
@@ -77,7 +83,17 @@ class Phone(
         return Connecting.Connected
     }
 
-    suspend fun finishSignIn(back: String) {
+    /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
+    suspend fun comeBack(link: String) {
+        val wanted = serverToOpenIn(link, plainHosts)
+        if (wanted == null) finishSignIn(link) else wantedServer.value = wanted
+    }
+
+    fun forgetWanted() {
+        wantedServer.value = null
+    }
+
+    private suspend fun finishSignIn(back: String) {
         val account = currentAccount.value ?: return
         val result = account.finishSignIn(back)
         if (currentAccount.value !== account) return

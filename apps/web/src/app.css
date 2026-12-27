@@ -1255,6 +1255,10 @@ nav .choices :focus-visible {
   overflow-wrap: anywhere;
 }
 
+.steps .button {
+  margin-top: 8px;
+}
+
 .steps strong {
   font-weight: 600;
 }

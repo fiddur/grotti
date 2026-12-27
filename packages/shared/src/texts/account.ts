@@ -28,6 +28,8 @@ export const account = area({
     phone: 'Logga in i telefonen',
     phone_text:
       'Skanna koden i Grotti-appen. Den loggar in dig på den här servern, gäller en gång och i tio minuter.',
+    phone_text_here:
+      'Är appen i den här telefonen öppnar du den härifrån och loggar in. Koden är till för en annan telefon, och gäller en gång och i tio minuter.',
     show_code: 'Visa koden',
     new_code: 'Visa en ny kod',
     code_old: 'Koden har gått ut.',
@@ -61,6 +63,8 @@ export const account = area({
     phone: 'Sign in on your phone',
     phone_text:
       'Scan this in the Grotti app. It signs you in on this server, works once and lasts 10 minutes.',
+    phone_text_here:
+      'If the app is in this phone, open it from here and sign in. The code is for another phone, and works once, for ten minutes.',
     show_code: 'Show the code',
     new_code: 'Show a new code',
     code_old: 'The code has run out.',

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -56,6 +57,17 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    val wanted by phone.wanted.collectAsStateWithLifecycle()
+
+    LaunchedEffect(wanted, signIn) {
+        when {
+            wanted == null -> Unit
+            wanted == address -> phone.forgetWanted()
+            signIn == SignIn.NO -> phone.leaveServer()
+            else -> navigation.navigate(ThisPhone) { launchSingleTop = true }
+        }
+    }
 
     LifecycleStartEffect(account, signIn) {
         val talking = scope.launch {

@@ -4,6 +4,7 @@
     <string name="connect_headline">Listor för alla hemma</string>
     <string name="connecting">Letar efter servern…</string>
     <string name="household">Hushåll</string>
+    <string name="leave_server_first">Koppla först från %2$s här för att ansluta till %1$s.</string>
     <string name="leave_server">Koppla från servern</string>
     <string name="lists">Listor</string>
     <string name="no_answer">Inget svar från %1$s. Kontrollera adressen och anslutningen.</string>
@@ -62,7 +63,7 @@
     <string name="server_address_alone">Din servers adress</string>
     <string name="server_address">Eller skriv din servers adress</string>
     <string name="scan">Skanna koden på webben</string>
-    <string name="scan_text">Öppna Grotti i en webbläsare, gå till ditt konto och rikta telefonen mot koden. Du loggas in direkt.</string>
+    <string name="scan_text">Öppna Grotti i en webbläsare, gå till ditt konto och rikta telefonen mot koden. Du loggas in direkt. Är webbläsaren i den här telefonen trycker du på ”Öppna i appen” där i stället.</string>
     <string name="scan_prompt">Rikta telefonen mot koden på din kontosida</string>
     <string name="not_a_code">Den koden kommer inte från en Grotti. Den finns på din kontosida i webbläsaren.</string>
     <string name="sign_in">Logga in</string>
