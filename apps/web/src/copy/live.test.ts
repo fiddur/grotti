@@ -1,14 +1,14 @@
 import { expect, it } from 'vitest'
 
 import type { Events } from './live.ts'
-import type { Contact, Outcome } from './sync.ts'
+import type { Contact, Outcome, Sent } from './sync.ts'
 
 import { emptyCopy } from './copy.ts'
 import { createLive } from './live.ts'
 import { memoryShelf } from './shelf.ts'
 import { createStore } from './store.ts'
 
-const nothing = { count: 0, kept: [], lists_gone: [] }
+const nothing: Sent = { count: 0, kept: [], lists_gone: [] }
 
 const startLive = () => {
   const state = {
@@ -61,8 +61,12 @@ it('sends what waits and stops listening before signing out, and goes on when th
   await live.catchUp()
   const seen: [number, number][] = []
 
-  await live.leave(async () => seen.push([state.runs, up().length]))
-  expect(seen).toEqual([[2, 0]])
+  const listening = up()[0]
+  const leaving = live.leave(async () => seen.push([state.runs, up().length]))
+  listening?.events.onHello()
+  await leaving
+  expect(seen).toEqual([[3, 0]])
+  expect(state.runs).toBe(3)
   expect(up()).toHaveLength(0)
 
   await expect(live.leave(async () => Promise.reject(new Error('no answer')))).rejects.toThrow('no answer')

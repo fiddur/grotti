@@ -55,11 +55,13 @@ export const createLive = ({
     next?: Promise<Outcome> | undefined
     stopWaiting?: (() => void) | undefined
     hangUp?: (() => void) | undefined
+    is_leaving: boolean
     open: string | null
   } = {
     now: { copy: store.now(), contact: 'asking', sent: undefined, here: [] },
     failures: 0,
     losses: 0,
+    is_leaving: false,
     open: null,
   }
   const followers = new Set<() => void>()
@@ -82,7 +84,7 @@ export const createLive = ({
 
   const listenAgain = () => {
     hangUp()
-    if (!isSeen() || state.now.contact !== 'good') return
+    if (state.is_leaving || !isSeen() || state.now.contact !== 'good') return
     state.hangUp = listen(state.open, {
       onHello: () => {
         state.losses = 0
@@ -160,12 +162,15 @@ export const createLive = ({
   }
 
   const leave = async (signOut: () => Promise<unknown>): Promise<void> => {
-    await catchUp()
-    state.stopWaiting?.()
+    state.is_leaving = true
     hangUp()
+    await catchUp()
+    while (state.running !== undefined || state.next !== undefined) await (state.next ?? state.running)
+    state.stopWaiting?.()
     try {
       await signOut()
     } catch (failure) {
+      state.is_leaving = false
       void catchUp()
       throw failure
     }
