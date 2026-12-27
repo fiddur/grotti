@@ -59,11 +59,6 @@ const newSetupCode = () => {
   return code
 }
 
-const runSql = (sql: string) => {
-  const program = "new (require('node:sqlite').DatabaseSync)('/data/grotti.sqlite').exec(process.argv[1])"
-  docker('exec', name, 'node', '-e', program, sql)
-}
-
 try {
   docker(
     'run',
@@ -118,7 +113,6 @@ try {
     shots,
     setupCode: setupCode ?? '',
     newSetupCode,
-    runSql,
     has_app,
   })
 

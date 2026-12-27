@@ -5,12 +5,16 @@ import { LocationProvider } from 'preact-iso'
 
 import './app.css'
 import { App } from './app.tsx'
+import { startLive } from './copy/start.ts'
+import './lists/lists.css'
+import { keepNew } from './new-version.ts'
 
 const root = document.querySelector('#app')
 if (root !== null) {
+  const live = await startLive(__GROTTI_VERSION__, keepNew())
   render(
     <LocationProvider>
-      <App />
+      <App live={live} />
     </LocationProvider>,
     root,
   )

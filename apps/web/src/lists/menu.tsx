@@ -1,0 +1,234 @@
+import type { ListSort } from '@grotti/shared'
+import type { ComponentChildren } from 'preact'
+
+import { useLocation } from 'preact-iso'
+import { useState } from 'preact/hooks'
+
+import type { ShownList } from '../copy/shown.ts'
+import type { Here } from '../here.ts'
+import type { IconName } from '../icons.tsx'
+
+import { call } from '../api.ts'
+import { isTicked } from '../copy/shown.ts'
+import { Confirm, Dialog } from '../dialog.tsx'
+import { Button, Choice, Form, TextField } from '../form.tsx'
+import { Icon } from '../icons.tsx'
+import { useDoing } from '../use.ts'
+import { ShareDialog } from './share.tsx'
+
+export type Asked = 'menu' | 'settings' | 'share' | 'clear' | 'delete' | 'leave'
+
+interface InDialog {
+  here: Here
+  shown: ShownList
+  onClose: () => void
+}
+
+const sorts = { store: 'sort_store', name: 'sort_name', added: 'sort_added' } as const
+
+const Line = ({
+  icon,
+  title,
+  text,
+  off = false,
+  onClick,
+}: {
+  icon: IconName
+  title: string
+  text: string
+  off?: boolean
+  onClick: () => void
+}) => (
+  <li>
+    <button
+      type="button"
+      class="row"
+      aria-disabled={off || undefined}
+      onClick={() => {
+        if (!off) onClick()
+      }}
+    >
+      <Icon name={icon} />
+      <span class="grow">
+        <strong>{title}</strong>
+        <small>{text}</small>
+      </span>
+    </button>
+  </li>
+)
+
+const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
+  const household = households.find(({ id }) => id === list.household_id)
+  if (household !== undefined) return say('people_in', { name: household.name, count: list.people.length })
+
+  return list.people.length < 2 ? say('nobody_else') : list.people.map(({ name }) => name).join(', ')
+}
+
+const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked) => void }) => {
+  const { say, contact } = here
+  const { list } = shown
+  const isOff = contact !== 'good'
+  const about = (text: string) => (isOff ? say('needs_connection') : text)
+  const ticked =
+    list.ticked === 0
+      ? say('clear_nothing')
+      : list.ticked === 1
+        ? say('clear_ticked_one')
+        : say('clear_ticked_many', { count: list.ticked })
+
+  return (
+    <Dialog title={list.name} say={say} onClose={onClose}>
+      <ul class="rows">
+        <Line
+          icon="lists"
+          title={say('name_and_sorting')}
+          text={about(say(sorts[list.sort]))}
+          off={isOff}
+          onClick={() => onAsk('settings')}
+        />
+        <Line
+          icon="share"
+          title={say('who_sees_it')}
+          text={seenBy(here, shown)}
+          onClick={() => onAsk('share')}
+        />
+        <Line
+          icon="tick"
+          title={say('clear_ticked')}
+          text={ticked}
+          off={list.ticked === 0}
+          onClick={() => onAsk('clear')}
+        />
+        {list.can_manage ? (
+          <Line
+            icon="trash"
+            title={say('delete_list')}
+            text={about(say('delete_list_text'))}
+            off={isOff}
+            onClick={() => onAsk('delete')}
+          />
+        ) : null}
+        {list.seen_as === 'guest' ? (
+          <Line
+            icon="leave"
+            title={say('leave_list')}
+            text={about(say('leave_list_text'))}
+            off={isOff}
+            onClick={() => onAsk('leave')}
+          />
+        ) : null}
+      </ul>
+    </Dialog>
+  )
+}
+
+const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
+  const { say, live, contact } = here
+  const [name, setName] = useState(list.name)
+  const [sort, setSort] = useState<ListSort>(list.sort)
+  const doing = useDoing(say)
+  const save = () =>
+    void doing.run(async () => {
+      await call('update_list', { list_id: list.id, name, sort })
+      await live.catchUp()
+      onClose()
+    })
+
+  return (
+    <Dialog title={say('name_and_sorting')} say={say} onClose={onClose}>
+      <Form doing={doing} onSubmit={save}>
+        <TextField label={say('list_name')} value={name} onValue={setName} required autocomplete="off" />
+        <Choice
+          label={say('sorting')}
+          {...(sort === 'store' && list.household_id !== null ? { hint: say('sort_store_text') } : {})}
+          value={sort}
+          options={[
+            { value: 'store', label: say('sort_store') },
+            { value: 'name', label: say('sort_name') },
+            { value: 'added', label: say('sort_added') },
+          ]}
+          onValue={setSort}
+        />
+        <div class="buttons">
+          <Button look="main" type="submit" busy={doing.busy} off={contact !== 'good'}>
+            {say('save')}
+          </Button>
+          <Button onClick={onClose}>{say('cancel')}</Button>
+        </div>
+      </Form>
+    </Dialog>
+  )
+}
+
+const Clear = ({ here: { say, live }, shown: { list, items }, onClose }: InDialog) => {
+  const ticked = items.filter((item) => isTicked(item) && item.kept === null)
+
+  return (
+    <Confirm
+      title={say('clear_ticked')}
+      text={
+        ticked.length === 1 ? say('clear_ticked_one') : say('clear_ticked_many', { count: ticked.length })
+      }
+      action={say('clear')}
+      say={say}
+      onClose={onClose}
+      act={() =>
+        live.make({
+          operation: 'clear_ticked',
+          input: { list_id: list.id, item_ids: ticked.map(({ id }) => id) },
+        })
+      }
+    />
+  )
+}
+
+const Ending = ({
+  here: { say, live },
+  shown: { list },
+  onClose,
+  how,
+}: InDialog & { how: 'delete' | 'leave' }) => {
+  const { route } = useLocation()
+
+  return (
+    <Confirm
+      title={say(how === 'delete' ? 'delete_list' : 'leave_list')}
+      text={say(how === 'delete' ? 'delete_list_ask' : 'leave_list_ask', { name: list.name })}
+      action={say(how === 'delete' ? 'delete_list' : 'leave_list')}
+      say={say}
+      onClose={onClose}
+      act={async () => {
+        await call(how === 'delete' ? 'delete_list' : 'leave_list', { list_id: list.id })
+        route('/', true)
+        await live.catchUp()
+      }}
+    />
+  )
+}
+
+export const ListDialogs = ({
+  here,
+  shown,
+  asked,
+  onAsk,
+}: {
+  here: Here
+  shown: ShownList
+  asked: Asked
+  onAsk: (what: Asked | undefined) => void
+}): ComponentChildren => {
+  const all = { here, shown, onClose: () => onAsk(undefined) }
+  switch (asked) {
+    case 'menu':
+      return <Menu key="menu" {...all} onAsk={onAsk} />
+    case 'settings':
+      return <Settings key="settings" {...all} />
+    case 'share':
+      return <ShareDialog key="share" {...all} />
+    case 'clear':
+      return <Clear key="clear" {...all} />
+    case 'delete':
+    case 'leave':
+      return <Ending key={asked} {...all} how={asked} />
+  }
+}

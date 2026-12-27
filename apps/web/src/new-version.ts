@@ -24,7 +24,9 @@ export const keepNew = (): (() => void) => {
   }
 
   document.addEventListener('input', ({ target }) => {
-    if (target instanceof HTMLInputElement && isField(target)) written.add(target)
+    if (target instanceof HTMLInputElement && isField(target) && target.closest('[data-saves]') === null) {
+      written.add(target)
+    }
   })
   for (const kind of ['pointerdown', 'keydown']) {
     document.addEventListener(kind, () => {

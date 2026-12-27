@@ -118,7 +118,9 @@ it('tells what was sent only after it had to wait', async () => {
 it('hangs up when nobody looks at it, and catches up when somebody does', async () => {
   const { live, state, up } = startLive()
   await live.catchUp()
-  up()[0]?.events.onHere({ lists: [{ list_id: 'list', here: [{ id: 'olle', name: 'Olle' }], ticking: null }] })
+  up()[0]?.events.onHere({
+    lists: [{ list_id: 'list', here: [{ id: 'olle', name: 'Olle' }], ticking: null }],
+  })
   expect(live.now().here).toHaveLength(1)
   state.is_seen = false
   live.lookAgain()

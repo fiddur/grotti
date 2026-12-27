@@ -179,6 +179,17 @@ describe('a deleted list', () => {
     expect(await answerTo(nils, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })).toBe('deleted')
   })
 
+  it('takes the notice away when the list is brought back', async () => {
+    const { ask, elin, nils, list_id } = openHouse()
+    const { seen } = await ask(nils, 'get_list', { list_id })
+    await ask(elin, 'delete_list', { list_id })
+    await ask(nils, 'add_items', { list_id, items: [{ name: 'Mjölk' }], ...stampedNow(seen) })
+    expect((await ask(elin, 'list_notices', {})).notices).toHaveLength(1)
+
+    await ask(elin, 'restore_list', { list_id })
+    expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
+  })
+
   it('does what has to be done anyway before it says that the list is gone', () => {
     const { deps, db, elin, list_id } = openHouse()
     db.update(list).set({ deleted_at: '2026-12-27T12:00:00.000Z' }).run()

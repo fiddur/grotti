@@ -169,6 +169,7 @@ export const createLive = ({
     catchUp,
     refresh,
     clear: sync.clear,
+    keeps: store.keeps,
     forgetSent: () => put({ sent: undefined }),
     forgetRefused: (ids: readonly string[]) => store.change((copy) => withoutWaiting(copy, ids)),
     watch: (list_id: string | null) => {

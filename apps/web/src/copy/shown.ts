@@ -27,6 +27,8 @@ interface Doing {
   made: Made
 }
 
+export const isTicked = ({ ticks }: Item): boolean => ticks.length > 0
+
 const doingsIn = (copy: Copy): Doing[] => {
   const { person, seen } = copy
   if (person === null) return []
@@ -84,65 +86,79 @@ const withDeed = (building: Building, { made }: Doing, item: Item | undefined, d
   return changed === null ? building : put(building, withTotals(changed, null))
 }
 
+const deedOn = (waiting: Waiting): { item_id: string | undefined; deed: ItemDeed } | undefined => {
+  switch (waiting.operation) {
+    case 'update_item': {
+      const { item_id, name, section_id } = waiting.input
+
+      return {
+        item_id,
+        deed: {
+          did: 'details',
+          ...(name === undefined ? {} : { name }),
+          ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
+        },
+      }
+    }
+    case 'set_item_amount': {
+      const { item_id, amount, unit } = waiting.input
+
+      return { item_id, deed: { did: 'amount', part_id: waiting.id, amount, unit } }
+    }
+    case 'tick_item':
+      return { item_id: waiting.input.item_id, deed: { did: 'ticked' } }
+    case 'untick_item':
+      return { item_id: waiting.input.item_id, deed: { did: 'unticked' } }
+    case 'remove_item':
+      return { item_id: waiting.input.item_id, deed: { did: 'removed' } }
+    case 'resolve_kept':
+      return { item_id: waiting.input.item_id, deed: { did: waiting.input.keep ? 'kept' : 'removed' } }
+    case 'add_comment': {
+      const { id = waiting.id, item_id, text } = waiting.input
+
+      return { item_id, deed: { did: 'commented', comment_id: id, text } }
+    }
+    default:
+      return undefined
+  }
+}
+
+const withCleared = (building: Building, doing: Doing, item_ids: readonly string[] | undefined): Building =>
+  building.items
+    .filter((item) => isTicked(item) && (item_ids?.some((id) => hasId(item, id)) ?? true))
+    .reduce((so_far, item) => withDeed(so_far, doing, item, { did: 'cleared' }), building)
+
 const doneTo = (building: Building, list_id: string, doing: Doing): Building => {
   const { waiting } = doing
-  const itemNamed = (id: string | undefined) =>
-    id === undefined ? undefined : building.items.find((item) => hasId(item, id))
   switch (waiting.operation) {
     case 'add_items':
       return waiting.input.list_id === list_id
         ? withNew(building, list_id, doing, waiting.input.items)
         : building
-    case 'update_item': {
-      const { item_id, name, section_id } = waiting.input
-
-      return withDeed(building, doing, itemNamed(item_id), {
-        did: 'details',
-        ...(name === undefined ? {} : { name }),
-        ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
-      })
-    }
-    case 'set_item_amount': {
-      const { item_id, amount, unit } = waiting.input
-
-      return withDeed(building, doing, itemNamed(item_id), { did: 'amount', part_id: waiting.id, amount, unit })
-    }
-    case 'tick_item':
-      return withDeed(building, doing, itemNamed(waiting.input.item_id), { did: 'ticked' })
-    case 'untick_item':
-      return withDeed(building, doing, itemNamed(waiting.input.item_id), { did: 'unticked' })
-    case 'remove_item':
-      return withDeed(building, doing, itemNamed(waiting.input.item_id), { did: 'removed' })
-    case 'resolve_kept':
-      return withDeed(building, doing, itemNamed(waiting.input.item_id), {
-        did: waiting.input.keep ? 'kept' : 'removed',
-      })
-    case 'clear_ticked': {
-      const { item_ids } = waiting.input
-      if (waiting.input.list_id !== list_id) return building
-
-      return building.items
-        .filter(
-          (item) =>
-            item.ticks.length > 0 && (item_ids === undefined || item_ids.some((id) => hasId(item, id))),
-        )
-        .reduce((so_far, item) => withDeed(so_far, doing, item, { did: 'cleared' }), building)
-    }
-    case 'add_comment': {
-      const { id = waiting.id, item_id, text } = waiting.input
-
-      return withDeed(building, doing, itemNamed(item_id), { did: 'commented', comment_id: id, text })
-    }
+    case 'clear_ticked':
+      return waiting.input.list_id === list_id
+        ? withCleared(building, doing, waiting.input.item_ids)
+        : building
     case 'delete_comment': {
       const { comment_id } = waiting.input
       const item = building.items.find(({ comments }) => comments.some(({ id }) => id === comment_id))
 
       return withDeed(building, doing, item, { did: 'comment_deleted', comment_id })
     }
+    default: {
+      const on = deedOn(waiting)
+      const id = on?.item_id
+      if (on === undefined || id === undefined) return building
+
+      return withDeed(
+        building,
+        doing,
+        building.items.find((item) => hasId(item, id)),
+        on.deed,
+      )
+    }
   }
 }
-
-export const isTicked = ({ ticks }: Item): boolean => ticks.length > 0
 
 export const isLeft = (item: Item): boolean => !isTicked(item) && !item.enough
 

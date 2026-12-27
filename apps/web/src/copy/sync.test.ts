@@ -45,7 +45,10 @@ it('does a change once when the answer was lost', async () => {
   const browser = openBrowser(house, elin)
   await browser.catchUp()
   browser.state.loses_answers = true
-  await browser.make({ operation: 'add_items', input: { list_id, items: [{ name: 'Mjölk', amount: 1, unit: 'l' }] } })
+  await browser.make({
+    operation: 'add_items',
+    input: { list_id, items: [{ name: 'Mjölk', amount: 1, unit: 'l' }] },
+  })
   expect((await browser.catchUp()).contact).toBe('no_connection')
   browser.state.loses_answers = false
   await browser.catchUp()

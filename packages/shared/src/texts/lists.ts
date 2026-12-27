@@ -30,7 +30,6 @@ export const lists = area({
     needs_look_many: '{count} saker behöver ses över',
     last_updated: 'Senast uppdaterad {when}',
     yesterday_at: 'i går {time}',
-    on_day: 'i {day}s',
 
     share: 'Dela',
     list_menu: 'Mer om listan',
@@ -90,6 +89,7 @@ export const lists = area({
     on_list_with: 'På listan med {amount}',
     on_list_already: 'På listan redan',
     bought_before: 'Köpt förut',
+    suggestions: 'Förslag',
     add_as_written: 'Lägg till precis som det står',
     often_bought: 'Ni brukar köpa',
     every_day: 'Varje dag',
@@ -106,6 +106,7 @@ export const lists = area({
     list_empty: 'Listan är tom',
     list_empty_text: 'Skriv det första ni behöver.',
 
+    left_to_buy: 'Kvar att köpa',
     needs_a_look: 'Behöver ses över',
     in_the_cart: 'I vagnen',
     enough_at_home: 'Finns hemma',
@@ -222,7 +223,6 @@ export const lists = area({
     needs_look_many: '{count} things need a look',
     last_updated: 'Last updated {when}',
     yesterday_at: 'yesterday {time}',
-    on_day: '{day}',
 
     share: 'Share',
     list_menu: 'More about the list',
@@ -282,6 +282,7 @@ export const lists = area({
     on_list_with: 'On the list with {amount}',
     on_list_already: 'On the list already',
     bought_before: 'Bought before',
+    suggestions: 'Suggestions',
     add_as_written: 'Add it just as written',
     often_bought: 'You often buy',
     every_day: 'Every day',
@@ -298,6 +299,7 @@ export const lists = area({
     list_empty: 'The list is empty',
     list_empty_text: 'Write the first thing you need.',
 
+    left_to_buy: 'Left to buy',
     needs_a_look: 'Needs a look',
     in_the_cart: 'In the cart',
     enough_at_home: 'Enough at home',
@@ -369,7 +371,8 @@ export const lists = area({
     sent_many: 'Your {count} changes are sent.',
     kept_one: '{name}, which you removed, is kept, because {who} changed it meanwhile.',
     kept_many: '{count} things that you removed are kept, because others changed them meanwhile.',
-    lists_gone_one: 'The list {name} has been deleted. Whoever deleted it is told that you changed something.',
+    lists_gone_one:
+      'The list {name} has been deleted. Whoever deleted it is told that you changed something.',
     lists_gone_many:
       'The lists {name} have been deleted. Those who deleted them are told that you changed something.',
     look_at_it: 'Take a look',

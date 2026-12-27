@@ -86,7 +86,11 @@ export const openBrowser = (
   const store = createStore(shelf, emptyCopy)
   const sync = createSync({
     store,
-    server: { call, send, signInState: () => reach({ method: 'GET', url: '/api/auth/state', body: undefined }) },
+    server: {
+      call,
+      send,
+      signInState: () => reach({ method: 'GET', url: '/api/auth/state', body: undefined }),
+    },
     build,
     now: house.now,
     alone: inTurn(),

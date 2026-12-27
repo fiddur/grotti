@@ -29,6 +29,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
   `deps.ask_outside`, which stops at anything that is not on the open internet.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
+- `apps/web/src/copy`: the lists as kept in the browser (IndexedDB), and the queue of changes that have not been sent.
+  `copy.ts` is what is kept, `shown.ts` puts the queue on top of it with the shared merge rules, `sync.ts` sends and
+  reads, and `live.ts` decides when. `offline.test.ts` has a test for every way two people can change the same thing.
+- `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
+  of the build into it. `src/new-version.ts` loads a new version when nobody is writing.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.
@@ -100,12 +105,17 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
+- A change to a list or its items goes through `here.live.make`, which saves it in the queue, so it works without a
+  connection. Everything else uses `call`, then `await here.live.catchUp()`, and its buttons are `off` unless
+  `here.contact` is `good`. Lists, households and notices are read from `here.lists` and `here.copy`.
+- `seen` only comes from `get_changes`, never from the answer to a change.
+- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in
   `merge-cases/` or `amount-cases/`.
-- When the input of an operation that the apps keep waiting changes, the Android app gets a step in `inputSteps`, so that
-  what an older version left waiting can still be sent.
+- When the input of an operation that the apps keep waiting changes, the web app (`copy/waiting.ts`) and the Android app
+  each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
 - A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more

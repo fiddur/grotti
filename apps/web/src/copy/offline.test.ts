@@ -187,7 +187,9 @@ describe('what happens without a connection', () => {
     expect(sent.lists_gone).toHaveLength(1)
     expect(maja.shown(list_id)).toBeUndefined()
     expect(elin.shown(list_id)).toBeUndefined()
-    expect(elin.store.now().notices).toMatchObject([{ kind: 'deleted_list_changed', by: { name: 'Maja Ek' } }])
+    expect(elin.store.now().notices).toMatchObject([
+      { kind: 'deleted_list_changed', by: { name: 'Maja Ek' } },
+    ])
     expectNothingWaits(elin, maja)
   })
 })
@@ -199,7 +201,10 @@ describe('what is shown before it is sent', () => {
     const id = newId()
     await elin.make(
       { operation: 'add_items', input: { list_id: house.list_id, items: [{ id, name: 'Glögg' }] } },
-      { operation: 'set_item_amount', input: { list_id: house.list_id, item_id: id, amount: 1, unit: 'flaska' } },
+      {
+        operation: 'set_item_amount',
+        input: { list_id: house.list_id, item_id: id, amount: 1, unit: 'flaska' },
+      },
       { operation: 'add_comment', input: { item_id: id, text: 'Den röda' } },
       { operation: 'tick_item', input: on },
     )
@@ -230,16 +235,14 @@ describe('what is shown before it is sent', () => {
       { operation: 'tick_item', input: on },
     )
     const plain = () =>
-      elin
-        .shown(house.list_id)
-        ?.items.map(({ name, total, to_buy, ticks, comments, parts }) => ({
-          name,
-          total,
-          to_buy,
-          ticked: ticks.map(({ by, at }) => [by.name, at]),
-          comments,
-          parts: parts.map(({ kind, amount, unit }) => ({ kind, amount, unit })),
-        }))
+      elin.shown(house.list_id)?.items.map(({ name, total, to_buy, ticks, comments, parts }) => ({
+        name,
+        total,
+        to_buy,
+        ticked: ticks.map(({ by, at }) => [by.name, at]),
+        comments,
+        parts: parts.map(({ kind, amount, unit }) => ({ kind, amount, unit })),
+      }))
     const before = plain()
     elin.state.is_online = true
     await elin.catchUp()

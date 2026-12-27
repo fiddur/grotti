@@ -28,10 +28,10 @@ const tokenHere = (): string => {
   return token
 }
 
-const enter = ({ household_id }: Pick<Entered, 'household_id'>): void => {
+const enter = ({ household_id, list_id }: Pick<Entered, 'household_id' | 'list_id'>): void => {
   sessionStorage.removeItem(INVITATION)
   if (household_id !== null) keepHousehold(household_id)
-  location.replace('/')
+  location.replace(list_id === null ? '/' : `/lists/${list_id}`)
 }
 
 const whatIsGiven = ({ say }: Words, { to, name, item_count }: InviteOffer): string => {

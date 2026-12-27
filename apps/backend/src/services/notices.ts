@@ -75,20 +75,20 @@ export const noticesNow = (
   return new Map(rows.filter(reads).map(({ id }) => [id, open.get(id) ?? null]))
 }
 
-export const dropNotices = (
-  db: Database,
-  about: { item_id: string } | { thing_id: string },
-  doing: Doing,
-): void => {
+type About = { item_id: string } | { thing_id: string } | { deleted_list_id: string }
+
+const isAbout = (about: About) => {
+  if ('item_id' in about) return eq(notice.item_id, about.item_id)
+  if ('thing_id' in about) return eq(notice.thing_id, about.thing_id)
+
+  return and(eq(notice.kind, 'deleted_list_changed'), eq(notice.list_id, about.deleted_list_id))
+}
+
+export const dropNotices = (db: Database, about: About, doing: Doing): void => {
   const dropped = db
     .update(notice)
     .set({ dismissed_at: doing.at })
-    .where(
-      and(
-        'item_id' in about ? eq(notice.item_id, about.item_id) : eq(notice.thing_id, about.thing_id),
-        isNull(notice.dismissed_at),
-      ),
-    )
+    .where(and(isAbout(about), isNull(notice.dismissed_at)))
     .returning()
     .all()
   for (const { id, account_id } of dropped) logNotice(db, id, account_id, doing)

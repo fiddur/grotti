@@ -1,0 +1,81 @@
+import type { Page } from 'playwright-core'
+
+export interface Shopper {
+  page: Page
+  name: string
+}
+
+export const makeList = async (page: Page, name: string) => {
+  await page.getByRole('button', { name: 'New list', exact: true }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name of the list').fill(name)
+  await dialog.getByRole('button', { name: 'Make the list' }).click()
+  await openedList(page, name)
+}
+
+export const openedList = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+
+export const openList = async (page: Page, name: string) => {
+  await page.goto('/')
+  await page.locator('.list-card').filter({ hasText: name }).click()
+  await openedList(page, name)
+}
+
+export const thing = (page: Page, name: string) =>
+  page.locator('.thing').filter({ has: page.getByRole('link', { name, exact: true }) })
+
+export const inGroup = (page: Page, group: string, name: string) =>
+  page
+    .getByRole('region', { name: group, exact: true })
+    .locator('.thing')
+    .filter({ has: page.getByRole('link', { name, exact: true }) })
+
+export const tick = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).click()
+
+const backToList = async (page: Page) => {
+  const back = page.getByRole('button', { name: 'To the list', exact: true }).filter({ visible: true })
+  if ((await back.count()) > 0) await back.click()
+}
+
+export const add = async (page: Page, ...texts: string[]) => {
+  const field = page.getByLabel('Add to the list', { exact: true })
+  for (const text of texts) {
+    await field.fill(text)
+    await field.press('Enter')
+    await page.getByText(/is on the list$/).waitFor()
+  }
+  await backToList(page)
+}
+
+export const openItem = async (page: Page, name: string) => {
+  await page.getByRole('link', { name, exact: true }).click()
+  await page.getByRole('heading', { level: 2, name, exact: true }).waitFor()
+}
+
+export const setAmount = async (page: Page, name: string, amount: string) => {
+  await openItem(page, name)
+  await page.getByLabel('Amount', { exact: true }).fill(amount)
+  await page.getByLabel('Amount', { exact: true }).press('Enter')
+  await backToList(page)
+}
+
+export const comment = async (page: Page, name: string, text: string) => {
+  await openItem(page, name)
+  await page.getByLabel('Write a comment').fill(text)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await page.locator('.written').getByText(text).waitFor()
+  await backToList(page)
+}
+
+export const remove = async (page: Page, name: string) => {
+  await openItem(page, name)
+  await page.getByRole('button', { name: `Remove ${name} from the list` }).click()
+  await thing(page, name).waitFor({ state: 'detached' })
+}
+
+export const chooseInMenu = async (page: Page, what: string) => {
+  await page.getByRole('button', { name: 'More about the list' }).click()
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: what }).click()
+}

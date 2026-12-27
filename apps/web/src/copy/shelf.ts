@@ -83,7 +83,9 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
         const values = held.getAll()
         values.addEventListener('success', () => {
           const saved = new Map(
-            keys.result.map((key, at) => [String(key), values.result[at]] as const),
+            keys.result.flatMap((key, at) =>
+              typeof key === 'string' ? [[key, values.result[at]] as const] : [],
+            ),
           )
           saved.delete(WRITTEN)
           const ids = String(saved.get(ORDER) ?? '').split(' ')

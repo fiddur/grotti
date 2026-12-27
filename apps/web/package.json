@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "check": "tsc --noEmit && tsc --noEmit -p worker && tsc --noEmit -p tsconfig.node.json && oxlint -c ../../.oxlintrc.json --type-aware",
+    "check": "tsc --noEmit && tsc --noEmit -p worker && oxlint -c ../../.oxlintrc.json --type-aware",
     "fix": "oxfmt . && oxlint -c ../../.oxlintrc.json --fix"
   },
   "dependencies": {

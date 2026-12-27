@@ -1,0 +1,123 @@
+import { useEffect } from 'preact/hooks'
+
+import type { KeptItem, Sent } from '../copy/sync.ts'
+import type { Waiting } from '../copy/waiting.ts'
+import type { Here } from '../here.ts'
+
+import { refusedIn, unsentIn } from '../copy/copy.ts'
+import { Button } from '../form.tsx'
+import { Icon } from '../icons.tsx'
+import { isCutOff } from './words.ts'
+
+const A_MOMENT = 10 * 1000
+
+const CutOff = ({ here: { say, copy, contact, live } }: { here: Here }) => {
+  const count = unsentIn(copy).length
+
+  return (
+    <section class="cut-off" role="status">
+      <Icon name="no_signal" />
+      <p class="grow">
+        <span>
+          <strong>{say(contact === 'trouble' ? 'server_away' : 'no_connection')}</strong>{' '}
+          {say(live.keeps() ? 'saved_here' : 'saved_page_only')}
+        </span>
+      </p>
+      {count === 0 ? null : (
+        <strong>{count === 1 ? say('waiting_one') : say('waiting_many', { count })}</strong>
+      )}
+    </section>
+  )
+}
+
+const keptText = ({ say }: Here, kept: readonly KeptItem[]): string[] => {
+  const [one] = kept
+  if (one === undefined) return []
+
+  return kept.length === 1
+    ? [say('kept_one', { name: one.name, who: one.who ?? say('someone') })]
+    : [say('kept_many', { count: kept.length })]
+}
+
+const goneText = ({ say }: Here, names: readonly string[]): string[] => {
+  const all = [...new Set(names)]
+  if (all.length === 0) return []
+
+  return [say(all.length === 1 ? 'lists_gone_one' : 'lists_gone_many', { name: all.join(', ') })]
+}
+
+const SentNow = ({ here, sent }: { here: Here; sent: Sent }) => {
+  const { say, live } = here
+  const { count, kept, lists_gone } = sent
+  const [first] = kept
+  const isCalm = kept.length === 0 && lists_gone.length === 0
+
+  useEffect(() => {
+    if (!isCalm) return undefined
+    const timer = setTimeout(live.forgetSent, A_MOMENT)
+
+    return () => clearTimeout(timer)
+  }, [sent])
+
+  return (
+    <section class="sent-now" role="status">
+      <Icon name="tick" />
+      <p class="grow">
+        <span>
+          <strong>{say('back_online')}</strong>{' '}
+          {[
+            count === 1 ? say('sent_one') : say('sent_many', { count }),
+            ...keptText(here, kept),
+            ...goneText(here, lists_gone),
+          ].join(' ')}{' '}
+          {first === undefined ? null : (
+            <a href={`/lists/${first.list_id}/${first.item_id}`}>{say('look_at_it')}</a>
+          )}
+        </span>
+      </p>
+      <button type="button" class="round" aria-label={say('close')} onClick={live.forgetSent}>
+        <Icon name="cross" />
+      </button>
+    </section>
+  )
+}
+
+const namesIn = ({ lists }: Here, waiting: Waiting): string[] => {
+  if (waiting.operation === 'add_items') return waiting.input.items.map(({ name }) => name)
+  if (!('item_id' in waiting.input)) return []
+  const { item_id } = waiting.input
+
+  return lists.flatMap(({ items }) => items.filter(({ id }) => id === item_id).map(({ name }) => name))
+}
+
+const Refused = ({ here, refused }: { here: Here; refused: Waiting[] }) => {
+  const { say, live } = here
+  const what = [...new Set(refused.flatMap((one) => namesIn(here, one)))].join(', ')
+
+  return (
+    <section class="notice" role="alert">
+      <Icon name="cross" />
+      <div class="grow">
+        <strong>
+          {refused.length === 1 ? say('refused_one') : say('refused_many', { count: refused.length })}
+        </strong>
+        <p>{what === '' ? say('refused_text_plain') : say('refused_text', { what })}</p>
+      </div>
+      <Button onClick={() => void live.forgetRefused(refused.map(({ id }) => id))}>
+        {say('understood')}
+      </Button>
+    </section>
+  )
+}
+
+export const Connection = ({ here }: { here: Here }) => {
+  const refused = refusedIn(here.copy)
+
+  return (
+    <>
+      {isCutOff(here) ? <CutOff here={here} /> : null}
+      {here.sent !== undefined && !isCutOff(here) ? <SentNow here={here} sent={here.sent} /> : null}
+      {refused.length === 0 ? null : <Refused here={here} refused={refused} />}
+    </>
+  )
+}
