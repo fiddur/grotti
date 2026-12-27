@@ -48,7 +48,7 @@ const useSameId = () => {
 }
 
 export const AddTo = ({
-  here: { say, household, households },
+  here: { say, household, households, live },
   found: { recipe },
   lists,
   list_id,
@@ -124,6 +124,7 @@ export const AddTo = ({
     const id = idFor(JSON.stringify(input))
     const change = { id, made_at: new Date().toISOString(), seen }
     await telling(() => call('add_recipe_to_list', { ...input, change }), onRefused)
+    await live.catchUp()
     forget()
     pickAll(false)
     setAdded({ list, count: picked.length })

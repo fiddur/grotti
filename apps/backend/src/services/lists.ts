@@ -28,7 +28,7 @@ import { authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING, writtenOf } from './changes.ts'
 import { sectionsOf } from './households.ts'
 import { itemsOn } from './items.ts'
-import { giveNotice } from './notices.ts'
+import { dropNotices, giveNotice } from './notices.ts'
 import { peopleOn } from './people.ts'
 import { changingSight, logList, tellListIsNew } from './sight.ts'
 import { summaryOf } from './summaries.ts'
@@ -204,6 +204,7 @@ export const restoreList = (call: Reading, list_id: string, doing: Doing): Shopp
       db.update(list).set({ deleted_at: null, deleted_by: null }).where(eq(list.id, list_id)).run()
       logList(db, list_id, doing)
     })
+    dropNotices(db, { deleted_list_id: list_id }, doing)
   }
 
   return getList(call, list_id)

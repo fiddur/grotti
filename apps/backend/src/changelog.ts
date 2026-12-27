@@ -14,6 +14,14 @@ export const releases: Release[] = [
         en: 'Sign in with a passkey, Google or your own sign-in service. There are no passwords',
       },
       {
+        sv: 'Inköpslistor som alla i hushållet ser och ändrar tillsammans. En bock syns direkt hos de andra, och listor kan delas med någon utanför hushållet',
+        en: 'Shopping lists that everyone in the household sees and changes together. A tick shows at once for the others, and a list can be shared with someone outside the household',
+      },
+      {
+        sv: 'Listorna fungerar också utan anslutning i webbläsaren. Det du gör skickas när den är tillbaka. Har någon ändrat det du tog bort så finns det kvar, med ett märke, tills någon av er väljer',
+        en: 'Lists also work without a connection in the browser. What you do is sent when it is back. If someone changed what you removed, it stays with a mark until one of you chooses',
+      },
+      {
         sv: 'Starta ett hushåll, bjud in dem du bor med och bestäm förvaringsplatser och butiksordning',
         en: 'Start a household, invite those you live with and set up storage places and store order',
       },

@@ -15,6 +15,7 @@ import { useAnswer, useDoing } from './use.ts'
 export type InviteTo =
   | { to: 'server'; name: string }
   | { to: 'household'; household_id: string; name: string }
+  | { to: 'list'; list_id: string; name: string }
 
 type Made = OutputOf<'create_invite'>
 
@@ -38,13 +39,33 @@ const NewLink = ({ here: { say, lang }, made }: { here: Here; made: Made }) => {
   )
 }
 
-const targetOf = (target: InviteTo) =>
-  target.to === 'server' ? { to: target.to } : { to: target.to, household_id: target.household_id }
+const targetOf = (target: InviteTo) => {
+  switch (target.to) {
+    case 'server':
+      return { to: target.to }
+    case 'household':
+      return { to: target.to, household_id: target.household_id }
+    case 'list':
+      return { to: target.to, list_id: target.list_id }
+  }
+}
+
+const invitesFor = (target: InviteTo) =>
+  target.to === 'household'
+    ? { household_id: target.household_id }
+    : target.to === 'list'
+      ? { list_id: target.list_id }
+      : {}
+
+const texts = {
+  server: 'invite_server_text',
+  household: 'invite_household_text',
+  list: 'invite_list_text',
+} as const
 
 const Waiting = ({ here, target, except }: { here: Here; target: InviteTo; except: string | undefined }) => {
   const { say, lang } = here
-  const household_id = target.to === 'household' ? target.household_id : undefined
-  const { answer, load } = useAnswer(() => call('list_invites', { household_id }), [household_id, except])
+  const { answer, load } = useAnswer(() => call('list_invites', invitesFor(target)), [except])
   const doing = useDoing(say)
   if (answer.state !== 'ready') return null
   const invites = answer.value.invites.filter(({ id }) => id !== except)
@@ -86,15 +107,7 @@ const Waiting = ({ here, target, except }: { here: Here; target: InviteTo; excep
   )
 }
 
-export const InviteDialog = ({
-  here,
-  target,
-  onClose,
-}: {
-  here: Here
-  target: InviteTo
-  onClose: () => void
-}) => {
+export const Invite = ({ here, target }: { here: Here; target: InviteTo }) => {
   const { say, state } = here
   const [email, setEmail] = useState('')
   const [made, setMade] = useState<Made>()
@@ -106,8 +119,8 @@ export const InviteDialog = ({
     )
 
   return (
-    <Dialog title={say('invite_to', { name: target.name })} say={say} onClose={onClose}>
-      <p class="soft">{say(target.to === 'server' ? 'invite_server_text' : 'invite_household_text')}</p>
+    <>
+      <p class="soft">{say(texts[target.to])}</p>
       {state.who_can_join === 'nobody' ? (
         <p class="warn">{say(target.to === 'server' ? 'server_takes_nobody' : 'only_with_account')}</p>
       ) : null}
@@ -152,6 +165,20 @@ export const InviteDialog = ({
         </>
       )}
       <Waiting here={here} target={target} except={made?.invite.id} />
-    </Dialog>
+    </>
   )
 }
+
+export const InviteDialog = ({
+  here,
+  target,
+  onClose,
+}: {
+  here: Here
+  target: InviteTo
+  onClose: () => void
+}) => (
+  <Dialog title={here.say('invite_to', { name: target.name })} say={here.say} onClose={onClose}>
+    <Invite here={here} target={target} />
+  </Dialog>
+)

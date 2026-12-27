@@ -1,0 +1,234 @@
+import type { Item, Say, WrittenItem } from '@grotti/shared'
+import type { RefObject } from 'preact'
+
+import { addUp, nameKey, readItem } from '@grotti/shared'
+import { useState } from 'preact/hooks'
+
+import type { ShownList } from '../copy/shown.ts'
+import type { Here } from '../here.ts'
+import type { Known } from './suggestions.ts'
+
+import { newId } from '../copy/new-id.ts'
+import { Button } from '../form.tsx'
+import { Icon } from '../icons.tsx'
+import { isPhone } from './size.ts'
+import { useMatching, useOften } from './suggestions.ts'
+import { amountOf } from './words.ts'
+
+const howOften = (days: number, say: Say): string => {
+  const weeks = Math.round(days / 7)
+  if (days < 1.5) return say('every_day')
+  if (days < 2.5) return say('every_other_day')
+  if (days < 5) return say('every_days', { days: Math.round(days) })
+  if (weeks < 2) return say('every_week')
+
+  return weeks === 2 ? say('every_other_week') : say('every_weeks', { weeks })
+}
+
+const howAtHome = (
+  here: Here,
+  shown: ShownList,
+  { level, at_home }: Pick<Known, 'level' | 'at_home'>,
+): string[] => {
+  if (at_home.length > 0) return [here.say('at_home', { amount: amountOf(here, shown, at_home) })]
+  if (level === 'out') return [here.say('not_at_home')]
+
+  return level === 'plenty' ? [here.say('plenty_at_home')] : []
+}
+
+const aboutOften = (here: Here, shown: ShownList, known: Known): string =>
+  [
+    ...(known.bought_every_days === null ? [] : [howOften(known.bought_every_days, here.say)]),
+    ...howAtHome(here, shown, known),
+  ].join(', ')
+
+const itemOf = ({ items }: ShownList, { name, thing_id }: Known): Item | undefined =>
+  items.find(
+    (item) => nameKey(item.name) === nameKey(name) || (thing_id !== null && item.thing_id === thing_id),
+  )
+
+const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }: WrittenItem): string => {
+  const { say } = here
+  const item = itemOf(shown, known)
+  if (item === undefined) return aboutOften(here, shown, known) || say('bought_before')
+  const has = amountOf(here, shown, item.total)
+  if (has === '') return say('on_list_already')
+  if (amount === null) return say('on_list_with', { amount: has })
+  const total = amountOf(here, shown, addUp([...item.total, { amount, unit }], null))
+
+  return say('on_list_becomes', { amount: has, total })
+}
+
+const Offer = ({
+  name,
+  about,
+  amount,
+  onAdd,
+}: {
+  name: string
+  about: string
+  amount: string
+  onAdd: () => void
+}) => (
+  <li>
+    <button type="button" class="row" onClick={onAdd}>
+      <Icon name="plus" />
+      <span class="grow">
+        <strong>{name}</strong>
+        {about === '' ? null : <small>{about}</small>}
+      </span>
+      {amount === '' ? null : <span class="chip warning">+ {amount}</span>}
+    </button>
+  </li>
+)
+
+const Offers = ({
+  here,
+  shown,
+  written,
+  onAdd,
+}: {
+  here: Here
+  shown: ShownList
+  written: WrittenItem
+  onAdd: (item: WrittenItem, thing_id?: string | null) => void
+}) => {
+  const matching = useMatching(here, shown, written)
+  const amount =
+    written.amount === null ? '' : amountOf(here, shown, [{ amount: written.amount, unit: written.unit }])
+  const isThere = matching.some(({ name }) => nameKey(name) === nameKey(written.name))
+
+  return (
+    <ul class="rows offers" aria-label={here.say('suggestions')}>
+      {matching.map((known) => (
+        <Offer
+          key={nameKey(known.name)}
+          name={known.name}
+          about={aboutMatch(here, shown, known, written)}
+          amount={amount}
+          onAdd={() => onAdd({ ...written, name: known.name }, known.thing_id)}
+        />
+      ))}
+      {isThere ? null : (
+        <Offer
+          key="as written"
+          name={`“${written.name}”`}
+          about={here.say('add_as_written')}
+          amount={amount}
+          onAdd={() => onAdd(written)}
+        />
+      )}
+    </ul>
+  )
+}
+
+const Often = ({
+  here,
+  shown,
+  onAdd,
+}: {
+  here: Here
+  shown: ShownList
+  onAdd: (item: WrittenItem, thing_id: string | null) => void
+}) => {
+  const often = useOften(here, shown)
+  if (often.length === 0) return null
+
+  return (
+    <section class="often">
+      <h2>{here.say('often_bought')}</h2>
+      <ul class="rows offers">
+        {often.map((known) => (
+          <Offer
+            key={known.name}
+            name={known.name}
+            about={aboutOften(here, shown, known)}
+            amount=""
+            onAdd={() => onAdd({ name: known.name, amount: null, unit: null }, known.thing_id)}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export const Add = ({
+  here,
+  shown,
+  field,
+  isAdding,
+  onStart,
+}: {
+  here: Here
+  shown: ShownList
+  field: RefObject<HTMLInputElement>
+  isAdding: boolean
+  onStart: () => void
+}) => {
+  const { say, live } = here
+  const [text, setText] = useState('')
+  const [added, setAdded] = useState('')
+  const written = readItem(text)
+  const isWritten = written.name !== ''
+
+  const add = ({ name, amount, unit }: WrittenItem, thing_id?: string | null) => {
+    if (name === '') return
+    void live.make({
+      operation: 'add_items',
+      input: {
+        list_id: shown.list.id,
+        items: [
+          {
+            id: newId(),
+            name,
+            ...(amount === null ? {} : { amount }),
+            ...(amount === null || unit === null ? {} : { unit }),
+            ...(thing_id === null || thing_id === undefined ? {} : { thing_id }),
+          },
+        ],
+      },
+    })
+    setText('')
+    setAdded(name)
+    field.current?.focus()
+  }
+
+  return (
+    <section class="add">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          add(written)
+        }}
+      >
+        <label for="add-field">{say('add_to_list')}</label>
+        <div class="beside">
+          <input
+            id="add-field"
+            ref={field}
+            value={text}
+            placeholder={say(isPhone() && !isAdding ? 'add' : 'add_example')}
+            maxLength={200}
+            autocomplete="off"
+            enterkeyhint="done"
+            onFocus={onStart}
+            onInput={({ currentTarget }) => {
+              setText(currentTarget.value)
+              setAdded('')
+            }}
+          />
+          <Button look="main" type="submit" icon="plus">
+            {say('add')}
+          </Button>
+        </div>
+      </form>
+      <p class="hint" aria-live="polite">
+        {added === '' ? (isWritten ? null : say('add_hint')) : say('added_now', { name: added })}
+      </p>
+      {isWritten ? <Offers here={here} shown={shown} written={written} onAdd={add} /> : null}
+      {!isWritten && (isAdding || shown.list.left === 0) ? (
+        <Often here={here} shown={shown} onAdd={add} />
+      ) : null}
+    </section>
+  )
+}

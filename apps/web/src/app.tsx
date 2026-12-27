@@ -1,23 +1,30 @@
-import type { HouseholdSummary, Lang, Me, SignInState } from '@grotti/shared'
+import type { HouseholdSummary, Lang, Me } from '@grotti/shared'
 
 import { localPath, pickLang, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 
+import type { Known } from './copy/copy.ts'
+import type { Live, LiveNow } from './copy/live.ts'
 import type { Here, Outer } from './here.ts'
 
 import { AccountPage } from './account/page.tsx'
-import { ask, call, SIGNED_OUT } from './api.ts'
+import { call } from './api.ts'
+import { shownLists } from './copy/shown.ts'
 import { Button, Problem } from './form.tsx'
 import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
+import { Connection } from './lists/connection.tsx'
+import { DeletedLists } from './lists/deleted.tsx'
+import { ListPage } from './lists/page.tsx'
 import { Navigation } from './navigation.tsx'
+import { Notices } from './notices.tsx'
 import { Outside } from './outside.tsx'
 import { AppLinkPage, AppPage } from './pages/app.tsx'
 import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
 import { ConnectPage } from './pages/connect.tsx'
-import { Home, Notices } from './pages/home.tsx'
+import { Home } from './pages/home.tsx'
 import { NewKeyPage } from './pages/new-key.tsx'
 import { NotFound } from './pages/not-found.tsx'
 import { RecipesPage } from './recipes/page.tsx'
@@ -29,21 +36,8 @@ import { Setup } from './sign-in/setup.tsx'
 import { SignIn } from './sign-in/sign-in.tsx'
 import { useAnswer } from './use.ts'
 
-interface Known {
-  state: SignInState
-  mine: { me: Me; households: HouseholdSummary[] } | undefined
-}
-
-const load = async (): Promise<Known> => {
-  const state = await ask<SignInState>('GET', '/api/auth/state')
-  if (!state.signed_in) return { state, mine: undefined }
-  const [me, { households }] = await Promise.all([call('get_me', {}), call('list_households', {})])
-
-  return { state, mine: { me, households } }
-}
-
-const useLanguage = (known: Known | undefined): Lang => {
-  const lang = known?.mine?.me.lang ?? pickLang(navigator.languages)
+const useLanguage = (known: Known | null): Lang => {
+  const lang = known?.me?.lang ?? pickLang(navigator.languages)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -71,9 +65,12 @@ const Inside = ({ here }: { here: Here }) => (
     <Navigation here={here} />
     <div class="content">
       <main>
+        <Connection here={here} />
         <Notices here={here} />
         <Router>
           <Route path="/" component={Home} here={here} />
+          <Route path="/lists/deleted" component={DeletedLists} here={here} />
+          <Route path="/lists/:id/:item?" component={ListPage} here={here} />
           <Route path="/household" component={HouseholdPage} here={here} />
           <Route path="/recipes/:source_id?/:recipe_id?" component={RecipesPage} here={here} />
           <Route path="/account" component={AccountPage} here={here} />
@@ -116,19 +113,26 @@ const useChosen = (households: readonly HouseholdSummary[]) => {
   return { household: households.find(({ id }) => id === chosen) ?? households[0], choose }
 }
 
-const SignedIn = ({
-  outer,
-  mine: { me, households },
-  refresh,
-}: {
-  outer: Outer
-  mine: NonNullable<Known['mine']>
-  refresh: () => Promise<void>
-}) => <Inside here={{ ...outer, me, households, refresh, ...useChosen(households) }} />
+const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; outer: Outer }) => {
+  const { copy, contact, here: present, sent } = now
+  const lists = useMemo(() => shownLists(copy), [copy])
+  const households = (copy.known?.households ?? []).map((one) => ({
+    ...one,
+    list_count: lists.filter(({ list }) => list.household_id === one.id).length,
+  }))
+  const chosen = useChosen(households)
+  const { refresh } = live
 
-const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh: () => Promise<void> }) => {
+  return (
+    <Inside
+      here={{ ...outer, ...chosen, me, households, refresh, live, copy, lists, contact, present, sent }}
+    />
+  )
+}
+
+const Pages = ({ now, live, known, outer }: { now: LiveNow; live: Live; known: Known; outer: Outer }) => {
   const { url, path, query } = useLocation()
-  const { state, mine } = known
+  const { state, me } = known
 
   const server = state.address ?? location.origin
 
@@ -136,42 +140,49 @@ const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh:
   if (path === '/app/link') return <AppLinkPage say={outer.say} server={server} />
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
-  if (path === '/join') return <Join outer={outer} me={mine?.me} />
+  if (path === '/join') return <Join outer={outer} live={live} me={me ?? undefined} />
   if (path === '/sign-in/link') return <SignInLink outer={outer} />
   if (path === '/sign-in') {
-    return mine === undefined ? <SignIn outer={outer} /> : <GoTo path={localPath(query['next'])} />
+    return me === null ? <SignIn outer={outer} /> : <GoTo path={localPath(query['next'])} />
   }
-  if (mine === undefined) {
+  if (me === null) {
     return <GoTo path={url === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(url)}`} />
   }
 
-  if (path === '/connect') return <ConnectPage say={outer.say} me={mine.me} />
+  if (path === '/connect') return <ConnectPage say={outer.say} me={me} />
 
-  return <SignedIn outer={outer} mine={mine} refresh={refresh} />
+  return <SignedIn now={now} live={live} me={me} outer={outer} />
 }
 
-export const App = () => {
-  const { answer, load: refresh } = useAnswer(load)
-  const isInside = answer.state === 'ready' && answer.value.mine !== undefined
+const useLive = (live: Live): LiveNow => {
+  const [now, setNow] = useState(live.now)
 
   useEffect(() => {
-    if (!isInside) return undefined
-    const stop = new AbortController()
-    globalThis.addEventListener(SIGNED_OUT, () => void refresh(), { signal: stop.signal })
+    const look = () => setNow(live.now())
+    look()
+    const stop = live.follow(look)
 
-    return () => stop.abort()
-  }, [isInside])
-  const lang = useLanguage(answer.state === 'ready' ? answer.value : undefined)
+    return () => void stop()
+  }, [live])
+
+  return now
+}
+
+export const App = ({ live }: { live: Live }) => {
+  const now = useLive(live)
+  const { known } = now.copy
+  const lang = useLanguage(known)
   const say = sayIn(lang)
-  if (answer.state === 'waiting') return null
-  if (answer.state === 'failed') {
+  const isAsking = now.contact === 'asking'
+  if (known === null && !isAsking) {
     return (
       <Outside title="Grotti">
         <Problem>{say('load_failed')}</Problem>
-        <Button onClick={() => void refresh()}>{say('try_again')}</Button>
+        <Button onClick={() => void live.refresh()}>{say('try_again')}</Button>
       </Outside>
     )
   }
+  if (known === null || (known.me === null && isAsking)) return null
 
-  return <Pages known={answer.value} outer={{ lang, say, state: answer.value.state }} refresh={refresh} />
+  return <Pages now={now} live={live} known={known} outer={{ lang, say, state: known.state }} />
 }
