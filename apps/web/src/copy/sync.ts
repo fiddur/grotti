@@ -69,11 +69,19 @@ const OFTEN = 30 * 1000
 
 const TRIES = 5
 
+const AHEAD = 10
+
 const contactAfter = (failure: unknown): Contact => {
   const code = codeOf(failure)
   if (code === undefined) return 'no_connection'
 
   return code === 'not_signed_in' ? 'signed_out' : 'trouble'
+}
+
+const isAboutIt = (failure: unknown): boolean => {
+  const code = codeOf(failure)
+
+  return code === 'failed' || ends.includes(code)
 }
 
 const isGone = (failure: unknown): boolean => ['not_found', 'deleted'].includes(codeOf(failure) ?? '')
@@ -137,9 +145,10 @@ export const createSync = ({
     return checked.is
   }
 
-  const refuse = (id: string, code: RefusalCode) => store.change((copy) => withRefused(copy, id, code))
+  const refuse = (id: string, failure: unknown) =>
+    store.change((copy) => withRefused(copy, id, codeOf(failure) ?? 'failed'))
 
-  const sendOne = async (next: Waiting, sent: Sent): Promise<Contact | undefined> => {
+  const sendOne = async (next: Waiting, sent: Sent): Promise<unknown> => {
     try {
       const { changes } = await send(next)
       const gone = changes.filter(({ kind }) => kind === 'list_gone')
@@ -147,29 +156,41 @@ export const createSync = ({
       sent.kept.push(...keptIn(store.now(), next, changes))
       sent.count += 1
       await store.change((copy) => withoutWaiting(changes.reduce(withChange, copy), [next.id]))
-    } catch (failure) {
-      const code = codeOf(failure)
-      if (code === undefined || !ends.includes(code)) {
-        if (code === 'failed') failures.set(next.id, (failures.get(next.id) ?? 0) + 1)
 
-        return contactAfter(failure)
-      }
-      await refuse(next.id, code)
+      return undefined
+    } catch (failure) {
+      return failure
+    }
+  }
+
+  const doesOneGetThrough = async (later: readonly Waiting[], sent: Sent): Promise<boolean> => {
+    for (const next of later.slice(0, AHEAD)) {
+      const failure = await sendOne(next, sent)
+      if (failure === undefined) return true
+      if (!isAboutIt(failure)) return false
     }
 
-    return undefined
+    return false
   }
 
   const sendAll = async (sent: Sent): Promise<Contact> => {
     for (;;) {
-      const [first, second] = unsentIn(store.now())
+      const [first, ...later] = unsentIn(store.now())
       if (first === undefined) return 'good'
-      const problem = await sendOne(first, sent)
-      if (problem === undefined) continue
-      if (second === undefined || (failures.get(first.id) ?? 0) < TRIES) return problem
-      const other = await sendOne(second, sent)
-      if (other !== undefined) return other
-      await refuse(first.id, 'failed')
+      const failure = await sendOne(first, sent)
+      if (failure === undefined) continue
+      if (!isAboutIt(failure)) return contactAfter(failure)
+      if (codeOf(failure) !== 'failed') {
+        await refuse(first.id, failure)
+        continue
+      }
+      const times = (failures.get(first.id) ?? 0) + 1
+      failures.set(first.id, times)
+      if (times < TRIES || !(await doesOneGetThrough(later, sent))) return 'trouble'
+      const again = await sendOne(first, sent)
+      if (again === undefined) continue
+      if (!isAboutIt(again)) return contactAfter(again)
+      await refuse(first.id, again)
     }
   }
 

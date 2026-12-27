@@ -5,7 +5,7 @@ import type { Store } from './store.ts'
 import type { Contact, Outcome, Sent, Sync } from './sync.ts'
 import type { Making } from './waiting.ts'
 
-import { withoutWaiting, withWaiting } from './copy.ts'
+import { unsentIn, withoutWaiting, withWaiting } from './copy.ts'
 
 export interface LiveNow {
   copy: Copy
@@ -64,6 +64,7 @@ export const createLive = ({
     is_leaving: false,
     open: null,
   }
+  const had_waiting = unsentIn(store.now()).length > 0
   const followers = new Set<() => void>()
 
   const put = (change: Partial<LiveNow>) => {
@@ -103,18 +104,21 @@ export const createLive = ({
     })
   }
 
+  const whatToTell = (sent: Sent, was: LiveNow['contact']): Pick<LiveNow, 'sent'> | undefined => {
+    const was_away = was === 'asking' ? had_waiting : was !== 'good' || state.failures > 0
+    const isLate = was !== 'good' && was_away && sent.count > 0
+
+    return isLate || sent.kept.length > 0 || sent.lists_gone.length > 0
+      ? { sent: { ...sent, was_away } }
+      : undefined
+  }
+
   const settle = ({ contact, sent }: Outcome) => {
     const was = state.now.contact
-    const was_away = was !== 'good' || state.failures > 0
+    const told = whatToTell(sent, was)
     state.failures = contact === 'good' ? 0 : state.failures + 1
     const isHiccup = was === 'good' && contact !== 'signed_out' && state.failures === 1
-    const isWorthTelling = was !== 'good' && sent.count > 0
-    put({
-      contact: isHiccup && contact !== 'good' ? was : contact,
-      ...(isWorthTelling || sent.kept.length > 0 || sent.lists_gone.length > 0
-        ? { sent: { ...sent, was_away } }
-        : {}),
-    })
+    put({ contact: isHiccup ? was : contact, ...told })
     state.stopWaiting?.()
     if (contact === 'good') {
       if (state.hangUp === undefined) listenAgain()
@@ -191,6 +195,7 @@ export const createLive = ({
     leave,
     clear: sync.clear,
     keeps: store.keeps,
+    isOnlyHere: () => !store.keeps() && unsentIn(store.now()).length > 0,
     forgetSent: () => put({ sent: undefined }),
     forgetRefused: (ids: readonly string[]) => store.change((copy) => withoutWaiting(copy, ids)),
     watch: (list_id: string | null) => {

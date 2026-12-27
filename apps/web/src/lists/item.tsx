@@ -44,7 +44,11 @@ const Amount = ({ here, shown, item }: InItem) => {
 
       return settled.current.isSent ? undefined : followOthers()
     }
-    if (wanted === now) return setWrong(false)
+    if (wanted === now) {
+      setWrong(false)
+
+      return followOthers()
+    }
     const quantity: Quantity | { amount: null; unit: null } | undefined =
       wanted === '' ? { amount: null, unit: null } : readQuantity(wanted)
     setWrong(quantity === undefined)

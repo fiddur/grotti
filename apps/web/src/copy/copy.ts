@@ -91,7 +91,11 @@ export const withKnown = (copy: Copy, known: Known): Copy => {
     : { ...copy, known, person }
 }
 
-export const cleared = ({ clock }: Copy): Copy => ({ ...emptyCopy, clock })
+export const cleared = ({ clock, known }: Copy): Copy => ({
+  ...emptyCopy,
+  clock,
+  known: known === null ? null : { state: { ...known.state, signed_in: false }, me: null, households: [] },
+})
 
 export interface Stamp {
   id: string
@@ -103,7 +107,7 @@ const A_LITTLE = 10 * 1000
 
 const afterWhatIsShown = ({ lists, waiting }: Copy, { input }: Making, at: number): number => {
   const list_id = 'list_id' in input ? input.list_id : undefined
-  const items = lists.find(({ list }) => list.id === list_id)?.items ?? []
+  const items = lists.flatMap((held) => (list_id === undefined || held.list.id === list_id ? held.items : []))
   const shown = [
     ...items.flatMap(({ touches }) => touches.map((one) => one.at)),
     ...waiting.map((one) => one.made_at),
@@ -155,12 +159,15 @@ const changeList = (copy: Copy, id: string | null, change: (held: HeldList) => H
   return held === undefined ? copy : { ...copy, lists: copy.lists.with(at, change(held)) }
 }
 
-const latestFrom = ({ by, at, seq }: Change, item: Item): Pick<ListSummary, 'latest'> | undefined => {
-  if (by === null) return undefined
+const latestIn = (item: Item, seen: number): Pick<ListSummary, 'latest'> | undefined => {
+  const done = [...item.touches, ...item.removals]
+    .filter(({ seq }) => seq > seen)
+    .toSorted((one, other) => one.seq - other.seq)
+    .at(-1)
 
-  const done = [...item.removals, ...item.touches].find((one) => one.seq === seq)
-
-  return { latest: { by, at: done?.at ?? at, did: done?.did ?? 'added', name: item.name } }
+  return done === undefined
+    ? undefined
+    : { latest: { by: done.by, at: done.at, did: done.did, name: item.name } }
 }
 
 const withoutId = <One extends { id: string }>(all: readonly One[], id: string): One[] =>
@@ -180,7 +187,7 @@ export const withChange = (copy: Copy, change: Change): Copy => {
         ? copy
         : changeList(copy, item.list_id, (held) => ({
             ...held,
-            list: { ...held.list, ...latestFrom(change, item) },
+            list: { ...held.list, ...latestIn(item, copy.seen) },
             items: withItem(held.items, item),
           }))
     case 'list':

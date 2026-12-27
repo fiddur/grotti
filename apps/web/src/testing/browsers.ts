@@ -54,6 +54,7 @@ export const openBrowser = (
     is_online: boolean
     loses_answers: boolean
     fails_on: string | null
+    recovers_after: number
     late: number
     asked: string[]
   } = {
@@ -61,6 +62,7 @@ export const openBrowser = (
     is_online: true,
     loses_answers: false,
     fails_on: null,
+    recovers_after: Infinity,
     late: 0,
     asked: [],
   }
@@ -69,6 +71,8 @@ export const openBrowser = (
     state.asked.push(`${method} ${url}`)
     if (!state.is_online) throw new TypeError('Failed to fetch')
     if (state.fails_on !== null && JSON.stringify(body ?? '').includes(state.fails_on)) {
+      state.recovers_after -= 1
+      if (state.recovers_after <= 0) state.fails_on = null
       throw Object.assign(new Error('failed'), { refusal: { error: 'failed' } })
     }
     const { statusCode, payload } = await app.inject({

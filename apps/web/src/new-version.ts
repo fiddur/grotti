@@ -15,7 +15,7 @@ const isField = (element: Element | null): boolean =>
     ? !['checkbox', 'radio', 'button'].includes(element.type)
     : element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement
 
-export const keepNew = (): (() => void) => {
+export const keepNew = (wouldLose: () => boolean): (() => void) => {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return () => {}
   const { serviceWorker } = navigator
   const written = new Set<HTMLInputElement>()
@@ -30,7 +30,7 @@ export const keepNew = (): (() => void) => {
     document.visibilityState === 'visible' && Date.now() - state.touched_at < QUIET
 
   const loadWhenQuiet = () => {
-    if (!state.is_new || !isCalm(location.pathname) || isWriting() || isBusy()) return
+    if (!state.is_new || !isCalm(location.pathname) || isWriting() || isBusy() || wouldLose()) return
     sessionStorage.setItem(SCROLLED, String(scrollY))
     location.reload()
   }

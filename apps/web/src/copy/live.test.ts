@@ -133,6 +133,22 @@ it('tells what was sent only after it had to wait', async () => {
   expect(live.now().sent).toBeUndefined()
 })
 
+it('says that it was away after two failures, or when something waited from before', async () => {
+  const { live, state } = startLive()
+  await live.catchUp()
+  state.contact = 'no_connection'
+  await live.catchUp()
+  state.contact = 'good'
+  state.sent = { ...nothing, count: 1, lists_gone: ['Byggvaror'] }
+  await live.catchUp()
+  expect(live.now().sent?.was_away).toBe(true)
+
+  const next = startLive()
+  next.state.sent = { ...nothing, count: 1 }
+  await next.live.catchUp()
+  expect(next.live.now().sent).toBeUndefined()
+})
+
 it('tells what was kept without saying that it was away, when it was not', async () => {
   const { live, state } = startLive()
   await live.catchUp()

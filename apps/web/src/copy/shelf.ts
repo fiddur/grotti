@@ -32,11 +32,20 @@ const PATIENCE = 4000
 const openDatabase = (): Promise<IDBDatabase> =>
   new Promise((resolve, reject) => {
     const asked = indexedDB.open('grotti', 1)
-    setTimeout(() => reject(new Error('The database does not answer')), PATIENCE)
     asked.addEventListener('upgradeneeded', () => asked.result.createObjectStore(HELD))
     asked.addEventListener('success', () => resolve(asked.result))
     asked.addEventListener('error', () => reject(asked.error))
   })
+
+const LATE = 'late'
+
+const inTime = <Result>(work: Promise<Result>): Promise<Result | typeof LATE> =>
+  Promise.race([
+    work,
+    new Promise<typeof LATE>((resolve) => {
+      setTimeout(() => resolve(LATE), PATIENCE)
+    }),
+  ])
 
 type Records = ReadonlyMap<string, unknown>
 
@@ -57,9 +66,16 @@ const write = (held: IDBObjectStore, before: Records, after: Records): boolean =
 }
 
 export const databaseShelf = (version: string, newId: () => string): Shelf => {
-  const now: { database?: IDBDatabase | undefined; copy: Copy; written?: unknown; keeps: boolean } = {
+  const now: {
+    database?: IDBDatabase | undefined
+    copy: Copy
+    written?: unknown
+    keeps: boolean
+    answers: boolean
+  } = {
     copy: opened({}, version),
     keeps: true,
+    answers: false,
   }
 
   const changeIn = (database: IDBDatabase, work: Work): Promise<Copy> =>
@@ -104,7 +120,7 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
         else readAll()
       })
       doing.addEventListener('complete', () => {
-        Object.assign(now, done)
+        if (now.keeps) Object.assign(now, done, { answers: true })
         resolve(done.copy)
       })
       doing.addEventListener('abort', () => reject(doing.error))
@@ -116,21 +132,28 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
     return changeIn(now.database, work)
   }
 
+  const inMemory = (work: Work): Copy => {
+    now.keeps = false
+    now.copy = work(now.copy)
+
+    return now.copy
+  }
+
   return {
     change: async (work) => {
-      if (!now.keeps) return Object.assign(now, { copy: work(now.copy) }).copy
-      try {
-        return await attempt(work)
-      } catch {
-        now.database = undefined
-      }
-      try {
-        return await attempt(work)
-      } catch {
-        now.keeps = false
+      if (!now.keeps) return inMemory(work)
+      for (const _ of ['once', 'again']) {
+        try {
+          const copy = await (now.answers ? attempt(work) : inTime(attempt(work)))
+          if (copy === LATE) break
 
-        return Object.assign(now, { copy: work(now.copy) }).copy
+          return copy
+        } catch {
+          now.database = undefined
+        }
       }
+
+      return inMemory(work)
     },
     keeps: () => now.keeps,
   }

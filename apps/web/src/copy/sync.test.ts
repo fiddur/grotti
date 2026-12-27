@@ -4,6 +4,7 @@ import type { Making, Waiting } from './waiting.ts'
 
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { emptyCopy, opened, refusedIn, unsentIn } from './copy.ts'
+import { newId } from './new-id.ts'
 import { memoryShelf } from './shelf.ts'
 import { asWrittenNow } from './waiting.ts'
 
@@ -135,7 +136,10 @@ it('leaves nothing behind when somebody signs out', async () => {
   await browser.catchUp()
   await browser.sync.clear()
 
-  expect(browser.store.now()).toEqual(emptyCopy)
+  expect(browser.store.now()).toEqual({
+    ...emptyCopy,
+    known: { state: expect.objectContaining({ signed_in: false }), me: null, households: [] },
+  })
 })
 
 it('leaves no lists behind when the sign-in has run out and nothing waits', async () => {
@@ -244,27 +248,45 @@ it('leaves a change of a newer version as it is', () => {
   expect(asWrittenNow(newer, '0.2.0', [])).toEqual(newer)
 })
 
-it('puts a change aside that always fails, when the one after it gets through', async () => {
+it.each([1, 2])('puts %i aside that always fail, when one after them gets through', async (count) => {
   const { browser, list_id } = await openCaughtUp()
-  await browser.make(add(list_id, 'Trasig'), add(list_id, 'Smör'), add(list_id, 'Mjölk'))
+  const broken = Array.from({ length: count }, (_, at) => add(list_id, `Trasig ${at}`))
+  await browser.make(...broken, add(list_id, 'Smör'), add(list_id, 'Mjölk'))
   browser.state.fails_on = 'Trasig'
   for (const _ of Array.from({ length: 4 })) await browser.catchUp()
-  expect(unsentIn(browser.store.now())).toHaveLength(3)
   expect(refusedIn(browser.store.now())).toEqual([])
-  await browser.catchUp()
+  for (const _ of Array.from({ length: 6 })) await browser.catchUp()
 
+  expect(refusedIn(browser.store.now()).map(({ refused }) => refused)).toEqual(broken.map(() => 'failed'))
   expect(unsentIn(browser.store.now())).toEqual([])
-  expect(refusedIn(browser.store.now())).toMatchObject([{ refused: 'failed' }])
   expect(namesOn(browser, list_id)).toEqual(expect.arrayContaining(['Mjölk', 'Smör']))
 })
 
-it('refuses nothing while the server fails at everything, and sends it all in order afterwards', async () => {
+it('refuses nothing while the server cannot write, also when a change needs the one before it', async () => {
+  const { browser, list_id } = await openCaughtUp()
+  const item_id = newId()
+  await browser.make(
+    { operation: 'add_items', input: { list_id, items: [{ id: item_id, name: 'Smör' }] } },
+    { operation: 'tick_item', input: { list_id, item_id } },
+    add(list_id, 'Mjölk'),
+  )
+  browser.state.fails_on = 'name'
+  for (const _ of Array.from({ length: 12 })) await browser.catchUp()
+  expect(unsentIn(browser.store.now())).toHaveLength(3)
+  browser.state.fails_on = null
+  await browser.catchUp()
+
+  expect(browser.store.now().waiting).toEqual([])
+  expect(browser.item('Smör')?.ticks).toHaveLength(1)
+})
+
+it('refuses nothing that gets through when it is tried once more', async () => {
   const { browser, list_id } = await openCaughtUp()
   await browser.make(add(list_id, 'Smör'), add(list_id, 'Mjölk'))
   browser.state.fails_on = 'name'
-  for (const _ of Array.from({ length: 12 })) await browser.catchUp()
-  expect(unsentIn(browser.store.now())).toHaveLength(2)
-  browser.state.fails_on = null
+  for (const _ of Array.from({ length: 4 })) await browser.catchUp()
+  browser.state.fails_on = 'Smör'
+  browser.state.recovers_after = 1
   await browser.catchUp()
 
   expect(browser.store.now().waiting).toEqual([])
@@ -304,4 +326,21 @@ it('tells when the last change was made, not when it was sent', async () => {
   await browser.catchUp()
 
   expect(browser.shown(list_id)?.list.latest).toMatchObject({ at, did: 'added', name: 'Smör' })
+})
+
+it('keeps what was last done when a comment is deleted', async () => {
+  const { house, browser, list_id } = await openCaughtUp()
+  await browser.make(add(list_id, 'Smör'))
+  await browser.catchUp()
+  const [item] = browser.shown(list_id)?.items ?? []
+  await browser.make({ operation: 'add_comment', input: { item_id: item?.id ?? '', text: 'Osaltat' } })
+  await browser.catchUp()
+  const before = browser.shown(list_id)?.list.latest
+  house.pass(60)
+  const comment_id = browser.shown(list_id)?.items[0]?.comments[0]?.id ?? ''
+  await browser.make({ operation: 'delete_comment', input: { comment_id } })
+  await browser.catchUp()
+
+  expect(before?.did).toBe('commented')
+  expect(browser.shown(list_id)?.list.latest).toEqual(before)
 })

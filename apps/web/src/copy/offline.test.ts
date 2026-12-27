@@ -195,6 +195,14 @@ describe('what happens without a connection', () => {
 })
 
 describe('what is shown before it is sent', () => {
+  it('goes by the clock when that is far behind, as the server does with what it is told', async () => {
+    const { elin, on } = await startTwo()
+    elin.state.late = 60_000
+    await elin.make({ operation: 'set_item_amount', input: { ...on, amount: 1, unit: 'l' } })
+
+    expect(elin.store.now().waiting[0]?.made_at).toBe(minute(-1))
+  })
+
   it('is the last amount, also when the clock is a little slow', async () => {
     const { elin, maja, on } = await startTwo()
     await maja.make({ operation: 'set_item_amount', input: { ...on, amount: 3, unit: 'l' } })
