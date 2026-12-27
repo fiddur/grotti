@@ -39,7 +39,7 @@ fun list(id: String, seq: Long = 1, name: String = id, household: String? = "hom
 
 fun item(id: String, seq: Long = 1, name: String = id, list: String = "week", also: List<String> = emptyList()) = Item(
     id, list, seq, name, null, null, ellen, NOON, emptyList(), emptyList(), emptyList(), emptyList(), false,
-    emptyList(), emptyList(), null, null, also, emptyList(), emptyMap(),
+    emptyList(), emptyList(), null, null, also, emptyList(), emptyList(), emptyMap(),
 )
 
 fun listed(id: String, seen: Long, vararg items: Item) =

@@ -122,7 +122,7 @@ private fun leftOf(covered: List<Covered>): List<Quantity> =
 fun takeAway(needed: List<Quantity>, there: List<Quantity>, gramsPerDl: Double?): List<Quantity> =
     leftOf(cover(needed, there, gramsPerDl))
 
-private fun quantityOf(amount: Double?, unit: String?): Quantity? = amount?.let { Quantity(it, unit) }
+internal fun quantityOf(amount: Double?, unit: String?): Quantity? = amount?.let { Quantity(it, unit) }
 
 /** What there is of a thing in one place. */
 data class AtHome(val level: StockLevel, val amounts: List<Quantity>)
@@ -164,11 +164,13 @@ private fun leftOfNeeds(item: OnTheList, needs: List<ItemPart>): LeftOfNeeds {
 }
 
 fun whatToBuy(item: OnTheList): ToBuy {
-    val (needs, others) = item.parts.partition { it.kind == ItemPartKind.NEED }
+    val isWritten = item.parts.any { it.kind == ItemPartKind.TOTAL }
+    val (allNeeds, others) = item.parts.partition { it.kind == ItemPartKind.NEED }
+    val needs = if (isWritten) emptyList() else allNeeds
     val left = leftOfNeeds(item, needs)
 
     return ToBuy(
-        total = addUp(item.parts.mapNotNull { quantityOf(it.amount, it.unit) }, item.gramsPerDl),
+        total = addUp((others + needs).mapNotNull { quantityOf(it.amount, it.unit) }, item.gramsPerDl),
         toBuy = addUp(others.mapNotNull { quantityOf(it.amount, it.unit) } + left.quantities, item.gramsPerDl),
         enough = needs.isNotEmpty() && others.isEmpty() && left.covered,
     )

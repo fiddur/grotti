@@ -27,5 +27,6 @@ val repository = rootDir.resolve("../..")
 tasks.test {
     useJUnitPlatform()
     inputs.dir(repository.resolve("amount-cases"))
+    inputs.dir(repository.resolve("merge-cases"))
     systemProperty("repository", repository.path)
 }
