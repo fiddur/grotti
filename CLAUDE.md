@@ -18,6 +18,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
   operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
   who sees and manages a list or a household, and `services/sight.ts` logs what someone starts or stops seeing.
+- `apps/backend/src/services/feed.ts`: what has changed for someone since a number, from the table `change`, which
+  every write logs in. `services/stream.ts` and `routes/events.ts` send the same as it happens, and
+  `services/live.ts` knows who is connected. `services/prune.ts` forgets what is older than 30 days.
 - `apps/backend/src/routes/sign-in.ts`: what only the browser does, so not operations: signing in, first start,
   moving the server to the address that is visited, adding a way to sign in, and saving secrets.
 - `apps/backend/src/testing/house.ts`: `whoMay` tries an operation as everyone in a household, a guest and a
@@ -71,8 +74,14 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   read with `readItems` and `readThings`. A handler checks first that the caller may do it, and makes the ids of
   parts itself. `writes.ts` checks that places, sections and things belong to the household. Call it with
   `place_removed` for each thing in a place before the place is deleted.
-- Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
-  that their apps do not get it back by themselves.
+- Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`. They tell each of them
+  what came and went, also about their notices, and take lost lists off what was picked for an app.
+  `services/following.test.ts` makes random changes and checks that everyone who follows them has the same as someone
+  who reads everything again.
+- A handler that changes a list or what is on it goes through `changingList`, which also answers for a list that has
+  been deleted. An item that was bought or removed goes to `noteBought` or `settleNeeds` as it was before.
+- What is logged reaches everyone who sees the list or household it names, by itself. Log with `account_id` only
+  what is for one person.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.

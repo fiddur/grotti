@@ -147,7 +147,7 @@ export const ChangeKindSchema = named('ChangeKind', 'What a change is about', z.
 
 export const ChangeSchema = named(
   'Change',
-  'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in',
+  'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in, and a notice is empty when it has been dismissed or is about something that the caller no longer sees',
   z.object({
     seq: SeqSchema,
     at: TimeSchema,
@@ -178,5 +178,37 @@ export const ChangesSchema = named(
 export const WrittenSchema = named(
   'Written',
   'What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. If the list was deleted before the change came, the answer has list_gone and nothing was done, and whoever deleted the list gets a notice. An app that may only add to lists gets no objects back',
-  z.object({ changes: z.array(ChangeSchema), seen: SeqSchema }),
+  z.object({
+    changes: z.array(ChangeSchema),
+    seen: SeqSchema.describe(
+      'The number of the last of these changes, or 0 when there are none. Others may have changed something before it, so never read on from this number or put it in a change stamp. What the same person did before counts as seen anyway',
+    ),
+  }),
+)
+
+export const StreamHelloSchema = named(
+  'StreamHello',
+  'The first event of GET /api/events',
+  z.object({
+    version: z.string().describe('The version of the server'),
+    seen: SeqSchema.describe('What comes after this change number is sent'),
+  }),
+)
+
+export const StreamSeenSchema = named(
+  'StreamSeen',
+  'How far GET /api/events has come. With start_over, read every list and pantry again',
+  z.object({ seen: SeqSchema }),
+)
+
+export const ListPresenceSchema = named(
+  'ListPresence',
+  'Who has a list open now, and who is ticking things off on it',
+  z.object({ list_id: z.string(), here: z.array(PersonSchema), ticking: PersonSchema.nullable() }),
+)
+
+export const StreamHereSchema = named(
+  'StreamHere',
+  'Every list that someone has open now. Nobody is on the lists that are not here',
+  z.object({ lists: z.array(ListPresenceSchema) }),
 )

@@ -87,8 +87,8 @@ describe('what is let through', () => {
     const withRights = (...rights: Right[]) => ask(deps, makeApp(deps, olle, { rights }), 'list_lists')
 
     expect(await withRights('pantry:write')).toBe('not_allowed')
-    expect(await withRights('lists:add')).toBe('not_built')
-    expect(await withRights('lists:write')).toBe('not_built')
+    expect(await withRights('lists:add')).toBe('none')
+    expect(await withRights('lists:write')).toBe('none')
   })
 })
 

@@ -30,7 +30,8 @@ export const lists = area({
   create_list: {
     method: 'POST',
     path: '/api/lists',
-    about: 'Make a list, for a household or only for the person.',
+    about:
+      'Make a list, for a household or only for the person. An app may use the lists it makes, and can make them in the households that it knows from its lists or that were picked for it.',
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({ name: NameSchema, household_id: whose }),

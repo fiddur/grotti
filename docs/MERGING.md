@@ -29,12 +29,16 @@ same person can use several apps. `isSamePerson` tells.
   the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
+- **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
+  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
 - **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item. Needing less does not, so it brings nothing back.
+  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
+  counted as bought is needed again, and the purchase is forgotten. When it comes back because the app needs more,
+  what was bought still counts.
 
 ## Taking something away
 
@@ -64,6 +68,10 @@ Removing, clearing and putting away are the same here.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back.
 - **Name, note and the other details:** each is by itself, and what was written last wins.
+- **The same thing added twice** becomes one thing. It is the same if any of its names is the same. The id that
+  was not used goes in `also_ids` and still works. Adding one that is there already adds the other names, and
+  fills in what nobody has written: note, section and density. Someone who knows that it was removed makes a new
+  thing.
 
 ## The same moment
 
@@ -82,7 +90,8 @@ server decides:
 - Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one
-  counts.
+  counts. The same goes for the note, section and density of a thing in the pantry.
+- Someone changes the names of a thing while somebody else adds one with a name it no longer has.
 - Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there

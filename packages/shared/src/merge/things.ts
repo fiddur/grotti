@@ -2,7 +2,10 @@ import type { Stock, Thing, Touch } from '../types.ts'
 import type { Made } from './held.ts'
 import type { Count } from './stock.ts'
 
+import { nameKey } from '../names.ts'
 import {
+  hasId,
+  isTakenByOther,
   mayWrite,
   removalOf,
   touchOf,
@@ -33,7 +36,15 @@ export type ThingDetails = Partial<
   >
 >
 
+export interface AddedThing {
+  did: 'added'
+  id: string
+  name: string
+  details: Omit<ThingDetails, 'name' | 'usual_place_id'>
+}
+
 export type ThingDeed =
+  | AddedThing
   | { did: 'details'; details: ThingDetails }
   | ({ did: 'counted'; place_id: Place; spot?: string } & Count)
   | {
@@ -116,6 +127,30 @@ const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
   return fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
 }
 
+const withNames = (thing: Thing, names: readonly string[]): string[] => {
+  const known = new Set([thing.name, ...thing.other_names].map(nameKey))
+  const added = new Map(names.map((name) => [nameKey(name), name]))
+
+  return [...thing.other_names, ...[...added].flatMap(([key, name]) => (known.has(key) ? [] : [name]))]
+}
+
+const addAgain = (thing: Thing, made: Made, { id, details }: AddedThing): Thing => {
+  const { other_names = [], note, section_id, grams_per_dl, skips_pantry, always_at_home } = details
+  const isUnwritten = (field: keyof ThingDetails) => thing.written[field] === undefined
+  const filled = {
+    ...thing,
+    also_ids: hasId(thing, id) ? thing.also_ids : [...thing.also_ids, id].toSorted(),
+    other_names: withNames(thing, other_names),
+    note: isUnwritten('note') ? thing.note || (note ?? '') : thing.note,
+    section_id: isUnwritten('section_id') ? (thing.section_id ?? section_id ?? null) : thing.section_id,
+    grams_per_dl: isUnwritten('grams_per_dl')
+      ? (thing.grams_per_dl ?? grams_per_dl ?? null)
+      : thing.grams_per_dl,
+  }
+
+  return withTouch(write(filled, made, { skips_pantry, always_at_home }), made, touchOf(made, 'added'))
+}
+
 const putAway = (thing: Thing, made: Made, deed: ThingDeed & { did: 'put_away' }): Thing => {
   const { place_id, added_id, amount, unit, spot } = deed
   const { by, at } = made
@@ -196,6 +231,8 @@ const removePlace = (thing: Thing, made: Made, deed: ThingDeed & { did: 'place_r
 
 const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
   switch (deed.did) {
+    case 'added':
+      return addAgain(thing, made, deed)
     case 'details':
       return withTouch(
         write(thing, made, deed.details),
@@ -265,7 +302,27 @@ export const newThing = (
   comments: [],
   kept: null,
   removed: null,
+  also_ids: [],
   touches: [touchOf(made, 'added')],
   removals: [],
   written: {},
 })
+
+export const thingToAddTo = (
+  things: readonly Thing[],
+  made: Made,
+  { id, name }: Pick<AddedThing, 'id' | 'name'>,
+): Thing | undefined => {
+  const key = nameKey(name)
+  const inOrder = things.toSorted((one, other) => (one.id < other.id ? -1 : 1))
+  const same = [
+    ...inOrder.filter((thing) => nameKey(thing.name) === key),
+    ...inOrder.filter(({ other_names }) => other_names.some((other) => nameKey(other) === key)),
+  ]
+
+  return (
+    inOrder.find((thing) => hasId(thing, id)) ??
+    same.find(({ removed }) => removed === null) ??
+    same.find((thing) => isTakenByOther(thing, made))
+  )
+}

@@ -3159,6 +3159,119 @@
           }
         ]
       }
+    },
+    {
+      "about": "added again, with what was not known about it",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "added",
+            "id": "rice-2",
+            "name": "Grötris",
+            "details": {
+              "other_names": ["grötris", "Rundkornigt ris"],
+              "note": "Till jul",
+              "section_id": "dairy",
+              "grams_per_dl": 85
+            }
+          }
+        }
+      ],
+      "thing": {
+        "id": "rice",
+        "name": "Grötris",
+        "also_ids": ["rice-2"],
+        "other_names": ["Rundkornigt ris"],
+        "note": "Till jul",
+        "section_id": "dairy",
+        "grams_per_dl": 85,
+        "written": {}
+      }
+    },
+    {
+      "about": "added again, without changing what someone has written",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "note": "Öppna inte den i källaren",
+              "grams_per_dl": null
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "added",
+            "id": "rice-2",
+            "name": "Ris",
+            "details": {
+              "note": "Till jul",
+              "grams_per_dl": 85,
+              "skips_pantry": true
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Grötris",
+        "other_names": [],
+        "note": "Öppna inte den i källaren",
+        "grams_per_dl": null,
+        "skips_pantry": true
+      }
+    },
+    {
+      "about": "removed by someone who did not know that it was added again",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "added",
+            "id": "rice-2",
+            "name": "Grötris",
+            "details": {}
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "thing": {
+        "removed": null,
+        "also_ids": ["rice-2"],
+        "kept": {
+          "removal": {
+            "did": "removed"
+          },
+          "because": [
+            {
+              "did": "added"
+            }
+          ]
+        }
+      }
     }
   ]
 }

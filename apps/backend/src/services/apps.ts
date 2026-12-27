@@ -5,6 +5,7 @@ import { and, asc, eq, isNotNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
+import type { Doing } from './sight.ts'
 
 import { connection, connectionHousehold, connectionList } from '../db/schema.ts'
 import { originOf } from '../gateway/address.ts'
@@ -13,6 +14,7 @@ import { refused } from '../refusal.ts'
 import { mintToken, newId } from '../tokens.ts'
 import { householdsSeen, listsSeen } from './access.ts'
 import { settingsOf } from './settings.ts'
+import { changingPicks } from './sight.ts'
 
 type Row = typeof connection.$inferSelect
 
@@ -188,6 +190,7 @@ export const updateConnectedApp = (
   db: Database,
   viewer: Viewer,
   { app_id, ...given }: InputOf<'update_connected_app'>,
+  doing: Doing,
 ): ConnectedApp => {
   const found = connectedApp(db, viewer, app_id)
   if (found.kind === 'phone') throw refused('not_allowed', 'Grotti’s own app can do all that you can')
@@ -196,7 +199,9 @@ export const updateConnectedApp = (
   const { every_list, every_household } = found
   const rights = rightsOf(found, viewer.account.role)
   const before = { rights, every_list, every_household, ...picksOf(db, app_id) }
-  savePicks(db, viewer, app_id, reachAfter(given, before))
+  changingPicks(db, { account_id: viewer.account.id, connection_id: app_id }, doing, () =>
+    savePicks(db, viewer, app_id, reachAfter(given, before)),
+  )
 
   return described(db, viewer, connectedApp(db, viewer, app_id))
 }

@@ -42,6 +42,19 @@ const ItemDeedSchema = z.discriminatedUnion('did', [
 
 const ThingDeedSchema = z.discriminatedUnion('did', [
   z.strictObject({
+    did: z.literal('added'),
+    id: z.string(),
+    name: z.string(),
+    details: z.strictObject({
+      other_names: z.array(z.string()).optional(),
+      note: z.string().optional(),
+      section_id: z.string().nullable().optional(),
+      skips_pantry: z.boolean().optional(),
+      always_at_home: z.boolean().optional(),
+      grams_per_dl: z.number().nullable().optional(),
+    }),
+  }),
+  z.strictObject({
     did: z.literal('details'),
     details: z.strictObject({
       name: z.string().optional(),

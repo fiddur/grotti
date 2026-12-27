@@ -4,6 +4,7 @@ import type { Operation, OperationName } from '../operations/index.ts'
 
 import { areas, operationNamed, operationNames, pathFields } from '../operations/index.ts'
 import { refusals } from '../refusals.ts'
+import { StreamHelloSchema, StreamHereSchema, StreamSeenSchema } from '../schemas/lists.ts'
 import { RefusalSchema } from '../schemas/refusals.ts'
 
 type Json = { [key: string]: unknown }
@@ -133,6 +134,14 @@ const operationJson = (name: OperationName): { path: string; method: string; jso
   }
 }
 
+const streamed = () =>
+  Object.assign(
+    {},
+    ...[StreamHelloSchema, StreamSeenSchema, StreamHereSchema].map(
+      (schema) => jsonOf(schema, 'output').named,
+    ),
+  )
+
 const sorted = (held: Json): Json =>
   Object.fromEntries(Object.entries(held).toSorted(([one], [other]) => (one < other ? -1 : 1)))
 
@@ -162,7 +171,7 @@ export const buildOpenApi = (version: string, names: readonly OperationName[] = 
     paths,
     components: {
       securitySchemes: { token: { type: 'http', scheme: 'bearer' } },
-      schemas: sorted(Object.assign({}, ...built.map(({ named }) => named))),
+      schemas: sorted(Object.assign(streamed(), ...built.map(({ named }) => named))),
     },
   }
 }

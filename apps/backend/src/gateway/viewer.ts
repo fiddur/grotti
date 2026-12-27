@@ -61,6 +61,22 @@ export const viewerBySession = (db: Database, token: string, now: Date): Viewer 
   }
 }
 
+export const withPicks = (db: Database, row: Omit<Connection, 'lists' | 'households'>): Connection => ({
+  ...row,
+  lists: db
+    .select()
+    .from(connectionList)
+    .where(eq(connectionList.connection_id, row.id))
+    .all()
+    .map(({ list_id }) => list_id),
+  households: db
+    .select()
+    .from(connectionHousehold)
+    .where(eq(connectionHousehold.connection_id, row.id))
+    .all()
+    .map(({ household_id }) => household_id),
+})
+
 export const viewerByAccessToken = (db: Database, token: string, now: Date): Viewer | null => {
   const found = db
     .select({ account, connection })
@@ -72,26 +88,10 @@ export const viewerByAccessToken = (db: Database, token: string, now: Date): Vie
   const ends = found.connection.access_expires_at
   if (ends !== null && ends <= now.toISOString()) return null
 
-  const { id } = found.connection
-
   return {
     account: found.account,
     rights: rightsOf(found.connection, found.account.role),
-    connection: {
-      ...found.connection,
-      lists: db
-        .select()
-        .from(connectionList)
-        .where(eq(connectionList.connection_id, id))
-        .all()
-        .map(({ list_id }) => list_id),
-      households: db
-        .select()
-        .from(connectionHousehold)
-        .where(eq(connectionHousehold.connection_id, id))
-        .all()
-        .map(({ household_id }) => household_id),
-    },
+    connection: withPicks(db, found.connection),
   }
 }
 

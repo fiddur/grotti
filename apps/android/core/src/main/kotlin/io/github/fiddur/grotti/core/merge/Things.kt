@@ -6,6 +6,7 @@ import io.github.fiddur.grotti.api.models.StockAdded
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.core.nameKey
 
 data class ThingDetails(
     val name: NewValue<String>? = null,
@@ -19,6 +20,7 @@ data class ThingDetails(
 )
 
 sealed interface ThingDeed {
+    data class AddAgain(val id: String, val details: ThingDetails) : ThingDeed
     data class WriteDetails(val details: ThingDetails) : ThingDeed
     data class CountIt(val placeId: String?, val count: Count, val spot: String? = null) : ThingDeed
     data class PutIn(
@@ -94,6 +96,25 @@ private fun Thing.written(made: Made, details: ThingDetails): Thing {
     ).copy(written = at)
 }
 
+private fun Thing.withNames(names: List<String>): Thing {
+    val known = (otherNames + name).map(::nameKey).toSet()
+    val added = names.associateBy(::nameKey).filterKeys { it !in known }
+
+    return copy(otherNames = otherNames + added.values)
+}
+
+/** Fills in what nobody has written. */
+private fun Thing.addedAgain(made: Made, deed: ThingDeed.AddAgain): Thing {
+    val (id, details) = deed
+
+    return withNames(details.otherNames?.value.orEmpty()).copy(
+        alsoIds = if (this.id == id || id in alsoIds) alsoIds else (alsoIds + id).sorted(),
+        note = if ("note" in written) note else note.ifEmpty { details.note?.value.orEmpty() },
+        sectionId = if ("section_id" in written) sectionId else sectionId ?: details.sectionId?.value,
+        gramsPerDl = if ("grams_per_dl" in written) gramsPerDl else gramsPerDl ?: details.gramsPerDl?.value,
+    ).written(made, ThingDetails(skipsPantry = details.skipsPantry, alwaysAtHome = details.alwaysAtHome))
+}
+
 private fun Thing.withCount(made: Made, deed: ThingDeed.CountIt): Thing {
     val (placeId, count, spot) = deed
     val touch = touchOf(made, Deed.COUNTED, count.amount, count.unit, placeId = placeId)
@@ -165,6 +186,8 @@ private fun Thing.withoutComment(id: String): Thing {
 }
 
 private fun Thing.changed(made: Made, deed: ThingDeed): Thing = when (deed) {
+    is ThingDeed.AddAgain -> addedAgain(made, deed).held { withTouch(made, touchOf(made, Deed.ADDED)) }
+
     is ThingDeed.WriteDetails -> {
         val touch = touchOf(made, Deed.DETAILS, text = deed.details.name?.value)
         written(made, deed.details).held { withTouch(made, touch) }
@@ -219,6 +242,7 @@ fun newThing(householdId: String, made: Made, id: String, name: String, details:
         comments = emptyList(),
         kept = null,
         removed = null,
+        alsoIds = emptyList(),
         touches = listOf(touchOf(made, Deed.ADDED)),
         removals = emptyList(),
         written = emptyMap(),
