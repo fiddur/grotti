@@ -191,7 +191,10 @@ const countAPlace = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
     .getByRole('button', { name: 'Plenty', exact: true })
     .click()
   await page.getByLabel('Amount of porridge rice').fill('1 kg')
-  await page.getByLabel('Amount of porridge rice').press('Enter')
+  await page
+    .getByRole('group', { name: 'porridge rice' })
+    .getByRole('button', { name: 'Some', exact: true })
+    .click()
   await page.getByText('2 of 2').waitFor()
   await page.getByLabel('More things').fill('3 tins crushed tomatoes')
   await page.getByLabel('More things').press('Enter')

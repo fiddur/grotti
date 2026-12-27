@@ -282,3 +282,32 @@ it('brings a removed thing back', async () => {
   await maja.catchUp()
   expect(maja.thing('Grötris')?.stock).toHaveLength(1)
 })
+
+it('adds to what is on the list when a thing is written by another of its names, so that nothing left to buy goes away', async () => {
+  const two = await startTwo()
+  const { house, elin, maja, larder, thing_id } = two
+  const { list_id } = house
+  await elin.make({ operation: 'update_thing', input: { thing_id, other_names: ['rundkornigt ris'] } })
+  await elin.make({
+    operation: 'add_items',
+    input: { list_id, items: [{ id: newId(), name: 'Grötris', amount: 3, unit: 'kg' }] },
+  })
+  await elin.catchUp()
+  elin.state.is_online = false
+  house.pass(1)
+  await buy(two, 'rundkornigt ris', 500, 'g')
+  const shown = elin.item('Grötris')
+  expect(shown?.total).toEqual([{ amount: 3.5, unit: 'kg' }])
+  expect(elin.item('rundkornigt ris')).toBeUndefined()
+  await elin.make(putAway(two, shown?.id ?? '', larder, 3500))
+  const before = elin.thing('Grötris')?.stock
+
+  elin.state.is_online = true
+  await elin.catchUp()
+  await maja.catchUp()
+  expect(elin.store.now().waiting).toEqual([])
+  expect(elin.item('Grötris')).toBeUndefined()
+  expect(maja.thing('Grötris')?.stock.map(({ amounts }) => amounts)).toEqual(
+    before?.map(({ amounts }) => amounts),
+  )
+})

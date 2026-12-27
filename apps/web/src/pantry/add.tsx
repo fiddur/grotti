@@ -67,7 +67,7 @@ export const AddDialog = ({
         things: [
           {
             id: newId(),
-            name: isInName ? written.name : name.trim(),
+            name: isInName ? written.name : (known?.name ?? name.trim()),
             stock: [{ ...(place === NOWHERE ? {} : { place_id: place }), ...counted }],
           },
         ],

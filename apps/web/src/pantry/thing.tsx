@@ -1,20 +1,21 @@
 import type { Thing } from '@grotti/shared'
 
-import { hasId, nameKey, readNumber } from '@grotti/shared'
-import { useEffect, useState } from 'preact/hooks'
+import { hasId, readNumber } from '@grotti/shared'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 
 import { Comments } from '../comments.tsx'
 import { newId } from '../copy/new-id.ts'
-import { Dialog } from '../dialog.tsx'
+import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Button, Choice, Form, Switch, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { amountIn } from '../lists/words.ts'
 import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
+import { namesAfter } from './names.ts'
 import { PlaceDialog, StockCard } from './stock.tsx'
 import { deedOfThing, findIn, howMuch, inTotal, onListsOf, placeName, stockHere } from './words.ts'
 
@@ -26,16 +27,7 @@ interface InThing {
 
 const DENSEST = 3000
 const MOST_NAMES = 30
-
-const namesIn = (text: string): string[] => [
-  ...new Map(
-    text
-      .split(',')
-      .map((name) => name.trim())
-      .filter((name) => name !== '')
-      .map((name) => [nameKey(name), name]),
-  ).values(),
-]
+const LONGEST_NAME = 200
 
 const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
   const { say, live, households } = here
@@ -59,10 +51,12 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
     if (isWeightWritten && (grams_per_dl === undefined || grams_per_dl > DENSEST)) {
       return setProblem(say('weight_wrong'))
     }
-    if (namesIn(now.other_names).length > MOST_NAMES) return setProblem(say('too_many_names'))
+    const other_names = namesAfter(thing.other_names, before.other_names, now.other_names)
+    if (other_names.length > MOST_NAMES) return setProblem(say('too_many_names'))
+    if (other_names.some((name) => name.length > LONGEST_NAME)) return setProblem(say('too_long_name'))
     const change = {
       ...(now.name.trim() === before.name ? {} : { name: now.name.trim() }),
-      ...(now.other_names === before.other_names ? {} : { other_names: namesIn(now.other_names) }),
+      ...(now.other_names === before.other_names ? {} : { other_names }),
       ...(now.note.trim() === before.note ? {} : { note: now.note.trim() }),
       ...(now.section_id === before.section_id ? {} : { section_id: now.section_id }),
       ...(isWeightWritten && grams_per_dl !== undefined ? { grams_per_dl } : {}),
@@ -190,6 +184,8 @@ const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
   const [first] = there
   if (first === undefined) return say(thing.stock.length === 0 ? 'never_there' : 'not_there')
   const amount = howMuch(here, pantry.household_id, inTotal(thing))
+
+  if (there.length === 1 && first.place_id === null) return say('at_home_nowhere', { amount })
 
   return there.length === 1
     ? say('at_home_in_one', { amount, place: placeName(pantry, first.place_id, say) })
@@ -374,6 +370,7 @@ export const ThingPage = ({ here, params: { id } }: { here: Here; params: { id?:
   const pantry = pantries.find((one) => id !== undefined && findIn(one, id) !== undefined)
   const thing = pantry === undefined || id === undefined ? undefined : findIn(pantry, id)
   const household_id = pantry?.household_id
+  const was_there = useRef(thing !== undefined)
 
   useEffect(() => {
     if (
@@ -385,8 +382,14 @@ export const ThingPage = ({ here, params: { id } }: { here: Here; params: { id?:
     }
   }, [household_id])
 
+  const is_there = thing !== undefined
+  useEffect(() => {
+    if (was_there.current !== is_there) focusSomewhere()
+    was_there.current = is_there
+  }, [is_there])
+
   if (pantry !== undefined && thing !== undefined) {
-    return <OpenThing key={thing.id} here={here} pantry={pantry} thing={thing} />
+    return <OpenThing key={id} here={here} pantry={pantry} thing={thing} />
   }
   if (contact === 'asking' || (copy.read_by === null && contact === 'good')) {
     return <p class="soft">{say('waiting')}</p>

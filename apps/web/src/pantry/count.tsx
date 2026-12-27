@@ -1,6 +1,6 @@
 import type { Stock, Thing } from '@grotti/shared'
 
-import { readItem } from '@grotti/shared'
+import { hasId, readItem } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -10,12 +10,13 @@ import { newId } from '../copy/new-id.ts'
 import { sinceOf } from '../dates.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { useKeys } from '../keys.ts'
 import { whoIs } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
 import { NotFound } from '../pages/not-found.tsx'
 import { countInput, thingNamed } from './amounts.ts'
-import { StockAmount, StockLevel } from './stock.tsx'
-import { howMany, isAtHome, pantryOf, placeName } from './words.ts'
+import { countAgain, StockAmount, StockLevel, useWritten } from './stock.tsx'
+import { findIn, howMany, isAtHome, pantryOf, placeName } from './words.ts'
 
 const NOWHERE = 'none'
 
@@ -49,6 +50,7 @@ const Row = ({
 }: InCount & { thing: Thing; stock: Stock; onCounted: () => void }) => {
   const { say, lang } = here
   const { counted_by, counted_at } = stock
+  const written = useWritten()
 
   return (
     <li class="to-count">
@@ -70,9 +72,17 @@ const Row = ({
         stock={stock}
         label={say('amount_of', { name: thing.name })}
         small
+        written={written}
         onCounted={onCounted}
       />
-      <StockLevel here={here} thing={thing} stock={stock} label={thing.name} onCounted={onCounted} />
+      <StockLevel
+        here={here}
+        thing={thing}
+        stock={stock}
+        label={thing.name}
+        written={written}
+        onCounted={onCounted}
+      />
     </li>
   )
 }
@@ -84,28 +94,39 @@ const More = ({
   onAdded,
 }: InCount & { place_id: string | null; onAdded: (id: string) => void }) => {
   const [text, setText] = useState('')
-  const [added, setAdded] = useState('')
+  const [told, setTold] = useState('')
+  const finish = (id: string | undefined, outcome: string) => {
+    if (id !== undefined) onAdded(id)
+    setText('')
+    setTold(outcome)
+  }
+  const seenAgain = ({ id, name }: Thing, there: Stock) => {
+    const counted = countAgain(there)
+    if (there.level === 'plenty' || counted === undefined) {
+      return finish(undefined, say('listed_already', { name }))
+    }
+    void live.make({ operation: 'set_stock', input: { thing_id: id, place_id, ...counted } })
+
+    return finish(id, say('counted_now', { name }))
+  }
   const add = () => {
     const known = thingNamed(things, text)
     const { name, amount, unit } =
       known === undefined ? readItem(text) : { name: known.name, amount: null, unit: null }
-    if (name === '') return
+    if (name === '') return undefined
     const there = known === undefined ? undefined : stockAt(known, place_id)
-    const isJustSeen = there !== undefined && isAtHome(there)
+    if (known !== undefined && there !== undefined && isAtHome(there)) return seenAgain(known, there)
     const id = newId()
     const stock = {
       ...(place_id === null ? {} : { place_id }),
       ...countInput(amount === null ? null : { amount, unit }),
     }
-    if (!isJustSeen) {
-      void live.make({
-        operation: 'add_things',
-        input: { household_id, things: [{ id, name, stock: [stock] }] },
-      })
-    }
-    onAdded(known?.id ?? thingNamed(things, name)?.id ?? id)
-    setText('')
-    setAdded(name)
+    void live.make({
+      operation: 'add_things',
+      input: { household_id, things: [{ id, name, stock: [stock] }] },
+    })
+
+    return finish(known?.id ?? thingNamed(things, name)?.id ?? id, say('counted_now', { name }))
   }
 
   return (
@@ -128,7 +149,7 @@ const More = ({
             aria-describedby="more-things-hint"
             onInput={({ currentTarget }) => {
               setText(currentTarget.value)
-              setAdded('')
+              setTold('')
             }}
           />
           <Button type="submit" icon="plus">
@@ -137,7 +158,7 @@ const More = ({
         </div>
       </form>
       <p class="hint" id="more-things-hint" aria-live="polite">
-        {added === '' ? say('more_things_hint') : say('counted_now', { name: added })}
+        {told === '' ? say('more_things_hint') : told}
       </p>
     </section>
   )
@@ -147,12 +168,12 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
   const { say } = here
   const [first] = useState(() => orderedAt(pantry, place_id))
   const [counted, setCounted] = useState<readonly string[]>([])
-  const later = orderedAt(pantry, place_id).filter((id) => !first.includes(id))
-  const rows = [...first, ...later].flatMap((id) => {
-    const thing = pantry.things.find((one) => one.id === id)
-    const stock = thing === undefined ? undefined : stockAt(thing, place_id)
+  const keyOf = useKeys()
+  const now = orderedAt(pantry, place_id)
+  const rows = [...new Set([...first, ...now].flatMap((id) => findIn(pantry, id) ?? []))].flatMap((thing) => {
+    const stock = stockAt(thing, place_id)
 
-    return thing === undefined || stock === undefined ? [] : [{ thing, stock }]
+    return stock === undefined ? [] : [{ thing, stock }]
   })
   const count = (id: string) => setCounted((before) => [...before.filter((one) => one !== id), id])
   const place = placeName(pantry, place_id, say)
@@ -170,7 +191,7 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
         </div>
         <span class="chip" role="status">
           {say('counted_of', {
-            count: rows.filter(({ thing }) => counted.includes(thing.id)).length,
+            count: rows.filter(({ thing }) => counted.some((id) => hasId(thing, id))).length,
             total: rows.length,
           })}
         </span>
@@ -180,7 +201,7 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
           <ul class="rows">
             {rows.map(({ thing, stock }) => (
               <Row
-                key={thing.id}
+                key={keyOf(thing)}
                 here={here}
                 pantry={pantry}
                 thing={thing}

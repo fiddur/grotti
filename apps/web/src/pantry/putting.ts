@@ -19,15 +19,6 @@ const mostCommon = (all: readonly string[]): string | undefined => {
   return counts.toSorted((one, other) => other.count - one.count)[0]?.one
 }
 
-const placeOfSection = (pantry: ShownPantry, section_id: string | null): string | undefined =>
-  section_id === null
-    ? undefined
-    : mostCommon(
-        pantry.things.flatMap((thing) =>
-          thing.section_id === section_id ? (placeOfThing(pantry, thing) ?? []) : [],
-        ),
-      )
-
 const placeOfThing = (pantry: ShownPantry, thing: Thing): string | undefined => {
   const isPlace = (id: string | null | undefined) => pantry.places.some((place) => place.id === id)
   const { usual_place_id } = thing
@@ -36,16 +27,36 @@ const placeOfThing = (pantry: ShownPantry, thing: Thing): string | undefined => 
   return stockHere(thing, pantry).find(({ place_id }) => isPlace(place_id))?.place_id ?? undefined
 }
 
-export const whereItGoes = (pantry: ShownPantry, item: Pick<Item, 'thing_id' | 'name' | 'section_id'>) => {
-  const thing = thingFor(pantry.things, item)
-  if (thing?.skips_pantry === true) return NOT_KEPT
+const placesOfSections = (pantry: ShownPantry): ReadonlyMap<string, string> => {
+  const placed = pantry.things.flatMap((thing) => {
+    const place = placeOfThing(pantry, thing)
 
-  return (
-    (thing === undefined ? undefined : placeOfThing(pantry, thing)) ??
-    placeOfSection(pantry, item.section_id ?? thing?.section_id ?? null) ??
-    pantry.places[0]?.id ??
-    NOWHERE
+    return thing.section_id === null || place === undefined ? [] : [{ section: thing.section_id, place }]
+  })
+
+  return new Map(
+    pantry.sections.flatMap(({ id }) => {
+      const usual = mostCommon(placed.flatMap(({ section, place }) => (section === id ? [place] : [])))
+
+      return usual === undefined ? [] : [[id, usual] as const]
+    }),
   )
+}
+
+export const whereItGoes = (pantry: ShownPantry) => {
+  const usual = placesOfSections(pantry)
+
+  return (item: Pick<Item, 'thing_id' | 'name' | 'section_id'>): string => {
+    const thing = thingFor(pantry.things, item)
+    if (thing?.skips_pantry === true) return NOT_KEPT
+
+    return (
+      (thing === undefined ? undefined : placeOfThing(pantry, thing)) ??
+      usual.get(item.section_id ?? thing?.section_id ?? '') ??
+      pantry.places[0]?.id ??
+      NOWHERE
+    )
+  }
 }
 
 export interface Row {

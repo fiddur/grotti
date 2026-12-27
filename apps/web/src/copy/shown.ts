@@ -18,7 +18,7 @@ import type { Building, Doing } from './shown-things.ts'
 import type { Waiting } from './waiting.ts'
 
 import { unsentIn } from './copy.ts'
-import { doneInPantry, findThing, put, putInPantry } from './shown-things.ts'
+import { doneInPantry, put, putInPantry } from './shown-things.ts'
 
 export interface ShownList {
   list: ListSummary
@@ -63,22 +63,63 @@ const doingsIn = (copy: Copy): Doing[] => {
   }))
 }
 
+const isThere = ({ removed }: Pick<Thing, 'removed'>): boolean => removed === null
+
+interface NamedThings {
+  by_id: ReadonlyMap<string, Thing>
+  by_name: ReadonlyMap<string, Thing>
+}
+
+const indexes = new WeakMap<readonly Thing[], NamedThings>()
+
+const indexOf = (things: readonly Thing[]): NamedThings => {
+  const known = indexes.get(things)
+  if (known !== undefined) return known
+  const there = things.filter(isThere).toReversed()
+  const index = {
+    by_id: new Map(there.flatMap((thing) => [thing.id, ...thing.also_ids].map((id) => [id, thing] as const))),
+    by_name: new Map([
+      ...there.flatMap((thing) => thing.other_names.map((name) => [nameKey(name), thing] as const)),
+      ...there.map((thing) => [nameKey(thing.name), thing] as const),
+    ]),
+  }
+  indexes.set(things, index)
+
+  return index
+}
+
+export const thingFor = (
+  things: readonly Thing[],
+  { thing_id, name }: Pick<Item, 'thing_id' | 'name'>,
+): Thing | undefined => {
+  const { by_id, by_name } = indexOf(things)
+
+  return (thing_id === null ? undefined : by_id.get(thing_id)) ?? by_name.get(nameKey(name))
+}
+
 type Items = Building<Item>
 
 const sectionBefore = (items: readonly Item[], name: string): string | null =>
   items.find((item) => item.section_id !== null && nameKey(item.name) === nameKey(name))?.section_id ?? null
 
-const withNew = (building: Items, list_id: string, { waiting, made }: Doing, news: readonly NewItem[]) =>
+const withNew = (
+  building: Items,
+  list_id: string,
+  { waiting, made }: Doing,
+  news: readonly NewItem[],
+  things: readonly Thing[],
+) =>
   news.reduce((so_far, wanted, at) => {
     const id = wanted.id ?? `${waiting.id}-${at}`
+    const thing = thingFor(things, { thing_id: wanted.thing_id ?? null, name: wanted.name })
     const item = mergeItem(so_far.all, made, {
       list_id,
       deed: {
         did: 'added',
         id,
         name: wanted.name,
-        thing_id: wanted.thing_id ?? null,
-        section_id: wanted.section_id ?? sectionBefore(so_far.all, wanted.name),
+        thing_id: thing?.id ?? wanted.thing_id ?? null,
+        section_id: wanted.section_id ?? thing?.section_id ?? sectionBefore(so_far.all, wanted.name),
         part: {
           id: `${waiting.id}-${at}`,
           kind: wanted.recipe_name === undefined ? 'added' : 'recipe',
@@ -147,12 +188,12 @@ const withPutAway = (building: Items, doing: Doing, wanted: readonly PutAway[]):
     .filter((item) => wanted.some(({ item_id }) => hasId(item, item_id)))
     .reduce((so_far, item) => withDeed(so_far, doing, item, { did: 'put_away' }), building)
 
-const doneTo = (building: Items, list_id: string, doing: Doing): Items => {
+const doneTo = (building: Items, list_id: string, doing: Doing, things: readonly Thing[]): Items => {
   const { waiting } = doing
   switch (waiting.operation) {
     case 'add_items':
       return waiting.input.list_id === list_id
-        ? withNew(building, list_id, doing, waiting.input.items)
+        ? withNew(building, list_id, doing, waiting.input.items, things)
         : building
     case 'clear_ticked':
       return waiting.input.list_id === list_id
@@ -218,8 +259,14 @@ const putAwayFrom = (pantry: InPantry, lists: readonly InList[], doing: Doing): 
   }, pantry)
 }
 
+const pantryOf = (pantries: readonly InPantry[], { list }: HeldList): InPantry | undefined =>
+  pantries.find(({ held: { household_id } }) => household_id === list.household_id)
+
 const doneEverywhere = ({ lists, pantries }: Everywhere, doing: Doing): Everywhere => ({
-  lists: lists.map((one) => ({ ...one, ...doneTo(one, one.held.list.id, doing) })),
+  lists: lists.map((one) => ({
+    ...one,
+    ...doneTo(one, one.held.list.id, doing, pantryOf(pantries, one.held)?.all ?? []),
+  })),
   pantries: pantries.map((one) => ({
     ...one,
     ...(doing.waiting.operation === 'put_away'
@@ -228,31 +275,15 @@ const doneEverywhere = ({ lists, pantries }: Everywhere, doing: Doing): Everywhe
   })),
 })
 
-export const thingFor = (
-  things: readonly Thing[],
-  { thing_id, name }: Pick<Item, 'thing_id' | 'name'>,
-): Thing | undefined => {
-  const own = thing_id === null ? undefined : findThing(things, thing_id)
-  if (own !== undefined) return own
-  const key = nameKey(name)
-
-  return (
-    things.find((thing) => nameKey(thing.name) === key) ??
-    things.find(({ other_names }) => other_names.some((other) => nameKey(other) === key))
-  )
-}
-
-const isThere = ({ removed }: Pick<Thing, 'removed'>): boolean => removed === null
-
 const withHome = (item: Item, pantry: InPantry | undefined): Item => {
   if (pantry === undefined) return item
-  const thing = thingFor(pantry.all.filter(isThere), item)
+  const thing = thingFor(pantry.all, item)
 
   return withTotals(item, { stock: thing?.stock ?? [], grams_per_dl: thing?.grams_per_dl ?? null })
 }
 
 const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly InPantry[]): ShownList => {
-  const pantry = pantries.find(({ held: { household_id } }) => household_id === held.list.household_id)
+  const pantry = pantryOf(pantries, held)
   const isOther = (item: Item): boolean =>
     unsent.includes(item.id) || (pantry !== undefined && pantry.unsent.length > 0)
   const items = all
@@ -268,8 +299,10 @@ const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly 
   }
 }
 
+const swedish = new Intl.Collator('sv')
+
 const compareNamed = (one: Thing, other: Thing): number =>
-  nameKey(one.name).localeCompare(nameKey(other.name), 'sv') || (one.id < other.id ? -1 : 1)
+  swedish.compare(nameKey(one.name), nameKey(other.name)) || (one.id < other.id ? -1 : 1)
 
 const showPantry = ({ households }: Copy, { held: { household_id }, all, unsent }: InPantry): ShownPantry => {
   const household = households.find(({ id }) => id === household_id)

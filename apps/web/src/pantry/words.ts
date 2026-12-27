@@ -94,9 +94,13 @@ export const onListsOf = (here: Here, { household_id, things }: ShownPantry): Ma
         }),
     )
 
-  return new Map(
-    all.map(({ thing_id }) => [thing_id, all.filter((one) => one.thing_id === thing_id)] as const),
-  )
+  return all.reduce((found, { thing_id, list, item }) => {
+    const before = found.get(thing_id)
+    if (before === undefined) found.set(thing_id, [{ list, item }])
+    else before.push({ list, item })
+
+    return found
+  }, new Map<string, OnList[]>())
 }
 
 type HowLast = 'counted' | 'put_away' | 'used_up'
@@ -136,17 +140,22 @@ export const whoDid = (here: Here, stock: Stock): string => {
   return isMe(here, last.by) ? say(you, { when }) : say(other, { who: last.by.name, when })
 }
 
-const plainDeeds: Partial<Record<Did['did'], TextKey>> = {
-  used_up: 'did_used_up',
-  removed: 'did_removed',
-  counted: 'did_counted_plain',
-  put_away: 'did_put_in',
-  moved: 'did_moved',
-  details: 'did_thing_details',
-  added: 'did_added_plain',
-  commented: 'did_commented_gone',
-  kept: 'did_kept',
-  kept_there: 'did_kept',
+const plainDeeds: Partial<Record<Did['did'], { there: TextKey; nowhere: TextKey }>> = {
+  used_up: { there: 'did_used_up', nowhere: 'did_used_up_nowhere' },
+  removed: { there: 'did_removed', nowhere: 'did_removed' },
+  counted: { there: 'did_counted_plain', nowhere: 'did_counted_plain_nowhere' },
+  put_away: { there: 'did_put_in', nowhere: 'did_put_in_nowhere' },
+  moved: { there: 'did_moved', nowhere: 'did_moved' },
+  details: { there: 'did_thing_details', nowhere: 'did_thing_details' },
+  added: { there: 'did_added_plain', nowhere: 'did_added_plain' },
+  commented: { there: 'did_commented_gone', nowhere: 'did_commented_gone' },
+  kept: { there: 'did_kept', nowhere: 'did_kept' },
+  kept_there: { there: 'did_kept', nowhere: 'did_kept' },
+}
+
+const deedsWithAmount: Partial<Record<Did['did'], { there: TextKey; nowhere: TextKey }>> = {
+  counted: { there: 'did_counted', nowhere: 'did_counted_nowhere' },
+  put_away: { there: 'did_put_in_amount', nowhere: 'did_put_in_amount_nowhere' },
 }
 
 export const deedOfThing = (
@@ -156,13 +165,22 @@ export const deedOfThing = (
   name: string,
 ): string => {
   const { say } = here
-  const about = { who: whoIs(here, by), name, place: placeName(pantry, place_id, say) }
+  const place = pantry.places.find(({ id }) => id === place_id)?.name
+  const where = place === undefined ? 'nowhere' : 'there'
+  const about = { who: whoIs(here, by), name, place: place ?? '' }
   if (did === 'commented' && text !== null) return say('did_commented', { ...about, text })
-  const how_much = amount === null ? '' : amountIn(here, pantry.household_id, [{ amount, unit }])
-  if (how_much !== '' && did === 'counted') return say('did_counted', { ...about, amount: how_much })
-  if (how_much !== '' && did === 'put_away') return say('did_put_in_amount', { ...about, amount: how_much })
+  const with_amount = deedsWithAmount[did]?.[where]
+  if (with_amount === undefined || amount === null) return say(plainDeeds[did]?.[where] ?? 'did_other', about)
 
-  return say(plainDeeds[did] ?? 'did_other', about)
+  return say(with_amount, { ...about, amount: amountIn(here, pantry.household_id, [{ amount, unit }]) })
+}
+
+export const alsoIn = (pantry: ShownPantry, stocks: readonly Stock[], say: Say): string => {
+  const places = pantry.places.filter(({ id }) => stocks.some(({ place_id }) => place_id === id))
+  const names = places.map(({ name }) => name).join(', ')
+  if (places.length === stocks.length) return say('also_in', { places: names })
+
+  return names === '' ? say('also_nowhere') : say('also_in_and_nowhere', { places: names })
 }
 
 export const findIn = ({ things }: ShownPantry, id: string): Thing | undefined =>

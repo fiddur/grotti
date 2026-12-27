@@ -18,6 +18,7 @@ import { Segmented } from '../segmented.tsx'
 import { AddDialog } from './add.tsx'
 import { EmptyPantry } from './empty.tsx'
 import {
+  alsoIn,
   howMany,
   howMuch,
   inTotal,
@@ -56,11 +57,7 @@ const About = ({
     )
   }
   const others = stockHere(thing, pantry).filter((stock) => stock.place_id !== place_id)
-  if (others.length > 0) {
-    const places = others.map((stock) => placeName(pantry, stock.place_id, say)).join(', ')
-
-    return <span class="sub">{say('also_in', { places })}</span>
-  }
+  if (others.length > 0) return <span class="sub">{alsoIn(pantry, others, say)}</span>
   const names = listNames(lists.get(thing.id))
   if (names !== '') return <span class="sub">{say('on_lists', { lists: names })}</span>
   const comment = thing.comments.at(-1)

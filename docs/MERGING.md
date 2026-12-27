@@ -79,7 +79,8 @@ Removing, clearing and putting away are the same here.
 - **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
 - **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
   is there without a place already, the amount is left out, since it may be the same one: what was in the place
-  went there.
+  went there. This is for what is put in or added. A count of a thing in that place, or that it is used up there, is
+  not made, and whoever did it is told so.
 
 ## The same moment
 

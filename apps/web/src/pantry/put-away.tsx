@@ -1,7 +1,8 @@
 import type { Item, Quantity } from '@grotti/shared'
 
+import { hasId } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
-import { useEffect, useId, useState } from 'preact/hooks'
+import { useEffect, useId, useMemo, useState } from 'preact/hooks'
 
 import type { ShownList, ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -10,6 +11,7 @@ import { newId } from '../copy/new-id.ts'
 import { clearable, thingFor } from '../copy/shown.ts'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { useKeys } from '../keys.ts'
 import { amountOf } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
 import { placeOptions } from './add.tsx'
@@ -35,17 +37,27 @@ interface Going {
   quantities: Quantity[] | undefined
 }
 
-const goingOf = ({ here, shown, pantry }: InPutAway, item: Item, chosen: Chosen | undefined): Going => {
-  const bought = amountOf(here, shown, item.total)
-  const text = chosen?.text ?? bought
+const goingOf = (
+  { here, shown }: InPutAway,
+  { item, usual }: { item: Item; usual: string },
+  chosen: Chosen,
+): Going => {
+  const wanted = item.to_buy.length > 0 ? item.to_buy : item.total
+  const bought = amountOf(here, shown, wanted)
+  const text = chosen.text ?? bought
 
   return {
     item,
-    place: chosen?.place ?? whereItGoes(pantry, item),
+    place: chosen.place ?? usual,
     text,
-    quantities: text.trim() === bought ? item.total : readAmounts(text),
+    quantities: text.trim() === bought ? wanted : readAmounts(text),
   }
 }
+
+const chosenFor = (chosen: Readonly<Record<string, Chosen>>, item: Item): Chosen =>
+  Object.entries(chosen)
+    .filter(([id]) => hasId(item, id))
+    .reduce<Chosen>((both, [, one]) => ({ ...both, ...one }), {})
 
 const About = ({ here, shown, pantry, going: { item, place, text } }: InPutAway & { going: Going }) => {
   const { say } = here
@@ -124,8 +136,14 @@ const Putting = (all: InPutAway) => {
   const { route } = useLocation()
   const [chosen, setChosen] = useState<Readonly<Record<string, Chosen>>>({})
   const [isChecked, setChecked] = useState(false)
-  const items = clearable(shown.items)
-  const rows = items.map((item) => goingOf(all, item, chosen[item.id]))
+  const keyOf = useKeys()
+  const items = useMemo(() => clearable(shown.items), [shown.items])
+  const usual = useMemo(() => {
+    const goes = whereItGoes(pantry)
+
+    return items.map((item) => ({ item, usual: goes(item) }))
+  }, [items, pantry])
+  const rows = usual.map((one) => goingOf(all, one, chosenFor(chosen, one.item)))
   const isWrong = ({ place, quantities }: Going) => place !== NOT_KEPT && quantities === undefined
   const kept = rows.filter(({ place }) => place !== NOT_KEPT).length
   const back = `/lists/${list.id}`
@@ -180,7 +198,7 @@ const Putting = (all: InPutAway) => {
           <ul class="rows card">
             {rows.map((going) => (
               <Row
-                key={going.item.id}
+                key={keyOf(going.item)}
                 {...all}
                 going={going}
                 isWrong={isChecked && isWrong(going)}

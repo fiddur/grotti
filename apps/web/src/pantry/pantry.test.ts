@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { newId } from '../copy/new-id.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { countInput, readAmounts, thingNamed } from './amounts.ts'
+import { namesAfter } from './names.ts'
 import { NOT_KEPT, puttingAway, whereItGoes } from './putting.ts'
 import { inTotal, lastDoneTo } from './words.ts'
 
@@ -71,11 +72,11 @@ const open = async () => {
 it('puts a thing where it is, a new one with others of its section, and the rest in the first place', async () => {
   const { pantry, buy, larder, fridge, cold } = await open()
 
-  expect(whereItGoes(pantry(), await buy('Mjölk'))).toBe(fridge)
-  expect(whereItGoes(pantry(), await buy('rundkornigt ris'))).toBe(larder)
-  expect(whereItGoes(pantry(), await buy('Fil', cold))).toBe(fridge)
-  expect(whereItGoes(pantry(), await buy('Linser'))).toBe(larder)
-  expect(whereItGoes(pantry(), await buy('Diskmedel'))).toBe(NOT_KEPT)
+  expect(whereItGoes(pantry())(await buy('Mjölk'))).toBe(fridge)
+  expect(whereItGoes(pantry())(await buy('rundkornigt ris'))).toBe(larder)
+  expect(whereItGoes(pantry())(await buy('Fil', cold))).toBe(fridge)
+  expect(whereItGoes(pantry())(await buy('Linser'))).toBe(larder)
+  expect(whereItGoes(pantry())(await buy('Diskmedel'))).toBe(NOT_KEPT)
 })
 
 it('makes new things first, so that they can be changed before anything is sent', async () => {
@@ -206,4 +207,21 @@ it('says plenty in total when there is plenty somewhere, and out only when it wa
       stock({ level: 'out', amounts: [{ amount: 9, unit: 'kg' }] }),
     ]).amounts,
   ).toHaveLength(1)
+})
+
+it('changes only the names that somebody took away or wrote, and keeps what others wrote meanwhile', () => {
+  expect(namesAfter(['kanel', 'hel kanel'], 'kanel', 'kanel, kanelstång')).toEqual([
+    'kanel',
+    'hel kanel',
+    'kanelstång',
+  ])
+  expect(namesAfter(['kanel', 'hel kanel'], 'kanel', '')).toEqual(['hel kanel'])
+  expect(namesAfter(['tomater, krossade'], 'tomater, krossade', 'tomater, krossade, passata')).toEqual([
+    'tomater, krossade',
+    'passata',
+  ])
+  expect(namesAfter(['tomater, krossade', 'passata'], 'tomater, krossade, passata', 'passata')).toEqual([
+    'passata',
+  ])
+  expect(namesAfter(['passata'], '', 'Passata')).toEqual(['passata'])
 })

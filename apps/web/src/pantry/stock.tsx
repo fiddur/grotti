@@ -1,6 +1,6 @@
-import type { Stock, Thing } from '@grotti/shared'
+import type { Quantity, Stock, Thing } from '@grotti/shared'
 
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -21,21 +21,38 @@ export interface InPlace {
   stock: Stock
 }
 
+type Written = { on: Stock; quantity: Quantity | null } | undefined
+
+export const useWritten = () => useRef<Written>(undefined)
+
+type InField = InPlace & {
+  label: string
+  written: ReturnType<typeof useWritten>
+  onCounted?: () => void
+}
+
+export const countAgain = ({ level, amounts }: Pick<Stock, 'level' | 'amounts'>) => {
+  const [amount = null, ...more] = level === 'some' ? amounts : []
+
+  return more.length > 0 ? undefined : { level: 'some' as const, ...amountInput(amount) }
+}
+
 export const StockLevel = ({
   here: { say, live },
   thing: { id: thing_id },
-  stock: { place_id, level, amounts },
+  stock,
   label,
+  written,
   onCounted,
-}: Omit<InPlace, 'pantry'> & { label: string; onCounted?: () => void }) => {
+}: Omit<InField, 'pantry'>) => {
+  const { place_id, level } = stock
   const choose = (wanted: 'plenty' | 'some' | 'out') => {
-    const [amount = null, ...more] = wanted === 'some' && level === 'some' ? amounts : []
+    const just_written = written.current?.on === stock ? written.current.quantity : null
+    if (wanted === 'some' && just_written !== null && just_written.amount > 0) return
+    const counted = wanted === 'some' ? countAgain(stock) : { level: wanted }
+    if (counted === undefined) return
     onCounted?.()
-    if (more.length > 0) return
-    void live.make({
-      operation: 'set_stock',
-      input: { thing_id, place_id, level: wanted, ...amountInput(amount) },
-    })
+    void live.make({ operation: 'set_stock', input: { thing_id, place_id, ...counted } })
   }
 
   return (
@@ -56,21 +73,23 @@ export const StockAmount = ({
   here,
   pantry: { household_id },
   thing: { id: thing_id },
-  stock: { place_id, amounts },
+  stock,
   label,
   small = false,
+  written,
   onCounted,
-}: InPlace & { label: string; small?: boolean; onCounted?: () => void }) => (
+}: InField & { small?: boolean }) => (
   <AmountField
     here={here}
     label={label}
     small={small}
-    now={amountIn(here, household_id, amounts)}
+    now={amountIn(here, household_id, stock.amounts)}
     onAmount={(quantity) => {
+      written.current = { on: stock, quantity }
       onCounted?.()
       void here.live.make({
         operation: 'set_stock',
-        input: { thing_id, place_id, ...countInput(quantity) },
+        input: { thing_id, place_id: stock.place_id, ...countInput(quantity) },
       })
     }}
   />
@@ -84,6 +103,7 @@ export const PlaceDialog = ({
   label,
   hint,
   not_in,
+  needs_some = false,
   action,
   onChosen,
   onClose,
@@ -95,6 +115,7 @@ export const PlaceDialog = ({
   label: string
   hint?: string
   not_in: readonly (string | null)[]
+  needs_some?: boolean
   action: string
   onChosen: (place_id: string | null, amount: ReturnType<typeof readAmount>) => void
   onClose: () => void
@@ -115,6 +136,7 @@ export const PlaceDialog = ({
         onSubmit={() => {
           const quantity = readAmount(amount)
           if (quantity === undefined) return setProblem(say('amount_wrong'))
+          if (needs_some && quantity?.amount === 0) return setProblem(say('move_nothing'))
           onChosen(place === '' ? null : place, quantity)
 
           return onClose()
@@ -145,6 +167,7 @@ export const StockCard = (all: InPlace) => {
   const { say, live } = here
   const { place_id } = stock
   const [isMoving, setMoving] = useState(false)
+  const written = useWritten()
   const place = placeName(pantry, place_id, say)
   const where = [pantry.places.find(({ id }) => id === place_id)?.room ?? '', stock.spot]
     .filter((one) => one !== '')
@@ -158,8 +181,14 @@ export const StockCard = (all: InPlace) => {
           {where === '' ? null : <small>{where}</small>}
         </div>
       </header>
-      <StockLevel here={here} thing={thing} stock={stock} label={say('how_much_in', { place })} />
-      <StockAmount {...all} label={say('amount_if_known')} />
+      <StockLevel
+        here={here}
+        thing={thing}
+        stock={stock}
+        label={place_id === null ? say('how_much_without_place') : say('how_much_in', { place })}
+        written={written}
+      />
+      <StockAmount {...all} label={say('amount_if_known')} written={written} />
       <p class="hint">{whoDid(here, stock)}</p>
       <div class="buttons halves">
         <Button icon="move" off={stock.level === 'out'} onClick={() => setMoving(true)}>
@@ -177,10 +206,11 @@ export const StockCard = (all: InPlace) => {
           here={here}
           pantry={pantry}
           title={say('move_thing', { name: thing.name })}
-          text={say('move_from', { place })}
+          text={place_id === null ? say('move_from_nowhere') : say('move_from', { place })}
           label={say('move_to')}
           hint={say('move_all_hint')}
           not_in={[place_id]}
+          needs_some
           action={say('move_it')}
           onChosen={(to_place_id, amount) =>
             void live.make({
