@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -15,10 +16,17 @@ java {
 
 dependencies {
     api(project(":api"))
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.mockwebserver)
+    testImplementation(libs.sqlite.jdbc)
 }
+
+val repository = rootDir.resolve("../..")
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(repository.resolve("amount-cases"))
+    inputs.dir(repository.resolve("merge-cases"))
+    systemProperty("repository", repository.path)
 }

@@ -15,6 +15,8 @@ export JAVA_HOME="${JAVA_HOME_21_X64:-${JAVA_HOME:-}}"
 (cd "$here" && ./gradlew :app:assembleDevelop)
 cp "$here/app/build/outputs/apk/develop/app-develop.apk" "$data/grotti.apk"
 
+cookie=$(ADDRESS="http://10.0.2.2:3000" node "$root/tryouts/seed.ts" "$data" | sed -n 's/^elin *//p')
+
 DATA_DIR="$data" APK_FILE="$data/grotti.apk" PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
 server=$!
 
@@ -35,7 +37,8 @@ run() {
   local outputs="$here/$module/build/outputs/connected_android_test_additional_output"
   shift 2
   rm -rf "$outputs"
-  (cd "$here" && ./gradlew ":$module:connectedDevelopAndroidTest" "$@") || result=$?
+  (cd "$here" && ./gradlew ":$module:connectedDevelopAndroidTest" \
+    -Pandroid.testInstrumentationRunnerArguments.cookie="$cookie" "$@") || result=$?
   find "$outputs" -name '*.png' | while read -r picture; do
     mkdir -p "$root/shots"
     cp "$picture" "$root/shots/$(basename "$picture" .png)-android-$look.png"

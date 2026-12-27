@@ -42,6 +42,29 @@ It starts a server, runs the tests in `app/src/androidTest` on the phone once fo
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
 wide. They are saved with each run as `phone-26` and `phone-36`.
 
+## How people sign in
+
+They scan the QR code on their account page, or write the server's address and sign in on its own page in the phone's
+browser. The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey.
+It saves a new refresh token before it uses the access token that came with it, since the old one stops working.
+
+When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
+phone without them.
+
+## How it works without a connection
+
+- `LocalCopy` is what the server last said, in a SQLite database. After the first reading only changes are read.
+- `Waiting` is what people have done that the server has not answered yet, in order: an operation of the API and its
+  input. It survives an update of the app. When a new version changes the input of an operation, it adds a step to
+  `inputSteps` that rewrites what older versions left waiting, and that step stays for good.
+- `Lists` is what the screens show: the copy with the waiting changes on top, by the same
+  [rules for merging](MERGING.md) as the server's, written in Kotlin in `core/merge`. The files in `merge-cases/` and
+  `amount-cases/` hold both to them.
+- `Sync` sends what waits, and then reads what others have done. `Live` runs it while the app is open: when the server
+  says on `/api/events` that something has happened, when the phone gets a connection, and now and then. When the app
+  is put away with something waiting, Android runs it once there is a connection.
+- Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
+
 ## How it updates
 
 Each time the app opens it asks the server for its version. If the server carries a newer app, the app says so above the

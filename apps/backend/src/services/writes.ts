@@ -39,6 +39,13 @@ const afterWhatWasSeen = (db: Database, { made: { at, seen }, now }: SignedInCal
   return new Date(Math.min(latest + 1, now.getTime())).toISOString()
 }
 
+const whatWasSeen = (seen: SignedInCall['made']['seen'], seq: number): number => {
+  if (seen === 'everything') return seq
+  const isFromBeforeARestore = seen >= seq
+
+  return isFromBeforeARestore ? 0 : seen
+}
+
 const startChange = (
   db: Database,
   call: SignedInCall,
@@ -57,7 +64,7 @@ const startChange = (
     ...logged,
   })
 
-  return { seq, seen: seen === 'everything' ? seq : Math.min(seen, seq), by: asAuthor(by), at }
+  return { seq, seen: whatWasSeen(seen, seq), by: asAuthor(by), at }
 }
 
 type AnyDeed = ItemWrite['deed'] | ThingDeed

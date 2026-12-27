@@ -48,8 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -62,11 +64,15 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 private val WIDE = 600.dp
 
 @Composable
-fun HomeScreen(phone: Phone, onThisPhone: () -> Unit, onUpdate: () -> Unit) {
+fun HomeScreen(phone: Phone, account: Account, address: String, onThisPhone: () -> Unit, onUpdate: () -> Unit) {
+    val signIn by account.signIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val notNow by phone.notNow.collectAsStateWithLifecycle()
     val notice: @Composable () -> Unit = {
-        UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
+        Column {
+            if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
+            UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
+        }
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
 

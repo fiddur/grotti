@@ -19,7 +19,21 @@ import io.github.fiddur.grotti.api.infrastructure.ServerError
 import io.github.fiddur.grotti.api.infrastructure.ServerException
 import io.github.fiddur.grotti.api.models.Refusal
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+
+/**
+ * How the API's objects are written and read. The generator's own is set up here, before its first use, so nothing else
+ * may touch that one.
+ */
+val apiJson: Json by lazy {
+    // The server tells a field that is left out from one that is null, so null must be sent as null.
+    Serializer.kotlinxSerializationJsonConfiguration = {
+        encodeDefaults = false
+        explicitNulls = true
+    }
+    Serializer.kotlinxSerializationJson
+}
 
 /** Every operation on the server at [address], such as `https://grotti.example.org`. */
 class Grotti(
@@ -52,11 +66,7 @@ class Grotti(
         const val APP_VERSION_HEADER = "grotti-app-version"
 
         init {
-            // The server tells a field that is left out from one that is null, so null must be sent as null.
-            Serializer.kotlinxSerializationJsonConfiguration = {
-                encodeDefaults = false
-                explicitNulls = true
-            }
+            apiJson
         }
     }
 }
@@ -70,7 +80,7 @@ fun refusalIn(failure: Throwable): Refusal? {
     }
 
     return try {
-        (body as? String)?.let { Serializer.kotlinxSerializationJson.decodeFromString<Refusal>(it) }
+        (body as? String)?.let { apiJson.decodeFromString<Refusal>(it) }
     } catch (_: SerializationException) {
         null
     }
