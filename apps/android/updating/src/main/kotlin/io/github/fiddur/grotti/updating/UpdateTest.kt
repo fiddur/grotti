@@ -29,6 +29,7 @@ import java.util.regex.Pattern
 private const val APP = "io.github.fiddur.grotti.develop"
 private const val WAIT = 30_000L
 private const val LONG_WAIT = 180_000L
+private const val WHOLE_TEST = 600_000L
 
 /**
  * Updates the installed app, which is an older build, to the one that the server carries, the way a person does it. It
@@ -63,6 +64,8 @@ class UpdateTest {
 
     private fun ask(path: String, body: String? = null): JSONObject {
         val asked = URL("$server$path").openConnection() as HttpURLConnection
+        asked.connectTimeout = WAIT.toInt()
+        asked.readTimeout = WAIT.toInt()
         asked.setRequestProperty("cookie", arguments.getString("cookie"))
         if (body != null) {
             asked.requestMethod = "POST"
@@ -107,14 +110,15 @@ class UpdateTest {
     private fun pressFurtherAway(text: String) {
         find(By.text("Lists"))
         val swipes = List(5) { false } + List(10) { true }
-        swipes.firstOrNull { down ->
-            device.wait(Until.hasObject(By.text(text)), 2_000).also { isThere -> if (!isThere) swipe(down) }
+        for (down in swipes) {
+            if (device.wait(Until.hasObject(By.text(text)), 2_000)) break
+            swipe(down)
         }
         press(text)
     }
 
     private fun open() {
-        device.executeShellCommand("am start -W -n $APP/io.github.fiddur.grotti.MainActivity")
+        device.executeShellCommand("am start -n $APP/io.github.fiddur.grotti.MainActivity")
         assertNotNull(device.wait(Until.hasObject(By.pkg(APP)), WAIT))
     }
 
@@ -142,7 +146,7 @@ class UpdateTest {
     @After
     fun leaveAPicture() = shoot("update-last")
 
-    @Test
+    @Test(timeout = WHOLE_TEST)
     fun updatesFromTheServerAndRemembersEverything() {
         assertEquals(arguments.getString("oldVersion"), version())
 
