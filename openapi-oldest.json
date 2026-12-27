@@ -4460,7 +4460,7 @@
           "made_at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the person did it. A time in the future counts as now"
+            "description": "When the person did it, by the server’s clock. An app whose clock differs corrects it with the Date header of an answer. A time in the future counts as now"
           },
           "seen": {
             "type": "integer",
@@ -4934,6 +4934,7 @@
           "unticked",
           "commented",
           "kept",
+          "kept_there",
           "removed",
           "cleared",
           "put_away",
@@ -5509,6 +5510,13 @@
               "$ref": "#/components/schemas/Touch"
             }
           },
+          "removals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Removal"
+            },
+            "description": "Every removal that nobody has settled. For merging. removed and kept show the last of them"
+          },
           "written": {
             "type": "object",
             "additionalProperties": {
@@ -5538,6 +5546,7 @@
           "removed",
           "also_ids",
           "touches",
+          "removals",
           "written"
         ],
         "description": "Something on a list. It is ticked off when it has ticks, and the first of them counts"
@@ -7474,6 +7483,15 @@
               "$ref": "#/components/schemas/StockAdded"
             }
           },
+          "used_up": {
+            "nullable": true,
+            "description": "Who used it up here, when nothing has been counted or put in since. The count and what was added before it stay as they were, in case someone chooses to keep it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Removal"
+              }
+            ]
+          },
           "spot": {
             "type": "string",
             "description": "Where in the place, such as a box number. Empty when nobody has said"
@@ -7494,6 +7512,7 @@
           "counted_by",
           "counted_at",
           "added",
+          "used_up",
           "spot",
           "spot_at"
         ],
@@ -7528,7 +7547,7 @@
           "amount",
           "unit"
         ],
-        "description": "What was put in, or taken out when the amount is negative, after the last count"
+        "description": "What was put in, or taken out when the amount is negative, after the last count. More than there is cannot be taken out"
       },
       "StockLevel": {
         "type": "string",
@@ -7692,6 +7711,13 @@
               "$ref": "#/components/schemas/Touch"
             }
           },
+          "removals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Removal"
+            },
+            "description": "Every removal that nobody has settled. For merging. removed and kept show the last of them"
+          },
           "written": {
             "type": "object",
             "additionalProperties": {
@@ -7718,6 +7744,7 @@
           "kept",
           "removed",
           "touches",
+          "removals",
           "written"
         ],
         "description": "Something a household has or buys. It keeps its id when it gets a new name or is removed"
@@ -7861,7 +7888,7 @@
           },
           "place_id": {
             "nullable": true,
-            "description": "Where, when it was counted, moved or used up in one place",
+            "description": "Where, when it was counted, put in, moved or kept in one place. Empty also when that was without a place",
             "type": "string"
           }
         },
@@ -7875,7 +7902,7 @@
           "text",
           "place_id"
         ],
-        "description": "The last thing one person did to an item or a thing, and in the pantry in each place. A move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did"
+        "description": "The last thing one person did to an item or a thing. In the pantry also everything since the last count in each place, where a move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did"
       },
       "UntickItemInput": {
         "type": "object",

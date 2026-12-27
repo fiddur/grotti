@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./openapi": "./src/openapi/index.ts",
     "./operations": "./src/operations/index.ts",
-    "./schemas": "./src/schemas/index.ts"
+    "./schemas": "./src/schemas/index.ts",
+    "./testing": "./src/merge/testing.ts"
   },
   "scripts": {
     "test": "vitest run",
