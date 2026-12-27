@@ -1,0 +1,63 @@
+package io.github.fiddur.grotti.core
+
+import io.github.fiddur.grotti.api.models.AndroidApp
+import io.github.fiddur.grotti.api.models.Changelog
+import io.github.fiddur.grotti.api.models.Release
+import io.github.fiddur.grotti.api.models.ReleaseNote
+import io.github.fiddur.grotti.api.models.VersionInfo
+import java.net.URI
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class UpdatesTest {
+    private val app = AndroidApp(propertySize = 10, sha256 = "b".repeat(64))
+
+    private fun server(version: String, oldestApp: String = "0.1.0", carries: AndroidApp? = app) =
+        VersionInfo(version, "abc", oldestApp, carries, URI("https://github.com/fiddur/grotti"))
+
+    @Test
+    fun `compares versions by their numbers`() {
+        assertTrue(isOlder("0.9.0", "0.10.0"))
+        assertTrue(isOlder("1.4.9", "2.0.0"))
+        assertFalse(isOlder("1.4.0", "1.4.0"))
+        assertFalse(isOlder("1.10.0", "1.9.9"))
+    }
+
+    @Test
+    fun `offers a newer app`() {
+        assertEquals(Update.Ready("1.5.0", app), updateFor(InstalledApp("1.4.0"), server("1.5.0")))
+    }
+
+    @Test
+    fun `offers nothing when the server is as old or older, or carries no app`() {
+        assertEquals(Update.None, updateFor(InstalledApp("1.5.0"), server("1.5.0")))
+        assertEquals(Update.None, updateFor(InstalledApp("1.6.0"), server("1.5.0")))
+        assertEquals(Update.None, updateFor(InstalledApp("1.4.0"), server("1.5.0", carries = null)))
+    }
+
+    @Test
+    fun `offers another build of the same version only to an app that knows its own`() {
+        assertEquals(Update.Ready("1.5.0", app), updateFor(InstalledApp("1.5.0", "a".repeat(64)), server("1.5.0")))
+        assertEquals(Update.None, updateFor(InstalledApp("1.5.0", app.sha256), server("1.5.0")))
+        assertEquals(Update.None, updateFor(InstalledApp("1.6.0", "a".repeat(64)), server("1.5.0")))
+    }
+
+    @Test
+    fun `needs an update when the server has left the version on the phone behind`() {
+        val old = InstalledApp("1.4.0")
+
+        assertEquals(Update.Needed("1.5.0", app), updateFor(old, server("1.5.0", oldestApp = "1.5.0")))
+        assertEquals(Update.Needed("1.5.0", null), updateFor(old, server("1.5.0", oldestApp = "1.5.0", carries = null)))
+    }
+
+    @Test
+    fun `tells what is new since the version on the phone`() {
+        val notes = listOf("1.5.0", "1.4.1", "1.4.0").map { ReleaseNote(sv = "Nytt i $it", en = "New in $it") }
+        val changelog = Changelog(notes.map { Release(it.en.removePrefix("New in "), "2026-12-27", listOf(it)) })
+
+        assertEquals(notes.take(2), newsSince("1.4.0", changelog))
+        assertEquals(emptyList(), newsSince("1.5.0", changelog))
+    }
+}
