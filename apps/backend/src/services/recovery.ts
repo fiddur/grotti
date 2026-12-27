@@ -30,7 +30,7 @@ export const newSetupCode = (db: Database, name: string | undefined, now: Date):
   return [
     `Setup code: ${makeRecoveryCode(db, only.id, now)}`,
     `It signs in ${only.name} once, within an hour, at ${address ?? ''}/setup`,
-    'If the server has a new address, open /setup there instead, and it moves to that address',
+    'If the server has a new address, open /setup there instead, with https, and it moves to that address',
   ].join('\n')
 }
 

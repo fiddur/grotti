@@ -384,7 +384,8 @@ describe('someone who is locked out', () => {
     const code = newSetupCode(deps.db, undefined, new Date()).slice(12, 21)
     deps.db.update(account).set({ role: 'admin' }).run()
 
-    await openBrowser(app).post('/api/auth/recover', { code, address: 'https://new.example.org' })
+    const body = { code, address: 'https://new.example.org' }
+    expect((await openBrowser(app).post('/api/auth/recover', body)).status).toBe(200)
     expect(settingsOf(deps.db).address).toBe(address)
   })
 
