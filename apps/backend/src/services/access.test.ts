@@ -11,6 +11,7 @@ import { testDeps } from '../testing/harness.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
 import {
   deletedLists,
+  forgetLostLists,
   householdRun,
   householdSeen,
   householdsSeen,
@@ -242,6 +243,7 @@ describe('an app', () => {
     expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('yes')
 
     db.delete(member).where(eq(member.account_id, person.id)).run()
+    forgetLostLists(db)
 
     expect(answerOf(() => listSeen(db, app.viewer(), list_id))).toBe('not_found')
     expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('not_found')
@@ -250,7 +252,17 @@ describe('an app', () => {
       .values({ household_id, account_id: person.id, role: 'member', joined_at: '2026-12-27T12:00:00.000Z' })
       .run()
 
+    expect(answerOf(() => listSeen(db, app.viewer(), list_id))).toBe('not_found')
     expect(answerOf(() => householdSeen(db, app.viewer(), household_id))).toBe('not_found')
+  })
+
+  it('keeps its picked lists when somebody else loses theirs', () => {
+    const { deps, db, person, guest, list_id } = ekbacken()
+    const app = makeApp(deps, guest, { rights: ['lists:write'], lists: [list_id] })
+    db.delete(member).where(eq(member.account_id, person.id)).run()
+    forgetLostLists(db)
+
+    expect(answerOf(() => listSeen(db, app.viewer(), list_id))).toBe('yes')
   })
 
   it('needs the right to the pantry, and its person has to be in the household', () => {

@@ -8,7 +8,7 @@ import { alias } from 'drizzle-orm/sqlite-core'
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 
-import { household, list, listGuest, member } from '../db/schema.ts'
+import { connection as connected, connectionList, household, list, listGuest, member } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 
 export interface SeenList {
@@ -36,7 +36,12 @@ const seenAs = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenL
 const isLeftBehind = ({ made_by, household_id }: SeenList['list']): boolean =>
   made_by === null && household_id === null
 
-const listsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenList[] =>
+interface Seeing {
+  account: { id: string }
+  connection: Viewer['connection']
+}
+
+const listsWhere = (db: Database, { account, connection }: Seeing, only?: SQL): SeenList[] =>
   db
     .select({ list, role: mine.role, guest: listGuest.account_id, maker: makers.account_id })
     .from(list)
@@ -69,6 +74,23 @@ const isDeleted = ({ list: { deleted_at } }: SeenList): boolean => deleted_at !=
 
 export const listsSeen = (db: Database, viewer: Viewer): SeenList[] =>
   listsWhere(db, viewer).filter((found) => !isDeleted(found))
+
+export const forgetLostLists = (db: Database): void => {
+  const picks = db
+    .select({ list_id: connectionList.list_id, id: connected.id, account_id: connected.account_id })
+    .from(connectionList)
+    .innerJoin(connected, eq(connected.id, connectionList.connection_id))
+    .all()
+
+  for (const { id, account_id, list_id } of picks) {
+    const [seen] = listsWhere(db, { account: { id: account_id }, connection: null }, eq(list.id, list_id))
+    if (seen === undefined) {
+      db.delete(connectionList)
+        .where(and(eq(connectionList.connection_id, id), eq(connectionList.list_id, list_id)))
+        .run()
+    }
+  }
+}
 
 export const deletedLists = (db: Database, viewer: Viewer): SeenList[] =>
   listsWhere(db, viewer).filter((found) => isDeleted(found) && found.can_manage)

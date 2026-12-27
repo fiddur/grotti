@@ -46,7 +46,7 @@ export const AuthorSchema = named(
       .string()
       .nullable()
       .describe(
-        'The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Empty for the others, and when the account is gone',
+        'The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Where it is empty, only the same id is the same person. Empty for the others, and when the account is gone',
       ),
     through: z.string().nullable().describe('The app it was done through, unless it was one of Grotti’s own'),
   }),

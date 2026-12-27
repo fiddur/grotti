@@ -61,7 +61,7 @@ export const server = area({
     path: '/api/server/users/{account_id}/sign-in-link',
     about:
       'Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.',
-    needs,
+    needs: { all: ['server:write', 'account:write'] },
     reads: false,
     input: z.object({ account_id: IdSchema }),
     output: OneTimeLinkSchema,

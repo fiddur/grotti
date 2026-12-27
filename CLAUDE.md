@@ -47,9 +47,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - A write runs in one transaction with its `change` id, so a handler never starts one. An operation that has to
   ask another server first has `asks_others` and uses `handleAsking`.
 - A handler takes the time and what had been seen from `call.made`, never from the input, and who did it from
-  `authorOf(db, call)`, which knows people that an app acts for. Compare people by `account_id`, not by author.
+  `authorOf(db, call)`, which knows people that an app acts for. Compare people with
+  `isSamePerson`, never by name or author id.
 - The gateway checks the rights that an operation always needs. One that depends on the input, such as a comment
   on a thing, is checked by the handler with `mustHave` or `pantrySeen`.
+- Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
+  that their apps do not get it back by themselves.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.

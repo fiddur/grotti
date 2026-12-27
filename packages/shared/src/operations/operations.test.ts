@@ -269,6 +269,7 @@ describe('rights', () => {
         'list_ica_lists',
         'list_sign_ins',
         'make_phone_link',
+        'make_sign_in_link',
         'remove_sign_in',
         'update_connected_app',
         'update_me',

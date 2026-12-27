@@ -177,6 +177,6 @@ export const ChangesSchema = named(
 
 export const WrittenSchema = named(
   'Written',
-  'What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. An app that may only add to lists gets no objects back',
+  'What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. If the list was deleted before the change came, the answer has list_gone and nothing was done, and whoever deleted the list gets a notice. An app that may only add to lists gets no objects back',
   z.object({ changes: z.array(ChangeSchema), seen: SeqSchema }),
 )

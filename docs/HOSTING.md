@@ -58,7 +58,8 @@ If `configtest` finds an error, correct it or run `sudo a2dissite grotti`, so th
 - **HTTP/2 matters.** Each open tab keeps a connection for live updates, and browsers open only about six to a
   site without it. Apache offers it with `mpm_event`, its default, but not with `mpm_prefork`, which mod_php uses.
 - **Another proxy than Apache** must not buffer answers, or live updates arrive late. In nginx it is
-  `proxy_buffering off`.
+  `proxy_buffering off`. It also has to pass on the host name that the visitor asked for, as `Host` or
+  `X-Forwarded-Host`, or changes from some browsers are refused.
 
 ### The way between the machines
 

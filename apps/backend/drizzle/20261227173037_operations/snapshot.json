@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "926d1c20-d13e-4b5c-83ef-312e513b48c1",
+  "id": "ea0050c5-bf1e-480c-b0db-3e9783893681",
   "prevIds": ["fd8f06ad-e648-4122-9436-0ac7e996c5f0"],
   "ddl": [
     {
@@ -4538,6 +4538,10 @@
         {
           "value": "by",
           "isExpression": false
+        },
+        {
+          "value": "coalesce(\"place_id\", '')",
+          "isExpression": true
         }
       ],
       "isUnique": true,

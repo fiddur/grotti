@@ -8,7 +8,7 @@ export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
 
 export const TouchSchema = named(
   'Touch',
-  'The last thing one person did to an item or a thing. Grotti uses it to notice when a removal clashes with what somebody else did',
+  'The last thing one person did to an item or a thing, and in the pantry in each place. A move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did',
   z.object({
     seq: SeqSchema,
     by: AuthorSchema,

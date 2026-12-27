@@ -131,7 +131,7 @@
           "me"
         ],
         "summary": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use",
-        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. Nobody can give a right that they do not have.\n\nNeeds the right account:write.",
+        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. server:write can only be given by an admin, and account:write by nobody.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "app_id",
@@ -880,7 +880,7 @@
           "invites"
         ],
         "summary": "Make a link that lets one person into the server, a household or a list",
-        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins.\n\nNeeds the right households:write.",
+        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -920,7 +920,7 @@
           "invites"
         ],
         "summary": "Invitations that still work, to one household, to one list, or without either those to the server",
-        "description": "Invitations that still work, to one household, to one list, or without either those to the server. Links are not shown again.\n\nNeeds the right households:write.",
+        "description": "Invitations that still work, to one household, to one list, or without either those to the server. Links are not shown again. An app needs the same rights as in create_invite.\n\nNeeds the right households:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -972,7 +972,7 @@
           "invites"
         ],
         "summary": "Stop an invitation from working",
-        "description": "Stop an invitation from working. Someone who has already joined stays.\n\nNeeds the right households:write.",
+        "description": "Stop an invitation from working. Someone who has already joined stays. An app needs the same rights as in create_invite.\n\nNeeds the right households:write.",
         "parameters": [
           {
             "name": "invite_id",
@@ -3713,7 +3713,7 @@
           "server"
         ],
         "summary": "Make a link that lets someone who is locked out in once, to add a new way to sign in",
-        "description": "Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.\n\nNeeds the right server:write.",
+        "description": "Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.\n\nNeeds the right server:write and account:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -4190,7 +4190,7 @@
           },
           "account_id": {
             "nullable": true,
-            "description": "The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Empty for the others, and when the account is gone",
+            "description": "The id of a person with an account, the same as in get_me. One person who uses both the web and another app has two authors with the same account_id. Where it is empty, only the same id is the same person. Empty for the others, and when the account is gone",
             "type": "string"
           },
           "through": {
@@ -7718,7 +7718,7 @@
           "text",
           "place_id"
         ],
-        "description": "The last thing one person did to an item or a thing. Grotti uses it to notice when a removal clashes with what somebody else did"
+        "description": "The last thing one person did to an item or a thing, and in the pantry in each place. A move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did"
       },
       "UntickItemInput": {
         "type": "object",
@@ -8201,7 +8201,7 @@
           "changes",
           "seen"
         ],
-        "description": "What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. An app that may only add to lists gets no objects back"
+        "description": "What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. If the list was deleted before the change came, the answer has list_gone and nothing was done, and whoever deleted the list gets a notice. An app that may only add to lists gets no objects back"
       }
     }
   }

@@ -504,4 +504,4 @@ CREATE INDEX `stock_place_id_idx` ON `stock` (`place_id`);--> statement-breakpoi
 CREATE INDEX `stock_added_idx` ON `stock_added` (`stock_id`);--> statement-breakpoint
 CREATE INDEX `thing_name_idx` ON `thing` (`household_id`,`name_key`);--> statement-breakpoint
 CREATE INDEX `thing_name_key_idx` ON `thing_name` (`name_key`);--> statement-breakpoint
-CREATE UNIQUE INDEX `touch_idx` ON `touch` (coalesce("item_id", "thing_id"),`by`);
+CREATE UNIQUE INDEX `touch_idx` ON `touch` (coalesce("item_id", "thing_id"),`by`,coalesce("place_id", ''));

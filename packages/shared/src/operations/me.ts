@@ -55,7 +55,7 @@ export const me = area({
     method: 'PATCH',
     path: '/api/me/apps/{app_id}',
     about:
-      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. Nobody can give a right that they do not have.',
+      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. server:write can only be given by an admin, and account:write by nobody.',
     needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ app_id: IdSchema, ...reach }),

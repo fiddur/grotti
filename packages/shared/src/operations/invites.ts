@@ -17,7 +17,7 @@ export const invites = area({
     method: 'POST',
     path: '/api/invites',
     about:
-      'Make a link that lets one person into the server, a household or a list. It works for 7 days. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins.',
+      'Make a link that lets one person into the server, a household or a list. It works for 7 days. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.',
     needs: { all: ['households:write'] },
     reads: false,
     input: z.object({
@@ -33,7 +33,7 @@ export const invites = area({
     method: 'GET',
     path: '/api/invites',
     about:
-      'Invitations that still work, to one household, to one list, or without either those to the server. Links are not shown again.',
+      'Invitations that still work, to one household, to one list, or without either those to the server. Links are not shown again. An app needs the same rights as in create_invite.',
     needs: { all: ['households:write'] },
     reads: true,
     input: z.object({ household_id: IdSchema.optional(), list_id: IdSchema.optional() }),
@@ -42,7 +42,8 @@ export const invites = area({
   revoke_invite: {
     method: 'DELETE',
     path: '/api/invites/{invite_id}',
-    about: 'Stop an invitation from working. Someone who has already joined stays.',
+    about:
+      'Stop an invitation from working. Someone who has already joined stays. An app needs the same rights as in create_invite.',
     needs: { all: ['households:write'] },
     reads: false,
     input: z.object({ invite_id: IdSchema }),

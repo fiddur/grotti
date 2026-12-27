@@ -45,6 +45,19 @@ describe('versions', () => {
   })
 })
 
+it('takes a large body, but not any size', async () => {
+  const send = async (size: number) => {
+    const payload = JSON.stringify({ name: 'a'.repeat(size) })
+    const headers = { 'content-type': 'application/json' }
+    const answer = await buildApp(testDeps()).inject({ method: 'POST', url: '/api/lists', headers, payload })
+
+    return [answer.statusCode, answer.json().error]
+  }
+
+  expect(await send(3 * 1024 * 1024)).toEqual([401, 'not_signed_in'])
+  expect(await send(5 * 1024 * 1024)).toEqual([413, 'too_large'])
+})
+
 describe('behind a proxy', () => {
   const addressOf = async (remoteAddress: string, forwarded: string) => {
     const app = buildApp(testDeps())
