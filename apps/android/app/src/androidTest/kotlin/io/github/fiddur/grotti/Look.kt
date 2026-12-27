@@ -3,9 +3,12 @@ package io.github.fiddur.grotti
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.rules.ExternalResource
 import java.io.File
+
+private const val TIME_TO_DRAW = 700L
 
 private val arguments = InstrumentationRegistry.getArguments()
 
@@ -35,6 +38,7 @@ class Look : ExternalResource() {
 fun shoot(name: String) {
     val folder = File(arguments.getString("additionalTestOutputDir") ?: return)
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+    SystemClock.sleep(TIME_TO_DRAW)
     val picture = automation.takeScreenshot() ?: return
 
     folder.mkdirs()

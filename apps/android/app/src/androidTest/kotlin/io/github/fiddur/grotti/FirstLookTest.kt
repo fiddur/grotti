@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Before
@@ -34,7 +35,7 @@ class FirstLookTest {
 
     private fun write(address: String) = rule.onNode(hasSetTextAction()).performTextReplacement(address)
 
-    private fun press(id: Int) = rule.onNodeWithText(say(id)).performClick()
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performClick()
 
     @Before
     fun startWithoutServer() = rule.runOnUiThread { rule.activity.phone.leaveServer() }
