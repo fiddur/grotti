@@ -1,0 +1,16 @@
+{
+  "name": "grotti-tryouts",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "image": "node image.ts",
+    "check": "tsc --noEmit && oxlint -c ../.oxlintrc.json --type-aware",
+    "fix": "oxfmt . && oxlint -c ../.oxlintrc.json --fix"
+  },
+  "devDependencies": {
+    "@grotti/shared": "workspace:*",
+    "@types/node": "^24",
+    "playwright-core": "1.63.0"
+  }
+}

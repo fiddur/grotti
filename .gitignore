@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules
+dist/
+coverage/
+shots/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.apk
+.idea
+.vscode
+*.swp
