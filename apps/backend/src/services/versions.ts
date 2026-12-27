@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import type { Deps } from '../deps.ts'
 
 import { releases } from '../changelog.ts'
-import { oldestApp, version } from '../version.ts'
+import { oldestApp } from '../version.ts'
 
 export const readAndroidApp = (file: string): AndroidApp | null => {
   if (!existsSync(file)) return null
@@ -17,7 +17,7 @@ export const readAndroidApp = (file: string): AndroidApp | null => {
 }
 
 export const getVersion = ({ config, android_app }: Deps): VersionInfo => ({
-  version,
+  version: config.version,
   build: config.build,
   oldest_app: oldestApp,
   android_app,

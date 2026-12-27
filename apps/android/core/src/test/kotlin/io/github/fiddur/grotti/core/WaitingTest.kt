@@ -71,4 +71,9 @@ class WaitingTest {
             assertEquals(JsonObject(ticking("milk") + ("steps" to JsonPrimitive("0.5.00.6.0"))), waiting.next()?.input)
         }
     }
+
+    @Test
+    fun `has a new minor version for each step, since the last number of a build of develop counts builds`() {
+        assertEquals(emptyList(), inputSteps.filterNot { it.version.endsWith(".0") })
+    }
 }

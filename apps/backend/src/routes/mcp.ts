@@ -14,7 +14,6 @@ import { dispatch } from '../gateway/dispatch.ts'
 import { appViewer } from '../gateway/request.ts'
 import { refusalIn, refused } from '../refusal.ts'
 import { settingsOf } from '../services/settings.ts'
-import { version } from '../version.ts'
 
 const INSTRUCTIONS =
   'Grotti keeps shared shopping lists and a household’s pantry. Start with list_lists to see the lists, and list_households for the households. Write the amount and the unit in their own fields, never in the name.'
@@ -50,7 +49,7 @@ export const registerMcpRoute = (app: FastifyInstance, deps: Deps): void => {
   const serverFor = (call: Caller, onFailure: (failure: unknown) => void) => {
     const { viewer } = call
     const server = new Server(
-      { name: 'grotti', title: 'Grotti', version },
+      { name: 'grotti', title: 'Grotti', version: deps.config.version },
       { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
     )
     server.setRequestHandler('tools/list', () => ({
