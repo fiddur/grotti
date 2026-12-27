@@ -1,4 +1,5 @@
 export * from './common.ts'
+export * from './connect.ts'
 export * from './households.ts'
 export * from './ica.ts'
 export * from './items.ts'

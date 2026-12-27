@@ -6,11 +6,16 @@ import { pickLang, sayIn } from '@grotti/shared'
 import { render } from 'preact'
 import { LocationProvider, Route, Router, useLocation } from 'preact-iso'
 
+import { ConnectedApps } from './account/connected-apps.tsx'
 import { api } from './api.ts'
 import './app.css'
 import { Navigation } from './navigation.tsx'
+import { Page } from './page.tsx'
 import { AppLinkPage, AppPage } from './pages/app.tsx'
+import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
+import { ConnectPage } from './pages/connect.tsx'
+import { NewKeyPage } from './pages/new-key.tsx'
 import { NotBuilt } from './pages/not-built.tsx'
 import { NotFound } from './pages/not-found.tsx'
 import { Start } from './pages/start.tsx'
@@ -31,35 +36,44 @@ const About = ({ say }: { say: Say }) => {
   )
 }
 
+const Inside = ({ lang, say }: { lang: Lang; say: Say }) => (
+  <>
+    <Navigation say={say} />
+    <div class="content">
+      <main>
+        <Router>
+          <Route path="/" component={() => <Start say={say} />} />
+          <Route
+            path="/account"
+            component={() => (
+              <Page title={say('account')}>
+                <ConnectedApps lang={lang} say={say} />
+              </Page>
+            )}
+          />
+          <Route path="/account/apps/new" component={() => <NewKeyPage say={say} />} />
+          <Route path="/account/apps/:id" component={() => <ChangeAppPage say={say} />} />
+          {[...home, ...own]
+            .filter(({ path }) => path !== '/' && path !== '/account')
+            .map(({ path, name }) => (
+              <Route key={path} path={path} component={() => <NotBuilt name={name} say={say} />} />
+            ))}
+          <Route path="/changelog" component={() => <ChangelogPage lang={lang} say={say} />} />
+          <Route default component={() => <NotFound say={say} />} />
+        </Router>
+      </main>
+      <About say={say} />
+    </div>
+  </>
+)
+
 const Pages = ({ lang, say }: { lang: Lang; say: Say }) => {
   const { path } = useLocation()
   if (path === '/app') return <AppPage say={say} />
   if (path === '/app/link') return <AppLinkPage say={say} />
+  if (path === '/connect') return <ConnectPage say={say} />
 
-  return (
-    <>
-      <Navigation say={say} />
-      <div class="content">
-        <main>
-          <Router>
-            <Route path="/" component={() => <Start say={say} />} />
-            {[...home, ...own]
-              .filter((place) => place.path !== '/')
-              .map((place) => (
-                <Route
-                  key={place.path}
-                  path={place.path}
-                  component={() => <NotBuilt name={place.name} say={say} />}
-                />
-              ))}
-            <Route path="/changelog" component={() => <ChangelogPage lang={lang} say={say} />} />
-            <Route default component={() => <NotFound say={say} />} />
-          </Router>
-        </main>
-        <About say={say} />
-      </div>
-    </>
-  )
+  return <Inside lang={lang} say={say} />
 }
 
 const App = ({ lang, say }: { lang: Lang; say: Say }) => (
