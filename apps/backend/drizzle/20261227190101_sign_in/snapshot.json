@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1c7e4ffe-cfb4-41b0-b185-f56e5b77c7d2",
-  "prevIds": ["3d084558-1fb5-4993-a245-038ffc2bffdf"],
+  "id": "48c994d8-c4f1-495e-8e00-49d95592d87e",
+  "prevIds": ["2a8e159a-7ea3-4ced-a26d-f04bd9b960ae"],
   "ddl": [
     {
       "name": "account",
@@ -1411,6 +1411,16 @@
       "default": null,
       "generated": null,
       "name": "removed",
+      "entityType": "columns",
+      "table": "item"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "name": "removals",
       "entityType": "columns",
       "table": "item"
     },
@@ -2841,6 +2851,16 @@
       "default": null,
       "generated": null,
       "name": "removed",
+      "entityType": "columns",
+      "table": "thing"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "name": "removals",
       "entityType": "columns",
       "table": "thing"
     },
@@ -4672,22 +4692,28 @@
     {
       "columns": [
         {
-          "value": "coalesce(\"item_id\", \"thing_id\")",
-          "isExpression": true
-        },
-        {
-          "value": "by",
+          "value": "item_id",
           "isExpression": false
-        },
-        {
-          "value": "coalesce(\"place_id\", '')",
-          "isExpression": true
         }
       ],
-      "isUnique": true,
+      "isUnique": false,
       "where": null,
       "origin": "manual",
-      "name": "touch_idx",
+      "name": "touch_item_idx",
+      "entityType": "indexes",
+      "table": "touch"
+    },
+    {
+      "columns": [
+        {
+          "value": "thing_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "touch_thing_idx",
       "entityType": "indexes",
       "table": "touch"
     },
