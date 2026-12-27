@@ -1,6 +1,6 @@
 import type { Item } from '@grotti/shared'
 
-import { nameKey, whatToBuy } from '@grotti/shared'
+import { leftOfEachNeed, nameKey } from '@grotti/shared'
 import { and, eq } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -14,7 +14,12 @@ import { readThings } from './things.ts'
 
 type ListRow = Pick<SeenList['list'], 'id' | 'household_id' | 'made_by'>
 
-export const settleNeeds = (db: Database, call: SignedInCall, { id, thing_id }: Item): void => {
+export const settleNeeds = (
+  db: Database,
+  call: SignedInCall,
+  { id, thing_id }: Item,
+  isSettled: (part_id: string) => boolean = () => true,
+): void => {
   const by = authorOf(db, call).id
   const { at } = call.made
   const needs = db
@@ -25,21 +30,20 @@ export const settleNeeds = (db: Database, call: SignedInCall, { id, thing_id }: 
     .all()
   const [home] = thing_id === null ? [] : readThings(db, [thing_id])
 
-  for (const [place, { kind, amount, unit, need_set_id, need_key }] of needs.entries()) {
-    if (need_set_id === null || need_key === null) continue
-    const earlier = db
+  const earlierFor = ({ need_set_id, need_key }: (typeof needs)[number]) =>
+    db
       .select()
       .from(needBought)
-      .where(and(eq(needBought.need_set_id, need_set_id), eq(needBought.need_key, need_key)))
+      .where(and(eq(needBought.need_set_id, need_set_id ?? ''), eq(needBought.need_key, need_key ?? '')))
       .all()
-    const { to_buy, enough } = whatToBuy({
-      parts: [{ kind, amount, unit }],
-      bought: earlier,
-      stock: place === 0 && home?.removed === null ? home.stock : [],
-      grams_per_dl: home?.grams_per_dl ?? null,
-    })
-    const now_bought = amount === null ? [{ amount: null, unit: null }] : to_buy
-    for (const one of enough ? [] : now_bought) {
+  const left = leftOfEachNeed(
+    needs.map((need) => ({ amount: need.amount, unit: need.unit, bought: earlierFor(need) })),
+    { stock: home?.removed === null ? home.stock : [], grams_per_dl: home?.grams_per_dl ?? null },
+  )
+
+  for (const [place, { id: part_id, need_set_id, need_key }] of needs.entries()) {
+    if (need_set_id === null || need_key === null || !isSettled(part_id)) continue
+    for (const one of left[place] ?? []) {
       db.insert(needBought)
         .values({ id: newId(), need_set_id, need_key, item_id: id, by, at, ...one })
         .run()

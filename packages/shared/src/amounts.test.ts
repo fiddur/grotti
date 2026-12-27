@@ -3,13 +3,15 @@ import { z } from 'zod'
 
 import addCases from '../../../amount-cases/add.json' with { type: 'json' }
 import atHomeCases from '../../../amount-cases/at-home.json' with { type: 'json' }
+import needsToSettleCases from '../../../amount-cases/needs-to-settle.json' with { type: 'json' }
 import readQuantityCases from '../../../amount-cases/read-quantity.json' with { type: 'json' }
 import readCases from '../../../amount-cases/read.json' with { type: 'json' }
+import settleCases from '../../../amount-cases/settle.json' with { type: 'json' }
 import showCases from '../../../amount-cases/show.json' with { type: 'json' }
 import takeAwayCases from '../../../amount-cases/take-away.json' with { type: 'json' }
 import toBuyCases from '../../../amount-cases/to-buy.json' with { type: 'json' }
 import unitCases from '../../../amount-cases/units.json' with { type: 'json' }
-import { addUp, compareWithHome, takeAway, whatToBuy } from './amounts.ts'
+import { addUp, compareWithHome, leftOfEachNeed, needsToSettle, takeAway, whatToBuy } from './amounts.ts'
 import { EnoughSchema, ItemPartKindSchema, QuantitySchema, StockLevelSchema } from './schemas/index.ts'
 import { showQuantities, showQuantity } from './shown.ts'
 import { findUnit, units } from './units.ts'
@@ -46,6 +48,24 @@ const ToBuyCases = z.array(
     total: z.array(QuantitySchema),
     to_buy: z.array(QuantitySchema),
     enough: z.boolean(),
+  }),
+)
+const SettleCases = z.array(
+  z.object({
+    about: z.string(),
+    needs: z.array(z.object({ ...maybe, bought: z.array(z.object(maybe)) })),
+    stock,
+    grams_per_dl: density,
+    left: z.array(z.array(z.object(maybe))),
+  }),
+)
+const NeedsToSettleCases = z.array(
+  z.object({
+    about: z.string(),
+    needs: z.array(z.object(maybe)),
+    put: z.array(z.object(maybe)),
+    grams_per_dl: density,
+    settle: z.array(z.boolean()),
   }),
 )
 const AtHomeCases = z.array(
@@ -174,5 +194,31 @@ describe('showing', () => {
     ]
 
     expect(showQuantities(quantities, { lang: 'sv', measures: 'kitchen' })).toBe('500 g + 2 pkt')
+  })
+})
+
+describe('what to note as bought when needs are settled', () => {
+  it.each(SettleCases.parse(settleCases))('$about', ({ needs, left, ...home }) => {
+    expect(leftOfEachNeed(needs, home)).toEqual(left)
+  })
+
+  it.each(SettleCases.parse(settleCases))(
+    'leaves nothing to buy: $about',
+    ({ needs, left, stock: held, grams_per_dl }) => {
+      const { enough } = whatToBuy({
+        parts: needs.map(({ amount, unit }) => ({ kind: 'need', amount, unit })),
+        bought: [...needs.flatMap(({ bought }) => bought), ...left.flat()],
+        stock: held,
+        grams_per_dl,
+      })
+
+      expect(enough).toBe(true)
+    },
+  )
+})
+
+describe('which needs to settle when the pantry cannot count what was put away for them', () => {
+  it.each(NeedsToSettleCases.parse(needsToSettleCases))('$about', ({ needs, put, grams_per_dl, settle }) => {
+    expect(needsToSettle(needs, put, grams_per_dl)).toEqual(settle)
   })
 })

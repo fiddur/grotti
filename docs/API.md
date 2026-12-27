@@ -226,6 +226,34 @@ Items and things have the name they were read with until they are read again.
 The stream ends when the access token does, so connect again with a new one. One person can have 50 open at a time.
 Grotti’s own apps add `open=` with the id of the list on the screen, so that others see who is there.
 
+## A whole pantry at once
+
+`add_things` takes up to 1000 things, each with every place it is in. Places can be given by name, and new names
+make new places when the person runs the household and the app has `households:write`:
+
+```json
+{
+  "things": [
+    {
+      "name": "Grötris",
+      "other_names": ["Rundkornigt ris"],
+      "stock": [
+        { "room": "Köket", "place": "Skafferiet", "amount": 300, "unit": "g" },
+        { "room": "Källaren", "place": "Källarhyllan", "amount": 1, "unit": "kg", "spot": "R2" }
+      ]
+    },
+    { "name": "Senap", "stock": [{ "place": "Kylskåpet" }] },
+    { "name": "Salt", "always_at_home": true }
+  ]
+}
+```
+
+Things that are there already are found by their names, so the same pantry can be sent again. The amounts are then
+counted anew in the places that are sent, and the other places stay as they are. If something is wrong with one
+thing, nothing is added. One call takes at most 3000 amounts in all, and
+makes at most 200 new places. A place given without its room is the one without a room, when several have the name. A note, a section or a density that a thing has
+already is kept: change it with `update_thing`.
+
 ## Acting for people without an account
 
 A site for a camp or a club can let its own users shop from a Grotti list, without accounts in Grotti. Someone

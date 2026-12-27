@@ -33,7 +33,15 @@ const placeRun = (db: Database, viewer: Viewer, place_id: string) => {
 }
 
 const putInOrder = (db: Database, ids: readonly string[]): void => {
-  for (const [position, id] of ids.entries()) {
+  const isAt = new Map(
+    db
+      .select({ id: place.id, position: place.position })
+      .from(place)
+      .where(inArray(place.id, [...ids]))
+      .all()
+      .map(({ id, position }) => [id, position]),
+  )
+  for (const [position, id] of [...ids.entries()].filter(([at, one]) => isAt.get(one) !== at)) {
     db.update(place).set({ position }).where(eq(place.id, id)).run()
   }
 }

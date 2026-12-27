@@ -37,7 +37,7 @@ export const pantry = area({
   find_things: {
     method: 'GET',
     path: '/api/households/{household_id}/things',
-    about: 'Find things in the pantry by name, other names or place. Answers “where is it?”.',
+    about: 'Find things in the pantry by name, other names, place, room or spot. Answers “where is it?”.',
     needs: { all: ['pantry:read'] },
     reads: true,
     input: z.object({
@@ -61,7 +61,7 @@ export const pantry = area({
     method: 'POST',
     path: '/api/households/{household_id}/things',
     about:
-      'Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names. always_at_home is for those who run the household.',
+      'Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already is not added again. It is the same if the name of one is any name of the other. It then gets the new places and names, the amounts count as counted now, and a note, a section or a density that it has is kept. Items on the household’s lists with one of the names belong to the thing from then on. At most 3000 amounts and 200 new places at a time. always_at_home and new places are for those who run the household, and new places need the right households:write too.',
     needs: { all: ['pantry:write'] },
     reads: false,
     input: z.object({ household_id: IdSchema, things: z.array(NewThingSchema).min(1).max(1000), ...sent }),

@@ -243,7 +243,7 @@ describe('MCP', () => {
     }
 
     expect(await call('list_lists')).toEqual([true, 'not_allowed'])
-    expect(await call('get_pantry')).toEqual([true, 'not_built'])
+    expect(await call('get_pantry')).toEqual([true, 'bad_request'])
     expect(await call('made_up')).toEqual([true, 'not_found'])
   })
 

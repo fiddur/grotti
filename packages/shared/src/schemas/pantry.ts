@@ -52,9 +52,11 @@ export const NewStockSchema = named(
   z.object({
     place_id: IdSchema.optional(),
     place: NameSchema.optional().describe(
-      'The name of a place, instead of place_id. A new name makes a new place, for someone who runs the household',
+      'The name of a place, instead of place_id. A new name makes a new place, for someone who runs the household. Leave out both for something without a place',
     ),
-    room: NameSchema.optional().describe('The room of a new place'),
+    room: NameSchema.optional().describe(
+      'The room of the place, when several have the same name or it is new',
+    ),
     level: StockLevelSchema.optional().describe('Counts as some if left out'),
     amount: AmountSchema.optional(),
     unit: z.string().trim().min(1).max(40).optional(),

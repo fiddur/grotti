@@ -106,7 +106,7 @@ private fun thingDeedIn(deed: JsonObject): ThingDeed {
     fun unit() = deed.maybe("unit")
 
     return when (val did = deed.text("did")) {
-        "added" -> ThingDeed.AddAgain(deed.text("id"), detailsIn(deed.read("details")))
+        "added" -> ThingDeed.AddAgain(deed.text("id"), deed.text("name"), detailsIn(deed.read("details")))
 
         "details" -> ThingDeed.WriteDetails(detailsIn(deed.read("details")))
 

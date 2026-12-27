@@ -179,6 +179,7 @@ const play = async (seed: number) => {
       })
       .run()
   }
+  await ask(elin, 'add_place', { household_id, name: 'Hyllan' })
   const rights = ['lists:read' as const, 'pantry:read' as const, 'households:write' as const]
   const picking = makeApp(deps, maja, { rights, lists: [list_id], households: [household_id] })
   const having = makeApp(deps, elin, { rights, lists: 'every', households: 'every' })
@@ -215,6 +216,31 @@ const play = async (seed: number) => {
       'list_id' in to ? { to: 'list', ...to } : { to: 'household', ...to },
     )
     await ask(who, 'accept_invite', { token })
+  }
+
+  const inPantry = async () => {
+    const who = pick([elin, maja])
+    const { things, places } = await ask(who, 'get_pantry', { household_id })
+    const name = pick(['Mjölk', 'Te', 'Ost'])
+    const stock = [{ amount: 1 + random(3), unit: pick(['l', 'kg']) }]
+    const which = { thing_id: pick(['thing-0', ...things.map(({ id }) => id)]), place_id: null }
+    await pick([
+      () => ask(who, 'add_things', { household_id, things: [{ name, stock }] }),
+      () => ask(who, 'add_things', { household_id, things: [{ name, other_names: ['Smör'] }] }),
+      () => ask(who, 'update_thing', { thing_id: which.thing_id, name }),
+      () => ask(who, 'remove_thing', { thing_id: which.thing_id }),
+      () => ask(who, 'restore_thing', { thing_id: which.thing_id }),
+      () => ask(who, 'use_up', which),
+      () => ask(who, 'set_stock', { ...which, place_id: places[0]?.id ?? null, level: 'plenty' }),
+    ])()
+  }
+  const putsAway = async () => {
+    const list = await listNow()
+    const item_id = await itemOn(list)
+    if (item_id === undefined) return
+    const items = [{ item_id, ...pick([{ amount: 1, unit: 'l' }, { skip_pantry: true }, {}]) }]
+    const change = random(2) === 0 ? undefined : await late(list)
+    await ask(pick([elin, maja]), 'put_away', { list_id: list, items, change })
   }
 
   const actions = [
@@ -261,10 +287,10 @@ const play = async (seed: number) => {
     async () => ask(elin, 'update_connected_app', { app_id: having.id, ...reach() }),
   ]
 
-  for (let step = 0; step < 40; step += 1) {
-    await pick(
-      [...actions, actions[0], actions[1], actions[1], actions[1]].filter((one) => one !== undefined),
-    )().catch((failure: unknown) => {
+  const usual = [...actions, actions[0], actions[1], actions[1], actions[1]]
+  const all = [...usual, inPantry, inPantry, inPantry, putsAway, putsAway]
+  for (let step = 0; step < 60; step += 1) {
+    await pick(all.filter((one) => one !== undefined))().catch((failure: unknown) => {
       if (typeof failure !== 'object' || failure === null || !('refusal' in failure)) throw failure
     })
     if (random(3) === 0) await pick(followers).follow(1 + random(6))

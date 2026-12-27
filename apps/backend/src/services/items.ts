@@ -112,6 +112,10 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   })
 }
 
+export const linkToThing = (db: Database, item_id: string, thing_id: string): void => {
+  db.update(item).set({ thing_id }).where(eq(item.id, item_id)).run()
+}
+
 export const itemsOn = (db: Database, list_id: string, reader: { id: string } | null): Item[] =>
   readItems(
     db,

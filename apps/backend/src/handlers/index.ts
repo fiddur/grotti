@@ -8,6 +8,7 @@ import { invites } from './invites.ts'
 import { items } from './items.ts'
 import { lists } from './lists.ts'
 import { me } from './me.ts'
+import { pantry } from './pantry.ts'
 import { server } from './server.ts'
 import { versions } from './versions.ts'
 
@@ -16,6 +17,7 @@ export const handlers: Record<Exclude<OperationName, NotBuilt>, Handler> = {
   ...me,
   ...households,
   ...invites,
+  ...pantry,
   ...lists,
   ...items,
   ...server,

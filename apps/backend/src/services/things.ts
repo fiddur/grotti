@@ -59,7 +59,7 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
     .where(
       inArray(
         stockAdded.stock_id,
-        stocks.map(({ id }) => id),
+        db.select({ id: stock.id }).from(stock).where(inArray(stock.thing_id, wanted)),
       ),
     )
     .orderBy(stockAdded.at, stockAdded.id)
@@ -99,22 +99,27 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
 export const thingIdOf = (db: Database, id: string): string =>
   db.select().from(thingAlias).where(eq(thingAlias.id, id)).get()?.thing_id ?? id
 
-const isNamed = (db: Database, name: string) => {
+const isNamed = (db: Database, name: string, others: readonly string[] = []) => {
   const key = nameKey(name)
   const alsoCalled = db.select({ id: thingName.thing_id }).from(thingName).where(eq(thingName.name_key, key))
 
-  return or(eq(thing.name_key, key), inArray(thing.id, alsoCalled))
+  return or(inArray(thing.name_key, [name, ...others].map(nameKey)), inArray(thing.id, alsoCalled))
 }
 
 export const thingIdsLike = (
   db: Database,
   household_id: string,
-  { id, name }: Pick<Thing, 'id' | 'name'>,
+  { id, name, other_names }: Pick<Thing, 'id' | 'name'> & Partial<Pick<Thing, 'other_names'>>,
 ): string[] =>
   db
     .select({ id: thing.id })
     .from(thing)
-    .where(and(eq(thing.household_id, household_id), or(eq(thing.id, thingIdOf(db, id)), isNamed(db, name))))
+    .where(
+      and(
+        eq(thing.household_id, household_id),
+        or(eq(thing.id, thingIdOf(db, id)), isNamed(db, name, other_names)),
+      ),
+    )
     .all()
     .map((found) => found.id)
 

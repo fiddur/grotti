@@ -203,6 +203,62 @@ const leftOfNeeds = ({ bought, stock, grams_per_dl }: OnTheList, needs: readonly
   return { quantities, covered: quantities.length === 0 }
 }
 
+export interface NeedToSettle extends Purchase {
+  bought: readonly Purchase[]
+}
+
+export const leftOfEachNeed = (
+  needs: readonly NeedToSettle[],
+  { stock, grams_per_dl }: Pick<OnTheList, 'stock' | 'grams_per_dl'>,
+): Purchase[][] => {
+  const bought = needs.flatMap((need) => need.bought)
+  if (isPlenty(stock) || bought.some(({ amount }) => amount === null)) return needs.map(() => [])
+
+  const own = needs.map((need) => ({ needed: quantityOf(need), have: need.bought.flatMap(quantityOf) }))
+  const over = own.flatMap(({ needed, have }) => takeAway(have, needed, grams_per_dl))
+  const there = [...countedAtHome(stock, grams_per_dl), ...over]
+  if (own.every(({ needed }) => needed.length === 0)) {
+    return needs.map(() => (there.length > 0 ? [] : [{ amount: null, unit: null }]))
+  }
+
+  return own.reduce<{ left: Quantity[][]; there: Quantity[] }>(
+    (so_far, { needed, have }) => {
+      const missing = takeAway(needed, have, grams_per_dl)
+
+      return {
+        left: [...so_far.left, takeAway(missing, so_far.there, grams_per_dl)],
+        there: takeAway(so_far.there, missing, grams_per_dl),
+      }
+    },
+    { left: [], there },
+  ).left
+}
+
+const countsFor = (
+  needs: readonly Purchase[],
+  { amount, unit }: Purchase,
+  grams_per_dl: Density,
+): boolean => {
+  if (amount === null) return false
+  const needed = needs.flatMap(quantityOf)
+
+  return (
+    amount === 0 ||
+    needed.length === 0 ||
+    cover(needed, [{ amount, unit }], grams_per_dl).some(({ have }) => have > 0)
+  )
+}
+
+export const needsToSettle = (
+  needs: readonly Purchase[],
+  put: readonly Purchase[],
+  grams_per_dl: Density,
+): boolean[] => {
+  const isAllCounted = put.every((one) => countsFor(needs, one, grams_per_dl))
+
+  return needs.map((need) => !isAllCounted || !put.some((one) => countsFor([need], one, grams_per_dl)))
+}
+
 export const whatToBuy = (item: OnTheList): ToBuy => {
   const { grams_per_dl } = item
   const isWritten = item.parts.some(({ kind }) => kind === 'total')
