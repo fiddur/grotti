@@ -35,9 +35,10 @@ const removed =
 const reordered =
   (order: Section[], moved: Section): Change =>
   (sections) => {
-    if (!isIn(sections, moved)) throw gone()
+    const now = sections.find(({ id }) => id === moved.id)
+    if (now === undefined) throw gone()
 
-    return without(sections, moved).toSpliced(indexAmong(sections, order, moved), 0, moved)
+    return without(sections, moved).toSpliced(indexAmong(sections, order, moved), 0, now)
   }
 
 const SectionForm = ({

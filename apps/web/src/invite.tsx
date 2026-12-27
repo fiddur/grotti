@@ -108,7 +108,9 @@ export const InviteDialog = ({
   return (
     <Dialog title={say('invite_to', { name: target.name })} say={say} onClose={onClose}>
       <p class="soft">{say(target.to === 'server' ? 'invite_server_text' : 'invite_household_text')}</p>
-      {state.who_can_join === 'nobody' ? <p class="warn">{say('server_takes_nobody')}</p> : null}
+      {state.who_can_join === 'nobody' ? (
+        <p class="warn">{say(target.to === 'server' ? 'server_takes_nobody' : 'only_with_account')}</p>
+      ) : null}
       {made === undefined ? (
         <>
           <Button look="main" icon="link" busy={doing.busy} onClick={() => invite({})}>

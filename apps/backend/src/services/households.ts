@@ -151,10 +151,14 @@ const memberOf = (db: Database, household_id: string, account_id: string) => {
   return found
 }
 
-const isOnlyRunner = (db: Database, household_id: string, account_id: string): boolean =>
-  membersOf(db, household_id).every(
-    ({ id, role, paused_at }) => role === 'member' || paused_at !== null || id === account_id,
+const isOnlyRunner = (db: Database, household_id: string, account_id: string): boolean => {
+  const running = membersOf(db, household_id).filter(({ role }) => role === 'runs')
+
+  return (
+    running.some(({ id }) => id === account_id) &&
+    running.every(({ id, paused_at }) => paused_at !== null || id === account_id)
   )
+}
 
 const someoneHasToRun = () =>
   refused('conflict', 'Someone has to run the household. Choose someone else for that first')

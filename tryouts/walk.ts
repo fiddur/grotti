@@ -166,7 +166,16 @@ const firstStart = async ({ shoot, open, openWithPasskeys }: Walking, { setupCod
   return first
 }
 
-const saved = (page: Page) => page.waitForLoadState('networkidle')
+const saving = async (page: Page, times: number, act: () => Promise<unknown>) => {
+  const answered = { times: 0 }
+  const enough = page.waitForResponse((response) => {
+    if (response.ok() && ['PUT', 'PATCH'].includes(response.request().method())) answered.times += 1
+
+    return answered.times === times
+  })
+  await act()
+  await enough
+}
 
 const orderIn = async (page: Page, title: string) =>
   page
@@ -178,20 +187,26 @@ const sortStore = async (page: Page) => {
   const before = await orderIn(page, 'Store order')
   const [first = '', second = '', third = ''] = before
   await page.getByRole('button', { name: `Move ${first}.` }).focus()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('ArrowDown')
-  await saved(page)
+  await saving(page, 2, async () => {
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+  })
   ok(
     (await orderIn(page, 'Store order')).slice(0, 3).join() === [second, third, first].join(),
     'arrow keys move a section again and again',
   )
 
+  const renamed = `${first} and herbs`
   const other = await page.context().newPage()
   await other.goto('/household')
   await press(other, 'Add a section')
   await other.getByRole('dialog').getByLabel('Name of the section').fill('Garden')
   await other.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
   await other.getByRole('button', { name: 'Garden', exact: true }).waitFor()
+  await press(other, first)
+  await other.getByRole('dialog').getByLabel('Name of the section').fill(renamed)
+  await other.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await other.getByRole('button', { name: renamed, exact: true }).waitFor()
   await other.close()
 
   await page.getByRole('button', { name: first, exact: true }).click()
@@ -201,11 +216,11 @@ const sortStore = async (page: Page) => {
   await page.getByRole('dialog').getByText(`${first} is now number 1`).waitFor()
   await page.keyboard.press('Escape')
   ok(
-    (await orderIn(page, 'Store order')).join() === [...before, 'Garden'].join(),
-    'sorting with buttons keeps what someone else added meanwhile',
+    (await orderIn(page, 'Store order')).join() === [renamed, ...before.slice(1), 'Garden'].join(),
+    'sorting with buttons keeps what someone else added and renamed meanwhile',
   )
   const focused = await page.evaluate(() => document.activeElement?.textContent)
-  ok(focused === first, 'closing a dialog gives the focus back')
+  ok(focused === renamed, 'closing a dialog gives the focus back')
 }
 
 const addPlaces = async (page: Page) => {
@@ -222,8 +237,7 @@ const addPlaces = async (page: Page) => {
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
     await page.getByRole('button', { name, exact: true }).waitFor()
   }
-  await page.getByRole('button', { name: /^Move Larder/ }).press('ArrowUp')
-  await saved(page)
+  await saving(page, 1, () => page.getByRole('button', { name: /^Move Larder/ }).press('ArrowUp'))
   await page.reload()
   await page.getByRole('button', { name: 'Larder', exact: true }).waitFor()
   const kept = await page.locator('button.row').allTextContents()

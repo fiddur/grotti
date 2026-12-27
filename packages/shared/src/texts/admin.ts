@@ -79,6 +79,7 @@ export const admin = area({
     mail_user_text: 'Lämna tomt om servern inte kräver inloggning.',
     mail_password: 'Lösenord',
     password_saved: 'Ett lösenord är sparat. Lämna tomt för att behålla det.',
+    password_dropped: 'Det sparade lösenordet hör till den förra servern. Skriv lösenordet till den nya.',
     mail_sender: 'Avsändare',
     test_to: 'Skicka ett prov till',
     send_test: 'Skicka ett prov',
@@ -177,6 +178,8 @@ export const admin = area({
     mail_user_text: 'Leave empty if the server needs no sign-in.',
     mail_password: 'Password',
     password_saved: 'A password is saved. Leave empty to keep it.',
+    password_dropped:
+      'The saved password belongs to the server before this one. Write the one for the new server.',
     mail_sender: 'Sender',
     test_to: 'Send a test to',
     send_test: 'Send a test',

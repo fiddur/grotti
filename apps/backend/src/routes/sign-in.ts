@@ -61,7 +61,7 @@ const NextSchema = z
 const ProviderDoorSchema = z.discriminatedUnion('for', [
   z.object({ for: z.literal('sign_in'), lang, next: NextSchema }),
   z.object({ for: z.literal('join'), token: TokenSchema, name: NameSchema.optional(), lang }),
-  z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), lang }),
+  z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), lang, next: NextSchema }),
   z.object({ for: z.literal('add'), lang }),
 ])
 

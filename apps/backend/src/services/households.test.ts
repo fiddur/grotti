@@ -95,6 +95,21 @@ describe('the people of a household', () => {
     ])
   })
 
+  it('leave a member free to go while the one who runs it is paused', async () => {
+    const { deps, db, ask, answerTo, elin, maja, sten, household_id } = openHouse()
+    const olle = makePerson(deps, 'Olle Ek')
+    const joined_at = '2027-01-01T00:00:00Z'
+    db.insert(member).values({ household_id, account_id: olle.id, role: 'member', joined_at }).run()
+    await ask(sten, 'pause_user', { account_id: elin.id })
+    await ask(sten, 'remove_user', { account_id: olle.id })
+    const { members } = await ask(maja, 'get_household', { household_id })
+    expect(members.map(({ person, role }) => [person.id, role])).toEqual([
+      [elin.id, 'runs'],
+      [maja.id, 'member'],
+    ])
+    expect(await answerTo(maja, 'leave_household', { household_id })).toBe('yes')
+  })
+
   it('can only be changed for someone who is in it', async () => {
     const { answerTo, elin, nils, household_id } = openHouse()
     const someone = { household_id, account_id: nils.id }

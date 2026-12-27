@@ -39,7 +39,8 @@ export const join = area({
     invites_open: 'Inbjudningar som väntar',
     invite_made: 'Länk från {who}, fungerar till {date}',
     invite_stop: 'Stoppa',
-    server_takes_nobody: 'Servern tar inte emot nya konton, så bara den som redan har ett kan gå med.',
+    server_takes_nobody: 'Servern tar inte emot nya konton. Ändra det i serverns inställningar först.',
+    only_with_account: 'Servern tar inte emot nya konton, så bara den som redan har ett kan gå med.',
   },
   en: {
     join_list: '{who} wants to shop with you',
@@ -81,6 +82,7 @@ export const join = area({
     invites_open: 'Invitations that are waiting',
     invite_made: 'Link from {who}, works until {date}',
     invite_stop: 'Stop',
-    server_takes_nobody: 'The server takes no new accounts, so only someone who already has one can join.',
+    server_takes_nobody: 'The server takes no new accounts. Change that in its settings first.',
+    only_with_account: 'The server takes no new accounts, so only someone who already has one can join.',
   },
 })

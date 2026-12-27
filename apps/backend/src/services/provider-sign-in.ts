@@ -81,7 +81,7 @@ export const startAsking = async (
       verifier,
       door: door.for,
       lang: door.lang,
-      ...(door.for === 'sign_in' && door.next !== undefined ? { next: door.next } : {}),
+      ...('next' in door && door.next !== undefined ? { next: door.next } : {}),
     }),
   }
 }
@@ -163,7 +163,7 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
   const entered = enterThrough(db, door, { id, name, lang: kept.lang, email: profile.email }, now)
   linkIdentity(db, id, profile, at)
 
-  return { account_id: id, starts_session: true, next: pageFor(entered) }
+  return { account_id: id, starts_session: true, next: kept.next ?? pageFor(entered) }
 }
 
 export const finishAsking = async (

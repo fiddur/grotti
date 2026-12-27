@@ -137,7 +137,7 @@ const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh:
     return <GoTo path={url === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(url)}`} />
   }
 
-  if (path === '/connect') return <ConnectPage say={outer.say} />
+  if (path === '/connect') return <ConnectPage say={outer.say} me={mine.me} />
 
   return <SignedIn outer={outer} mine={mine} refresh={refresh} />
 }

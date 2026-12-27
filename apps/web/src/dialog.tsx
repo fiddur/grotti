@@ -24,6 +24,7 @@ export const Dialog = ({
 }) => {
   const dialog = useRef<HTMLDialogElement>(null)
   const is_gone = useRef(false)
+  const pressed = useRef<EventTarget | null>(null)
   const id = useId()
 
   useLayoutEffect(() => {
@@ -44,8 +45,11 @@ export const Dialog = ({
       onClose={() => {
         if (!is_gone.current) onClose()
       }}
-      onClick={(event) => {
-        if (event.target === dialog.current) dialog.current?.close()
+      onPointerDown={({ target }) => {
+        pressed.current = target
+      }}
+      onClick={({ target }) => {
+        if (target === dialog.current && pressed.current === target) dialog.current?.close()
       }}
     >
       <div class="dialog">

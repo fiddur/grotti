@@ -26,7 +26,7 @@ export type PasskeyDoor =
 export type ProviderDoor =
   | { for: 'sign_in'; lang: Lang; next?: string }
   | { for: 'join'; token: string; name?: string; lang: Lang }
-  | { for: 'sign_up'; name?: string; lang: Lang }
+  | { for: 'sign_up'; name?: string; lang: Lang; next?: string }
   | { for: 'add'; lang: Lang }
 
 export const signInProblems = [

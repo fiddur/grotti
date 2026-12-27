@@ -150,7 +150,9 @@ describe('signing in with another service', () => {
     expect((await go({ for: 'sign_up', lang: 'sv' })).status).toBe(403)
 
     saveSettings(deps.db, { who_can_join: 'anyone' })
-    expect(await who((await go({ for: 'sign_up', lang: 'sv' })).browser)).toBe('Nils Berg')
+    const { browser, location } = await go({ for: 'sign_up', lang: 'sv', next: '/connect?client_id=1' })
+    expect(await who(browser)).toBe('Nils Berg')
+    expect(location).toBe('/connect?client_id=1')
     expect(await who((await go({ for: 'sign_up', name: 'Somebody', lang: 'sv' })).browser)).toBe('Nils Berg')
   })
 

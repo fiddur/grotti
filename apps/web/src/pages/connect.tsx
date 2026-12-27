@@ -1,4 +1,12 @@
-import type { AskingApp, ConnectAnswer, ConnectBack, ConnectDecision, Reach, Say } from '@grotti/shared'
+import type {
+  AskingApp,
+  ConnectAnswer,
+  ConnectBack,
+  ConnectDecision,
+  Person,
+  Reach,
+  Say,
+} from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
 import { useEffect, useState } from 'preact/hooks'
@@ -24,7 +32,7 @@ const Sheet = ({
   children,
 }: {
   title: string
-  person?: string
+  person?: Person
   under?: string
   children?: ComponentChildren
 }) => {
@@ -36,8 +44,8 @@ const Sheet = ({
         <img src={logo} alt="Grotti" width="113" height="30" />
         {person === undefined ? null : (
           <span class="person">
-            <Avatar person={{ id: person, name: person }} />
-            {person}
+            <Avatar person={person} />
+            {person.name}
           </span>
         )}
       </header>
@@ -95,18 +103,20 @@ const WayBack = ({ app, url, say }: { app: AskingApp; url: string; say: Say }) =
 
 const Asking = ({
   asked,
+  person,
   query,
   say,
   is_outdated,
   outdated,
 }: {
   asked: Asked
+  person: Person
   query: string
   say: Say
   is_outdated: boolean
   outdated: () => void
 }) => {
-  const { app, person, asks, options } = asked
+  const { app, asks, options } = asked
   const [reach, setReach] = useState<Reach>(asked.suggested)
   const [state, setState] = useState<'open' | 'waiting' | 'failed' | { url: string }>('open')
 
@@ -177,7 +187,7 @@ const Asking = ({
   )
 }
 
-export const ConnectPage = ({ say }: { say: Say }) => {
+export const ConnectPage = ({ say, me }: { say: Say; me: Person }) => {
   const query = location.search.slice(1)
   const [answer, setAnswer] = useState<ConnectAnswer | 'waiting' | 'failed'>('waiting')
   const [round, setRound] = useState(0)
@@ -216,6 +226,7 @@ export const ConnectPage = ({ say }: { say: Say }) => {
   return (
     <Asking
       asked={answer}
+      person={me}
       query={query}
       say={say}
       is_outdated={round > 0}

@@ -82,7 +82,7 @@ const NewAccount = ({ outer }: { outer: Outer }) => {
       <Providers
         outer={outer}
         doing={doing}
-        door={() => ({ for: 'sign_up', lang, ...(name.trim() === '' ? {} : { name }) })}
+        door={() => ({ for: 'sign_up', lang, next: nextPage(), ...(name.trim() === '' ? {} : { name }) })}
       />
     </>
   )
