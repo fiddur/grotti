@@ -327,7 +327,7 @@ const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) =
   await heading(page, 'Elin')
   await press(page, 'Remove Byggvir')
   await press(page, 'Remove')
-  await page.getByText('Byggvir').waitFor({ state: 'detached' })
+  await page.getByRole('link', { name: 'Change Byggvir' }).waitFor({ state: 'detached' })
   ok(true, 'the app can be changed and removed on the account page')
 }
 
@@ -394,6 +394,7 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
     for (const { what, url } of [
       { what: 'home', url: '/' },
       { what: 'household', url: '/household' },
+      { what: 'recipes-none', url: '/recipes' },
       { what: 'account', url: '/account' },
       { what: 'users', url: '/server' },
       { what: 'settings', url: '/server/settings' },

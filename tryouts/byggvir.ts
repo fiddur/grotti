@@ -255,7 +255,6 @@ try {
   await page.goto('/recipes')
   await heading(page, 'Recipes')
   await page.getByRole('link', { name: 'Connect Byggvir' }).waitFor()
-  await shoot(page, 'recipes-none', first)
   await writeRecipes(page, there)
   await connect(page, there)
   await shop(page)
