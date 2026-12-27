@@ -6,6 +6,8 @@ import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.Me
+import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
@@ -28,7 +30,9 @@ import io.github.fiddur.grotti.core.startSignIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -44,7 +48,7 @@ private const val VERIFIER = "verifier"
 /** ENDED: the server has ended it, but the copy of the lists is still here. */
 enum class SignIn { YES, ENDED, NO }
 
-enum class SigningIn { DONE, DECLINED, NOT_OURS, OTHER_ADDRESS, USED_UP, NO_ANSWER, NOT_SAVED }
+enum class SigningIn { DONE, DECLINED, NOT_OURS, OTHER_ADDRESS, USED_UP, NO_ANSWER, NOT_SAVED, TOO_OLD }
 
 @SuppressLint("ApplySharedPref", "UseKtx")
 private class SavedTokens(private val saved: SharedPreferences, private val address: String) : TokenShelf {
@@ -81,12 +85,14 @@ class Account(
     client: OkHttpClient,
     private val phoneName: String,
 ) {
+    @Volatile
+    private var isLeaving = false
     private val own = client.newBuilder().dispatcher(Dispatcher()).build()
     private val desk = TokenDesk(own, address, Instant::now)
     private val keeper = TokenKeeper(SavedTokens(saved, address), desk, Instant::now, onSignedOut = ::lookAgain)
     val copy = LocalCopy(sql, BuildConfig.VERSION_NAME)
     private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
-    private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).build()
+    private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).addInterceptor(::unlessLeaving).build()
     val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
@@ -131,14 +137,27 @@ class Account(
 
     /** Forgets everything here at once. The tokens that are left can be given [back] when there is time. */
     suspend fun signOut(): Tokens? {
+        isLeaving = true
         own.dispatcher.cancelAll()
-        val tokens = sync.end(keeper::forget)
+        val tokens = try {
+            sync.end(keeper::forget)
+        } catch (failure: SQLException) {
+            isLeaving = false
+            throw failure
+        }
         forgetStarted()
 
         return tokens
     }
 
     suspend fun giveBack(tokens: Tokens) = desk.giveBack(tokens)
+
+    /** A reading that is cut off would otherwise go on with its next question, and leaving waits for it. */
+    private fun unlessLeaving(chain: Interceptor.Chain): Response {
+        if (isLeaving) throw IOException("The person is leaving this server")
+
+        return chain.proceed(chain.request())
+    }
 
     private fun signInNow(): SignIn = when {
         keeper.isSignedIn -> SignIn.YES
@@ -158,9 +177,9 @@ class Account(
     }
 
     private suspend fun startAs(tokens: Tokens): SigningIn {
-        val me = whoseAre(tokens)
+        val whose = whoseAre(tokens)
         val result = try {
-            if (sync.startAs(me) { keeper.signedIn(tokens) }) SigningIn.DONE else SigningIn.NO_ANSWER
+            if (sync.startAs(whose.me) { keeper.signedIn(tokens) }) SigningIn.DONE else whose.otherwise
         } catch (_: IOException) {
             SigningIn.NOT_SAVED
         } catch (_: SQLException) {
@@ -173,12 +192,15 @@ class Account(
         return result
     }
 
-    private suspend fun whoseAre(tokens: Tokens): Me? = try {
-        Grotti(address, BuildConfig.VERSION_NAME, { tokens.access }, own).me.getMe()
+    private data class Whose(val me: Me?, val otherwise: SigningIn = SigningIn.NO_ANSWER)
+
+    private suspend fun whoseAre(tokens: Tokens): Whose = try {
+        Whose(Grotti(address, BuildConfig.VERSION_NAME, { tokens.access }, own).me.getMe())
     } catch (stopped: CancellationException) {
         throw stopped
-    } catch (_: Exception) {
-        null
+    } catch (failure: Exception) {
+        val isTooOld = refusalIn(failure)?.error == RefusalCode.APP_TOO_OLD
+        Whose(null, if (isTooOld) SigningIn.TOO_OLD else SigningIn.NO_ANSWER)
     }
 
     private fun started(): SignInStarted? {

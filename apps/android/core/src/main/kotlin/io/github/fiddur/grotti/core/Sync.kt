@@ -31,7 +31,7 @@ class Sync(
     private var isChecked = false
     private var isOver = false
 
-    suspend fun catchUp(): Contact = alone { talk() }
+    suspend fun catchUp(): Contact = alone { if (isOver) Contact.SIGNED_OUT else talk() }
 
     /**
      * Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. When the server
