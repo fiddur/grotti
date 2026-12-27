@@ -8,6 +8,7 @@ import { Card, Loaded, Page } from '../page.tsx'
 import { NotFound } from '../pages/not-found.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { AndroidApp } from './android-app.tsx'
+import { ByggvirServers } from './byggvir.tsx'
 import { Email } from './email.tsx'
 import { ServerTabs } from './tabs.tsx'
 import { ThisServer } from './this-server.tsx'
@@ -71,6 +72,7 @@ const Settings = ({ here }: { here: Here }) => {
                 <ThisServer {...all} />
                 <WhoJoins {...all} />
                 <WaysToSignIn {...all} />
+                <ByggvirServers {...all} />
               </div>
               <div>
                 <Email {...all} />

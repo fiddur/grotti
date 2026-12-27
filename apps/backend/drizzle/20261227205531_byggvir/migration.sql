@@ -1,0 +1,1 @@
+ALTER TABLE `challenge` ADD `kept` text;

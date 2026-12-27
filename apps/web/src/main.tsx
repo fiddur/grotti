@@ -10,6 +10,7 @@ import { App } from './app.tsx'
 import { startLive } from './copy/start.ts'
 import './lists/lists.css'
 import { keepNew, scrollBack } from './new-version.ts'
+import './recipes.css'
 
 const root = document.querySelector('#app')
 if (root !== null) {

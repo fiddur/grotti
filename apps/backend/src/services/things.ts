@@ -1,7 +1,7 @@
 import type { Stock, Thing } from '@grotti/shared'
 
 import { nameKey, withLevels } from '@grotti/shared'
-import { and, eq, inArray, isNull, or } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
@@ -132,6 +132,25 @@ export const thingNamed = (db: Database, household_id: string, name: string): st
     .all()
 
   return (found.find(({ name_key }) => name_key === nameKey(name)) ?? found.at(0))?.id ?? null
+}
+
+export const thingsByName = (db: Database, household_id: string): ReadonlyMap<string, string> => {
+  const isThere = and(eq(thing.household_id, household_id), isNull(thing.removed_at))
+  const others = db
+    .select({ id: thing.id, name_key: thingName.name_key })
+    .from(thingName)
+    .innerJoin(thing, eq(thing.id, thingName.thing_id))
+    .where(isThere)
+    .orderBy(desc(thing.id))
+    .all()
+  const own = db
+    .select({ id: thing.id, name_key: thing.name_key })
+    .from(thing)
+    .where(isThere)
+    .orderBy(desc(thing.id))
+    .all()
+
+  return new Map([...others, ...own].map(({ id, name_key }) => [name_key, id]))
 }
 
 export const sectionOfThing = (db: Database, household_id: string, id: string): string | null =>

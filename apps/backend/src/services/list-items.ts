@@ -57,7 +57,7 @@ const knownFor = (db: Database, household_id: string | null, { name, thing_id, s
   }
 }
 
-const addItem = (call: SignedInCall, { list: into }: SeenList, wanted: NewItem): Change => {
+export const addItem = (call: SignedInCall, { list: into }: SeenList, wanted: NewItem): Change => {
   const { db } = call.deps
   const { id = newId(), name, amount = null, unit = null } = wanted
   const { recipe_name = null, recipe_url = null, recipe_private = false } = wanted

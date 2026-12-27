@@ -7,7 +7,7 @@ import { Button } from './form.tsx'
 import { Icon } from './icons.tsx'
 import { useDoing } from './use.ts'
 
-const focusSomewhere = () => {
+export const focusSomewhere = () => {
   if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1')?.focus()
 }
 

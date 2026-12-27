@@ -67,6 +67,7 @@ const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
 const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked) => void }) => {
   const { say, contact } = here
   const { list } = shown
+  const { route } = useLocation()
   const isOff = contact !== 'good'
   const about = (text: string) => (isOff ? say('needs_connection') : text)
   const count = clearable(shown.items).length
@@ -92,6 +93,13 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
           title={say('who_sees_it')}
           text={seenBy(here, shown)}
           onClick={() => onAsk('share')}
+        />
+        <Line
+          icon="recipes"
+          title={say('add_from_recipe')}
+          text={about(say('add_from_recipe_text'))}
+          off={isOff}
+          onClick={() => route(`/recipes?list=${list.id}`)}
         />
         <Line
           icon="tick"

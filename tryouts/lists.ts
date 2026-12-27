@@ -182,6 +182,11 @@ const changed = async (ok: Ok, { page }: Shopper) => {
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
 
+  await chooseInMenu(page, 'Add from a recipe')
+  await page.getByRole('heading', { level: 1, name: 'Recipes' }).waitFor()
+  ok(new URL(page.url()).searchParams.has('list'), 'the menu of a list leads to the recipes, with the list')
+  await openList(page, FOOD)
+
   await chooseInMenu(page, 'Name and sorting')
   await page.getByRole('dialog').getByLabel('Sort by').selectOption({ label: 'Name' })
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()

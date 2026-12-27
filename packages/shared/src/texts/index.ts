@@ -10,6 +10,7 @@ import { join } from './join.ts'
 import { lists } from './lists.ts'
 import { mails } from './mails.ts'
 import { navigation } from './navigation.ts'
+import { recipes } from './recipes.ts'
 import { sections } from './sections.ts'
 import { signIn } from './sign-in.ts'
 import { versions } from './versions.ts'
@@ -26,6 +27,7 @@ const texts = {
     ...lists.sv,
     ...mails.sv,
     ...navigation.sv,
+    ...recipes.sv,
     ...sections.sv,
     ...signIn.sv,
     ...versions.sv,
@@ -41,6 +43,7 @@ const texts = {
     ...lists.en,
     ...mails.en,
     ...navigation.en,
+    ...recipes.en,
     ...sections.en,
     ...signIn.en,
     ...versions.en,

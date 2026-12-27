@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MOST_SERVINGS } from '../recipes.ts'
 import { DoneSchema, IdSchema, sent } from '../schemas/common.ts'
 import { WrittenSchema } from '../schemas/lists.ts'
 import {
@@ -15,9 +16,11 @@ import { area } from './define.ts'
 const servings = z
   .number()
   .positive()
-  .max(1000)
+  .max(MOST_SERVINGS)
   .optional()
-  .describe('Without it, what the recipe is written for')
+  .describe(
+    'Without it, what the recipe is written for. For a recipe that does not say, 2 is twice what it is written for',
+  )
 
 export const recipes = area({
   list_recipe_sources: {
@@ -78,7 +81,7 @@ export const recipes = area({
     method: 'POST',
     path: '/api/households/{household_id}/compare',
     about:
-      'See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, which needs the right recipes:read too, or ingredients for a recipe from anywhere.',
+      'See what a recipe needs that is not at home. Give source_id and recipe_id for a recipe in Byggvir, which needs the right recipes:read too, or ingredients for a recipe from anywhere, already for the servings that are wanted.',
     needs: { all: ['pantry:read'] },
     reads: true,
     asks_others: true,
@@ -95,7 +98,7 @@ export const recipes = area({
     method: 'POST',
     path: '/api/lists/{list_id}/recipes',
     about:
-      'Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is not at home, which needs the right pantry:read too. On a list outside a household, everything.',
+      'Put what a Byggvir recipe needs on a list, with the recipe’s name on each thing. Without ingredient_ids, only what is short or not at home, which needs the right pantry:read too. On a list outside a household, or for a guest on the list, everything. What is partly at home is added with what is short, for those who see the pantry.',
     needs: { all: ['lists:add', 'recipes:read'] },
     reads: false,
     asks_others: true,
