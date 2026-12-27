@@ -30,7 +30,7 @@ const present = (viewer: Viewer | null): Viewer => {
 }
 
 export const makePerson = (
-  { db, now }: Deps,
+  { db, now }: Pick<Deps, 'db' | 'now'>,
   name: string,
   role: 'user' | 'admin' | 'superadmin' = 'user',
 ): Someone => {
@@ -42,7 +42,7 @@ export const makePerson = (
 }
 
 export const makeApp = (
-  { db, now }: Deps,
+  { db, now }: Pick<Deps, 'db' | 'now'>,
   { id: account_id }: Someone,
   given: {
     rights: Right[]
@@ -81,7 +81,7 @@ export const makeApp = (
 }
 
 export const makeHousehold = (
-  { db, now }: Deps,
+  { db, now }: Pick<Deps, 'db' | 'now'>,
   { name = 'Ekbacken', runs, members = [] }: { name?: string; runs: Someone[]; members?: Someone[] },
 ): string => {
   const id = newId()
@@ -100,7 +100,7 @@ export const makeHousehold = (
 }
 
 export const makeList = (
-  { db, now }: Deps,
+  { db, now }: Pick<Deps, 'db' | 'now'>,
   given: { name?: string; maker: Someone; household_id?: string; guests?: Someone[] },
 ): string => {
   const { name = 'Veckohandling', maker, household_id = null, guests = [] } = given

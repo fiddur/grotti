@@ -6947,6 +6947,9 @@
             "nullable": true,
             "type": "string"
           },
+          "google_secret_saved": {
+            "type": "boolean"
+          },
           "oidc_on": {
             "type": "boolean"
           },
@@ -6962,6 +6965,9 @@
             "nullable": true,
             "type": "string"
           },
+          "oidc_secret_saved": {
+            "type": "boolean"
+          },
           "email_on": {
             "type": "boolean"
           },
@@ -6976,6 +6982,9 @@
           "email_user": {
             "nullable": true,
             "type": "string"
+          },
+          "email_password_saved": {
+            "type": "boolean"
           },
           "email_sender": {
             "nullable": true,
@@ -7012,14 +7021,17 @@
           "ica_on",
           "google_on",
           "google_client_id",
+          "google_secret_saved",
           "oidc_on",
           "oidc_name",
           "oidc_address",
           "oidc_client_id",
+          "oidc_secret_saved",
           "email_on",
           "email_server",
           "email_port",
           "email_user",
+          "email_password_saved",
           "email_sender",
           "mcp_on",
           "keys_on",

@@ -11,9 +11,9 @@ const texts = {
 
 export type TextKey = keyof (typeof texts)['en']
 
-export type Say = (key: TextKey) => string
+export type Say = (key: TextKey, values?: Record<string, string | number>) => string
 
 export const sayIn =
   (lang: Lang): Say =>
-  (key) =>
-    texts[lang][key]
+  (key, values = {}) =>
+    texts[lang][key].replaceAll(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole))

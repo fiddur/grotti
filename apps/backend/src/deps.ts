@@ -2,10 +2,16 @@ import type { AndroidApp } from '@grotti/shared'
 
 import type { Config } from './config.ts'
 import type { Database } from './db/client.ts'
+import type { Attempts } from './services/attempts.ts'
+import type { SendMail } from './services/mail.ts'
 
 export interface Deps {
   db: Database
   config: Config
   android_app: AndroidApp | null
   now: () => Date
+  key: Buffer
+  attempts: Attempts
+  fetch: typeof fetch
+  send_mail: SendMail
 }

@@ -4,6 +4,9 @@ import { buildApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
+import { createAttempts } from './services/attempts.ts'
+import { sendBySmtp } from './services/mail.ts'
+import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
 import { readAndroidApp } from './services/versions.ts'
 
@@ -24,7 +27,20 @@ const handle = openDb()
 runMigrations(handle)
 
 const android_app = readAndroidApp(config.apk_file)
-const app = buildApp({ db: handle.db, config, android_app, now: () => new Date() }, { logger: true })
+const now = () => new Date()
+const app = buildApp(
+  {
+    db: handle.db,
+    config,
+    android_app,
+    now,
+    key: readKey(config.data_dir),
+    attempts: createAttempts(now),
+    fetch,
+    send_mail: sendBySmtp,
+  },
+  { logger: true },
+)
 
 const PATIENCE = 3000
 
