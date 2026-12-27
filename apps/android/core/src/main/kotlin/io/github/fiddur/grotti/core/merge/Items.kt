@@ -13,8 +13,6 @@ import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.quantityOf
 import io.github.fiddur.grotti.core.whatToBuy
 
-// The same as packages/shared/src/merge/items.ts.
-
 data class NewPart(
     val id: String,
     val kind: ItemPartKind,
@@ -32,7 +30,6 @@ data class AddedItem(
     val part: NewPart,
 )
 
-/** What someone does to an item that is on the list. */
 sealed interface ItemDeed {
     data class WriteAmount(val partId: String, val amount: Double?, val unit: String?) : ItemDeed
     data class WriteDetails(
@@ -203,12 +200,10 @@ private fun itemToAddTo(all: List<Item>, made: Made, deed: AddedItem): Item? {
     return items.find { it.hasId(deed.id) } ?: same.find { it.removed == null } ?: same.find(::isTakenByOther)
 }
 
-/** What there is at home of the thing that an item is about. */
 data class AtHomeForItem(val stock: List<AtHome>, val gramsPerDl: Double?)
 
 private val nothingAtHome = AtHomeForItem(emptyList(), null)
 
-/** The item with its amounts added up again. Without the right to see the pantry, [home] is null. */
 fun Item.withTotals(home: AtHomeForItem?): Item {
     val isNeeded = parts.any { it.kind == ItemPartKind.NEED } && parts.none { it.isTotal }
     if (home == null && isNeeded) return copy(total = addUp(parts.mapNotNull { quantityOf(it.amount, it.unit) }, null))
@@ -219,7 +214,6 @@ fun Item.withTotals(home: AtHomeForItem?): Item {
     return copy(total = sums.total, toBuy = sums.toBuy, enough = sums.enough)
 }
 
-/** What someone added, as a new item or a part of one that is there. */
 fun addToItems(items: List<Item>, made: Made, listId: String, deed: AddedItem): Item =
     (itemToAddTo(items, made, deed) ?: newItem(listId, made, deed)).withAdded(made, deed).copy(seq = made.seq)
 

@@ -16,7 +16,6 @@ import kotlinx.coroutines.withContext
 
 private const val SEND_JOB = 1
 
-/** Calls [onConnected] each time the phone gets a connection, until what is returned is called. */
 fun Context.whenConnected(onConnected: () -> Unit): () -> Unit {
     val connections = getSystemService(ConnectivityManager::class.java)
     val listener = object : ConnectivityManager.NetworkCallback() {
@@ -27,13 +26,13 @@ fun Context.whenConnected(onConnected: () -> Unit): () -> Unit {
     return { connections.unregisterNetworkCallback(listener) }
 }
 
-/** The app is being put away. What still waits is sent as soon as there is a connection, also if nobody opens it. */
 suspend fun Context.sendLater(account: Account) {
     val isWaiting = withContext(Dispatchers.IO) { account.waiting.next() != null }
     if (!isWaiting) return
 
     val job = JobInfo.Builder(SEND_JOB, ComponentName(this, SendJob::class.java))
         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        .setPersisted(true)
         .build()
     getSystemService(JobScheduler::class.java).schedule(job)
 }

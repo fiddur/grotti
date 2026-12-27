@@ -45,7 +45,13 @@ fun item(id: String, seq: Long = 1, name: String = id, list: String = "week", al
 fun listed(id: String, seen: Long, vararg items: Item) =
     ShoppingList(list(id), listOf(Section("dairy", "Mejeri")), items.toList(), seen)
 
-fun change(kind: ChangeKind, id: String, seq: Long, item: Item? = null, list: ListSummary? = null) =
-    Change(seq, NOON, elin, kind, id, list?.id ?: item?.listId, null, item, null, list, null, null)
+fun change(
+    kind: ChangeKind,
+    id: String,
+    seq: Long,
+    item: Item? = null,
+    list: ListSummary? = null,
+    household: Household? = null,
+) = Change(seq, NOON, elin, kind, id, list?.id ?: item?.listId, null, item, null, list, household, null)
 
 fun changed(item: Item) = change(ChangeKind.ITEM, item.id, item.seq, item = item)

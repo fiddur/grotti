@@ -53,7 +53,6 @@ class UpdateTest {
 
     private fun press(text: String) = find(By.text(text)).click()
 
-    /** What the QR code on Elin's account page holds. */
     private fun phoneLink(): String {
         val asked = URL("$server/api/me/phone-link").openConnection() as HttpURLConnection
         asked.requestMethod = "POST"

@@ -22,7 +22,8 @@ class ListsTest {
 
     init {
         copy.belongsTo(me())
-        copy.startReading(listOf(list("week"), list("party")), listOf(household("dairy")))
+        copy.startReading()
+        copy.take(listOf(list("week"), list("party")), listOf(household("dairy")))
         copy.take(ShoppingList(list("week"), emptyList(), listOf(item("milk"), item("butter")), 5))
         copy.take(ShoppingList(list("party"), emptyList(), listOf(item("crisps", list = "party")), 5))
         copy.haveReadAll()

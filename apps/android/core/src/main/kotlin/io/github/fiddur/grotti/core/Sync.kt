@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
 import kotlinx.coroutines.Dispatchers
@@ -10,10 +11,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
-/** How it went the last time this phone and the server talked. */
 enum class Contact { GOOD, NO_CONNECTION, SIGNED_OUT, TOO_OLD, SERVER_TROUBLE }
 
-/** What the server says about the change itself. Anything else may go better another time. */
 private val ends = setOf(
     RefusalCode.BAD_REQUEST,
     RefusalCode.NOT_ALLOWED,
@@ -23,7 +22,6 @@ private val ends = setOf(
     RefusalCode.TOO_LARGE,
 )
 
-/** Keeps the copy and the server alike: sends what waits, in its order, and then reads what others have done. */
 class Sync(
     private val copy: LocalCopy,
     private val waiting: Waiting,
@@ -32,16 +30,31 @@ class Sync(
     private val one = Mutex()
     private var isChecked = false
 
-    suspend fun catchUp(): Contact = withContext(Dispatchers.IO) { one.withLock { talk() } }
+    suspend fun catchUp(): Contact = alone { talk() }
+
+    /** Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. */
+    suspend fun startAs(me: Me, save: suspend () -> Unit) = alone {
+        copy.belongsTo(me)
+        save()
+        isChecked = true
+    }
+
+    suspend fun end() = alone {
+        isChecked = false
+        copy.clear()
+    }
+
+    private suspend fun <Result> alone(work: suspend () -> Result): Result =
+        withContext(Dispatchers.IO) { one.withLock { work() } }
 
     private suspend fun talk(): Contact =
         try {
             checkWhose()
-            sendAll()
+            val sending = sendAll()
             readAll()
             readChanges()
 
-            Contact.GOOD
+            sending
         } catch (stopped: CancellationException) {
             throw stopped
         } catch (_: SignedOut) {
@@ -58,29 +71,39 @@ class Sync(
         isChecked = true
     }
 
-    private suspend fun sendAll() {
+    private suspend fun sendAll(): Contact {
         while (true) {
-            val change = waiting.next() ?: return
+            val change = waiting.next() ?: return Contact.GOOD
             try {
                 waiting.sent(change, grotti.send(change))
+            } catch (_: CannotBeSent) {
+                waiting.refused(change, RefusalCode.BAD_REQUEST)
             } catch (failure: Exception) {
                 val code = refusalIn(failure)?.error
-                if (code == null || code !in ends) throw failure
-                waiting.refused(change, code)
+                when {
+                    code != null && code in ends -> waiting.refused(change, code)
+
+                    failure is IOException || failure is CancellationException -> throw failure
+
+                    contactAfter(failure) != Contact.SERVER_TROUBLE -> throw failure
+
+                    else -> return Contact.SERVER_TROUBLE
+                }
             }
         }
     }
 
-    private suspend fun readAll(from: Long? = null) {
-        if (copy.isComplete && from == null) return
-        if (from != null || !copy.isBeingRead) startReading(from)
-        readUnread()
+    private suspend fun readAll() {
+        if (copy.isComplete) return
+        if (!copy.isBeingRead) copy.startReading()
+        do {
+            val households = grotti.households.listHouseholds().households
+            copy.take(grotti.lists.listLists().lists, households.map { grotti.households.getHousehold(it.id) })
+            val hadUnread = copy.unread.isNotEmpty()
+            readUnread()
+            // Once more, for a list or a household that changed before the first of the lists was read.
+        } while (hadUnread)
         copy.haveReadAll()
-    }
-
-    private suspend fun startReading(from: Long?) {
-        val households = grotti.households.listHouseholds().households.map { grotti.households.getHousehold(it.id) }
-        copy.startReading(grotti.lists.listLists().lists, households, from)
     }
 
     private suspend fun readUnread() {
@@ -97,13 +120,15 @@ class Sync(
     private suspend fun readChanges() {
         do {
             val answer = grotti.me.getChanges(copy.seen)
-            if (answer.startOver) {
-                readAll(answer.seen)
+            val startsOver = answer.startOver || answer.seen < copy.seen
+            if (startsOver) {
+                copy.startReading(answer.seen)
+                readAll()
             } else {
                 copy.take(answer.changes, answer.seen)
                 readUnread()
             }
-        } while (answer.startOver || answer.more)
+        } while (startsOver || answer.more)
     }
 }
 

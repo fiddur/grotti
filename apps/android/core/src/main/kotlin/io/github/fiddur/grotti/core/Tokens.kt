@@ -20,7 +20,6 @@ data class Tokens(val access: String, val refresh: String, val until: Instant)
 sealed interface TokenAnswer {
     data class Given(val tokens: Tokens) : TokenAnswer
 
-    /** The code or the token does not work any more, so the person has to sign in again. */
     data object Refused : TokenAnswer
 
     data object NoAnswer : TokenAnswer
@@ -55,7 +54,6 @@ class TokenDesk(client: OkHttpClient, private val address: String, private val n
     suspend fun renewed(tokens: Tokens): TokenAnswer =
         ask("grant_type" to "refresh_token", "refresh_token" to tokens.refresh)
 
-    /** Ends the connection on the server. Without an answer it ends by itself when it has not been used for long. */
     suspend fun giveBack(tokens: Tokens): Boolean =
         post("revoke", listOf("token" to tokens.refresh))?.let { (status, _) -> status == 200 } ?: false
 
@@ -97,7 +95,6 @@ class TokenDesk(client: OkHttpClient, private val address: String, private val n
 interface TokenShelf {
     fun read(): Tokens?
 
-    /** Has saved the tokens for good when it returns. */
     fun save(tokens: Tokens?)
 }
 
@@ -118,26 +115,19 @@ class TokenKeeper(
     val isSignedIn: Boolean
         get() = shelf.read() != null
 
-    /** A token that works, or null when there is none to get right now. */
     suspend fun access(): String? = one.withLock {
         val tokens = shelf.read() ?: return null
         if (now() < tokens.until - EARLY) tokens.access else renew(tokens)
     }
 
-    /** Another token than [refused], which the server did not take. */
     suspend fun accessAfter(refused: String): String? = one.withLock {
         val tokens = shelf.read() ?: return null
         if (tokens.access == refused) renew(tokens) else tokens.access
     }
 
-    /** Takes the tokens of a new sign-in. */
     suspend fun signedIn(tokens: Tokens) = one.withLock { shelf.save(tokens) }
 
-    /** Forgets the tokens, also when the server cannot be told. */
-    suspend fun signOut() {
-        val tokens = one.withLock { shelf.read().also { shelf.save(null) } } ?: return
-        desk.giveBack(tokens)
-    }
+    suspend fun forget(): Tokens? = one.withLock { shelf.read().also { shelf.save(null) } }
 
     private suspend fun renew(tokens: Tokens): String? = when (val answer = desk.renewed(tokens)) {
         is TokenAnswer.Given -> {

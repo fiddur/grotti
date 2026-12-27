@@ -4,8 +4,6 @@ import io.github.fiddur.grotti.api.models.Lang
 import java.text.Normalizer
 import kotlin.math.abs
 
-// The same as packages/shared/src/units.ts. amount-cases/units.json holds both to it.
-
 enum class UnitKind { WEIGHT, VOLUME, COUNT }
 
 data class MeasuringUnit(
@@ -74,11 +72,9 @@ val units: List<MeasuringUnit> = listOf(
 /** Every kind of space, also those that a phone's keyboard or a web page may put in. */
 private val spaces = Regex("[\\s\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
 
-/** Composed letters, single spaces, and none at the ends. */
 fun oneLine(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFC).replace(spaces, " ").trim(' ')
 
-/** Two names that are the same thing have the same key. */
 fun nameKey(name: String): String = oneLine(name).lowercase()
 
 private fun plain(text: String): String = oneLine(text.replace(".", "")).lowercase()
@@ -99,7 +95,6 @@ fun findUnit(text: String): MeasuringUnit? = byName[plain(text)]
 fun unitKey(text: String?): String? =
     if (text == null || plain(text).isEmpty()) null else findUnit(text)?.id ?: plain(text)
 
-/** Grotti speaks two languages. Any other is shown in English. */
 internal val Lang.known: Lang
     get() = if (this == Lang.SV) this else Lang.EN
 

@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,16 +65,31 @@ private fun UpdateButton(onUpdate: () -> Unit) =
     MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
 
 @Composable
+private fun AskToLeave(waiting: Int, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
+    onDismissRequest = onNo,
+    title = { Text(stringResource(R.string.leave_server_ask), style = Type.heading) },
+    text = { Text(pluralStringResource(R.plurals.leave_server_waiting, waiting, waiting), style = Type.body) },
+    confirmButton = { PlainButton(stringResource(R.string.leave_server_yes), onYes) },
+    dismissButton = { MainButton(stringResource(R.string.leave_server_no), onNo) },
+    shape = RoundedCornerShape(14.dp),
+    containerColor = colors.surface,
+    titleContentColor = colors.text,
+    textContentColor = colors.text,
+)
+
+@Composable
 fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
     val changes by account.copy.changed.collectAsStateWithLifecycle()
     val whose by produceState(Whose(null, 0), account, changes) {
-        value = withContext(Dispatchers.IO) { Whose(account.copy.me?.name, account.waiting.all().size) }
+        value = withContext(Dispatchers.IO) { Whose(account.copy.person?.name, account.waiting.all().count { it.refused == null }) }
     }
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
     var noBrowser by remember { mutableStateOf(false) }
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    val leave: () -> Unit = { context.scope.launch { phone.leaveServer() } }
     val open = { page: String ->
         try {
             links.openUri(page)
@@ -80,6 +98,16 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
         }
     }
 
+    if (isAsking) {
+        AskToLeave(
+            whose.waiting,
+            onYes = {
+                isAsking = false
+                leave()
+            },
+            onNo = { isAsking = false },
+        )
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -134,7 +162,7 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
                 }
                 PlainButton(
                     stringResource(R.string.leave_server),
-                    onClick = { context.scope.launch { phone.leaveServer() } },
+                    onClick = { if (whose.waiting == 0) leave() else isAsking = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(

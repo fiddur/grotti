@@ -1,6 +1,5 @@
 package io.github.fiddur.grotti.core
 
-/** One row of an answer, by column from 0. */
 interface Row {
     fun text(column: Int): String?
 
@@ -16,7 +15,6 @@ interface Sql {
 
     fun <One> read(statement: String, vararg values: Any?, one: (Row) -> One): List<One>
 
-    /** All of [work] is saved, or none of it. Nobody else writes meanwhile. It may be called inside itself. */
     fun <Result> together(work: () -> Result): Result
 }
 
@@ -30,7 +28,7 @@ private val steps: List<List<String>> = listOf(
         )
         """,
         "create index held_in_list on held (list_id)",
-        "create table unread (list_id text primary key)",
+        "create table unread (list_id text primary key, done integer not null)",
         """
         create table waiting (
             place integer primary key autoincrement, id text not null unique, operation text not null,

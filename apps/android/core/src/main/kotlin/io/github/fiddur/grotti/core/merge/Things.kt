@@ -7,9 +7,6 @@ import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.Touch
 
-// The same as packages/shared/src/merge/things.ts.
-
-/** What someone writes about a thing. What is null is left as it was. */
 data class ThingDetails(
     val name: NewValue<String>? = null,
     val otherNames: NewValue<List<String>>? = null,
@@ -21,7 +18,6 @@ data class ThingDetails(
     val gramsPerDl: NewValue<Double?>? = null,
 )
 
-/** What someone does to a thing in the pantry. A place that is null is what has no place. */
 sealed interface ThingDeed {
     data class WriteDetails(val details: ThingDetails) : ThingDeed
     data class CountIt(val placeId: String?, val count: Count, val spot: String? = null) : ThingDeed

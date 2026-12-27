@@ -8,10 +8,6 @@ import java.time.Instant
 /** The server's Date has whole seconds and has travelled, so a smaller difference than this says nothing. */
 private val UNSURE = Duration.ofSeconds(5)
 
-/**
- * The time by the server's clock, since changes from several phones are put in order by their times. How much this
- * phone's clock differs is seen in each answer, and [remember]ed for when there is no connection.
- */
 class ServerClock(
     private val phone: () -> Instant,
     private val remembered: () -> Duration,

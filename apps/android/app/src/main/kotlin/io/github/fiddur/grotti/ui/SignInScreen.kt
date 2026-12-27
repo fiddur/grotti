@@ -29,11 +29,11 @@ import kotlinx.coroutines.launch
 private fun problemWith(result: SigningIn?, address: String): String? = when (result) {
     null, SigningIn.DONE -> null
     SigningIn.DECLINED -> stringResource(R.string.sign_in_declined)
+    SigningIn.OTHER_ADDRESS -> stringResource(R.string.sign_in_other_address, hostIn(address))
     SigningIn.NOT_OURS, SigningIn.USED_UP -> stringResource(R.string.sign_in_used_up)
     SigningIn.NO_ANSWER -> stringResource(R.string.no_answer, hostIn(address))
 }
 
-/** Opens a tab of the phone's browser over the app, or the browser itself. */
 private fun Context.openInBrowser(page: String): Boolean = try {
     CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, page.toUri())
     true
@@ -43,7 +43,6 @@ private fun Context.openInBrowser(page: String): Boolean = try {
 
 private class SignInDoor(val open: () -> Unit, val problem: String?)
 
-/** Opens the sign-in page in the browser, and tells what went wrong the last time. */
 @Composable
 private fun signInDoor(phone: Phone, account: Account, address: String): SignInDoor {
     val context = LocalContext.current
@@ -59,7 +58,6 @@ private fun signInDoor(phone: Phone, account: Account, address: String): SignInD
     )
 }
 
-/** Above the lists, when the server has ended the sign-in. */
 @Composable
 fun SignInAgain(phone: Phone, account: Account, address: String) {
     val door = signInDoor(phone, account, address)

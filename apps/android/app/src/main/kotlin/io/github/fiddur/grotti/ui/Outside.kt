@@ -49,7 +49,6 @@ private fun LightClock() {
     }
 }
 
-/** What someone sees who is not signed in: the logo and [headline] on dark, and [content] below. */
 @Composable
 fun OutsidePage(headline: String, content: @Composable ColumnScope.() -> Unit) {
     LightClock()
@@ -86,7 +85,6 @@ fun OutsidePage(headline: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** What went wrong, also read out. */
 @Composable
 fun Problem(text: String) =
     Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.warningText)

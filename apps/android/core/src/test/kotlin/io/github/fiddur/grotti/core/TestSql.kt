@@ -4,7 +4,6 @@ import java.sql.DriverManager
 import java.sql.PreparedStatement
 import java.sql.ResultSet
 
-/** A real SQLite database, in [file] or only in memory. */
 class TestSql(file: String = ":memory:") : Sql, AutoCloseable {
     private val database = DriverManager.getConnection("jdbc:sqlite:$file")
     private var depth = 0

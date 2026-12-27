@@ -138,7 +138,6 @@ private fun thingDeedIn(deed: JsonObject): ThingDeed {
     }
 }
 
-/** Where [found] is not as [expected], which only names the fields that matter. */
 private fun difference(expected: JsonElement, found: JsonElement?, where: String = ""): String? = when {
     expected is JsonObject && found is JsonObject ->
         expected.firstNotNullOfOrNull { (field, value) -> difference(value, found[field], "$where.$field") }
@@ -200,6 +199,9 @@ class MergeTest {
             0.25 to "0.25",
             1200.0 to "1200",
             0.0 to "0",
+            0.000001 to "0.000001",
+            0.00000012 to "1.2e-7",
+            0.00000002 to "2e-8",
             true to "true",
             "R1 \"å\"\n" to "\"R1 \\\"å\\\"\\n\"",
             listOf(1.5, "dl", null) to "[1.5,\"dl\",null]",

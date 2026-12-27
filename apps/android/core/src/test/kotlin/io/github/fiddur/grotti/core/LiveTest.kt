@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -33,11 +34,11 @@ class LiveTest {
         val staying = launch { live.stay() }
 
         advanceTimeBy(130.seconds)
-        assertEquals(listOf<Long>(0, 4, 12, 28, 60, 120), tried)
+        assertEquals(listOf<Long>(0, 2, 6, 14, 30, 62, 122), tried)
 
         live.knock()
-        advanceTimeBy(1.seconds)
-        assertEquals(130, tried.last())
+        advanceTimeBy(5.seconds)
+        assertEquals(listOf<Long>(130, 132), tried.takeLast(2))
         assertEquals(Contact.NO_CONNECTION, live.contact.value)
         staying.cancel()
     }
@@ -83,26 +84,42 @@ class LiveTest {
     @Test
     fun `rings for each event, not for the lines that only keep the stream open`() = runBlocking {
         MockWebServer().use { server ->
-            val body = ": hello\n\nid: 7\nevent: change\ndata: {}\n\n: still here\n\ndata: {}\n\n"
+            val body = listOf("hello", "seen", "change", "here", "start_over", "seen")
+                .joinToString("") { "event: $it\nid: 7\ndata: {}\n\n" }
             server.enqueue(MockResponse.Builder().addHeader("content-type", "text/event-stream").body(body).build())
             server.enqueue(MockResponse(code = 501))
+            server.enqueue(MockResponse(body = body))
             server.start()
             val events = EventStream(OkHttpClient(), server.url("/").toString().trimEnd('/'))
             var rings = 0
 
-            events.listen { rings += 1 }
-            assertEquals(3, rings)
+            repeat(3) {
+                events.listen { rings += 1 }
+                assertEquals(3, rings)
+            }
+        }
+    }
 
-            events.listen { rings += 1 }
-            assertEquals(3, rings)
+    private val slowStream = MockResponse.Builder().addHeader("content-type", "text/event-stream")
+        .body("event: hello\n\n".repeat(1000)).throttleBody(14, 2, TimeUnit.SECONDS).build()
+
+    @Test
+    fun `hangs up when nothing has come for a while`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(slowStream)
+            server.start()
+            val address = server.url("/").toString().trimEnd('/')
+            var rings = 0
+
+            withTimeout(1.seconds) { EventStream(OkHttpClient(), address, 200.milliseconds).listen { rings += 1 } }
+            assertEquals(1, rings)
         }
     }
 
     @Test
     fun `hangs up when the app is closed`() = runBlocking {
         MockWebServer().use { server ->
-            val slow = MockResponse.Builder().body("data: {}\n\n".repeat(1000)).throttleBody(10, 1, TimeUnit.SECONDS)
-            server.enqueue(slow.build())
+            server.enqueue(slowStream)
             server.start()
             val events = EventStream(OkHttpClient(), server.url("/").toString().trimEnd('/'))
             val rang = CompletableDeferred<Unit>()

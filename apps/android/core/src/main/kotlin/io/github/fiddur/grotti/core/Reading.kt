@@ -2,8 +2,6 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Quantity
 
-// The same as packages/shared/src/written.ts. amount-cases/read.json and read-quantity.json hold both to it.
-
 private val glyphs = mapOf("½" to 1.0 / 2, "⅓" to 1.0 / 3, "⅔" to 2.0 / 3, "¼" to 1.0 / 4, "¾" to 3.0 / 4, "⅛" to 1.0 / 8)
 private val GLYPHS = glyphs.keys.joinToString("")
 private val NUMBER =
@@ -59,7 +57,6 @@ private fun readStart(line: String): Started? {
     return Started(amount, line.drop(found.value.length), isApart = found.group(4) != "")
 }
 
-/** What someone wrote to put on a list. */
 data class WrittenItem(val name: String, val amount: Double?, val unit: String?)
 
 private fun unitFirst(text: String, amount: Double): WrittenItem? = firstWords.firstNotNullOfOrNull { shape ->

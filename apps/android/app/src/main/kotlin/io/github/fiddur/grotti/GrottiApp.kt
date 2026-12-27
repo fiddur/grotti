@@ -31,14 +31,12 @@ class GrottiApp : Application() {
         )
     }
 
-    /** For work that goes on when the screen that started it is gone. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     val updater by lazy { Updater(this, scope, client) }
 
     private val sql by lazy { PhoneSql(this, "grotti.db") }
 
-    /** What the web app calls this phone. The person may have named it in the settings. */
     private val name by lazy {
         Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL
     }

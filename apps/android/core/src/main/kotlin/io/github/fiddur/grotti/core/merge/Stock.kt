@@ -9,8 +9,6 @@ import io.github.fiddur.grotti.core.addUp
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.quantityOf
 
-// The same as packages/shared/src/merge/stock.ts.
-
 data class Count(val level: StockLevel, val amount: Double? = null, val unit: String? = null)
 
 internal fun emptyStock(placeId: String?) = Stock(
@@ -28,7 +26,6 @@ internal fun emptyStock(placeId: String?) = Stock(
     spotAt = null,
 )
 
-/** An amount, or null for some of it without saying how much. */
 private fun Stock.whatWasPutIn(): List<Quantity?> {
     val counted = listOf(quantityOf(countedAmount, countedUnit)).filter { countedLevel == StockLevel.SOME }
 
@@ -84,7 +81,6 @@ internal fun Stock.withSpot(made: Made, seq: Long, spot: String?): Stock {
     return if (isLast) copy(spot = spot, spotAt = made.at) else this
 }
 
-/** Used up goes before a count that was made at the same moment only by what the two say. */
 internal fun Stock.emptied(removal: Removal): Stock =
     counted(removal.made, Long.MAX_VALUE, Count(StockLevel.OUT))
 

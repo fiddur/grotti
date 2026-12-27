@@ -60,6 +60,7 @@
     <string name="allow_signed_text">Android checks that the update is signed by the same maker as the app you have.</string>
     <string name="allow_button">Open the setting</string>
     <string name="news_language">en</string>
+    <string name="server_address_alone">Your server’s address</string>
     <string name="server_address">Or write your server’s address</string>
     <string name="scan">Scan the code on the web</string>
     <string name="scan_text">Open Grotti in a browser, go to your account and point the phone at the code. You are signed in straight away.</string>
@@ -71,6 +72,10 @@
     <string name="sign_in_declined">You said no in the browser, so nobody is signed in.</string>
     <string name="sign_in_used_up">That sign-in had been used or was too old. Try once more.</string>
     <string name="other_server">Use another server</string>
+    <string name="sign_in_other_address">The server goes by another address than %1$s. Connect to the one that you use in the browser.</string>
+    <string name="leave_server_ask">Disconnect anyway?</string>
+    <string name="leave_server_yes">Disconnect</string>
+    <string name="leave_server_no">Stay connected</string>
     <string name="leave_server_text">You are signed out here. Then you can connect to another one.</string>
     <string name="signed_in_as">%1$s at %2$s</string>
     <string name="sign_in_again">Sign in again</string>

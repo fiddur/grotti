@@ -9,13 +9,10 @@ import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.format.DateTimeFormatterBuilder
 
-/** Always with three decimals, as the server writes times. */
 private val time = DateTimeFormatterBuilder().appendInstant(3).toFormatter()
 
-/** A change that somebody made on this phone, until the server has answered. */
 data class WaitingChange(
     val operation: String,
-    /** Everything the operation takes, also what goes in its address, but not the stamp. */
     val input: JsonObject,
     val stamp: ChangeStamp,
     val refused: RefusalCode?,
@@ -26,10 +23,6 @@ data class InputStep(val version: String, val operation: String, val change: (Js
 
 val inputSteps: List<InputStep> = emptyList()
 
-/**
- * The changes that have not been sent, in the order they were made. They are kept as an operation and its input, with
- * the version of the app that wrote them, since a newer app may be the one that sends them.
- */
 class Waiting(
     private val sql: Sql,
     private val copy: LocalCopy,
@@ -58,13 +51,11 @@ class Waiting(
         WaitingChange(operation, input, stamp, null)
     }
 
-    /** The server has it, so the copy takes the answer in the same moment as the change stops waiting. */
     fun sent(change: WaitingChange, answer: Written) = copy.write {
         copy.take(answer.changes)
         drop(change)
     }
 
-    /** The server will never take it. It stays until the person has seen that. */
     fun refused(change: WaitingChange, code: RefusalCode) = copy.write {
         sql.run("update waiting set refused = ? where id = ?", code.value, change.stamp.id)
     }

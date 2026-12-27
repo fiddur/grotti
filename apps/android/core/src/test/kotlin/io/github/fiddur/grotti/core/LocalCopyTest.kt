@@ -19,7 +19,8 @@ class LocalCopyTest {
 
     private fun read() {
         copy.belongsTo(me())
-        copy.startReading(listOf(list("week"), list("tools")), listOf(household("fruit", "dairy")))
+        copy.startReading()
+        copy.take(listOf(list("week"), list("tools")), listOf(household("fruit", "dairy")))
         copy.take(listed("week", seen = 12, item("milk", 3), item("butter", 4)))
         copy.take(listed("tools", seen = 10, item("nails", 5, list = "tools")))
         copy.haveReadAll()
@@ -103,7 +104,8 @@ class LocalCopyTest {
 
     @Test
     fun `the sections are in the order of the household, and a guest has those of the list`() {
-        copy.startReading(listOf(list("week"), list("theirs", household = null)), listOf(household("fruit", "dairy")))
+        copy.startReading()
+        copy.take(listOf(list("week"), list("theirs", household = null)), listOf(household("fruit", "dairy")))
         copy.take(listed("week", seen = 1))
         copy.take(listed("theirs", seen = 1).copy(list = list("theirs", household = null)))
 
@@ -123,6 +125,59 @@ class LocalCopyTest {
     }
 
     @Test
+    fun `has seen what is shown until everything has been read again`() {
+        read()
+        val updated = LocalCopy(sql, "0.4.0")
+
+        updated.startReading(from = 90)
+        updated.take(listOf(list("week"), list("tools")), listOf(household("fruit")))
+        updated.take(listed("week", seen = 95, item("milk", 80)))
+        assertEquals(10, updated.seen)
+        assertEquals(listOf("tools"), updated.unread)
+
+        updated.take(listed("tools", seen = 92))
+        updated.haveReadAll()
+        assertEquals(90, updated.seen)
+    }
+
+    @Test
+    fun `reads the lists that came while it was reading, and not the others again`() {
+        copy.startReading()
+        copy.take(listOf(list("week")), emptyList())
+        copy.take(listed("week", seen = 5))
+        copy.take(listOf(list("week"), list("party")), listOf(household("fruit")))
+
+        assertEquals(listOf("party"), copy.unread)
+        assertEquals(listOf("home"), copy.households().map { it.id })
+    }
+
+    @Test
+    fun `takes an older state from a server that was restored`() {
+        read()
+
+        copy.startReading(from = 4)
+        assertEquals(0, copy.seen)
+        copy.take(listOf(list("week")), emptyList())
+        copy.take(listed("week", seen = 4, item("milk", 2, "old milk")).copy(list = list("week", name = "Before")))
+        copy.haveReadAll()
+
+        assertEquals(listOf("Before"), copy.lists().map { it.name })
+        assertEquals(setOf("old milk"), names())
+        assertEquals(4, copy.seen)
+    }
+
+    @Test
+    fun `follows the household, and forgets it when the person has left`() {
+        read()
+
+        copy.take(listOf(change(ChangeKind.HOUSEHOLD, "home", 14, household = household("bread"))))
+        assertEquals(listOf("bread"), copy.sections("week").map { it.id })
+
+        copy.take(listOf(change(ChangeKind.HOUSEHOLD_GONE, "home", 15)))
+        assertEquals(emptyList(), copy.households())
+    }
+
+    @Test
     fun `is thrown away when someone else signs in, with what was waiting`() {
         read()
         val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-1" })
@@ -132,7 +187,7 @@ class LocalCopyTest {
         assertEquals(1, waiting.all().size)
 
         copy.belongsTo(me("olle"))
-        assertEquals("olle", copy.me?.id)
+        assertEquals("olle", copy.person?.id)
         assertEquals(0, waiting.all().size)
         assertEquals(emptyList(), copy.lists())
         assertFalse(copy.isComplete)
@@ -144,7 +199,7 @@ class LocalCopyTest {
         sql.run("update held set body = '{}' where id = 'milk'")
 
         assertEquals(setOf("butter"), names())
-        assertNull(LocalCopy(TestSql(), "0.3.0").me)
+        assertNull(LocalCopy(TestSql(), "0.3.0").person)
     }
 
     @Test

@@ -10,6 +10,9 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.ShoppingList
 import io.github.fiddur.grotti.api.models.ShoppingLists
 import io.github.fiddur.grotti.api.models.Written
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -19,10 +22,12 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import java.time.Instant
+import java.util.Collections
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SyncTest {
     private val json = apiJson
@@ -32,7 +37,7 @@ class SyncTest {
     private var made = 0
     private val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-${++made}" })
     private val answers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
-    private val asked = mutableListOf<String>()
+    private val asked = Collections.synchronizedList(mutableListOf<String>())
 
     private val sync by lazy { Sync(copy, waiting, Grotti(server.url("/").toString().trimEnd('/'), "0.3.0", { "token" })) }
 
@@ -174,6 +179,122 @@ class SyncTest {
     }
 
     @Test
+    fun `starts over when the server has gone back in time`() {
+        catchUp()
+        changes(after = 5, Changes(emptyList(), 3, more = false, startOver = false))
+        changes(after = 3, Changes(emptyList(), 3, more = false, startOver = false))
+        lists(listed("week", seen = 3, item("milk", 1)))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(setOf("milk 1"), items())
+        assertEquals(3, copy.seen)
+    }
+
+    @Test
+    fun `finds a list that was made and a section that was moved while the first reading was cut off`() {
+        val whole = answers.getValue("GET /api/lists/week")
+        answers["GET /api/lists/week"] = { refusal(500, "failed") }
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+
+        lists(listed("week", seen = 9, item("milk", 2)), listed("party", seen = 9))
+        answers["GET /api/lists/week"] = whole
+        answer("GET /api/households/home", household("bread"))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("party", "week"), copy.lists().map { it.id })
+        assertEquals(listOf("bread"), copy.sections("week").map { it.id })
+    }
+
+    @Test
+    fun `forgets a list that is gone before it could be read`() {
+        answer("GET /api/lists", ShoppingLists(listOf(list("week"), list("gone"))))
+        answers["GET /api/lists/gone"] = {
+            answer("GET /api/lists", ShoppingLists(listOf(list("week"))))
+            refusal(404, "not_found")
+        }
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("week"), copy.lists().map { it.id })
+    }
+
+    @Test
+    fun `never sends what one person did as another`() {
+        catchUp()
+        tick("milk")
+        answer("GET /api/me", me("olle"))
+        asked.clear()
+
+        runBlocking { sync.startAs(me("olle")) { assertEquals("olle", copy.person?.id) } }
+
+        assertEquals(emptyList(), waiting.all())
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(emptyList(), asked.filter { it.startsWith("POST") })
+    }
+
+    @Test
+    fun `asks who it is when the app starts, before anything is sent`() {
+        catchUp()
+        tick("milk")
+        answer("GET /api/me", me("olle"))
+        asked.clear()
+
+        val restarted = Sync(copy, waiting, Grotti(server.url("/").toString().trimEnd('/'), "0.3.0", { "token" }))
+        assertEquals(Contact.GOOD, runBlocking { restarted.catchUp() })
+
+        assertEquals(emptyList(), asked.filter { it.startsWith("POST") })
+        assertEquals("olle", copy.person?.id)
+    }
+
+    @Test
+    fun `sends a change once when the app and the job run at the same time`() {
+        catchUp()
+        tick("milk")
+        answer("POST /api/lists/week/items/milk/tick", Written(listOf(changed(item("milk", 8))), 8))
+        asked.clear()
+
+        runBlocking { List(4) { async(Dispatchers.Default) { sync.catchUp() } }.awaitAll() }
+
+        assertEquals(1, asked.count { it.startsWith("POST") })
+    }
+
+    @Test
+    fun `reads what others did even when the server fails on a change`() {
+        catchUp()
+        tick("milk")
+        answers["POST /api/lists/week/items/milk/tick"] = { refusal(500, "failed") }
+        changes(after = 5, Changes(listOf(changed(item("eggs", 6))), 6, more = false, startOver = false))
+
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+        assertEquals(setOf("milk 2", "eggs 6"), items())
+        assertEquals(1, waiting.all().size)
+    }
+
+    @Test
+    fun `gives up on what cannot be sent at all`() {
+        catchUp()
+        waiting.add("tick_item", JsonObject(mapOf("list_id" to JsonPrimitive("week"))))
+        waiting.add("from_the_future", JsonObject(emptyMap()))
+        waiting.add("set_item_amount", tick("milk").input)
+
+        catchUp()
+
+        val refused = waiting.all().filter { it.operation != "tick_item" || "item_id" !in it.input }.map { it.refused }
+        assertEquals(List<RefusalCode?>(3) { RefusalCode.BAD_REQUEST }, refused)
+    }
+
+    @Test
+    fun `leaves nothing behind when the person leaves`() {
+        catchUp()
+        tick("milk")
+
+        runBlocking { sync.end() }
+
+        assertNull(copy.person)
+        assertEquals(emptyList(), copy.lists())
+        assertEquals(emptyList(), waiting.all())
+    }
+
+    @Test
     fun `goes on where it was when the first reading is cut off`() {
         lists(listed("week", seen = 5, item("milk", 2)), listed("zoo", seen = 6))
         val whole = answers.getValue("GET /api/lists/zoo")
@@ -185,7 +306,8 @@ class SyncTest {
         answers["GET /api/lists/zoo"] = whole
 
         assertEquals(Contact.GOOD, catchUp())
-        assertEquals(listOf("GET /api/lists/zoo", "GET /api/changes?after=5"), asked)
+        assertEquals(listOf("GET /api/lists/zoo"), asked.filter { it.startsWith("GET /api/lists/") })
+        assertEquals("GET /api/changes?after=5", asked.last())
     }
 
     @Test

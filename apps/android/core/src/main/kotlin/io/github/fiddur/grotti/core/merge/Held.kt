@@ -8,16 +8,11 @@ import io.github.fiddur.grotti.api.models.Touch
 import io.github.fiddur.grotti.core.isSamePersonAs
 import java.time.OffsetDateTime
 
-// The same as packages/shared/src/merge/held.ts. docs/MERGING.md tells the rules, and the files in merge-cases/ hold
-// both to them.
-
-/** Who made a change, when, and the last change that they had seen. */
 data class Made(val seq: Long, val seen: Long, val by: Author, val at: String)
 
 internal val Removal.made: Made
     get() = Made(seq, seen, by, at)
 
-/** What was done to an item or a thing, as far as it matters for what is taken away. */
 internal data class Held(
     val touches: List<Touch>,
     val removals: List<Removal>,
@@ -25,7 +20,6 @@ internal data class Held(
     val removed: Removal? = null,
 )
 
-/** When fields were last written, and the last change to what has them. */
 internal data class Fields(val seq: Long, val written: Map<String, String>)
 
 internal fun compareTimes(one: String, other: String): Int = millisOf(one).compareTo(millisOf(other))
@@ -48,7 +42,6 @@ internal fun Made.knows(seq: Long, by: Author, at: String): Boolean =
 
 internal fun Made.knows(removal: Removal): Boolean = knows(removal.seq, removal.by, removal.at)
 
-/** If this goes before what was written at [writtenAt], when the last change there was [seq]. */
 internal fun Made.winsOver(seq: Long, writtenAt: String, value: Any?, current: Any?): Boolean {
     val later = compareTimes(at, writtenAt)
 

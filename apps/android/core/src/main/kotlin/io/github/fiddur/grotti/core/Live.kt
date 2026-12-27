@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okio.BufferedSource
 import java.io.IOException
 import kotlin.time.Duration
@@ -20,15 +21,13 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
-/** The server writes something every 25 seconds, so a longer silence means that the connection is gone. */
-private val SILENCE = 60.seconds
+/** The events after which there is something to read. The others only tell who is here, and that the stream is alive. */
+private val ringing = setOf("hello", "change", "start_over")
 
-/** Listens to what happens on the server, and rings when something has. What it was is read by [Sync]. */
-class EventStream(client: OkHttpClient, private val address: String) {
+class EventStream(client: OkHttpClient, private val address: String, silence: Duration = 60.seconds) {
     private val client = client.newBuilder().callTimeout(Duration.ZERO.toJavaDuration())
-        .readTimeout(SILENCE.toJavaDuration()).build()
+        .readTimeout(silence.toJavaDuration()).build()
 
-    /** Rings once when connected, since things may have happened before that, and returns when the connection ends. */
     suspend fun listen(onRing: () -> Unit) = withContext(Dispatchers.IO) {
         val asked = Request.Builder().url("$address/api/events").header("Accept", "text/event-stream").build()
         val call = client.newCall(asked)
@@ -40,7 +39,7 @@ class EventStream(client: OkHttpClient, private val address: String) {
             }
         }
         try {
-            call.execute().use { response -> if (response.isSuccessful) readAll(response.body.source(), onRing) }
+            call.execute().use { response -> if (response.isStream) readAll(response.body.source(), onRing) }
         } catch (_: IOException) {
             ensureActive()
         } finally {
@@ -48,23 +47,23 @@ class EventStream(client: OkHttpClient, private val address: String) {
         }
     }
 
+    private val Response.isStream: Boolean
+        get() = isSuccessful && header("Content-Type").orEmpty().startsWith("text/event-stream")
+
     private fun readAll(source: BufferedSource, onRing: () -> Unit) {
-        onRing()
         while (true) {
             val line = source.readUtf8Line() ?: return
-            if (line.startsWith("data:")) onRing()
+            if (line.startsWith("event:") && line.substringAfter(":").trim() in ringing) onRing()
         }
     }
 }
 
-/** How long to wait between tries. The person can always knock. */
 data class Patience(
     val first: Duration = 2.seconds,
     val longest: Duration = 1.minutes,
     val whenGood: Duration = 5.minutes,
 )
 
-/** Keeps in touch with the server while the app is open. */
 class Live(
     private val catchUp: suspend () -> Contact,
     private val listen: suspend (onRing: () -> Unit) -> Unit,
@@ -73,24 +72,22 @@ class Live(
     private val knocks = Channel<Unit>(Channel.CONFLATED)
     private val last = MutableStateFlow<Contact?>(null)
 
-    /** How it went the last time, or null before the first. */
     val contact: StateFlow<Contact?> = last
 
-    /** There is something to send, or a reason to believe that there is a connection. */
     fun knock() {
         knocks.trySend(Unit)
     }
 
-    /** Goes on until it is cancelled, or until there is no use in going on: signed out, or too old. */
     suspend fun stay() = coroutineScope {
         val listening = launch { keepListening() }
-        var wait = patience.first
+        var next = patience.first
         while (true) {
             val contact = catchUp()
             last.value = contact
             if (contact == Contact.SIGNED_OUT || contact == Contact.TOO_OLD) break
-            wait = if (contact == Contact.GOOD) patience.whenGood else longer(wait.takeIf { it < patience.whenGood })
-            withTimeoutOrNull(wait) { knocks.receive() }
+            val wait = if (contact == Contact.GOOD) patience.whenGood else next
+            val knocked = withTimeoutOrNull(wait) { knocks.receive() } != null
+            next = if (knocked || contact == Contact.GOOD) patience.first else longer(next)
         }
         listening.cancel()
     }
@@ -108,6 +105,5 @@ class Live(
         }
     }
 
-    private fun longer(wait: Duration?): Duration =
-        if (wait == null) patience.first else minOf(wait * 2, patience.longest)
+    private fun longer(wait: Duration): Duration = minOf(wait * 2, patience.longest)
 }

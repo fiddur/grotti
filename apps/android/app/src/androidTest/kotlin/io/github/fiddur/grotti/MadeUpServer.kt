@@ -6,7 +6,6 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.rules.ExternalResource
 
-/** A server that answers what a test says, and signs in whoever comes with the code `code`. */
 class MadeUpServer : ExternalResource() {
     private val server = MockWebServer()
     private val answers = mutableMapOf(
@@ -21,7 +20,6 @@ class MadeUpServer : ExternalResource() {
     val address: String
         get() = "http://localhost:${server.port}"
 
-    /** What the QR code on the account page holds. */
     val phoneLink: String
         get() = "$address/app/link#code"
 

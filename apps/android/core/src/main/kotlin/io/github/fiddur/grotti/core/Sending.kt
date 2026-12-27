@@ -14,20 +14,28 @@ import io.github.fiddur.grotti.api.models.TickItemInput
 import io.github.fiddur.grotti.api.models.UntickItemInput
 import io.github.fiddur.grotti.api.models.UpdateItemInput
 import io.github.fiddur.grotti.api.models.Written
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
+
+/** Nothing on this phone can make a request of it, so trying again would not help. */
+class CannotBeSent(why: String) : Exception(why)
 
 private inline fun <reified Input> WaitingChange.body(): Input {
     val change = apiJson.encodeToJsonElement(ChangeStamp.serializer(), stamp)
 
-    return apiJson.decodeFromJsonElement<Input>(JsonObject(input + ("change" to change)))
+    return try {
+        apiJson.decodeFromJsonElement<Input>(JsonObject(input + ("change" to change)))
+    } catch (failure: SerializationException) {
+        throw CannotBeSent(failure.message.orEmpty())
+    }
 }
 
 private fun WaitingChange.id(name: String): String =
-    requireNotNull((input[name] as? JsonPrimitive)?.content) { "$operation has no $name" }
+    input[name]?.jsonPrimitive?.contentOrNull ?: throw CannotBeSent("$operation has no $name")
 
-/** Sends one change. The operations here are those that can be done without a connection. */
 suspend fun Grotti.send(change: WaitingChange): Written {
     fun list() = change.id("list_id")
     fun item() = change.id("item_id")
@@ -43,6 +51,6 @@ suspend fun Grotti.send(change: WaitingChange): Written {
         "resolve_kept" -> items.resolveKept(change.body<ResolveKeptInput>())
         "add_comment" -> comments.addComment(change.body<AddCommentInput>())
         "delete_comment" -> comments.deleteComment(change.id("comment_id"), change.body<DeleteCommentInput>())
-        else -> error("Nothing sends ${change.operation}")
+        else -> throw CannotBeSent("Nothing sends ${change.operation}")
     }
 }

@@ -6,8 +6,8 @@ import io.github.fiddur.grotti.api.models.AuthorKind
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.ListSummary
-import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.core.merge.AddedItem
 import io.github.fiddur.grotti.core.merge.ItemDeed
@@ -19,17 +19,17 @@ import io.github.fiddur.grotti.core.merge.hasId
 import io.github.fiddur.grotti.core.merge.mergeItem
 import io.github.fiddur.grotti.core.merge.withTotals
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 data class ShownList(val list: ListSummary, val sections: List<Section>, val items: List<Item>)
 
-/** The lists as this phone shows them: what the server last said, with the changes that wait on top. */
 class Lists(private val copy: LocalCopy, private val waiting: Waiting) {
     fun all(): List<ListSummary> = copy.together {
         val changes = waitingHere()
@@ -59,11 +59,11 @@ class Lists(private val copy: LocalCopy, private val waiting: Waiting) {
     private data class Here(val change: WaitingChange, val made: Made)
 
     private fun waitingHere(): List<Here> {
-        val me = copy.me ?: return emptyList()
+        val person = copy.person ?: return emptyList()
         val seen = copy.seen
 
         return waiting.all().filter { it.refused == null }.mapIndexed { at, change ->
-            Here(change, Made(seen + 1 + at, change.stamp.seen, authorOf(me), change.stamp.madeAt))
+            Here(change, Made(seen + 1 + at, change.stamp.seen, authorOf(person), change.stamp.madeAt))
         }
     }
 
@@ -83,14 +83,13 @@ class Lists(private val copy: LocalCopy, private val waiting: Waiting) {
 val Item.isLeft: Boolean
     get() = ticks.isEmpty() && !enough
 
-private fun authorOf(me: Me) = Author(me.id, me.name, AuthorKind.PERSON, me.id, null)
+private fun authorOf(person: Person) = Author(person.id, person.name, AuthorKind.PERSON, person.id, null)
 
-/** Some changes only name an item or a comment, so every list has to look for it. */
 private fun WaitingChange.isAbout(listId: String): Boolean = text("list_id")?.let { it == listId } ?: true
 
-private fun WaitingChange.text(field: String): String? = (input[field] as? JsonPrimitive)?.contentOrNull
+private fun WaitingChange.text(field: String): String? = input[field]?.jsonPrimitive?.contentOrNull
 
-private fun WaitingChange.amount(): Double? = (input["amount"] as? JsonPrimitive)?.doubleOrNull
+private fun WaitingChange.amount(): Double? = input["amount"]?.jsonPrimitive?.doubleOrNull
 
 private fun withChange(items: List<Item>, listId: String, change: WaitingChange, made: Made): List<Item> =
     when (change.operation) {
@@ -100,7 +99,7 @@ private fun withChange(items: List<Item>, listId: String, change: WaitingChange,
         }
 
         "clear_ticked" -> {
-            val meant = (change.input["item_ids"] as? JsonArray)?.map { (it as JsonPrimitive).content }
+            val meant = change.input["item_ids"]?.jsonArray?.map { it.jsonPrimitive.content }
             items.map { item ->
                 val isMeant = meant?.any(item::hasId) ?: true
                 if (isMeant && item.ticks.isNotEmpty()) mergeItem(item, made, ItemDeed.Clear) else item
@@ -148,7 +147,7 @@ private fun deedIn(change: WaitingChange): ItemDeed? = when (change.operation) {
     "remove_item" -> ItemDeed.Remove
 
     "resolve_kept" -> {
-        val keep = (change.input["keep"] as? JsonPrimitive)?.booleanOrNull ?: true
+        val keep = change.input["keep"]?.jsonPrimitive?.booleanOrNull ?: true
         if (keep) ItemDeed.Keep else ItemDeed.Remove
     }
 

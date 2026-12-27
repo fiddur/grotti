@@ -59,6 +59,7 @@
     <string name="allow_signed_text">Android kontrollerar att uppdateringen är signerad av samma avsändare som appen du har.</string>
     <string name="allow_button">Öppna inställningen</string>
     <string name="news_language">sv</string>
+    <string name="server_address_alone">Din servers adress</string>
     <string name="server_address">Eller skriv din servers adress</string>
     <string name="scan">Skanna koden på webben</string>
     <string name="scan_text">Öppna Grotti i en webbläsare, gå till ditt konto och rikta telefonen mot koden. Du loggas in direkt.</string>
@@ -70,6 +71,10 @@
     <string name="sign_in_declined">Du sa nej i webbläsaren, så ingen är inloggad.</string>
     <string name="sign_in_used_up">Den inloggningen var redan använd eller för gammal. Försök en gång till.</string>
     <string name="other_server">Använd en annan server</string>
+    <string name="sign_in_other_address">Servern har en annan adress än %1$s. Anslut till den som du använder i webbläsaren.</string>
+    <string name="leave_server_ask">Koppla från ändå?</string>
+    <string name="leave_server_yes">Koppla från</string>
+    <string name="leave_server_no">Behåll anslutningen</string>
     <string name="leave_server_text">Du loggas ut här. Sedan kan du ansluta till en annan.</string>
     <string name="signed_in_as">%1$s på %2$s</string>
     <string name="sign_in_again">Logga in igen</string>

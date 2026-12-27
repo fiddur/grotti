@@ -83,7 +83,7 @@ class SignInTest {
     @Test
     fun keepsWhatIsHereWhenTheServerEndsTheSignIn() {
         signInByLink()
-        rule.waitUntil(20_000) { phone.account.value?.copy?.me != null }
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
 
         madeUp.answer("/api/me", """{"error":"not_signed_in"}""", status = 401)
         madeUp.answer("/api/households", """{"error":"not_signed_in"}""", status = 401)

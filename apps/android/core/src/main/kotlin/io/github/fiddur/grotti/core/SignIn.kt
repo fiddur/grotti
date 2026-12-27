@@ -9,7 +9,6 @@ import java.security.SecureRandom
 
 const val CLIENT = "grotti-android"
 
-/** A sign-in that has been started in the browser, kept until the browser comes back with the answer. */
 data class SignInStarted(val address: String, val state: String, val verifier: String)
 
 sealed interface SignInAnswer {
@@ -17,8 +16,9 @@ sealed interface SignInAnswer {
 
     data object Declined : SignInAnswer
 
-    /** Not the answer to the sign-in that was started here, so someone else may have made it. */
     data object NotOurs : SignInAnswer
+
+    data object OtherAddress : SignInAnswer
 }
 
 private fun ByteArray.inAddress(): String = toByteString().base64Url().trimEnd('=')
@@ -28,7 +28,6 @@ private fun secret(random: SecureRandom): String = ByteArray(32).also(random::ne
 fun startSignIn(address: String, random: SecureRandom = SecureRandom()): SignInStarted =
     SignInStarted(address, state = secret(random), verifier = secret(random))
 
-/** The page to open in the browser, where the person signs in and says yes to this phone. */
 fun signInPage(started: SignInStarted, back: String, phone: String): String =
     "${started.address}/oauth/authorize".toHttpUrl().newBuilder()
         .addQueryParameter("response_type", "code")
@@ -50,15 +49,14 @@ private fun fieldsIn(address: String): Map<String, String> =
             name to value
         }
 
-/** What the browser came [back] with. */
 fun readSignIn(started: SignInStarted, back: String): SignInAnswer {
     val fields = runCatching { fieldsIn(back) }.getOrDefault(emptyMap())
-    if (fields["state"] != started.state || fields["iss"] != started.address) return SignInAnswer.NotOurs
+    if (fields["state"] != started.state || "iss" !in fields) return SignInAnswer.NotOurs
+    if (fields["iss"] != started.address) return SignInAnswer.OtherAddress
 
     return fields["code"]?.let(SignInAnswer::Code) ?: SignInAnswer.Declined
 }
 
-/** The code in the QR code that the web app shows, with the address of its server. */
 data class PhoneLink(val address: String, val code: String)
 
 fun phoneLinkIn(scanned: String, plainHosts: Set<String> = emptySet()): PhoneLink? {

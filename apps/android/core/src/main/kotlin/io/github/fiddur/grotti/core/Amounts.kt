@@ -9,8 +9,6 @@ import io.github.fiddur.grotti.api.models.StockLevel
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-// The same as packages/shared/src/amounts.ts. The files in amount-cases/ hold both to it.
-
 private const val PIECES = "st"
 private const val ROUNDED_AWAY = 0.01
 private val foreign = setOf("tsp", "tbsp", "floz", "cup", "oz", "lb")
@@ -20,7 +18,6 @@ internal fun fixed(amount: Double, decimals: Int): Double =
 
 internal fun tidy(amount: Double): Double = fixed(amount, 6)
 
-/** One amount of a kind that can be added: the key says what it can be added to. */
 private data class Sum(val key: String, val amount: Double, val unit: String?, val size: Double)
 
 private data class Measured(val unit: MeasuringUnit, val amount: Double) {
@@ -124,7 +121,6 @@ fun takeAway(needed: List<Quantity>, there: List<Quantity>, gramsPerDl: Double?)
 
 internal fun quantityOf(amount: Double?, unit: String?): Quantity? = amount?.let { Quantity(it, unit) }
 
-/** What there is of a thing in one place. */
 data class AtHome(val level: StockLevel, val amounts: List<Quantity>)
 
 val Stock.atHome: AtHome

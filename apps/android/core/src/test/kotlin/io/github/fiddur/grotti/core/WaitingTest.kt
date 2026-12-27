@@ -40,7 +40,7 @@ class WaitingTest {
 
     @Test
     fun `stops waiting when the server has it, and the copy has the answer`() = inApp("0.3.0") { copy, waiting ->
-        copy.startReading(listOf(list("week")), emptyList())
+        copy.take(listOf(list("week")), emptyList())
         val change = waiting.add("tick_item", ticking("milk"))
 
         waiting.sent(change, Written(listOf(changed(item("milk", 9))), 9))

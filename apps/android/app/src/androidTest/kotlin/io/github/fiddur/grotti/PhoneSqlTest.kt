@@ -2,6 +2,7 @@ package io.github.fiddur.grotti
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fiddur.grotti.api.models.Change
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.SeenAs
@@ -19,7 +20,6 @@ import java.time.Instant
 
 private const val FILE = "trial.db"
 
-/** The rest of the local copy is tested without a phone, on a newer SQLite than old phones have. */
 @RunWith(AndroidJUnit4::class)
 class PhoneSqlTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -32,33 +32,33 @@ class PhoneSqlTest {
 
     @Test
     fun keepsWhatWaitsAndNothingOfWhatFailed() {
-        val first = LocalCopy(PhoneSql(context, FILE), "0.1.0")
-        first.take(emptyList(), upTo = 7)
-        val waiting = Waiting(PhoneSql(context, FILE), first, "0.1.0", { Instant.EPOCH }, { "change-1" })
         val input = JsonObject(mapOf("item_id" to JsonPrimitive("milk")))
-        waiting.add("tick_item", input)
-        val sql = PhoneSql(context, FILE)
-        assertThrows(IllegalStateException::class.java) {
-            sql.together {
-                sql.run("delete from waiting")
-                error("The battery is out")
+        PhoneSql(context, FILE).use { sql ->
+            val copy = LocalCopy(sql, "0.1.0")
+            copy.take(emptyList<Change>(), upTo = 7)
+            Waiting(sql, copy, "0.1.0", { Instant.EPOCH }, { "change-1" }).add("tick_item", input)
+            assertThrows(IllegalStateException::class.java) {
+                sql.together {
+                    sql.run("delete from waiting")
+                    error("The battery is out")
+                }
             }
         }
 
-        val again = PhoneSql(context, FILE)
-        val copy = LocalCopy(again, "0.1.0")
+        PhoneSql(context, FILE).use { sql ->
+            val copy = LocalCopy(sql, "0.1.0")
 
-        assertEquals(7L, copy.seen)
-        assertEquals(listOf(input), Waiting(again, copy, "0.1.0", { Instant.EPOCH }, { "" }).all().map { it.input })
+            assertEquals(7L, copy.seen)
+            assertEquals(listOf(input), Waiting(sql, copy, "0.1.0", { Instant.EPOCH }, { "" }).all().map { it.input })
+        }
     }
 
     @Test
-    fun savesTheSameThingAnewButNeverAnOlderOne() {
-        val sql = PhoneSql(context, FILE)
+    fun savesTheSameThingAnewButNeverAnOlderOne() = PhoneSql(context, FILE).use { sql ->
         val copy = LocalCopy(sql, "0.1.0")
 
         listOf(list(seq = 2, name = "Week"), list(seq = 3, name = "Food"), list(seq = 1, name = "Old")).forEach {
-            copy.startReading(listOf(it), emptyList())
+            copy.take(listOf(it), emptyList())
         }
 
         assertEquals(listOf("Food"), copy.lists().map { it.name })

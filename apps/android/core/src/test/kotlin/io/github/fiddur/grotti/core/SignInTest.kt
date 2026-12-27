@@ -55,12 +55,18 @@ class SignInTest {
         val answers = listOf(
             BACK,
             "$BACK?code=a&state=other&iss=https%3A%2F%2Fgrotti.example.org",
-            "$BACK?code=a&$state&iss=https%3A%2F%2Fevil.example.org",
             "$BACK?code=a&$state",
             "$BACK?code=%zz&$state",
         )
 
         assertEquals(answers.map { SignInAnswer.NotOurs }, answers.map { readSignIn(started, it) })
+    }
+
+    @Test
+    fun `tells when the server goes by another address, and never uses its code`() {
+        val back = "$BACK?code=a&state=${started.state}&iss=https%3A%2F%2Fother.example.org"
+
+        assertEquals(SignInAnswer.OtherAddress, readSignIn(started, back))
     }
 
     @Test

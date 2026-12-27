@@ -96,7 +96,6 @@ fun PageHeader(title: String, below: String, onBack: () -> Unit) =
         }
     }
 
-/** Something to know or do, above the rest. */
 @Composable
 fun Notice(icon: ImageVector, title: String, text: String, buttons: @Composable () -> Unit) =
     Surface(

@@ -7,6 +7,7 @@ import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Me
+import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.ShoppingList
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,16 +20,14 @@ import java.time.Duration
 
 private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD }
 
-private const val ME = "me"
+private const val PERSON_ID = "person_id"
+private const val PERSON_NAME = "person_name"
 private const val SEEN = "seen"
-private const val CLOCK = "clock"
+private const val READING_FROM = "reading_from"
 private const val READING_BY = "reading_by"
 private const val READ_BY = "read_by"
+private const val CLOCK = "clock"
 
-/**
- * What the server last said, so that the lists are there without a connection. Changes that have not been sent are not
- * in here, but in [Waiting], and are shown on top of this.
- */
 class LocalCopy(private val sql: Sql, private val app: String) {
     private val json = apiJson
     private val times = MutableStateFlow(0L)
@@ -37,31 +36,28 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         sql.prepare()
     }
 
-    /** Another number every time something here has changed. */
     val changed: StateFlow<Long> = times
 
-    val me: Me?
-        get() = fact(ME)?.let { decoded(Me.serializer(), it) }
+    /** Saved as plain texts, so that every version of the app can tell whose the waiting changes are. */
+    val person: Person?
+        get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty()) }
 
-    /** The last change number that this copy includes. */
     val seen: Long
         get() = fact(SEEN)?.toLong() ?: 0
 
-    /** False before the first reading, and when another version of the app read it, since it may have missed new fields. */
+    /** False also when another version of the app read it, since that one may have dropped fields it did not know. */
     val isComplete: Boolean
         get() = fact(READ_BY) == app
 
-    /** The reading of everything has started, and goes on with what is [unread]. */
     val isBeingRead: Boolean
         get() = fact(READING_BY) == app
 
-    /** How much this phone's clock differs from the server's. */
     var clock: Duration
         get() = fact(CLOCK)?.let(Duration::parse) ?: Duration.ZERO
         set(value) = write { setFact(CLOCK, value.toString()) }
 
     val unread: List<String>
-        get() = sql.read("select list_id from unread order by list_id") { it.text(0).orEmpty() }
+        get() = sql.read("select list_id from unread where done = 0 order by list_id") { it.text(0).orEmpty() }
 
     fun lists(): List<ListSummary> = all(Kind.LIST, ListSummary.serializer())
 
@@ -69,70 +65,79 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun list(id: String): ListSummary? = one(Kind.LIST, id, ListSummary.serializer())
 
-    fun items(list_id: String): List<Item> =
-        sql.read("select body from held where kind = ? and list_id = ?", Kind.ITEM.name, list_id) { it.text(0) }
+    fun items(listId: String): List<Item> =
+        sql.read("select body from held where kind = ? and list_id = ?", Kind.ITEM.name, listId) { it.text(0) }
             .mapNotNull { decoded(Item.serializer(), it.orEmpty()) }
 
-    /** In the order of the household's store. A guest does not see the household, only what came with the list. */
-    fun sections(list_id: String): List<Section> {
-        val household = list(list_id)?.householdId?.let { one(Kind.HOUSEHOLD, it, Household.serializer()) }
+    fun sections(listId: String): List<Section> {
+        val household = list(listId)?.householdId?.let { one(Kind.HOUSEHOLD, it, Household.serializer()) }
 
-        return household?.sections ?: one(Kind.SECTIONS, list_id, ListSerializer(Section.serializer())).orEmpty()
+        return household?.sections ?: one(Kind.SECTIONS, listId, ListSerializer(Section.serializer())).orEmpty()
     }
 
-    /** Remembers whose copy this is. Someone else's is thrown away, with what they had waiting. */
-    fun belongsTo(person: Me) = write {
-        if (me?.id != person.id) forget()
-        setFact(ME, json.encodeToString(Me.serializer(), person))
+    fun belongsTo(me: Me) = write {
+        if (person?.id != me.id) forget()
+        setFact(PERSON_ID, me.id)
+        setFact(PERSON_NAME, me.name)
     }
 
     fun clear() = write { forget() }
 
     /**
-     * Starts reading everything: [all] are the lists there are, each of them unread. [from] is a change number from
-     * before they were asked for, when there is one.
+     * Starts reading everything again. What is here is shown meanwhile, and [seen] stays what goes with it. The numbers
+     * of a server that was restored from a backup start over, so nothing here may count as newer than what is read.
      */
-    fun startReading(all: List<ListSummary>, households: List<Household>, from: Long? = null) = write {
+    fun startReading(from: Long? = null) = write {
+        if (from != null && from < seen) setFact(SEEN, "0")
+        sql.run("update held set seq = 0")
+        sql.run("delete from unread")
+        listOf(READ_BY, READING_FROM).forEach(::forgetFact)
+        from?.let { setFact(READING_FROM, it.toString()) }
+        setFact(READING_BY, app)
+    }
+
+    fun take(all: List<ListSummary>, households: List<Household>) = write {
         val ids = all.map { it.id }.toSet()
         lists().map { it.id }.filterNot { it in ids }.forEach(::forgetList)
         sql.run("delete from held where kind = ?", Kind.HOUSEHOLD.name)
         households.forEach(::saveHousehold)
-        sql.run("delete from unread")
         all.forEach {
             saveList(it)
-            markUnread(it.id)
+            sql.run("insert or ignore into unread (list_id, done) values (?, 0)", it.id)
         }
-        sql.run("delete from fact where name in (?, ?)", SEEN, READ_BY)
-        from?.let { setFact(SEEN, it.toString()) }
-        setFact(READING_BY, app)
     }
 
     fun haveReadAll() = write {
-        sql.run("delete from fact where name = ?", READING_BY)
+        fact(READING_FROM)?.let { setFact(SEEN, it) }
+        sql.run("delete from unread")
+        listOf(READING_FROM, READING_BY).forEach(::forgetFact)
         setFact(READ_BY, app)
     }
 
-    /** Takes a whole list. What came later than the answer, by a change, is left as it is. */
     fun take(read: ShoppingList) = write {
         val id = read.list.id
         saveList(read.list)
         save(Kind.SECTIONS, id, id, read.seen, json.encodeToString(ListSerializer(Section.serializer()), read.sections))
         val there = read.items.map { it.id }.toSet()
-        items(id).filter { it.id !in there && it.seq <= read.seen }.forEach { forgetItem(it.id) }
+        itemsUpTo(id, read.seen).filterNot { it in there }.forEach(::forgetItem)
         read.items.forEach(::saveItem)
-        sql.run("delete from unread where list_id = ?", id)
-        if (!isComplete) setFact(SEEN, minOf(fact(SEEN)?.toLong() ?: read.seen, read.seen).toString())
+        haveRead(id)
+        if (!isComplete) {
+            val from = minOf(fact(READING_FROM)?.toLong() ?: read.seen, read.seen)
+            setFact(READING_FROM, from.toString())
+        }
     }
 
-    /** Takes changes in their order. [upTo] is given when these are all there are up to that number. */
     fun take(changes: List<Change>, upTo: Long? = null) = write {
         changes.forEach(::takeOne)
         if (upTo != null && upTo > seen) setFact(SEEN, upTo.toString())
     }
 
-    fun gone(list_id: String) = write { forgetList(list_id) }
+    fun gone(listId: String) = write {
+        forgetList(listId)
+        haveRead(listId)
+    }
 
-    /** Everything that [read] sees is from the same moment. */
     internal fun <Result> together(read: () -> Result): Result = sql.together(read)
 
     internal fun <Result> write(work: () -> Result): Result {
@@ -148,7 +153,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
             ChangeKind.LIST -> change.list?.let { if (knowsList(it.id)) saveList(it) }
             ChangeKind.LIST_ADDED -> {
                 change.list?.let(::saveList)
-                markUnread(change.id)
+                sql.run("insert or replace into unread (list_id, done) values (?, 0)", change.id)
             }
 
             ChangeKind.LIST_GONE -> forgetList(change.id)
@@ -161,6 +166,11 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     private fun knowsList(id: String): Boolean =
         sql.read("select 1 from held where kind = ? and id = ?", Kind.LIST.name, id) { it.number(0) }.isNotEmpty()
 
+    private fun itemsUpTo(listId: String, seq: Long): List<String> =
+        sql.read("select id from held where kind = ? and list_id = ? and seq <= ?", Kind.ITEM.name, listId, seq) {
+            it.text(0).orEmpty()
+        }
+
     private fun saveItem(item: Item) {
         item.alsoIds.forEach(::forgetItem)
         save(Kind.ITEM, item.id, item.listId, item.seq, json.encodeToString(Item.serializer(), item))
@@ -172,14 +182,14 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     private fun saveHousehold(household: Household) =
         save(Kind.HOUSEHOLD, household.id, null, 0, json.encodeToString(Household.serializer(), household))
 
-    private fun save(kind: Kind, id: String, list_id: String?, seq: Long, body: String) = sql.run(
+    private fun save(kind: Kind, id: String, listId: String?, seq: Long, body: String) = sql.run(
         """
         insert or replace into held (kind, id, list_id, seq, body)
         select ?, ?, ?, ?, ? where not exists (select 1 from held where kind = ? and id = ? and seq > ?)
         """,
         kind.name,
         id,
-        list_id,
+        listId,
         seq,
         body,
         kind.name,
@@ -187,7 +197,12 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         seq,
     )
 
-    private fun markUnread(list_id: String) = sql.run("insert or ignore into unread (list_id) values (?)", list_id)
+    private fun haveRead(listId: String) =
+        if (isComplete) {
+            sql.run("delete from unread where list_id = ?", listId)
+        } else {
+            sql.run("insert or replace into unread (list_id, done) values (?, 1)", listId)
+        }
 
     private fun forgetItem(id: String) = forget(Kind.ITEM, id)
 
@@ -205,6 +220,8 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     private fun setFact(name: String, value: String) =
         sql.run("insert or replace into fact (name, value) values (?, ?)", name, value)
+
+    private fun forgetFact(name: String) = sql.run("delete from fact where name = ?", name)
 
     private fun <One> all(kind: Kind, serializer: KSerializer<One>): List<One> =
         sql.read("select body from held where kind = ? order by id", kind.name) { it.text(0).orEmpty() }

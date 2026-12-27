@@ -7,8 +7,6 @@ import java.math.BigDecimal
 import kotlin.math.abs
 import kotlin.math.floor
 
-// The same as packages/shared/src/shown.ts. amount-cases/show.json holds both to it.
-
 data class Showing(val lang: Lang, val measures: Measures)
 
 private val ranges = mapOf(

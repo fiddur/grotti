@@ -102,6 +102,7 @@ fun ConnectScreen(phone: Phone) {
             HorizontalDivider(Modifier.padding(top = 4.dp), color = colors.line)
         }
         AddressField(
+            stringResource(if (canScan) R.string.server_address else R.string.server_address_alone),
             address,
             onChange = {
                 address = it
@@ -130,6 +131,7 @@ private fun scanOptions(prompt: String) = ScanOptions()
 
 @Composable
 private fun AddressField(
+    label: String,
     address: String,
     onChange: (String) -> Unit,
     onGo: () -> Unit,
@@ -140,7 +142,7 @@ private fun AddressField(
     onValueChange = onChange,
     modifier = Modifier.fillMaxWidth(),
     textStyle = Type.body,
-    label = { Text(stringResource(R.string.server_address)) },
+    label = { Text(label) },
     placeholder = { Text(stringResource(R.string.server_address_example)) },
     readOnly = readOnly,
     isError = isWrong,
