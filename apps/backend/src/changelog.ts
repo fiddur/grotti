@@ -25,6 +25,10 @@ export const releases: Release[] = [
         sv: 'Assistenter och andra appar kan läsa och ändra i hushållets skafferi: vad som finns, hur mycket och var. De kan lägga in ett helt skafferi på en gång',
         en: 'Assistants and other apps can read and change the household’s pantry: what there is, how much and where. They can add a whole pantry at once',
       },
+      {
+        sv: 'Koppla din Byggvir på din kontosida, välj ett recept och lägg bara det som fattas hemma på en lista',
+        en: 'Connect your Byggvir on your account page, choose a recipe and put only what is short at home on a list',
+      },
     ],
   },
 ]

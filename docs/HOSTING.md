@@ -119,6 +119,15 @@ apps have to be connected again. If you move back, the old passkeys work again.
 Grotti only sends invitations by email, and only if you give it a mail server under Server and Settings. Without
 it, invitations are links and QR codes.
 
+## Byggvir
+
+Each user connects their own [Byggvir](https://github.com/fiddur/byggvir) on their account page, and any Byggvir on the
+internet with `https` works. Under Server and Settings you can turn that off, or let users connect only the ones you list.
+
+A Byggvir on your own network, or without `https`, has to be on that list. Grotti's container has to reach it at the same
+address as the browsers do, so `http://localhost:3001` does not work from inside Docker. Grotti
+trusts what is on the list, so only add servers that are yours.
+
 ## The Android app
 
 From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the

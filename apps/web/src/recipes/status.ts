@@ -1,0 +1,35 @@
+import type { OutputOf, Say, Showing } from '@grotti/shared'
+
+import { showQuantities, showQuantity } from '@grotti/shared'
+
+export type Compared = OutputOf<'compare_ingredients'>['ingredients'][number]
+
+export const isShort = ({ state }: Compared): boolean => state === 'short' || state === 'missing'
+
+export const statusOf = (
+  { state, at_home, places, to_buy }: Compared,
+  say: Say,
+  showing: Showing,
+): string => {
+  const amount = showQuantities(at_home, showing)
+  const where = places.join(say('recipe_and'))
+  const is_somewhere = where !== ''
+
+  switch (state) {
+    case 'missing':
+      return say('recipe_missing')
+    case 'always':
+      return say('recipe_always')
+    case 'enough':
+      return say(is_somewhere ? 'recipe_enough' : 'recipe_enough_home', { amount, places: where })
+    case 'short': {
+      const short = to_buy === null ? '' : showQuantity(to_buy, showing)
+
+      return say(is_somewhere ? 'recipe_short' : 'recipe_short_home', { short, amount, places: where })
+    }
+    case 'some':
+      return amount === ''
+        ? say(is_somewhere ? 'recipe_some' : 'recipe_some_home', { places: where })
+        : say(is_somewhere ? 'recipe_some_amount' : 'recipe_some_amount_home', { amount, places: where })
+  }
+}
