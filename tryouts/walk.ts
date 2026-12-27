@@ -256,6 +256,26 @@ const addPlaces = async (page: Page) => {
   ok(kept.indexOf('Larder') < kept.indexOf('Fridge'), 'the order of the places is kept')
 }
 
+const changePlaceTogether = async (page: Page) => {
+  const change = async (tab: Page, label: string, text: string) => {
+    await tab.getByRole('dialog').getByLabel(label, { exact: true }).fill(text)
+    await tab.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    await tab.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  await press(page, 'Freezer')
+  const other = await page.context().newPage()
+  await other.goto('/household')
+  await press(other, 'Freezer')
+  await change(other, 'Room', 'Garage')
+  await other.close()
+  await change(page, 'Name of the place', 'Chest freezer')
+  await page.getByRole('button', { name: 'Chest freezer', exact: true }).waitFor()
+  ok(
+    (await page.getByRole('heading', { name: 'Garage' }).count()) === 1,
+    'changing the name of a place keeps the room that someone else gave it meanwhile',
+  )
+}
+
 const inviteByLink = async (page: Page, shoot: Walking['shoot']) => {
   await press(page, 'Invite to the household')
   await press(page, 'Make a link')
@@ -518,6 +538,7 @@ export const walk = async (server: Server) => {
   try {
     const elin = await firstStart(steps, server)
     await addPlaces(elin.page)
+    await changePlaceTogether(elin.page)
     await sortStore(elin.page)
 
     const link = await inviteByLink(elin.page, steps.shoot)

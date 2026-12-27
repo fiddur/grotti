@@ -47,11 +47,12 @@ const TestEmail = ({ here: { say, me } }: Pick<Setting, 'here'>) => {
 }
 
 const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onDone: () => void }) => {
-  const [server, setServer] = useState(settings.email_server ?? '')
-  const [port, setPort] = useState(String(settings.email_port ?? 587))
-  const [user, setUser] = useState(settings.email_user ?? '')
+  const [before] = useState(settings)
+  const [server, setServer] = useState(before.email_server ?? '')
+  const [port, setPort] = useState(String(before.email_port ?? 587))
+  const [user, setUser] = useState(before.email_user ?? '')
   const [password, setPassword] = useState('')
-  const [sender, setSender] = useState(settings.email_sender ?? '')
+  const [sender, setSender] = useState(before.email_sender ?? '')
   const doing = useDoing(say)
   const dropsPassword = settings.email_password_saved && server.trim() !== settings.email_server
   const keepsPassword = settings.email_password_saved && server.trim() === settings.email_server
@@ -59,10 +60,10 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
     await update(
       {
         email_on: true,
-        email_server: server,
-        email_port: Number(port),
-        email_user: user,
-        email_sender: sender,
+        ...(server.trim() === before.email_server ? {} : { email_server: server }),
+        ...(Number(port) === before.email_port ? {} : { email_port: Number(port) }),
+        ...(user.trim() === (before.email_user ?? '') ? {} : { email_user: user }),
+        ...(sender.trim() === before.email_sender ? {} : { email_sender: sender }),
       },
       password === '' ? {} : { email_password: password },
     )

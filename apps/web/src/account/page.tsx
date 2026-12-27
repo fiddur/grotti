@@ -21,6 +21,7 @@ const languages: { value: Lang; label: string }[] = [
 
 const You = ({ here: { say, me, refresh } }: { here: Here }) => {
   const [name, setName] = useState(me.name)
+  const isSame = name.trim() === me.name
   const doing = useDoing(say)
   const update = (change: { name?: string; lang?: Lang }) =>
     void doing.run(async () => {
@@ -30,7 +31,7 @@ const You = ({ here: { say, me, refresh } }: { here: Here }) => {
 
   return (
     <Card title={say('you')}>
-      <Form doing={doing} onSubmit={() => update({ name })}>
+      <Form doing={doing} onSubmit={() => isSame || update({ name })}>
         <TextField
           label={say('name')}
           hint={say('name_text')}
@@ -39,7 +40,7 @@ const You = ({ here: { say, me, refresh } }: { here: Here }) => {
           required
           autocomplete="name"
         />
-        {name.trim() === me.name ? null : (
+        {isSame ? null : (
           <div class="buttons">
             <Button type="submit" busy={doing.busy}>
               {say('save')}

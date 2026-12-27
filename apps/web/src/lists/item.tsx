@@ -1,10 +1,11 @@
 import type { Item, ItemPart, Quantity } from '@grotti/shared'
 
 import { hasId, readQuantity } from '@grotti/shared'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
+import type { Typing } from './typed.ts'
 
 import { Avatar } from '../avatar.tsx'
 import { newId } from '../copy/new-id.ts'
@@ -13,6 +14,7 @@ import { Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from './kept.tsx'
+import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
 import { amountOf, isMe, whoIs } from './words.ts'
 
 interface InItem {
@@ -24,36 +26,24 @@ interface InItem {
 const Amount = ({ here, shown, item }: InItem) => {
   const { say, live } = here
   const now = amountOf(here, shown, item.total)
-  const [text, setText] = useState(now)
+  const [typing, setTyping] = useState<Typing>()
   const [isWrong, setWrong] = useState(false)
-  const settled = useRef({ text: now, isSent: false })
 
-  const followOthers = () => {
-    settled.current = { text: now, isSent: false }
-    setText(now)
-  }
-
-  useEffect(() => {
-    if (text === settled.current.text) followOthers()
-  }, [now])
+  useEffect(() => setTyping((typed) => afterChange(typed, now)), [now])
 
   const save = () => {
+    const text = toSend(typing, now)
+    if (text === undefined) {
+      setWrong(false)
+
+      return typing?.is_sent === true ? undefined : setTyping(undefined)
+    }
     const wanted = text.trim()
-    if (text === settled.current.text) {
-      setWrong(false)
-
-      return settled.current.isSent ? undefined : followOthers()
-    }
-    if (wanted === now) {
-      setWrong(false)
-
-      return followOthers()
-    }
     const quantity: Quantity | { amount: null; unit: null } | undefined =
       wanted === '' ? { amount: null, unit: null } : readQuantity(wanted)
     setWrong(quantity === undefined)
     if (quantity === undefined) return undefined
-    settled.current = { text, isSent: true }
+    setTyping(asSent(text, now))
 
     return void live.make({
       operation: 'set_item_amount',
@@ -70,7 +60,13 @@ const Amount = ({ here, shown, item }: InItem) => {
       }}
       onFocusOut={save}
     >
-      <TextField label={say('amount')} value={text} onValue={setText} autocomplete="off" maxLength={60} />
+      <TextField
+        label={say('amount')}
+        value={textIn(typing, now)}
+        onValue={(text) => setTyping((typed) => typedInto(typed, text, now))}
+        autocomplete="off"
+        maxLength={60}
+      />
       {isWrong ? <Problem>{say('amount_wrong')}</Problem> : null}
     </form>
   )
