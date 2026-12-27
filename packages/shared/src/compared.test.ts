@@ -16,8 +16,13 @@ const milk: Compared = {
   to_buy: { amount: 7, unit: 'dl' },
 }
 
-const said = (given: Partial<Compared>, is_used_above = false) =>
-  statusOf({ ...milk, ...given }, is_used_above, sayIn('en'), { lang: 'en', measures: 'kitchen' })
+const said = (given: Partial<Compared>, above: Partial<Compared>[] = []) =>
+  statusOf(
+    { ...milk, ...given },
+    above.map((one) => ({ ...milk, ...one })),
+    sayIn('en'),
+    { lang: 'en', measures: 'kitchen' },
+  )
 
 describe('what is said about an ingredient', () => {
   it('tells how much is there, and where', () => {
@@ -38,7 +43,15 @@ describe('what is said about an ingredient', () => {
     expect(said({ state: 'always' })).toBe('Always at home')
   })
 
-  it('does not count what a row above needs', () => {
-    expect(said({}, true)).toBe('Short by 7 dl, the rest is used above')
+  it('says when rows above use some of the same thing', () => {
+    const shared = 'Short by 7 dl, the rows above use some of it'
+    expect(said({}, [{ state: 'enough' }])).toBe(shared)
+    expect(said({}, [{ state: 'short' }])).toBe(shared)
+
+    const alone = 'Short by 7 dl, 3 dl in Kylskåpet'
+    expect(said({}, [{ state: 'some', needed: null }])).toBe(alone)
+    expect(said({}, [{ state: 'enough', needed: { amount: 0, unit: 'dl' } }])).toBe(alone)
+    expect(said({}, [{ state: 'enough', thing_id: 'cream' }])).toBe(alone)
+    expect(said({ thing_id: null }, [{ state: 'short', thing_id: null }])).toBe(alone)
   })
 })

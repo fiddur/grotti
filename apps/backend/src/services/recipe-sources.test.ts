@@ -187,13 +187,49 @@ describe('connecting a Byggvir', () => {
     const { ask, db, elin, byggvir, connect } = open()
     const { source_id } = await connect(elin)
     saveSettings(db, { byggvir_on: false, byggvir_any_address: false })
+    byggvir.seen.length = 0
 
     await ask(elin, 'disconnect_recipe_source', { source_id })
     await vi.waitFor(() => expect(byggvir.refresh.size).toBe(0))
+    expect(byggvir.seen.map(({ is_trusted }) => is_trusted)).toEqual([false, false])
+  })
+
+  it('does not trust an address any more, also not to take the approval back, once it is off the list', async () => {
+    const { ask, db, elin, byggvir, connect } = open()
+    saveSettings(db, { byggvir_addresses: [byggvir.address] })
+    const { source_id } = await connect(elin)
+    expect(byggvir.seen.every(({ is_trusted }) => is_trusted)).toBe(true)
+    saveSettings(db, { byggvir_addresses: [] })
+    byggvir.seen.length = 0
+
+    await ask(elin, 'disconnect_recipe_source', { source_id })
+    await vi.waitFor(() => expect(byggvir.seen).toHaveLength(2))
+    expect(byggvir.seen.some(({ is_trusted }) => is_trusted)).toBe(false)
   })
 })
 
 describe('reading from a Byggvir', () => {
+  it('refuses more than a Byggvir would answer', async () => {
+    const { ask, answerTo, elin, connect, byggvir } = open()
+    await connect(elin)
+    const found = (recipes: number, categories: number) =>
+      Array.from({ length: recipes }, (_, at) => ({
+        id: `recipe-${at}`,
+        slug: `recipe-${at}`,
+        title: 'Soppa',
+        is_public: true,
+        is_draft: false,
+        categories: Array.from({ length: categories }, () => ({ name: 'Middag' })),
+      }))
+
+    byggvir.held.found = [...found(1, 50), ...found(199, 1)]
+    expect((await ask(elin, 'search_recipes', {})).recipes.length).toBeGreaterThan(0)
+    byggvir.held.found = found(201, 1)
+    expect(await answerTo(elin, 'search_recipes', {})).toBe('other_server_failed')
+    byggvir.held.found = found(1, 51)
+    expect(await answerTo(elin, 'search_recipes', {})).toBe('other_server_failed')
+  })
+
   it('renews the token once, however many ask at the same time', async () => {
     const house = open()
     const { ask, elin, connect, clock } = house

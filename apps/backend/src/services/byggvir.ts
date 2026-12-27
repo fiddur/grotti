@@ -225,13 +225,15 @@ const RowSchema = z.object({
   g_per_dl: z.number().positive().max(3000).nullable().catch(null),
 })
 
+const MOST_CATEGORIES = 50
+
 const SummarySchema = z.object({
   id: IdSchema,
   slug: z.string().min(1).max(500),
   title: TextSchema,
   is_public: z.boolean(),
   is_draft: z.boolean(),
-  categories: z.array(z.object({ name: z.string() })),
+  categories: z.array(z.object({ name: z.string() })).max(MOST_CATEGORIES),
 })
 
 const MOST_ROWS = 300
@@ -243,8 +245,6 @@ const DetailSchema = SummarySchema.extend({
 })
 
 const LONGEST = { name: 200, unit: 40, note: 2000, category: 100, servings: 100 }
-
-const MOST_CATEGORIES = 50
 
 const shortened = (text: string, length: number): string => text.slice(0, length).trim()
 
@@ -260,7 +260,7 @@ const asSummary = (
   id,
   source_id,
   title: shortened(title ?? slug, LONGEST.name),
-  categories: categories.slice(0, MOST_CATEGORIES).map(({ name }) => shortened(name, LONGEST.category)),
+  categories: categories.map(({ name }) => shortened(name, LONGEST.category)),
   is_private: !is_public || is_draft,
   url: `${address}/r/${encodeURIComponent(slug)}`,
 })
@@ -305,6 +305,8 @@ export const askWithToken = (
 ): Promise<OutsideAnswer> =>
   ask(deps, address, path, { limit: LARGE, headers: { authorization: `Bearer ${token}` } })
 
+export const MOST_RECIPES = 200
+
 export const recipesIn = async (
   source: Source,
   { q, limit }: { q?: string | undefined; limit: number },
@@ -312,7 +314,7 @@ export const recipesIn = async (
 ): Promise<RecipeSummary[]> => {
   const query = new URLSearchParams({ ...(q === undefined || q === '' ? {} : { q }), limit: String(limit) })
   const { recipes } = read(
-    z.object({ recipes: z.array(SummarySchema) }),
+    z.object({ recipes: z.array(SummarySchema).max(MOST_RECIPES) }),
     await get(`/api/recipes?${query.toString()}`),
   )
 

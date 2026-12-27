@@ -11,6 +11,8 @@ export const reading: Problems = {
   other_server_failed: 'byggvir_unread',
 }
 
+export const comparing: Problems = { ...reading, not_found: 'problem_not_found' }
+
 export const adding: Problems = {
   ...reading,
   conflict: 'problem_conflict',

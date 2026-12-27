@@ -23,15 +23,28 @@ const withoutInside = (text: string): string => text.replaceAll(inside, ' ')
 
 const insideOf = (text: string): string[] => [...text.matchAll(inside)].map(([, one = '']) => one)
 
-const namesIn = ({ name, note }: Pick<Row, 'name' | 'note'>): string[] => {
-  const called = [name, withoutInside(name), ...insideOf(name)].map(nameKey)
-  const kind = nameKey(withoutInside(name)).split(' ').at(-1) ?? ''
-  const noted =
-    note === null ? [] : [note, withoutInside(note), ...insideOf(note), ...note.split(',')].map(nameKey)
+const kindOf = (name: string): string | undefined => {
+  const [main = ''] = withoutInside(name).split(',')
 
-  return [...new Set([...called, ...noted.filter((one) => one.includes(kind))])]
-    .filter((one) => one !== '')
-    .slice(0, MOST_NAMES)
+  return nameKey(main)
+    .split(' ')
+    .filter((word) => word !== '' && !/\d/.test(word))
+    .at(-1)
+}
+
+const namesIn = ({ name, note }: Pick<Row, 'name' | 'note'>): string[] => {
+  const kind = kindOf(name)
+  const isKind = (one: string) => kind === undefined || one.includes(kind)
+  const noted =
+    note === null || kind === undefined
+      ? []
+      : [note, withoutInside(note), ...insideOf(note), ...note.split(',')].map(nameKey)
+  const called = [
+    ...[name, withoutInside(name)].map(nameKey),
+    ...[...insideOf(name).map(nameKey), ...noted].filter(isKind),
+  ]
+
+  return [...new Set(called)].filter((one) => one !== '').slice(0, MOST_NAMES)
 }
 
 const NOTHING_AT_HOME = { stock: [], always_at_home: false }

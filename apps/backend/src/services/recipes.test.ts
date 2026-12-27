@@ -136,22 +136,41 @@ describe('comparing a recipe with the pantry', () => {
 
   it('takes a note for a name only when it says which kind it is', async () => {
     const { ask, elin, household_id } = await open()
-    await ask(elin, 'add_things', { household_id, things: [{ name: 'Saft' }, { name: 'Vispgrädde' }] })
+    await ask(elin, 'add_things', {
+      household_id,
+      things: ['Saft', 'Vispgrädde', 'Standardmjölk'].map((name) => ({ name })),
+    })
     const { ingredients } = await ask(elin, 'compare_ingredients', {
       household_id,
       ingredients: [
         { name: 'citron', note: 'saft' },
+        { name: 'citron (saft)' },
         { name: 'grädde', note: 'kall, vispgrädde' },
+        { name: 'grädde, vispad (vispgrädde)' },
+        { name: 'mjölk 3%', note: 'standardmjölk' },
+        { name: '(3 dl)', note: 'saft' },
       ],
     })
 
-    expect(ingredients.map(({ thing_id }) => thing_id !== null)).toEqual([false, true])
+    expect(ingredients.map(({ thing_id }) => thing_id !== null)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+    ])
   })
 
   it('goes by the name of a thing before the other names of another', async () => {
     const { ask, elin, household_id } = await open()
     await ask(elin, 'add_things', { household_id, things: [{ name: 'Ris', other_names: ['jasminris'] }] })
+    await ask(elin, 'add_things', { household_id, things: [{ name: 'Basmati' }] })
+    const before = await ask(elin, 'get_pantry', { household_id })
+    const basmati = before.things.find(({ name }) => name === 'Basmati')?.id ?? ''
+    await ask(elin, 'update_thing', { thing_id: basmati, other_names: ['ris'] })
     const { things } = await ask(elin, 'get_pantry', { household_id })
+    expect(things.find(({ id }) => id === basmati)?.other_names).toEqual(['ris'])
     const { ingredients } = await ask(elin, 'compare_ingredients', {
       household_id,
       ingredients: [{ name: 'ris', note: 'grötris' }, { name: 'Jasminris' }],

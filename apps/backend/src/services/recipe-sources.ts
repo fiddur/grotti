@@ -19,6 +19,7 @@ import {
   askWithToken,
   byggvirIn,
   listedByggvirs,
+  MOST_RECIPES,
   recipeIn,
   recipesIn,
   renewedTokens,
@@ -42,8 +43,6 @@ const MOST_CONNECTS = 20
 const CONNECT_MINUTES = 10
 
 const MARGIN = 60 * 1000
-
-const MOST_RECIPES = 200
 
 const asSource = ({ id, address, state, connected_at }: Row): RecipeSource => ({
   id,

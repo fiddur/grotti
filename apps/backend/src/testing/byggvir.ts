@@ -28,6 +28,7 @@ const refusedWith = (status: number, error: string) => ({ status, body: JSON.str
 export const makeByggvir = (address = 'https://byggvir.example.org', now = () => new Date()) => {
   const held = {
     is_down: false,
+    found: undefined as object[] | undefined,
     access_seconds: 3600,
     wait: () => Promise.resolve(),
   }
@@ -35,7 +36,13 @@ export const makeByggvir = (address = 'https://byggvir.example.org', now = () =>
   const access = new Map<string, number>()
   const refresh = new Set<string>()
   const codes = new Map<string, { client_id: string; code_challenge: string }>()
-  const seen: { method: string; path: string; authorization: string | undefined; body: string }[] = []
+  const seen: {
+    method: string
+    path: string
+    authorization: string | undefined
+    body: string
+    is_trusted: boolean
+  }[] = []
 
   const add = ({
     title,
@@ -96,7 +103,7 @@ export const makeByggvir = (address = 'https://byggvir.example.org', now = () =>
       const q = (query.get('q') ?? '').toLowerCase()
       const found = [...recipes.values()].filter((one) => JSON.stringify(one).toLowerCase().includes(q))
 
-      return jsonIn(JSON.stringify({ recipes: found }))
+      return jsonIn(JSON.stringify({ recipes: held.found ?? found }))
     }
     const found = recipes.get(path.replace('/api/recipes/', ''))
 
@@ -129,8 +136,11 @@ export const makeByggvir = (address = 'https://byggvir.example.org', now = () =>
     }
   }
 
-  const ask_outside: AskOutside = async (url, { method = 'GET', headers = {}, body = '' }) => {
-    seen.push({ method, path: url.pathname, authorization: headers['authorization'], body })
+  const ask_outside: AskOutside = async (
+    url,
+    { method = 'GET', headers = {}, body = '', is_trusted = false },
+  ) => {
+    seen.push({ method, path: url.pathname, authorization: headers['authorization'], body, is_trusted })
     await held.wait()
     if (held.is_down || url.origin !== address) throw new Error(`${url.host} does not answer`)
 

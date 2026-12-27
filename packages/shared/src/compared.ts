@@ -6,9 +6,15 @@ import { showQuantities, showQuantity } from './shown.ts'
 
 export const isShort = ({ state }: Compared): boolean => state === 'short' || state === 'missing'
 
+const usesSome = ({ state, needed }: Compared): boolean =>
+  (state === 'short' || state === 'enough') && needed !== null && needed.amount > 0
+
+const isShared = (thing_id: string | null, above: readonly Compared[]): boolean =>
+  thing_id !== null && above.some((one) => one.thing_id === thing_id && usesSome(one))
+
 export const statusOf = (
-  { state, at_home, places, to_buy }: Compared,
-  is_used_above: boolean,
+  { state, at_home, places, to_buy, thing_id }: Compared,
+  above: readonly Compared[],
   say: Say,
   showing: Showing,
 ): string => {
@@ -28,7 +34,7 @@ export const statusOf = (
     case 'short': {
       const short = to_buy === null ? '' : showQuantity(to_buy, showing)
 
-      if (is_used_above) return say('recipe_short_shared', { short })
+      if (isShared(thing_id, above)) return say('recipe_short_shared', { short })
 
       return say(is_somewhere ? 'recipe_short' : 'recipe_short_home', { short, amount, places: where })
     }

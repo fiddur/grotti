@@ -20,7 +20,7 @@ import { Card, Loaded } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 import { AddTo, NEW_LIST } from './add-to.tsx'
 import { HaveIt } from './have-it.tsx'
-import { reading, telling } from './problems.ts'
+import { comparing, reading, telling } from './problems.ts'
 import { useLatest } from './use-latest.ts'
 
 type Ingredient = Recipe['ingredients'][number]
@@ -78,7 +78,7 @@ const Row = ({
   ingredient,
   times,
   compared,
-  is_used_above,
+  above,
   is_picked,
   onPick,
   onHaveIt,
@@ -88,7 +88,7 @@ const Row = ({
   ingredient: Ingredient
   times: number
   compared: Compared | undefined
-  is_used_above: boolean
+  above: readonly Compared[]
   is_picked: boolean
   onPick: (is_picked: boolean) => void
   onHaveIt: () => void
@@ -113,7 +113,7 @@ const Row = ({
         </span>
         {compared === undefined ? null : (
           <span class={isShort(compared) ? 'status warn' : 'status'}>
-            {statusOf(compared, is_used_above, say, showing)}
+            {statusOf(compared, above, say, showing)}
           </span>
         )}
       </label>
@@ -200,7 +200,7 @@ const NotCompared = ({
 }) => (
   <div class="stack">
     <Problem>
-      {say('recipe_not_compared')} {problemIn(failure, say, reading)}
+      {say('recipe_not_compared')} {problemIn(failure, say, comparing)}
     </Problem>
     <div class="buttons">
       <Button onClick={onAgain} busy={busy}>
@@ -244,12 +244,7 @@ const Ingredients = ({
     const own = compared?.compared.ingredients.find(({ id }) => id === ingredient.id)
     const is_short = own === undefined ? !is_unknown : isShort(own)
 
-    const is_used_above =
-      own !== undefined &&
-      own.thing_id !== null &&
-      compared?.compared.ingredients.find(({ thing_id }) => thing_id === own.thing_id)?.id !== own.id
-
-    return { ingredient, compared: own, is_used_above, is_short, is_picked: picks[ingredient.id] ?? is_short }
+    return { ingredient, compared: own, is_short, is_picked: picks[ingredient.id] ?? is_short }
   })
   const pickAll = (is_picked: boolean) =>
     setPicks(Object.fromEntries(ingredients.map(({ id }) => [id, is_picked])))
@@ -287,13 +282,13 @@ const Ingredients = ({
       ) : (
         <>
           <ul class="ingredients" aria-busy={is_waiting}>
-            {rows.map(({ ingredient, compared: own, is_used_above, is_picked }) => (
+            {rows.map(({ ingredient, compared: own, is_picked }, at) => (
               <Row
                 key={ingredient.id}
                 ingredient={ingredient}
                 times={servings / servingsIn(found)}
                 compared={own}
-                is_used_above={is_used_above}
+                above={rows.slice(0, at).flatMap((one) => one.compared ?? [])}
                 is_picked={is_picked}
                 onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
                 onHaveIt={() => setAskedFor(ingredient)}
