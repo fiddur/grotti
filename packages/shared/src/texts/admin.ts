@@ -35,15 +35,6 @@ export const admin = area({
     link_for: 'Länk för {name}',
     link_for_text: 'Ge den bara till {name}. Den som har länken kommer in på kontot, en gång, till {time}.',
     this_server: 'Den här servern',
-    address: 'Adress',
-    address_text: 'Passkeys fungerar bara på den här adressen. Byter du den måste alla göra nya.',
-    address_wrong: 'Skriv adressen som https://grotti.example.org, utan något efter serverns namn.',
-    change_address: 'Byta adress?',
-    change_address_text:
-      'Alla passkeys slutar fungera, din också. Du får en länk som släpper in dig en gång på {address}. Se till att den adressen går hit innan du fortsätter.',
-    address_changed: 'Adressen är bytt',
-    address_changed_text:
-      'Öppna länken nu och lägg till en ny passkey på den nya adressen. Den gäller en gång, till {time}.',
     who_can_join: 'Vem kan gå med',
     new_accounts: 'Nya konton',
     join_invited: 'Bara med en inbjudan',
@@ -133,16 +124,6 @@ export const admin = area({
     link_for: 'Link for {name}',
     link_for_text: 'Give it only to {name}. Whoever has the link gets into the account, once, until {time}.',
     this_server: 'This server',
-    address: 'Address',
-    address_text: 'Passkeys only work on this address. If you change it, everyone has to make new ones.',
-    address_wrong:
-      'Write the address as https://grotti.example.org, with nothing after the name of the server.',
-    change_address: 'Change the address?',
-    change_address_text:
-      'All passkeys stop working, yours too. You get a link that lets you in once at {address}. Make sure that address leads here before you continue.',
-    address_changed: 'The address has been changed',
-    address_changed_text:
-      'Open the link now and add a new passkey at the new address. It works once, until {time}.',
     who_can_join: 'Who can join',
     new_accounts: 'New accounts',
     join_invited: 'Only with an invitation',

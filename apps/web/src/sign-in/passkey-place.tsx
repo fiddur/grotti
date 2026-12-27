@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact'
 
+import { isNumber } from '@grotti/shared'
+
 import type { Outer } from '../here.ts'
 
 import { Problem } from '../form.tsx'
-import { isNumber } from './passkey.ts'
 
 export const PasskeyPlace = ({
   outer: { state, say },

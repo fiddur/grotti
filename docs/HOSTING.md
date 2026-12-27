@@ -108,8 +108,11 @@ the one it is for to the end of the command.
 
 ### A new address
 
-Passkeys only work on the address they were made for. When you change the address in the settings, you get a link
-that lets you in once at the new one. Everyone else needs a link of that kind too, or Google or your own service.
+The server's address is the one where you made the first account, until you move it. Passkeys only work there. To move
+it, let the new address lead to the server over HTTPS, get a new setup code with the command above, and use it at
+`/setup` on the new address. Then add a new passkey. Everyone else needs a link that lets them in once, which you make
+under Users, or signs in with Google or your own service. There, first add the new redirect address. Phones and other
+apps have to be connected again. If you move back, the old passkeys work again.
 
 ## Email
 

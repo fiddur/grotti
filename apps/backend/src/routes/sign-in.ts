@@ -18,7 +18,7 @@ import { refused } from '../refusal.ts'
 import { hasAccounts } from '../services/accounts.ts'
 import { CHALLENGE_SECONDS } from '../services/challenges.ts'
 import { checkDoor, enterThrough } from '../services/doors.ts'
-import { readLink, spendCode, spendLink } from '../services/links.ts'
+import { readLink, spendLink } from '../services/links.ts'
 import {
   accountByPasskey,
   readRegistration,
@@ -28,6 +28,7 @@ import {
 } from '../services/passkeys.ts'
 import { finishAsking, startAsking } from '../services/provider-sign-in.ts'
 import { providerOf } from '../services/providers.ts'
+import { recover } from '../services/recovery.ts'
 import { originIn, updateServerSettings } from '../services/server-settings.ts'
 import { endSession } from '../services/sessions.ts'
 import { mailServerOf, settingsOf } from '../services/settings.ts'
@@ -50,6 +51,8 @@ const PasskeyDoorSchema = z.discriminatedUnion('for', [
   z.object({ for: z.literal('sign_up'), name: NameSchema, lang }),
   z.object({ for: z.literal('add') }),
 ])
+
+const RecoverSchema = z.object({ code: TokenSchema, address: z.string().max(300).optional() })
 
 const NextSchema = z
   .string()
@@ -246,8 +249,9 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
   })
 
   write('/api/auth/recover', (request, reply, now) => {
-    const { code } = read(z.object({ code: TokenSchema }), request.body)
-    const { id } = limitCodes(deps, request, () => spendCode(db, code, now))
+    const { code, address } = read(RecoverSchema, request.body)
+    const moved_to = address === undefined ? undefined : originIn(address)
+    const { id } = limitCodes(deps, request, () => recover(db, { code, moved_to }, now))
     giveSession(deps, request, reply, id, now)
 
     return { done: true }

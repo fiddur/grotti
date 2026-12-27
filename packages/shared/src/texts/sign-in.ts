@@ -8,13 +8,11 @@ export const signIn = area({
     find_code: 'Koden står i containerns logg',
     setup_code: 'Startkod',
     your_name: 'Ditt namn',
-    server_address: 'Serverns adress',
-    server_address_text:
-      'Hämtad från din webbläsare. Passkeys fungerar bara på den här adressen, så välj en som du tänker behålla.',
+    passkeys_stay_here:
+      'Passkeys fungerar sedan bara på {host}. Ska servern ha en annan adress, öppna den adressen i stället.',
     create_and_start: 'Skapa en passkey och börja',
     setup_no_passwords:
       'Det finns inga lösenord. Datorn eller telefonen frågar efter fingeravtryck, ansikte eller skärmlås. Sedan kan du lägga till Google eller en egen inloggningstjänst.',
-    other_address: 'Passkeyn måste skapas på den adress som servern ska ha. Öppna den och fortsätt där.',
     open_address: 'Öppna {address}',
     needs_https:
       'Webbläsaren skapar bara passkeys på en säker adress som börjar med https. Öppna servern genom din proxy.',
@@ -22,8 +20,14 @@ export const signIn = area({
       'Passkeys fungerar bara på en adress med ett namn, som grotti.example.org, inte på ett IP-nummer. Öppna servern med dess namn.',
     recover: 'Kom in med en ny startkod',
     recover_text:
-      'För den som är superadmin och inte kan logga in. Hämta en ny startkod med det här kommandot på datorn som kör servern. Den gäller en gång, i en timme.',
+      'För den som är superadmin och inte kan logga in, eller som flyttar servern till en ny adress. Hämta en ny startkod med det här kommandot på datorn som kör servern. Den gäller en gång, i en timme.',
     use_code: 'Logga in med koden',
+    use_code_and_move: 'Logga in och byt adress',
+    moves_here:
+      'Servern finns på {address}. Loggar du in med koden här byter den adress till {here}. Då måste alla skapa nya passkeys, du också.',
+    moves_here_with_passkeys:
+      'Servern finns på {address}. Loggar du in med koden här byter den adress till {here}. Passkeys fortsätter att fungera.',
+    cannot_move_here: 'Servern finns på {address} och kan inte flyttas hit.',
     wrong_code: 'Det är inte rätt startkod.',
     set_up_already: 'Servern är redan igång. Ladda om sidan för att logga in.',
     sign_in: 'Logga in',
@@ -73,14 +77,11 @@ export const signIn = area({
     find_code: 'Find the code in the container’s log',
     setup_code: 'Setup code',
     your_name: 'Your name',
-    server_address: 'This server’s address',
-    server_address_text:
-      'Taken from your browser. Passkeys only work on this address, so pick one that you will keep.',
+    passkeys_stay_here:
+      'Passkeys will only work on {host}. If the server should have another address, open that one instead.',
     create_and_start: 'Create a passkey and start',
     setup_no_passwords:
       'There are no passwords. Your computer or phone asks for your fingerprint, face or screen lock. You can add Google or your own sign-in service afterwards.',
-    other_address:
-      'The passkey has to be made on the address that the server will have. Open it and continue there.',
     open_address: 'Open {address}',
     needs_https:
       'The browser only makes passkeys on a secure address that starts with https. Open the server through your proxy.',
@@ -88,8 +89,14 @@ export const signIn = area({
       'Passkeys only work on an address with a name, such as grotti.example.org, not on an IP number. Open the server by its name.',
     recover: 'Get in with a new setup code',
     recover_text:
-      'For a superadmin who can’t sign in. Get a new setup code with this command on the machine that runs the server. It works once, within an hour.',
+      'For a superadmin who can’t sign in, or who moves the server to a new address. Get a new setup code with this command on the machine that runs the server. It works once, within an hour.',
     use_code: 'Sign in with the code',
+    use_code_and_move: 'Sign in and change address',
+    moves_here:
+      'The server is at {address}. If you sign in with the code here, its address changes to {here}. Then everyone has to make new passkeys, you too.',
+    moves_here_with_passkeys:
+      'The server is at {address}. If you sign in with the code here, its address changes to {here}. Passkeys keep working.',
+    cannot_move_here: 'The server is at {address} and can’t be moved here.',
     wrong_code: 'That is not the setup code.',
     set_up_already: 'The server has been set up already. Load the page again to sign in.',
     sign_in: 'Sign in',
