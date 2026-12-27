@@ -128,7 +128,7 @@ class LocalCopyTest {
         val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-1" })
         waiting.add("tick_item", JsonObject(emptyMap()))
 
-        copy.belongsTo(me("ellen"))
+        copy.belongsTo(me("elin"))
         assertEquals(1, waiting.all().size)
 
         copy.belongsTo(me("olle"))

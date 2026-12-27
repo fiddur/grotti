@@ -68,7 +68,7 @@ class FirstLookTest {
 
         rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
         rule.waitUntilNodeCount(hasText(BuildConfig.VERSION_NAME), 2, 20_000)
-        waitFor(say(R.string.signed_in_as, "Ellen", hostIn(server)))
+        waitFor(say(R.string.signed_in_as, "Elin Ek", hostIn(server)))
         shoot("this-phone")
 
         press(R.string.leave_server)

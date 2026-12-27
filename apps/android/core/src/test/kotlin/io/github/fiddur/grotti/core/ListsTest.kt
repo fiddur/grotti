@@ -42,7 +42,7 @@ class ListsTest {
     fun `shows a tick before it is sent, by whoever uses the phone`() {
         lists.tick("week", "milk")
 
-        assertEquals(listOf("ellen"), shown("milk")?.ticks?.map { it.by.id })
+        assertEquals(listOf("elin"), shown("milk")?.ticks?.map { it.by.id })
         assertEquals(emptyList(), copy.items("week").flatMap { it.ticks })
         assertEquals(listOf(0 to 0, 1 to 1), lists.all().map { it.left to it.ticked })
 

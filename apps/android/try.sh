@@ -15,7 +15,7 @@ export JAVA_HOME="${JAVA_HOME_21_X64:-${JAVA_HOME:-}}"
 (cd "$here" && ./gradlew :app:assembleDevelop)
 cp "$here/app/build/outputs/apk/develop/app-develop.apk" "$data/grotti.apk"
 
-cookie=$(ADDRESS="http://10.0.2.2:3000" node "$root/tryouts/seed.ts" "$data" | sed -n 's/^ellen *//p')
+cookie=$(ADDRESS="http://10.0.2.2:3000" node "$root/tryouts/seed.ts" "$data" | sed -n 's/^elin *//p')
 
 DATA_DIR="$data" APK_FILE="$data/grotti.apk" PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
 server=$!

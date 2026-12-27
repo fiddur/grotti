@@ -53,7 +53,7 @@ class UpdateTest {
 
     private fun press(text: String) = find(By.text(text)).click()
 
-    /** What the QR code on Ellen's account page holds. */
+    /** What the QR code on Elin's account page holds. */
     private fun phoneLink(): String {
         val asked = URL("$server/api/me/phone-link").openConnection() as HttpURLConnection
         asked.requestMethod = "POST"
@@ -121,6 +121,6 @@ class UpdateTest {
         assertNull(device.findObject(By.text("Update now")))
         shoot("update-done")
         find(By.desc("This phone")).click()
-        find(By.textStartsWith("Ellen at "))
+        find(By.textStartsWith("Elin Ek at "))
     }
 }

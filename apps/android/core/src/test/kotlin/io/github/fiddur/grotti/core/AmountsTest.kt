@@ -77,7 +77,7 @@ private data class ReadQuantityCase(val text: String, val quantity: Quantity?)
 private data class ShowCase(val quantity: Quantity, val kitchen: Map<String, String>, val metric: Map<String, String>)
 
 class AmountsTest {
-    private val someone: Author = ellen
+    private val someone: Author = elin
 
     @Test
     fun `the units are the ones in the cases`() {

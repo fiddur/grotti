@@ -77,7 +77,7 @@ class SignInTest {
         comeBack("code=code&state=$again&iss=${madeUp.address}")
         rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
         rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
-        waitFor(R.string.signed_in_as, "Ellen", madeUp.address.removePrefix("http://"))
+        waitFor(R.string.signed_in_as, "Elin", madeUp.address.removePrefix("http://"))
     }
 
     @Test

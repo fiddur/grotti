@@ -14,7 +14,7 @@ class MadeUpServer : ExternalResource() {
         "/oauth/token" to json("""{"access_token":"a","refresh_token":"r","expires_in":3600}"""),
         "/oauth/revoke" to json("{}"),
         "/api/me" to json(
-            """{"id":"ellen","name":"Ellen","email":null,"lang":"en","role":null,"app":null,"rights":[]}""",
+            """{"id":"elin","name":"Elin","email":null,"lang":"en","role":null,"app":null,"rights":[]}""",
         ),
     )
 

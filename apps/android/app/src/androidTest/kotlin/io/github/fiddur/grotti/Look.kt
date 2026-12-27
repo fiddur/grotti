@@ -28,7 +28,7 @@ private fun shell(command: String): String =
 
 val server: String = arguments.getString("server", "http://10.0.2.2:3000")
 
-/** What the QR code on Ellen's account page holds. Each one works once. */
+/** What the QR code on Elin's account page holds. Each one works once. */
 fun phoneLink(): String {
     val asked = Request.Builder().url("$server/api/me/phone-link").post("{}".toRequestBody("application/json".toMediaType()))
         .header("cookie", requireNotNull(arguments.getString("cookie")) { "Say whose cookie to use" })
