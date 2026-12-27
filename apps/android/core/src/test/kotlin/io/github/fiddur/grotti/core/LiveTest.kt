@@ -1,5 +1,7 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.ListPresence
+import io.github.fiddur.grotti.api.models.Person
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -15,6 +17,9 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -27,9 +32,9 @@ class LiveTest {
         val live = Live(
             catchUp = {
                 tried += currentTime / 1000
-                Contact.NO_CONNECTION
+                Outcome(Contact.NO_CONNECTION)
             },
-            listen = { awaitCancellation() },
+            listen = { _, _ -> awaitCancellation() },
         )
         val staying = launch { live.stay() }
 
@@ -44,36 +49,36 @@ class LiveTest {
     }
 
     @Test
-    fun `catches up when the server rings, and listens again when the stream ends`() = runTest {
+    fun `catches up when the server rings and when the stream ends, and then listens again`() = runTest {
         var caughtUp = 0
         var listened = 0
         val live = Live(
             catchUp = {
                 caughtUp += 1
-                Contact.GOOD
+                Outcome(Contact.GOOD)
             },
-            listen = { onRing ->
+            listen = { _, onHeard ->
                 listened += 1
-                if (listened <= 2) onRing() else awaitCancellation()
+                if (listened <= 2) onHeard(Heard.Ring) else awaitCancellation()
             },
         )
         val staying = launch { live.stay() }
 
         advanceTimeBy(1.seconds)
-        assertEquals(listOf(2, 1), listOf(caughtUp, listened))
+        assertEquals(listOf(3, 1), listOf(caughtUp, listened))
 
         advanceTimeBy(2.seconds)
-        assertEquals(listOf(3, 2), listOf(caughtUp, listened))
+        assertEquals(listOf(5, 2), listOf(caughtUp, listened))
 
         advanceTimeBy(4.minutes)
-        assertEquals(listOf(3, 3), listOf(caughtUp, listened))
+        assertEquals(listOf(5, 3), listOf(caughtUp, listened))
         staying.cancel()
     }
 
     @Test
     fun `stops when there is no use in going on`() = runTest {
         for (contact in listOf(Contact.SIGNED_OUT, Contact.TOO_OLD)) {
-            val live = Live(catchUp = { contact }, listen = { awaitCancellation() })
+            val live = Live(catchUp = { Outcome(contact) }, listen = { _, _ -> awaitCancellation() })
 
             live.stay()
 
@@ -94,10 +99,107 @@ class LiveTest {
             var rings = 0
 
             repeat(3) {
-                events.listen { rings += 1 }
+                events.listen(null) { if (it == Heard.Ring) rings += 1 }
                 assertEquals(3, rings)
             }
         }
+    }
+
+    @Test
+    fun `tells which list is open, and hears who else is there`() = runBlocking {
+        MockWebServer().use { server ->
+            val here = """{"lists":[{"list_id":"week","here":[{"id":"olle","name":"Olle"}],"ticking":null}]}"""
+            val body = "event: here\ndata: $here\n\nevent: here\ndata: from another time\n\n"
+            server.enqueue(MockResponse.Builder().addHeader("content-type", "text/event-stream").body(body).build())
+            server.start()
+            val heard = mutableListOf<Heard>()
+
+            EventStream(OkHttpClient(), server.url("/").toString().trimEnd('/')).listen("a week") { heard += it }
+
+            assertEquals("/api/events?open=a%20week", server.takeRequest().target)
+            assertEquals<List<Heard>>(
+                listOf(Heard.Here(listOf(ListPresence("week", listOf(Person("olle", "Olle")), null)))),
+                heard,
+            )
+        }
+    }
+
+    @Test
+    fun `listens again with the list that is opened, and forgets who was there when it hangs up`() = runTest {
+        val there = listOf(ListPresence("week", listOf(Person("olle", "Olle")), null))
+        val opened = mutableListOf<String?>()
+        val live = Live(
+            catchUp = { Outcome(Contact.GOOD) },
+            listen = { open, onHeard ->
+                opened += open
+                onHeard(Heard.Here(there))
+                awaitCancellation()
+            },
+        )
+        val staying = launch { live.stay() }
+        advanceTimeBy(1.seconds)
+        live.watch("week")
+        advanceTimeBy(1.seconds)
+        live.watch("party")
+        advanceTimeBy(1.seconds)
+
+        assertEquals(listOf(null, "week", "party"), opened)
+        assertEquals(there, live.here.value)
+        assertTrue(live.isStaying)
+
+        staying.cancel()
+        advanceTimeBy(1.seconds)
+        assertEquals(emptyList(), live.here.value)
+        assertFalse(live.isStaying)
+    }
+
+    private fun outcomes(vararg all: Outcome): suspend () -> Outcome {
+        val rest = all.toMutableList()
+
+        return { if (rest.size > 1) rest.removeAt(0) else rest.single() }
+    }
+
+    @Test
+    fun `says that there is no connection first when it fails twice, and then tells what was sent`() = runTest {
+        val good = Outcome(Contact.GOOD)
+        val lost = Outcome(Contact.NO_CONNECTION)
+        val live = Live(
+            outcomes(good, lost, good.copy(sent = Sent(1)), lost, lost, good.copy(sent = Sent(2)), good),
+            listen = { _, _ -> awaitCancellation() },
+        )
+        val staying = launch { live.stay() }
+        advanceTimeBy(1.seconds)
+        val told = List(5) {
+            live.knock()
+            advanceTimeBy(1.seconds)
+            live.contact.value to live.sent.value
+        }
+
+        assertEquals(
+            listOf(
+                Contact.GOOD to null,
+                Contact.GOOD to null,
+                Contact.GOOD to null,
+                Contact.NO_CONNECTION to null,
+                Contact.GOOD to SentNow(Sent(2), wasAway = true),
+            ),
+            told,
+        )
+
+        live.forgetSent()
+        assertNull(live.sent.value)
+        staying.cancel()
+    }
+
+    @Test
+    fun `tells what was kept also when it was never away`() = runTest {
+        val kept = Sent(1, listOf(KeptItem("dill", "week", "Dill", "Gun")))
+        val live = Live(outcomes(Outcome(Contact.GOOD, kept), Outcome(Contact.GOOD)), { _, _ -> awaitCancellation() })
+        val staying = launch { live.stay() }
+        advanceTimeBy(1.seconds)
+
+        assertEquals(SentNow(kept, wasAway = false), live.sent.value)
+        staying.cancel()
     }
 
     private val slowStream = MockResponse.Builder().addHeader("content-type", "text/event-stream")
@@ -111,7 +213,7 @@ class LiveTest {
             val address = server.url("/").toString().trimEnd('/')
             var rings = 0
 
-            withTimeout(1.seconds) { EventStream(OkHttpClient(), address, 200.milliseconds).listen { rings += 1 } }
+            withTimeout(1.seconds) { EventStream(OkHttpClient(), address, 200.milliseconds).listen(null) { rings += 1 } }
             assertEquals(1, rings)
         }
     }
@@ -123,7 +225,7 @@ class LiveTest {
             server.start()
             val events = EventStream(OkHttpClient(), server.url("/").toString().trimEnd('/'))
             val rang = CompletableDeferred<Unit>()
-            val listening = launch { events.listen { rang.complete(Unit) } }
+            val listening = launch { events.listen(null) { rang.complete(Unit) } }
 
             rang.await()
             withTimeout(5.seconds) {

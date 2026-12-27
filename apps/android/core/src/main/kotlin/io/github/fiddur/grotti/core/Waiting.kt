@@ -5,11 +5,15 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.Written
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.format.DateTimeFormatterBuilder
 
 private val time = DateTimeFormatterBuilder().appendInstant(3).toFormatter()
+
+private const val A_LITTLE = 10_000L
 
 data class WaitingChange(
     val operation: String,
@@ -34,10 +38,10 @@ class Waiting(
     fun all(): List<WaitingChange> =
         sql.read("select operation, input, app, id, made_at, seen, refused from waiting order by place", one = ::changeIn)
 
-    fun next(): WaitingChange? = all().firstOrNull { it.refused == null }
+    fun unsent(): List<WaitingChange> = all().filter { it.refused == null }
 
     fun add(operation: String, input: JsonObject): WaitingChange = copy.write {
-        val stamp = ChangeStamp(newId(), time.format(now()), copy.seen)
+        val stamp = ChangeStamp(newId(), time.format(afterWhatIsShown(input, now())), copy.seen)
         sql.run(
             "insert into waiting (id, operation, input, app, made_at, seen) values (?, ?, ?, ?, ?, ?)",
             stamp.id,
@@ -60,7 +64,20 @@ class Waiting(
         sql.run("update waiting set refused = ? where id = ?", code.value, change.stamp.id)
     }
 
-    fun drop(change: WaitingChange) = copy.write { sql.run("delete from waiting where id = ?", change.stamp.id) }
+    fun drop(vararg changes: WaitingChange) = copy.write {
+        changes.forEach { sql.run("delete from waiting where id = ?", it.stamp.id) }
+    }
+
+    /**
+     * People change what they see. The clock of whoever changed it before them may be a little ahead, and then this
+     * would count as done first.
+     */
+    private fun afterWhatIsShown(input: JsonObject, now: Instant): Instant {
+        val touches = (input["list_id"] as? JsonPrimitive)?.contentOrNull?.let(copy::items).orEmpty().flatMap { it.touches }
+        val shown = (touches.map { it.at } + all().map { it.stamp.madeAt }).map(::instantOf)
+
+        return shown.filter { it > now && it < now.plusMillis(A_LITTLE) }.maxOrNull()?.plusMillis(1) ?: now
+    }
 
     private fun changeIn(row: Row): WaitingChange {
         val operation = row.text(0).orEmpty()

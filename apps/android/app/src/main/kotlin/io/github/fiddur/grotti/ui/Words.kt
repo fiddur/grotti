@@ -1,0 +1,158 @@
+package io.github.fiddur.grotti.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.Measures
+import io.github.fiddur.grotti.core.AboutList
+import io.github.fiddur.grotti.core.Between
+import io.github.fiddur.grotti.core.DoneTo
+import io.github.fiddur.grotti.core.HowOften
+import io.github.fiddur.grotti.core.KeptBetween
+import io.github.fiddur.grotti.core.LastChanged
+import io.github.fiddur.grotti.core.Showing
+import io.github.fiddur.grotti.core.instantOf
+import io.github.fiddur.grotti.core.isSamePersonAs
+import io.github.fiddur.grotti.core.lastChanged
+import io.github.fiddur.grotti.core.showQuantities
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+@Composable
+fun showing(measures: Measures?): Showing =
+    Showing(if (stringResource(R.string.news_language) == "sv") Lang.SV else Lang.EN, measures ?: Measures.KITCHEN)
+
+@Composable
+private fun locale(): Locale = Locale.forLanguageTag(stringResource(R.string.date_language))
+
+@Composable
+private fun inWords(day: LocalDate, format: DateTimeFormatter): String = day.format(format.withLocale(locale()))
+
+@Composable
+fun dayText(day: LocalDate): String = inWords(day, DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+
+/** The time of today and yesterday, and the day of what was before that. */
+@Composable
+fun momentText(at: Instant, now: Instant): String {
+    val zone = ZoneId.systemDefault()
+    val time = at.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+
+    return when (val day = lastChanged(at.toString(), now, zone)) {
+        LastChanged.Today -> time
+        LastChanged.Yesterday -> stringResource(R.string.yesterday_at, time)
+        is LastChanged.On -> dayText(day.day)
+    }
+}
+
+@Composable
+fun momentText(at: String, now: Instant): String = momentText(instantOf(at), now)
+
+@Composable
+fun textOf(about: AboutList, now: Instant): String? = when (about) {
+    is AboutList.TickingNow -> stringResource(R.string.ticking_now, about.name)
+
+    is AboutList.HereNow -> about.names.let { names ->
+        if (names.size == 1) {
+            stringResource(R.string.here_too, names[0])
+        } else {
+            pluralStringResource(R.plurals.here_too_many, names.size - 1, names[0], names.size - 1)
+        }
+    }
+
+    is AboutList.ToLookAt -> pluralStringResource(R.plurals.needs_look, about.count, about.count)
+
+    AboutList.NobodyElse -> stringResource(R.string.nobody_else)
+
+    is AboutList.Others -> about.names.let { names ->
+        when (names.size) {
+            1 -> stringResource(R.string.one_too, names[0])
+            2 -> stringResource(R.string.two_too, names[0], names[1])
+            else -> pluralStringResource(R.plurals.many_too, names.size - 1, names[0], names.size - 1)
+        }
+    }
+
+    is AboutList.Changed -> changedText(lastChanged(about.at, now, ZoneId.systemDefault()))
+
+    AboutList.Nothing -> null
+}
+
+@Composable
+private fun changedText(changed: LastChanged): String = when (changed) {
+    LastChanged.Today -> stringResource(R.string.changed_today)
+
+    LastChanged.Yesterday -> stringResource(R.string.changed_yesterday)
+
+    is LastChanged.On ->
+        if (changed.isThisWeek) {
+            stringResource(R.string.changed_on_day, inWords(changed.day, DateTimeFormatter.ofPattern("EEEE")))
+        } else {
+            stringResource(R.string.changed_on_date, dayText(changed.day))
+        }
+}
+
+@Composable
+fun textOf(howOften: HowOften): String = when (howOften) {
+    HowOften.EveryDay -> stringResource(R.string.every_day)
+    HowOften.EveryOtherDay -> stringResource(R.string.every_other_day)
+    is HowOften.Days -> pluralStringResource(R.plurals.every_days, howOften.count, howOften.count)
+    HowOften.EveryWeek -> stringResource(R.string.every_week)
+    HowOften.EveryOtherWeek -> stringResource(R.string.every_other_week)
+    is HowOften.Weeks -> pluralStringResource(R.plurals.every_weeks, howOften.count, howOften.count)
+}
+
+@Composable
+private fun nameOf(one: Between): String = (one as? Between.Other)?.name ?: stringResource(R.string.someone)
+
+@Composable
+fun textOf(kept: KeptBetween): String = when {
+    kept.remover == Between.Me -> stringResource(R.string.removed_by_you_changed_by, nameOf(kept.changer))
+
+    kept.changer == Between.Me -> stringResource(R.string.removed_by_changed_by_you, nameOf(kept.remover))
+
+    else -> stringResource(R.string.removed_by_changed_by, nameOf(kept.remover), nameOf(kept.changer))
+}
+
+@Composable
+fun whoIs(by: Author, me: Author?): String =
+    if (me != null && by.isSamePersonAs(me)) stringResource(R.string.you_name) else by.name
+
+@Composable
+fun textOf(done: DoneTo, name: String, me: Author?, showing: Showing): String {
+    val who = whoIs(done.by, me)
+    val amount = done.amount?.let { showQuantities(listOf(it), showing) }
+
+    return when (done.did) {
+        Deed.REMOVED -> stringResource(R.string.did_removed, who, name)
+
+        Deed.CLEARED -> stringResource(R.string.did_cleared, who, name)
+
+        Deed.PUT_AWAY -> stringResource(R.string.did_put_away, who, name)
+
+        Deed.AMOUNT ->
+            if (amount == null) stringResource(R.string.did_no_amount, who) else stringResource(R.string.did_amount, who, amount)
+
+        Deed.ADDED ->
+            if (amount == null) stringResource(R.string.did_added_plain, who) else stringResource(R.string.did_added, who, amount)
+
+        Deed.DETAILS -> stringResource(R.string.did_details, who)
+
+        Deed.TICKED -> stringResource(R.string.did_ticked, who, name)
+
+        Deed.UNTICKED -> stringResource(R.string.did_unticked, who)
+
+        Deed.COMMENTED ->
+            done.text?.let { stringResource(R.string.did_commented, who, it) } ?: stringResource(R.string.did_commented_gone, who)
+
+        Deed.KEPT -> stringResource(R.string.did_kept, who, name)
+
+        else -> stringResource(R.string.did_other, who, name)
+    }
+}

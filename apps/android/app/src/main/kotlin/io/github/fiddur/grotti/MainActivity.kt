@@ -24,10 +24,11 @@ class MainActivity : ComponentActivity() {
         comeBack(intent)
     }
 
-    /** From a page in the browser. Opened from the recent apps it is an old link. */
+    /** From a page in the browser or a notification. Opened from the recent apps it is an old one. */
     private fun comeBack(intent: Intent) {
-        val back = intent.dataString ?: return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        toOpenIn(intent)?.let(phone::open)
+        val back = intent.dataString ?: return
         scope.launch { phone.comeBack(back) }
     }
 }

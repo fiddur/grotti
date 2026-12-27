@@ -23,18 +23,27 @@ private val arguments = InstrumentationRegistry.getArguments()
 
 private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
 
-private fun shell(command: String): String =
+fun shell(command: String): String =
     ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use {
         it.readBytes().decodeToString()
     }
 
 val server: String = arguments.getString("server", "http://10.0.2.2:3000")
 
-fun phoneLink(): String {
-    val asked = Request.Builder().url("$server/api/me/phone-link").post("{}".toRequestBody("application/json".toMediaType()))
-        .header("cookie", requireNotNull(arguments.getString("cookie")) { "Say whose cookie to use" })
+/** Asks the server as the person whose cookie the argument [name] has, as if from another phone. */
+fun browserOf(name: String): OkHttpClient {
+    val cookie = requireNotNull(arguments.getString(name)) { "Say whose cookie to use as $name" }
+
+    return OkHttpClient.Builder()
+        .addInterceptor { it.proceed(it.request().newBuilder().header("cookie", cookie).build()) }
         .build()
-    val answer = OkHttpClient().newCall(asked).execute().use { it.body.string() }
+}
+
+fun phoneLink(): String {
+    val asked = Request.Builder().url("$server/api/me/phone-link")
+        .post("{}".toRequestBody("application/json".toMediaType()))
+        .build()
+    val answer = browserOf("cookie").newCall(asked).execute().use { it.body.string() }
 
     return Json.parseToJsonElement(answer).jsonObject.getValue("url").jsonPrimitive.content
 }

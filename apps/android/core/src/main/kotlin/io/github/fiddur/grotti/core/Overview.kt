@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Section
@@ -9,14 +10,15 @@ import io.github.fiddur.grotti.api.models.SeenAs
 import java.text.Collator
 import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 sealed interface WhoseLists {
-    /** Without a name when the list came before its household did. */
-    data class Of(val household: String?) : WhoseLists
+    data object OfChosen : WhoseLists
+
+    /** The list came before its household did. */
+    data object OfUnknown : WhoseLists
 
     data object OnlyMine : WhoseLists
 
@@ -27,27 +29,39 @@ sealed interface WhoseLists {
 
 data class ListGroup(val whose: WhoseLists, val lists: List<ListSummary>)
 
-data class Overview(val groups: List<ListGroup>, val isComplete: Boolean, val personId: String?)
+data class Overview(
+    val household: Household?,
+    val households: List<Household>,
+    val groups: List<ListGroup>,
+    val toLookAt: Map<String, Int>,
+    val isComplete: Boolean,
+    val personId: String?,
+)
 
-/** The households by name, then the person's own lists, and last what others have invited to. */
-fun overview(lists: List<ListSummary>, households: List<Household>): List<ListGroup> {
+/** By name, as they are shown. */
+fun List<Household>.inOrder(): List<Household> = sortedWith(compareBy(byAlphabet) { it.name })
+
+/** The first one until someone has chosen, and when the chosen one is gone. */
+fun List<Household>.chosen(id: String?): Household? = find { it.id == id } ?: inOrder().firstOrNull()
+
+/** The lists of the chosen household, then the person's own, and last what others have invited to. */
+fun overview(lists: List<ListSummary>, households: List<Household>, chosen: Household?): List<ListGroup> {
     val all = lists.filter { it.deletedAt == null }
         .sortedWith(compareByDescending<ListSummary> { it.latest?.at }.thenBy(byAlphabet) { it.name })
-    val ofHouseholds = households.sortedWith(compareBy(byAlphabet) { it.name }).map { home ->
-        ListGroup(WhoseLists.Of(home.name), all.filter { it.householdId == home.id })
-    }
+    val ofHousehold = ListGroup(WhoseLists.OfChosen, all.filter { it.householdId != null && it.householdId == chosen?.id })
     val known = households.map { it.id }.toSet()
     val unknown = all.filter { it.householdId != null && it.householdId !in known }
     val (guests, mine) = all.filter { it.householdId == null }.partition { it.seenAs == SeenAs.GUEST }
     val (shared, alone) = mine.partition { it.guests.isNotEmpty() }
-    val others = listOf(
-        ListGroup(WhoseLists.Of(null), unknown),
+    val groups = listOf(
+        ofHousehold,
+        ListGroup(WhoseLists.OfUnknown, unknown),
         ListGroup(WhoseLists.OnlyMine, alone),
         ListGroup(WhoseLists.SharedByMe, shared),
         ListGroup(WhoseLists.AsGuest, guests),
     )
 
-    return (ofHouseholds + others).filter { it.lists.isNotEmpty() }
+    return groups.filter { it.lists.isNotEmpty() }
 }
 
 /** As the server sorts, where å, ä and ö come last. */
@@ -56,6 +70,12 @@ private val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLang
 }
 
 sealed interface AboutList {
+    data class TickingNow(val name: String) : AboutList
+
+    data class HereNow(val names: List<String>) : AboutList
+
+    data class ToLookAt(val count: Int) : AboutList
+
     data object NobodyElse : AboutList
 
     /** People from outside the household, or everyone else for someone who is from outside. */
@@ -66,11 +86,16 @@ sealed interface AboutList {
     data object Nothing : AboutList
 }
 
-fun ListSummary.aboutFor(personId: String?): AboutList {
+fun ListSummary.aboutFor(personId: String?, present: ListPresence? = null, toLookAt: Int = 0): AboutList {
+    val ticking = present?.ticking?.takeIf { it.id != personId }
+    val here = present?.here.orEmpty().filter { it.id != personId }
     val others = people.filter { it.id != personId }
     val named = if (seenAs == SeenAs.GUEST) others else guests.map { it.person }.filter { it.id != personId }
 
     return when {
+        ticking != null -> AboutList.TickingNow(ticking.name)
+        here.isNotEmpty() -> AboutList.HereNow(here.map { it.name })
+        toLookAt > 0 -> AboutList.ToLookAt(toLookAt)
         others.isEmpty() -> AboutList.NobodyElse
         named.isNotEmpty() -> AboutList.Others(named.map { it.name })
         else -> latest?.let { AboutList.Changed(it.at) } ?: AboutList.Nothing
@@ -88,7 +113,7 @@ sealed interface LastChanged {
 private const val WEEK = 7
 
 fun lastChanged(at: String, now: Instant, zone: ZoneId): LastChanged {
-    val day = OffsetDateTime.parse(at).atZoneSameInstant(zone).toLocalDate()
+    val day = instantOf(at).atZone(zone).toLocalDate()
 
     return when (val days = ChronoUnit.DAYS.between(day, now.atZone(zone).toLocalDate())) {
         in Long.MIN_VALUE..0 -> LastChanged.Today
@@ -99,13 +124,22 @@ fun lastChanged(at: String, now: Instant, zone: ZoneId): LastChanged {
 
 data class SectionOfItems(val section: Section?, val items: List<Item>)
 
-data class SortedItems(val left: List<SectionOfItems>, val enough: List<Item>, val ticked: List<Item>)
+data class SortedItems(
+    val kept: List<Item>,
+    val left: List<SectionOfItems>,
+    val enough: List<Item>,
+    val ticked: List<Item>,
+)
 
 private val byName = compareBy<Item, String>(byAlphabet) { it.name }
 
-/** In the order that the list is walked through, or by name or age. What was ticked last comes first of the ticked. */
+/**
+ * What someone has to choose about comes first, and then all in the order that the list is walked through, or by name or
+ * age. What was ticked last comes first of the ticked.
+ */
 fun ShownList.sorted(): SortedItems {
-    val (ticked, rest) = items.partition { it.ticks.isNotEmpty() }
+    val (kept, others) = items.partition { it.kept != null }
+    val (ticked, rest) = others.partition { it.isTicked }
     val (left, enough) = rest.partition { it.isLeft }
     val ordered = when (list.sort) {
         ListSort.ADDED -> left.sortedBy { it.addedAt }
@@ -121,6 +155,7 @@ fun ShownList.sorted(): SortedItems {
         }
 
     return SortedItems(
+        kept.sortedWith(byName),
         bySection.filter { it.items.isNotEmpty() },
         enough.sortedWith(byName),
         ticked.sortedByDescending { item -> item.ticks.maxOf { it.at } },
@@ -136,17 +171,26 @@ sealed interface ListRow {
         override val key = "heading $group"
     }
 
-    data class OfItem(override val group: String, val item: Item) : ListRow {
+    /** Whether it is at an end of its group, which has rounded corners there. */
+    data class OfItem(
+        override val group: String,
+        val item: Item,
+        val isFirst: Boolean,
+        val isLast: Boolean,
+    ) : ListRow {
         override val key = item.id
     }
 }
 
+const val NEEDS_A_LOOK = "kept"
 const val ENOUGH_AT_HOME = "enough"
 const val TICKED_OFF = "ticked"
 
 fun SortedItems.rows(): List<ListRow> {
     fun rowsOf(group: String, items: List<Item>, heading: ListRow.Heading?) =
-        if (items.isEmpty()) emptyList() else listOfNotNull(heading) + items.map { ListRow.OfItem(group, it) }
+        if (items.isEmpty()) emptyList() else listOfNotNull(heading) + items.mapIndexed { at, item ->
+            ListRow.OfItem(group, item, isFirst = at == 0, isLast = at == items.lastIndex)
+        }
 
     fun rowsOf(group: String, items: List<Item>) = rowsOf(group, items, ListRow.Heading(group, null))
 
@@ -156,7 +200,7 @@ fun SortedItems.rows(): List<ListRow> {
         rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
     }
 
-    return toFind + rowsOf(ENOUGH_AT_HOME, enough) + rowsOf(TICKED_OFF, ticked)
+    return rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) + rowsOf(TICKED_OFF, ticked)
 }
 
 /**

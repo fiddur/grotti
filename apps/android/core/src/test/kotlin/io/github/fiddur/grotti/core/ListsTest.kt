@@ -1,8 +1,10 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.ShoppingList
 import io.github.fiddur.grotti.api.models.Touch
 import kotlinx.serialization.json.Json
@@ -20,7 +22,8 @@ class ListsTest {
     private var made = 0
     private var minute = 0L
     private val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON).plusSeconds(60 * ++minute) }, { "c${++made}" })
-    private val lists = Lists(copy, waiting)
+    private var added = 0
+    private val lists = Lists(copy, waiting) { "new-${++added}" }
 
     init {
         copy.belongsTo(me())
@@ -47,7 +50,7 @@ class ListsTest {
 
         assertEquals(listOf("elin"), shown("milk")?.ticks?.map { it.by.id })
         assertEquals(emptyList(), copy.items("week").flatMap { it.ticks })
-        assertEquals(listOf(1 to 0, 1 to 1), lists.all().map { it.left to it.ticked })
+        assertEquals(listOf(1 to 0, 1 to 1), lists.all().map { it.list.left to it.list.ticked })
 
         lists.untick("week", "milk")
         assertEquals(emptyList(), shown("milk")?.ticks)
@@ -114,12 +117,105 @@ class ListsTest {
 
     @Test
     fun `knows when something was last done on a list, by others or on this phone`() {
-        fun latest() = lists.all().single { it.id == "week" }.latest?.let { "${it.did.value} ${it.name} ${it.at}" }
+        fun latest() = lists.all().map { it.list }.single { it.id == "week" }.latest?.let { "${it.did.value} ${it.name} ${it.at}" }
         val touch = Touch(6, elin, "2026-12-27T11:00:00.000Z", Deed.AMOUNT, null, null, null, null)
         copy.take(listOf(changed(item("milk", 6).copy(touches = listOf(touch)))))
         assertEquals("amount milk 2026-12-27T11:00:00.000Z", latest())
 
         lists.tick("week", "butter")
         assertEquals("ticked butter 2026-12-27T12:01:00.000Z", latest())
+    }
+
+    @Test
+    fun `sends what each thing on the screen does as the server wants it`() {
+        lists.add("week", WrittenItem("cream", 2.0, "dl"), thingId = "thing")
+        lists.add("week", WrittenItem("dill", null, null))
+        lists.setAmount("week", "milk", Quantity(2.0, null))
+        lists.setAmount("week", "milk", null)
+        lists.update("week", "milk", NewDetails(null, ""))
+        lists.clear("week", listOf("milk"))
+        lists.remove("week", "milk")
+        lists.resolveKept("milk", keep = false)
+        lists.comment("week", "milk", "the blue one")
+        lists.deleteComment("hello")
+
+        val milk = """"list_id":"week","item_id":"milk""""
+        assertEquals(
+            listOf(
+                """{"list_id":"week","items":[{"id":"new-1","name":"cream","amount":2.0,"unit":"dl","thing_id":"thing"}]}""",
+                """{"list_id":"week","items":[{"id":"new-2","name":"dill"}]}""",
+                """{$milk,"amount":2.0,"unit":null}""",
+                """{$milk,"amount":null,"unit":null}""",
+                """{$milk,"section_id":""}""",
+                """{"list_id":"week","item_ids":["milk"]}""",
+                """{$milk}""",
+                """{"item_id":"milk","keep":false}""",
+                """{$milk,"id":"new-3","text":"the blue one"}""",
+                """{"comment_id":"hello"}""",
+            ),
+            waiting.all().map { it.input.toString() },
+        )
+    }
+
+    @Test
+    fun `tells which things have changes that wait, and whether something is not on the list any more`() {
+        lists.tick("week", "milk")
+        lists.tick("party", "crisps")
+        assertEquals(setOf("milk"), lists.list("week")?.unsent)
+
+        lists.add("week", WrittenItem("eggs", null, null))
+        assertEquals(setOf("milk", "new-1"), lists.list("week")?.unsent)
+        assertEquals(3, lists.waitingCount())
+
+        lists.remove("week", "milk")
+        assertNull(lists.list("week")?.item("milk"))
+        assertEquals("eggs", lists.list("week")?.item("new-1")?.name)
+    }
+
+    @Test
+    fun `puts a thing where it was the last time, and remembers what was bought`() {
+        val gone = Removal(6, 5, elin, NOON, Deed.CLEARED, null)
+        val eggs = item("eggs", 6, "Ägg").copy(sectionId = "dairy", removed = gone, removals = listOf(gone))
+        copy.take(listOf(changed(eggs), changed(item("dill", 7).copy(removed = gone.copy(did = Deed.REMOVED)))))
+        assertEquals(listOf("Ägg"), lists.list("week")?.boughtBefore)
+
+        lists.add("week", WrittenItem("ägg", null, null))
+        assertEquals("dairy", lists.list("week")?.items?.single { nameKey(it.name) == "ägg" }?.sectionId)
+    }
+
+    @Test
+    fun `counts what someone has to choose about, and shows it as settled at once`() {
+        val removal = Removal(6, 1, elin, NOON, Deed.REMOVED, null)
+        val touch = Touch(7, elin.copy(id = "gun", accountId = "gun"), NOON, Deed.TICKED, null, null, null, null)
+        val kept = item("milk", 7)
+            .copy(kept = Kept(removal, listOf(touch)), touches = listOf(touch), removals = listOf(removal))
+        copy.take(listOf(changed(kept)))
+        copy.haveSeen(7)
+        fun toLookAt() = lists.all().map { "${it.list.id} ${it.toLookAt}" }
+        assertEquals(listOf("party 0", "week 1"), toLookAt())
+
+        lists.resolveKept("milk", keep = true)
+        assertEquals(listOf("party 0", "week 0"), toLookAt())
+        assertEquals(setOf("milk", "butter"), names()?.toSet())
+    }
+
+    @Test
+    fun `tells what the server refused until the person has seen it`() {
+        assertNull(lists.refused())
+        val changes = listOf(
+            lists.tick("week", "milk"),
+            lists.add("week", WrittenItem("eggs", null, null)),
+            lists.untick("week", "gone"),
+            wait("tick_item", """{"list_id":{},"item_id":{}}"""),
+        )
+        changes.forEach { waiting.refused(it, RefusalCode.NOT_FOUND) }
+        lists.tick("week", "butter")
+
+        val refused = lists.refused()
+        assertEquals(listOf("milk", "eggs"), refused?.names)
+        refused?.let(lists::forget)
+
+        assertNull(lists.refused())
+        assertEquals(1, lists.waitingCount())
     }
 }

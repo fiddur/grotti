@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -184,12 +183,5 @@ private fun AddressField(
         imeAction = ImeAction.Go,
     ),
     keyboardActions = KeyboardActions(onGo = { onGo() }),
-    colors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = colors.surface,
-        unfocusedContainerColor = colors.surface,
-        errorContainerColor = colors.surface,
-        focusedLabelColor = colors.link,
-        focusedPlaceholderColor = colors.placeholder,
-        unfocusedPlaceholderColor = colors.placeholder,
-    ),
+    colors = fieldColors(),
 )

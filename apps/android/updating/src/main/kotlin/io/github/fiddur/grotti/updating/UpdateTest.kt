@@ -95,11 +95,7 @@ class UpdateTest {
         assertEquals(by, whoTicked(list, item))
     }
 
-    private fun isTicked(item: String): Boolean {
-        find(By.text(item))
-
-        return device.findObjects(By.checkable(true)).single { it.text == item || it.hasObject(By.text(item)) }.isChecked
-    }
+    private fun isTicked(item: String): Boolean = find(By.desc("Tick off $item")).isChecked
 
     private fun swipe(down: Boolean) {
         val (top, bottom) = device.displayHeight / 3 to device.displayHeight * 2 / 3
@@ -157,7 +153,7 @@ class UpdateTest {
         pressFurtherAway("Presenter")
         find(By.text("Ullstrumpor"))
         between.takesOldApp = false
-        press("Bok till Maja")
+        press("Tick off Bok till Maja", By::desc)
         find(By.checked(true))
         assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
         shoot("update-waiting")

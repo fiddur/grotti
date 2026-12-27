@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private fun drawing(name: String, lines: String): ImageVector =
+private fun drawing(name: String, lines: String, width: Float = 2f): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(
             pathData = addPathNodes(lines),
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 2f,
+            strokeLineWidth = width,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         )
@@ -50,6 +50,26 @@ object Icons {
         "M6.5 11h11a1.5 1.5 0 0 1 1.5 1.500v6a1.5 1.5 0 0 1-1.5 1.500h-11a1.5 1.5 0 0 1-1.5-1.500v-6" +
             "a1.5 1.5 0 0 1 1.5-1.500zM8 11V8a4 4 0 0 1 8 0v3",
     )
+    val home = drawing("home", "M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z")
+    val down = drawing("down", "M6 9l6 6 6-6")
+    val plus = drawing("plus", "M12 5v14M5 12h14")
+    val cross = drawing("cross", "M6 6l12 12M18 6L6 18")
+    val leave = drawing("leave", "M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5")
+    val share = drawing(
+        "share",
+        circle(6f, 12f, 2.6f) + circle(17.5f, 5.5f, 2.6f) + circle(17.5f, 18.5f, 2.6f) +
+            "M8.3 10.7l6.9-3.9M8.3 13.3l6.9 3.9",
+    )
+    val more = drawing("more", "M12 5.5h.01M12 12h.01M12 18.5h.01", width = 3.5f)
+    val trash = drawing("trash", "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5")
+    val comment = drawing("comment", "M4 5h16v11h-9l-4 4v-4H4z")
+    val clock = drawing("clock", circle(12f, 12f, 8.5f) + "M12 7v5.3l3.3 2")
+    val noSignal = drawing(
+        "no_signal",
+        "M4 4l16 16M2.5 9.5A14 14 0 0 1 7 6.6M10.5 5.6A14 14 0 0 1 21.5 9.5M5.8 13a9.3 9.3 0 0 1 4.2-2.3" +
+            "M14.5 11A9.3 9.3 0 0 1 18.2 13M9 16.3a4.5 4.5 0 0 1 5-.6M12 19.5h.01",
+    )
+    val next = drawing("next", "M9.5 6l6 6-6 6")
     val scan = drawing("scan", "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16")
     val phone = drawing("phone", "M8.5 3h7a1.5 1.5 0 0 1 1.5 1.500v15a1.5 1.5 0 0 1-1.5 1.500h-7" +
         "a1.5 1.5 0 0 1-1.5-1.500v-15a1.5 1.5 0 0 1 1.5-1.500zM11 18h2")
