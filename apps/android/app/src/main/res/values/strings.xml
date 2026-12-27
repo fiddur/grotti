@@ -94,6 +94,9 @@
     <string name="no_lists">What do you need to buy?</string>
     <string name="no_lists_text">There are no lists yet. Make one in the browser, and it shows up here.</string>
     <string name="reading_lists">Reading from the server…</string>
+    <string name="reading_no_answer">The server does not answer. Your lists come when it does.</string>
+    <string name="reading_signed_out">Sign in to get your lists.</string>
+    <string name="date_language">en-GB</string>
     <string name="list_gone">This list is gone, or you no longer see it.</string>
     <string name="list_empty">There is nothing on this list yet.</string>
     <string name="other_things">Other things</string>

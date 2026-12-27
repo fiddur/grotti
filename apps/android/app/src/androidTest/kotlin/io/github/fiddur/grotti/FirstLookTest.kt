@@ -4,13 +4,20 @@ import android.content.Context.MODE_PRIVATE
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.core.hostIn
@@ -67,6 +74,7 @@ class FirstLookTest {
         rule.onNodeWithText("Veckohandling").performScrollTo().performClick()
         waitFor("Dill")
         shoot("list")
+        ticksTheTopRowAndStaysThere()
         rule.onNodeWithContentDescription(say(R.string.back)).performClick()
         waitFor("Veckohandling")
 
@@ -80,6 +88,20 @@ class FirstLookTest {
 
         press(R.string.leave_server)
         waitFor(say(R.string.connect_headline))
+    }
+
+    private fun ticksTheTopRowAndStaysThere() {
+        val rows = rule.onNode(hasScrollToIndexAction())
+        rows.performScrollToIndex(1)
+        rule.onNodeWithText("Dill").assertIsOff().performClick()
+        rule.waitUntilExactlyOneExists(hasText("Gul lök"))
+        rule.waitUntil(20_000) { rule.onAllNodes(hasText("Dill") and isOff()).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Gul lök").assertIsDisplayed()
+
+        rows.performScrollToNode(hasText("Dill"))
+        rule.onNodeWithText("Dill").assertIsOn().performClick()
+        rows.performScrollToIndex(0)
+        rule.waitUntilExactlyOneExists(hasText("Dill") and isOff(), 20_000)
     }
 
     @Test

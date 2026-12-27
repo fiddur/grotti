@@ -93,6 +93,9 @@
     <string name="no_lists">Vad behöver du handla?</string>
     <string name="no_lists_text">Det finns inga listor än. Gör en i webbläsaren, så dyker den upp här.</string>
     <string name="reading_lists">Hämtar från servern…</string>
+    <string name="reading_no_answer">Servern svarar inte. Listorna kommer när den gör det.</string>
+    <string name="reading_signed_out">Logga in för att få dina listor.</string>
+    <string name="date_language">sv</string>
     <string name="list_gone">Listan är borta, eller så ser du den inte längre.</string>
     <string name="list_empty">Det finns inget på listan än.</string>
     <string name="other_things">Annat</string>

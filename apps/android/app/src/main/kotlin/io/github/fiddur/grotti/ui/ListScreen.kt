@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,32 +39,43 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
+import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private data class OpenList(val shown: ShownList?, val hasRead: Boolean, val measures: Measures)
+private data class OpenList(
+    val shown: ShownList?,
+    val about: AboutList,
+    val hasRead: Boolean,
+    val measures: Measures,
+)
 
 private fun Account.open(id: String): OpenList {
     val shown = lists.list(id)
     val home = copy.households().find { it.id == shown?.list?.householdId }
 
-    return OpenList(shown, copy.hasRead(id), home?.measures ?: Measures.KITCHEN)
+    val about = shown?.list?.aboutFor(copy.person?.id) ?: AboutList.Nothing
+
+    return OpenList(shown, about, copy.hasRead(id), home?.measures ?: Measures.KITCHEN)
 }
 
 @Composable
 fun ListScreen(account: Account, listId: String, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
-    val (shown, hasRead, measures) = found ?: return
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+    val (shown, about, hasRead, measures) = found ?: return
     val scope = rememberCoroutineScope()
     var isFull by remember { mutableStateOf(false) }
     val showing = Showing(if (stringResource(R.string.news_language) == "sv") Lang.SV else Lang.EN, measures)
@@ -78,13 +91,13 @@ fun ListScreen(account: Account, listId: String, onBack: () -> Unit) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             PageHeader(
                 shown?.list?.name ?: stringResource(R.string.lists),
-                shown?.let { about(it.list) }.orEmpty(),
+                textOf(about).orEmpty(),
                 onBack,
             )
             if (isFull) Box(Modifier.padding(horizontal = 20.dp)) { Problem(stringResource(R.string.not_saved)) }
             when {
                 shown == null -> Said(stringResource(R.string.list_gone))
-                !hasRead -> Said(stringResource(R.string.reading_lists))
+                !hasRead -> Said(readingText(contact))
                 shown.items.isEmpty() -> Said(stringResource(R.string.list_empty))
                 else -> Items(shown, showing, tick)
             }
@@ -109,7 +122,16 @@ private fun Items(shown: ShownList, showing: Showing, onTick: (Item, Boolean) ->
     val enough = stringResource(R.string.enough_at_home)
     val done = stringResource(R.string.ticked)
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    val place = rememberLazyListState()
+    var last by remember { mutableStateOf(sorted) }
+    if (last != sorted) {
+        SideEffect {
+            last = sorted
+            place.requestScrollToItem(place.firstVisibleItemIndex, place.firstVisibleItemScrollOffset)
+        }
+    }
+
+    LazyColumn(state = place, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         sorted.left.forEach { (section, items) ->
             group(section?.name ?: others.takeIf { sorted.left.size > 1 }, items, showing, onTick)
         }

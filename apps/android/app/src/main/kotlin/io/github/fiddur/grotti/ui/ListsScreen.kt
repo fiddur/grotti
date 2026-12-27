@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -25,9 +24,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.ListSummary
+import io.github.fiddur.grotti.core.AboutList
+import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.LastChanged
 import io.github.fiddur.grotti.core.ListGroup
 import io.github.fiddur.grotti.core.WhoseLists
+import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.lastChanged
 import io.github.fiddur.grotti.core.overview
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /** What [read] finds on this phone, read again each time something there changes. Null until it has been read. */
 @Composable
@@ -46,42 +49,53 @@ fun <Read> Account.here(vararg keys: Any?, read: Account.() -> Read): State<Read
     return produceState(null, this, changes, *keys) { value = withContext(Dispatchers.IO) { read() } }
 }
 
-private data class Overview(val groups: List<ListGroup>, val isComplete: Boolean)
+private data class Overview(val groups: List<ListGroup>, val isComplete: Boolean, val personId: String?)
 
 @Composable
 fun ListsOverview(account: Account, onOpen: (ListSummary) -> Unit, modifier: Modifier = Modifier) {
-    val found by account.here { Overview(overview(lists.all(), copy.households()), copy.isComplete) }
-    val (groups, isComplete) = found ?: return
+    val found by account.here { Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id) }
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+    val (groups, isComplete, personId) = found ?: return
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         groups.forEach { group ->
             Text(nameOf(group.whose), Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
-            group.lists.forEach { ListCard(it, onClick = { onOpen(it) }) }
+            group.lists.forEach { ListCard(it, it.aboutFor(personId), onClick = { onOpen(it) }) }
         }
-        if (groups.isEmpty()) NoLists(isComplete)
+        if (groups.isEmpty()) NoLists(isComplete, contact)
     }
 }
 
 @Composable
-private fun NoLists(isComplete: Boolean) =
+private fun NoLists(isComplete: Boolean, contact: Contact?) =
     Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (isComplete) {
             Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
             Text(stringResource(R.string.no_lists_text), color = colors.textSoft)
         } else {
-            Text(stringResource(R.string.reading_lists), color = colors.textSoft)
+            Text(readingText(contact), color = colors.textSoft)
         }
     }
 
 @Composable
+fun readingText(contact: Contact?): String = stringResource(
+    when (contact) {
+        null, Contact.GOOD -> R.string.reading_lists
+        Contact.NO_CONNECTION, Contact.SERVER_TROUBLE -> R.string.reading_no_answer
+        Contact.SIGNED_OUT -> R.string.reading_signed_out
+        Contact.TOO_OLD -> R.string.update_needed
+    },
+)
+
+@Composable
 private fun nameOf(whose: WhoseLists): String = when (whose) {
-    is WhoseLists.Of -> whose.household
+    is WhoseLists.Of -> whose.household ?: stringResource(R.string.household)
     WhoseLists.OnlyMine -> stringResource(R.string.only_me)
     WhoseLists.AsGuest -> stringResource(R.string.as_guest)
 }
 
 @Composable
-private fun ListCard(list: ListSummary, onClick: () -> Unit) =
+private fun ListCard(list: ListSummary, about: AboutList, onClick: () -> Unit) =
     Surface(shape = RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -91,23 +105,27 @@ private fun ListCard(list: ListSummary, onClick: () -> Unit) =
             Dial(list.left, list.ticked)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(list.name, style = Type.heading)
-                about(list)?.let { Text(it, style = Type.small, color = colors.textSoft) }
+                textOf(about)?.let { Text(it, style = Type.small, color = colors.textSoft) }
             }
             Avatars(list.people)
         }
     }
 
 @Composable
-fun about(list: ListSummary): String? {
-    val guests = list.guests.map { it.person.name }
+fun textOf(about: AboutList): String? = when (about) {
+    AboutList.NobodyElse -> stringResource(R.string.nobody_else)
 
-    return when {
-        list.people.size <= 1 -> stringResource(R.string.nobody_else)
-        guests.size == 1 -> stringResource(R.string.one_too, guests[0])
-        guests.size == 2 -> stringResource(R.string.two_too, guests[0], guests[1])
-        guests.size > 2 -> pluralStringResource(R.plurals.many_too, guests.size - 1, guests[0], guests.size - 1)
-        else -> list.latest?.let { changedText(lastChanged(it.at, Instant.now(), ZoneId.systemDefault())) }
+    is AboutList.Others -> about.names.let { names ->
+        when (names.size) {
+            1 -> stringResource(R.string.one_too, names[0])
+            2 -> stringResource(R.string.two_too, names[0], names[1])
+            else -> pluralStringResource(R.plurals.many_too, names.size - 1, names[0], names.size - 1)
+        }
     }
+
+    is AboutList.Changed -> changedText(lastChanged(about.at, Instant.now(), ZoneId.systemDefault()))
+
+    AboutList.Nothing -> null
 }
 
 @Composable
@@ -126,4 +144,4 @@ private fun changedText(changed: LastChanged): String = when (changed) {
 
 @Composable
 private fun inWords(day: LocalDate, format: DateTimeFormatter): String =
-    day.format(format.withLocale(LocalConfiguration.current.locales[0]))
+    day.format(format.withLocale(Locale.forLanguageTag(stringResource(R.string.date_language))))

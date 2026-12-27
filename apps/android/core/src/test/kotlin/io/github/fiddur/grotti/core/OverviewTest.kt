@@ -1,8 +1,10 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Guest
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSort
+import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SeenAs
 import io.github.fiddur.grotti.api.models.Tick
@@ -41,6 +43,32 @@ class OverviewTest {
     }
 
     @Test
+    fun `a list that came before its household is not only the person's`() {
+        val (group) = overview(listOf(list("cabin", household = "cabin")), listOf(household()))
+
+        assertEquals(WhoseLists.Of(null), group.whose)
+    }
+
+    @Test
+    fun `tells who else sees the list, to those in the household and to a guest`() {
+        val nils = Person("nils", "Nils")
+        val ida = Person("ida", "Ida")
+        val home = listOf(Person("elin", "Elin"), Person("olle", "Olle"))
+        val alone = list("week").copy(people = home.take(1))
+        val shared = changedAt("week", NOON).copy(people = home)
+        val open = shared.copy(people = home + nils + ida, guests = listOf(nils, ida).map { Guest(it, NOON) })
+
+        assertEquals(AboutList.NobodyElse, alone.aboutFor("elin"))
+        assertEquals(AboutList.Changed(NOON), shared.aboutFor("elin"))
+        assertEquals(AboutList.Nothing, shared.copy(latest = null).aboutFor("elin"))
+        assertEquals(AboutList.Others(listOf("Nils", "Ida")), open.aboutFor("elin"))
+        assertEquals(
+            AboutList.Others(listOf("Elin", "Olle", "Ida")),
+            open.copy(seenAs = SeenAs.GUEST, householdId = null).aboutFor("nils"),
+        )
+    }
+
+    @Test
     fun `a day is a day where the phone is`() {
         val zone = ZoneId.of("Europe/Stockholm")
         val now = Instant.parse("2026-12-27T12:00:00Z")
@@ -51,6 +79,17 @@ class OverviewTest {
         assertEquals(LastChanged.On(LocalDate.parse("2026-12-21"), isThisWeek = true), changed("2026-12-21T12:00:00.000Z"))
         assertEquals(LastChanged.On(LocalDate.parse("2026-12-20"), isThisWeek = false), changed("2026-12-20T12:00:00.000Z"))
         assertEquals(LastChanged.Today, changed("2026-12-29T12:00:00.000Z"))
+    }
+
+    @Test
+    fun `sorts by the Swedish alphabet`() {
+        val items = listOf("Öl", "Ägg", "zucchini", "Åkerbär", "Apelsin", "ananas").map { item(it) }
+        val shown = ShownList(list("week").copy(sort = ListSort.NAME), emptyList(), items)
+
+        assertEquals(
+            listOf("ananas", "Apelsin", "zucchini", "Åkerbär", "Ägg", "Öl"),
+            shown.sorted().left.single().items.map { it.name },
+        )
     }
 
     @Test

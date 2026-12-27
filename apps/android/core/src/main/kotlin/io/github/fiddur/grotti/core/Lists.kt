@@ -5,6 +5,7 @@ import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.AuthorKind
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPartKind
+import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.NewItem
 import io.github.fiddur.grotti.api.models.Person
@@ -15,6 +16,7 @@ import io.github.fiddur.grotti.core.merge.Made
 import io.github.fiddur.grotti.core.merge.NewPart
 import io.github.fiddur.grotti.core.merge.NewValue
 import io.github.fiddur.grotti.core.merge.addToItems
+import io.github.fiddur.grotti.core.merge.compareTimes
 import io.github.fiddur.grotti.core.merge.hasId
 import io.github.fiddur.grotti.core.merge.mergeItem
 import io.github.fiddur.grotti.core.merge.withTotals
@@ -76,7 +78,18 @@ class Lists(private val copy: LocalCopy, private val waiting: Waiting) {
         return list.copy(
             left = there.count { it.isLeft },
             ticked = there.count { it.ticks.isNotEmpty() },
+            latest = latestIn(list, items),
         )
+    }
+
+    /** The server sends what was done to an item without the list that it is on. */
+    private fun latestIn(list: ListSummary, items: List<Item>): Latest? {
+        val done = items.flatMap { item ->
+            item.touches.map { Latest(it.by, it.at, it.did, item.name) } +
+                item.removals.map { Latest(it.by, it.at, it.did, item.name) }
+        }
+
+        return (listOfNotNull(list.latest) + done).maxWithOrNull { one, other -> compareTimes(one.at, other.at) }
     }
 }
 
