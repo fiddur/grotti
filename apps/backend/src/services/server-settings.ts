@@ -13,7 +13,16 @@ import { account, connection } from '../db/schema.ts'
 import { isOlder } from '../gateway/versions.ts'
 import { refused } from '../refusal.ts'
 import { oldestApp } from '../version.ts'
-import { mailServerOf, saveSecret, saveSettings, secretOf, settingsOf } from './settings.ts'
+import { mustHave } from './access.ts'
+import {
+  forgetSecret,
+  mailServerOf,
+  saveSecret,
+  saveSettings,
+  secretNames,
+  secretOf,
+  settingsOf,
+} from './settings.ts'
 import { mustBeSuperadmin } from './users.ts'
 import { canSignIn } from './ways.ts'
 
@@ -115,22 +124,54 @@ const mustBeComplete = (deps: Kept): void => {
   }
 }
 
+export type Secrets = Partial<Record<SecretName, string>>
+
+const forgetMovedSecrets = (db: Database, before: Settings, after: Settings): void => {
+  if (before.email_server !== after.email_server) forgetSecret(db, 'email_password')
+  if (before.oidc_address !== after.oidc_address) forgetSecret(db, 'oidc_client_secret')
+}
+
+const saveSecrets = (deps: Kept, viewer: Viewer, secrets: Secrets): void => {
+  for (const name of secretNames) {
+    const secret = secrets[name]
+    if (secret === undefined) continue
+    if (viewer.connection !== null) throw refused('not_allowed', 'Secrets are set in the browser')
+    saveSecret(deps, name, secret)
+  }
+}
+
+const open_to_apps: readonly string[] = [
+  'name',
+  'byggvir_on',
+  'byggvir_any_address',
+  'byggvir_addresses',
+  'ica_on',
+  'mcp_on',
+  'keys_on',
+  'apps_on',
+  'offers_android_app',
+]
+
 const hostOf = ({ address }: Settings): string | null => (address === null ? null : new URL(address).hostname)
 
 export const updateServerSettings = (
   deps: Kept,
   viewer: Viewer,
   input: ReadInputOf<'update_server_settings'>,
+  secrets: Secrets = {},
 ): ServerSettings => {
   mustBeSuperadmin(viewer)
+  if (Object.keys(input).some((key) => !open_to_apps.includes(key))) mustHave(viewer, 'account:write')
   const { db } = deps
   const { id } = viewer.account
   const before = settingsOf(db)
   const could = canSignIn(db, before, id)
   saveSettings(db, changedFrom(input))
+  const after = settingsOf(db)
+  forgetMovedSecrets(db, before, after)
+  saveSecrets(deps, viewer, secrets)
   mustBeComplete(deps)
 
-  const after = settingsOf(db)
   if (could && hostOf(before) === hostOf(after) && !canSignIn(db, after, id)) {
     throw refused(
       'conflict',
@@ -139,19 +180,6 @@ export const updateServerSettings = (
   }
 
   return described(deps)
-}
-
-export const saveSecrets = (
-  deps: Kept,
-  viewer: Viewer,
-  secrets: Partial<Record<SecretName, string>>,
-): void => {
-  mustBeSuperadmin(viewer)
-  if (viewer.connection !== null) throw refused('not_allowed', 'Secrets are set in the browser')
-  for (const name of ['google_client_secret', 'oidc_client_secret', 'email_password'] as const) {
-    const secret = secrets[name]
-    if (secret !== undefined) saveSecret(deps, name, secret)
-  }
 }
 
 export const sendTestEmail = async (

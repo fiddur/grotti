@@ -1,7 +1,7 @@
 import type { Household } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
@@ -11,9 +11,8 @@ import { place, stock, stockAdded, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun } from './access.ts'
-import { logChange } from './changes.ts'
 import { getHousehold } from './households.ts'
-import { logHousehold } from './sight.ts'
+import { logHousehold, logThings } from './sight.ts'
 
 const placesIn = (db: Database, household_id: string) =>
   db
@@ -104,6 +103,8 @@ const withoutPlace = (db: Database, thing_id: string): Stock | undefined =>
 
 export const removePlace = (db: Database, viewer: Viewer, place_id: string, doing: Doing): Household => {
   const { household_id } = placeRun(db, viewer, place_id)
+  const kept_there = db.select({ id: stock.thing_id }).from(stock).where(eq(stock.place_id, place_id))
+  logThings(db, or(inArray(thing.id, kept_there), eq(thing.usual_place_id, place_id)), 'moved', doing)
   for (const held of db.select().from(stock).where(eq(stock.place_id, place_id)).all()) {
     const there = withoutPlace(db, held.thing_id)
     if (there === undefined) {
@@ -111,17 +112,6 @@ export const removePlace = (db: Database, viewer: Viewer, place_id: string, doin
     } else {
       addTo(db, there, held)
     }
-    const { by, at } = doing
-    const seq = logChange(db, {
-      at,
-      made_at: at,
-      by,
-      kind: 'thing',
-      object_id: held.thing_id,
-      household_id,
-      did: 'moved',
-    })
-    db.update(thing).set({ seq }).where(eq(thing.id, held.thing_id)).run()
   }
   db.delete(place).where(eq(place.id, place_id)).run()
   putInOrder(

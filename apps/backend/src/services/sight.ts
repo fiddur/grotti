@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm'
+import type { Deed } from '@grotti/shared'
+import type { SQL } from 'drizzle-orm'
+
+import { and, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { NewChange } from './changes.ts'
 
-import { list, member } from '../db/schema.ts'
+import { list, member, thing } from '../db/schema.ts'
 import { forgetLostLists, listsSeenBy } from './access.ts'
 import { logChange } from './changes.ts'
 
@@ -34,6 +37,25 @@ export const logList = (db: Database, list_id: string, { by, at }: Doing): void 
   const { household_id } = found
   const seq = logChange(db, { at, made_at: at, by, kind: 'list', object_id: list_id, list_id, household_id })
   db.update(list).set({ seq }).where(eq(list.id, list_id)).run()
+}
+
+const listsIn = (db: Database, household_id: string) =>
+  db
+    .select({ id: list.id })
+    .from(list)
+    .where(and(eq(list.household_id, household_id), isNull(list.deleted_at)))
+    .all()
+
+export const logPeopleIn = (db: Database, household_id: string, doing: Doing): void => {
+  logHousehold(db, household_id, doing)
+  for (const { id } of listsIn(db, household_id)) logList(db, id, doing)
+}
+
+export const logThings = (db: Database, which: SQL | undefined, did: Deed, { by, at }: Doing): void => {
+  for (const { id, household_id } of db.select().from(thing).where(which).all()) {
+    const seq = logChange(db, { at, made_at: at, by, kind: 'thing', object_id: id, household_id, did })
+    db.update(thing).set({ seq }).where(eq(thing.id, id)).run()
+  }
 }
 
 export const changingSight = <Result>(

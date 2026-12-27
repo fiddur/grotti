@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { Someone } from '../testing/people.ts'
 
-import { account, author, household, list, member, passkey, session } from '../db/schema.ts'
+import { account, author, deviceLink, household, list, member, passkey, session } from '../db/schema.ts'
 import { openHouse } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
+import { readLink } from './links.ts'
 import { saveSettings } from './settings.ts'
 import { ownService } from './ways.ts'
 
@@ -63,12 +64,22 @@ describe('who may look after the people of the server', () => {
     })
   })
 
-  it('is nobody through another app, for a sign-in link', async () => {
+  it('is nobody through another app, for what decides who gets in', async () => {
     const { deps, answerTo, sten, maja } = openServer()
     const app = makeApp(deps, sten, { rights: ['server:write'] })
 
     expect(await answerTo(app, 'list_users', {})).toBe('yes')
     expect(await answerTo(app, 'make_sign_in_link', { account_id: maja.id })).toBe('not_allowed')
+    expect(await answerTo(app, 'set_user_role', { account_id: maja.id, role: 'admin' })).toBe('not_allowed')
+    expect(await answerTo(app, 'update_server_settings', { name: 'Kvarnen' })).toBe('yes')
+    for (const change of [
+      { who_can_join: 'anyone' as const },
+      { address: 'https://evil.example' },
+      { oidc_address: 'https://evil.example' },
+      { email_server: 'evil.example' },
+    ]) {
+      expect(await answerTo(app, 'update_server_settings', change)).toBe('not_allowed')
+    }
   })
 
   it('does not find someone who is not there', async () => {
@@ -101,6 +112,47 @@ describe('the superadmins', () => {
 
     expect(await answerTo(sten, 'pause_user', { account_id: sten.id })).toBe('conflict')
     expect(await answerTo(sten, 'remove_user', { account_id: sten.id })).toBe('conflict')
+  })
+})
+
+describe('someone who is no longer trusted', () => {
+  it('leaves no sign-in link behind', async () => {
+    for (const stop of ['pause_user', 'remove_user', 'set_user_role'] as const) {
+      const { deps, db, ask, sten, maja } = openServer()
+      const eva = makePerson(deps, 'Eva', 'superadmin')
+      await ask(eva, 'make_sign_in_link', { account_id: maja.id })
+      expect(db.select().from(deviceLink).all()).toHaveLength(1)
+
+      if (stop === 'set_user_role') await ask(sten, stop, { account_id: eva.id, role: 'admin' })
+      else await ask(sten, stop, { account_id: eva.id })
+      expect(db.select().from(deviceLink).all()).toEqual([])
+    }
+  })
+
+  it('cannot use a link that was made before the pause', async () => {
+    const { db, ask, sten, maja } = openServer()
+    const { url } = await ask(sten, 'make_sign_in_link', { account_id: maja.id })
+    const token = url.slice(url.indexOf('#') + 1)
+    expect(readLink(db, token, new Date())?.id).toBe(maja.id)
+    db.update(account).set({ paused_at: '2026-12-27T12:00:00Z' }).where(eq(account.id, maja.id)).run()
+    expect(readLink(db, token, new Date())).toBeUndefined()
+
+    await ask(sten, 'pause_user', { account_id: maja.id })
+    expect(db.select().from(deviceLink).all()).toHaveLength(1)
+    await ask(sten, 'resume_user', { account_id: maja.id })
+    await ask(sten, 'pause_user', { account_id: maja.id })
+    expect(db.select().from(deviceLink).all()).toEqual([])
+  })
+
+  it('loses the right over the server in every app, also if they become admin again', async () => {
+    const { deps, ask, answerTo, sten, olle } = openServer()
+    const app = makeApp(deps, olle, { rights: ['server:write', 'lists:read'] })
+    expect(await answerTo(app, 'list_users', {})).toBe('yes')
+    await ask(sten, 'set_user_role', { account_id: olle.id, role: 'user' })
+    await ask(sten, 'set_user_role', { account_id: olle.id, role: 'admin' })
+
+    expect(await answerTo(app, 'list_users', {})).toBe('not_allowed')
+    expect(await answerTo(olle, 'list_users', {})).toBe('yes')
   })
 })
 
@@ -215,6 +267,13 @@ describe('the ways to sign in', () => {
     const left = await ask(elin, 'remove_sign_in', { sign_in_id: 'laptop' })
     expect(left.sign_ins).toMatchObject([{ name: 'phone' }])
     expect(await works()).toEqual([['phone', true]])
+  })
+
+  it('can be removed when none of them work', async () => {
+    const { answerTo, elin, addPasskey } = withWays()
+    addPasskey('old', 'old.example.org')
+
+    expect(await answerTo(elin, 'remove_sign_in', { sign_in_id: 'old' })).toBe('yes')
   })
 
   it('belong to the person', async () => {

@@ -21,7 +21,7 @@ export const me = {
     sign_ins: waysOf(db, settingsOf(db), viewer.account.id),
   })),
   remove_sign_in: handle(operations.remove_sign_in, ({ deps: { db }, viewer }, input) => ({
-    sign_ins: removeWay(db, settingsOf(db), viewer.account.id, input),
+    sign_ins: removeWay(db, settingsOf(db), viewer, input),
   })),
   list_notices: handle(operations.list_notices, ({ deps, viewer }) => listNotices(deps.db, viewer)),
   dismiss_notice: handle(operations.dismiss_notice, (call, { notice_id }) =>

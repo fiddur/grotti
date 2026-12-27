@@ -330,8 +330,8 @@
         "tags": [
           "me"
         ],
-        "summary": "Remove a way to sign in",
-        "description": "Remove a way to sign in. The last one that works cannot be removed.\n\nNeeds the right account:write.",
+        "summary": "Remove a way to sign in, and sign the person out of other browsers",
+        "description": "Remove a way to sign in, and sign the person out of other browsers. The last one that works cannot be removed.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "sign_in_id",
@@ -784,7 +784,7 @@
           "households"
         ],
         "summary": "Leave a household",
-        "description": "Leave a household. The person loses its lists and its pantry, and so do the apps they connected. The only one who runs it has to choose someone else first. When the only person in it leaves, the household is deleted with its lists and pantry.\n\nNeeds the right households:write.",
+        "description": "Leave a household. The person loses its lists and its pantry, and so do the apps they connected. The only one who runs it has to choose someone else first. When the only person in it leaves, the household is deleted with its lists and pantry, which has to be asked for with and_delete.\n\nNeeds the right households:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -796,6 +796,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveHouseholdInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done",
@@ -3531,7 +3541,7 @@
           "server"
         ],
         "summary": "Choose who is admin or superadmin",
-        "description": "Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.\n\nNeeds the right server:write.",
+        "description": "Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.\n\nNeeds the right server:write and account:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3627,7 +3637,7 @@
           "server"
         ],
         "summary": "Let a paused person sign in again",
-        "description": "Let a paused person sign in again. For admins.\n\nNeeds the right server:write.",
+        "description": "Let a paused person sign in again. For admins. Only a superadmin can do it for another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3670,7 +3680,7 @@
           "server"
         ],
         "summary": "Delete an account, the lists only that person sees and the households only they are in",
-        "description": "Delete an account, the lists only that person sees and the households only they are in. What they did on shared lists stays, with their name. A household that nobody runs any more is then run by the one who has been in it longest. Cannot be undone. For admins.\n\nNeeds the right server:write.",
+        "description": "Delete an account, the lists only that person sees and the households only they are in. What they did on shared lists stays, with their name. A household that nobody runs any more is then run by the one who has been in it longest. Cannot be undone. For admins. Only a superadmin can remove another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3828,7 +3838,7 @@
           "server"
         ],
         "summary": "Change the settings of the server",
-        "description": "Change the settings of the server. What is left out stays as it is. Secrets are set in the browser. For superadmins.\n\nNeeds the right server:write.",
+        "description": "Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.\n\nNeeds the right server:write.",
         "requestBody": {
           "required": false,
           "content": {
@@ -5592,6 +5602,15 @@
           "name"
         ],
         "description": "The last thing that happened on a list"
+      },
+      "LeaveHouseholdInput": {
+        "type": "object",
+        "properties": {
+          "and_delete": {
+            "description": "Needed when nobody else is in the household, since it is then deleted",
+            "type": "boolean"
+          }
+        }
       },
       "LinkIcaListInput": {
         "type": "object",

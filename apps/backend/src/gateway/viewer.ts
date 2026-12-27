@@ -23,6 +23,7 @@ export interface Viewer {
   account: Omit<typeof account.$inferSelect, 'created_at' | 'last_here_at' | 'paused_at'>
   rights: readonly Right[]
   connection: Connection | null
+  session?: string
 }
 
 const ONLY_FOR_APPS: Right = 'people:act'
@@ -51,6 +52,7 @@ export const viewerBySession = (db: Database, token: string, now: Date): Viewer 
       found.account.role,
     ),
     connection: null,
+    session: found.session.token_hash,
   }
 }
 

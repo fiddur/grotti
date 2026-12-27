@@ -118,6 +118,7 @@ describe('an invitation', () => {
       { kind: 'household_added', object_id: household_id, account_id: sten.id },
       { kind: 'list_added', object_id: list_id, account_id: sten.id },
       { kind: 'household', object_id: household_id, account_id: null },
+      { kind: 'list', object_id: list_id, account_id: null },
     ])
     expect(await answerTo(nils, 'accept_invite', { token })).toBe('not_found')
     expect(await answerTo(null, 'read_invite', { token })).toBe('not_found')

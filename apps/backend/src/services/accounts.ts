@@ -7,10 +7,11 @@ import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 import type { Doing } from './sight.ts'
 
-import { account, author, list, listGuest, member } from '../db/schema.ts'
+import { account, author, member } from '../db/schema.ts'
 import { newId } from '../tokens.ts'
+import { listsSeenBy } from './access.ts'
 import { getMe } from './me.ts'
-import { logHousehold, logList } from './sight.ts'
+import { logList, logPeopleIn } from './sight.ts'
 
 export type AccountRow = typeof account.$inferSelect
 
@@ -50,19 +51,13 @@ export const noteHere = (db: Database, account_id: string, now: Date): void => {
 
 export const tellWhereSeen = (db: Database, account_id: string, doing: Doing): void => {
   const households = db.select().from(member).where(eq(member.account_id, account_id)).all()
-  for (const { household_id } of households) logHousehold(db, household_id, doing)
+  for (const { household_id } of households) logPeopleIn(db, household_id, doing)
 
-  const alone = db
-    .select({ id: list.id })
-    .from(list)
-    .where(and(eq(list.made_by, account_id), isNull(list.household_id)))
-    .all()
-  const shared = db
-    .select({ id: listGuest.list_id })
-    .from(listGuest)
-    .where(eq(listGuest.account_id, account_id))
-    .all()
-  for (const { id } of [...alone, ...shared]) logList(db, id, doing)
+  const inside = households.map(({ household_id }) => household_id)
+  const others = listsSeenBy(db, account_id).filter(
+    ({ list: { household_id } }) => household_id === null || !inside.includes(household_id),
+  )
+  for (const { list } of others) logList(db, list.id, doing)
 }
 
 export const updateMe = (

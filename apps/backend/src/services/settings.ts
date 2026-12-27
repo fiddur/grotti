@@ -78,6 +78,10 @@ export const rawSetting = (db: Database, key: string): string | undefined =>
 export const saveSecret = ({ db, key }: Pick<Deps, 'db' | 'key'>, name: SecretName, secret: string): void =>
   putSetting(db, name, seal(key, name, secret))
 
+export const forgetSecret = (db: Database, name: SecretName): void => {
+  db.delete(setting).where(eq(setting.key, name)).run()
+}
+
 export const secretOf = ({ db, key }: Pick<Deps, 'db' | 'key'>, name: SecretName): string | undefined => {
   const sealed = rawSetting(db, name)
 

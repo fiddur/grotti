@@ -3,11 +3,13 @@ import type { ReadInputOf } from '@grotti/shared/operations'
 import { and, asc, eq } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
+import type { Viewer } from '../gateway/viewer.ts'
 import type { Settings } from './settings.ts'
 
 import { identity, passkey } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { digestOf } from '../tokens.ts'
+import { endOtherSessions } from './sessions.ts'
 
 export const GOOGLE = 'google'
 
@@ -71,14 +73,15 @@ export const canSignIn = (db: Database, settings: Settings, account_id: string):
 export const removeWay = (
   db: Database,
   settings: Settings,
-  account_id: string,
+  { account: { id: account_id }, session }: Viewer,
   { sign_in_id }: ReadInputOf<'remove_sign_in'>,
 ) => {
   const ways = waysOf(db, settings, account_id)
-  if (!ways.some(({ id }) => id === sign_in_id)) throw refused('not_found')
+  const removed = ways.find(({ id }) => id === sign_in_id)
+  if (removed === undefined) throw refused('not_found')
 
   const left = ways.filter(({ id }) => id !== sign_in_id)
-  if (!left.some(({ works }) => works)) {
+  if (removed.works && !left.some(({ works }) => works)) {
     throw refused('conflict', 'This is the last way to sign in that works. Add another one first')
   }
 
@@ -89,6 +92,7 @@ export const removeWay = (
       db.delete(identity).where(whereIdentity(provider, subject)).run()
     }
   }
+  endOtherSessions(db, account_id, session)
 
   return left
 }

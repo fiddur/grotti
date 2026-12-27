@@ -213,6 +213,15 @@ describe('signing in with another service', () => {
     const callback = service.approve(body.url)
 
     expect((await openBrowser(app).ask('GET', callback)).location).toBe('/sign-in?problem=provider_failed')
+    const flow = eve.cookies.get('grotti_flow') ?? ''
+    service.knows({ sub: 'elin' })
+    const again = await eve.post('/api/auth/oidc/start', { for: 'sign_in', lang: 'sv' })
+    const answer = service.approve(again.body.url)
+    const kept = eve.cookies.get('grotti_flow') ?? ''
+    expect(kept).not.toBe(flow)
+    expect((await eve.ask('GET', answer)).location).toBe('/sign-in?problem=not_linked')
+    eve.cookies.set('grotti_flow', kept)
+    expect((await eve.ask('GET', answer)).location).toBe('/sign-in?problem=provider_failed')
     expect((await asElin.ask('GET', '/api/me/sign-ins')).body.sign_ins).toEqual([])
   })
 
@@ -226,6 +235,45 @@ describe('signing in with another service', () => {
       '/sign-in?problem=not_signed_in',
     )
     expect(deps.db.select().from(identity).all()).toEqual([])
+  })
+
+  it('leads back to where the person was when it fails', async () => {
+    const { deps, elin, asElin, app, service } = started()
+    const { token } = (
+      await asElin.post('/api/invites', {
+        to: 'household',
+        household_id: makeHousehold(deps, { runs: [elin] }),
+      })
+    ).body
+    const cancelled = async (door: object) => {
+      const browser = openBrowser(app)
+      const { body } = await browser.post('/api/auth/oidc/start', door)
+      const state = new URL(service.approve(body.url), HOME).searchParams.get('state')
+
+      return (await browser.ask('GET', `/api/auth/oidc/callback?error=access_denied&state=${state}`)).location
+    }
+
+    expect(await cancelled({ for: 'join', token, lang: 'sv' })).toBe('/join?problem=provider_failed')
+    expect(await cancelled({ for: 'sign_in', lang: 'sv', next: '/connect?client_id=1' })).toBe(
+      '/sign-in?problem=provider_failed&next=%2Fconnect%3Fclient_id%3D1',
+    )
+    expect(await cancelled({ for: 'sign_in', lang: 'sv', next: '/x?a=€' })).toBe(
+      '/sign-in?problem=provider_failed',
+    )
+  })
+
+  it('takes an invitation from someone with an account also when nobody new can join', async () => {
+    const { service, deps, asElin, go } = started()
+    service.knows({ sub: 'elin' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+    const olle = makePerson(deps, 'Olle Ek')
+    const asOlle = openBrowser(buildApp(deps))
+    asOlle.cookies.set(SESSION_COOKIE, olle.token)
+    const household_id = makeHousehold(deps, { runs: [olle] })
+    const { token } = (await asOlle.post('/api/invites', { to: 'household', household_id })).body
+    saveSettings(deps.db, { who_can_join: 'nobody' })
+
+    expect((await go({ for: 'join', token, lang: 'sv' })).location).toBe(`/?household=${household_id}`)
   })
 
   it('sends nobody to another site afterwards', async () => {

@@ -13,16 +13,19 @@ import {
   account,
   connectionHousehold,
   household,
+  item,
   list,
   listGuest,
   member,
   place,
   section,
+  thing,
 } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun, householdSeen, householdsSeen } from './access.ts'
-import { changingSight, logHousehold } from './sight.ts'
+import { logChange } from './changes.ts'
+import { changingSight, logHousehold, logPeopleIn, logThings } from './sight.ts'
 
 const usualSections = [
   'section_fruit',
@@ -37,7 +40,13 @@ const usualSections = [
 
 const membersOf = (db: Database, household_id: string) =>
   db
-    .select({ id: account.id, name: account.name, role: member.role, joined_at: member.joined_at })
+    .select({
+      id: account.id,
+      name: account.name,
+      role: member.role,
+      joined_at: member.joined_at,
+      paused_at: account.paused_at,
+    })
     .from(member)
     .innerJoin(account, eq(account.id, member.account_id))
     .where(eq(member.household_id, household_id))
@@ -143,7 +152,9 @@ const memberOf = (db: Database, household_id: string, account_id: string) => {
 }
 
 const isOnlyRunner = (db: Database, household_id: string, account_id: string): boolean =>
-  membersOf(db, household_id).every(({ id, role }) => role === 'member' || id === account_id)
+  membersOf(db, household_id).every(
+    ({ id, role, paused_at }) => role === 'member' || paused_at !== null || id === account_id,
+  )
 
 const someoneHasToRun = () =>
   refused('conflict', 'Someone has to run the household. Choose someone else for that first')
@@ -162,7 +173,7 @@ export const setMemberRole = (
   if (found.role !== role) {
     if (role === 'member' && isOnlyRunner(db, household_id, account_id)) throw someoneHasToRun()
     db.update(member).set({ role }).where(whereMember(household_id, account_id)).run()
-    logHousehold(db, household_id, doing)
+    logPeopleIn(db, household_id, doing)
   }
 
   return getHousehold(db, viewer, household_id)
@@ -176,7 +187,7 @@ const takeOut = (db: Database, household_id: string, account_id: string, doing: 
       .where(and(eq(listGuest.account_id, account_id), inArray(listGuest.list_id, its_lists)))
       .run()
   })
-  logHousehold(db, household_id, doing)
+  logPeopleIn(db, household_id, doing)
 }
 
 export const removeMember = (
@@ -214,12 +225,15 @@ export const closeHousehold = (db: Database, household_id: string, doing: Doing)
 export const leaveHousehold = (
   db: Database,
   viewer: Viewer,
-  household_id: string,
+  { household_id, and_delete = false }: ReadInputOf<'leave_household'>,
   doing: Doing,
 ): { done: true } => {
   householdSeen(db, viewer, household_id)
   const { id } = viewer.account
   if (membersOf(db, household_id).length === 1) {
+    if (!and_delete) {
+      throw refused('conflict', 'Nobody else is in the household, so it is deleted. Say so with and_delete')
+    }
     closeHousehold(db, household_id, doing)
   } else {
     if (isOnlyRunner(db, household_id, id)) throw someoneHasToRun()
@@ -233,7 +247,7 @@ export const passOnHouseholds = (db: Database, account_id: string, doing: Doing)
   const theirs = db.select().from(member).where(eq(member.account_id, account_id)).all()
   for (const { household_id } of theirs) {
     const others = membersOf(db, household_id).filter(({ id }) => id !== account_id)
-    const [next] = others
+    const next = others.find(({ paused_at }) => paused_at === null) ?? others[0]
     if (next === undefined) {
       closeHousehold(db, household_id, doing)
     } else {
@@ -253,7 +267,20 @@ export const joinHousehold = (
   changingSight(db, [account_id], doing, () =>
     db.insert(member).values({ household_id, account_id, role: 'member', joined_at: doing.at }).run(),
   )
-  logHousehold(db, household_id, doing)
+  logPeopleIn(db, household_id, doing)
+}
+
+const logItems = (db: Database, section_id: string, { by, at }: Doing): void => {
+  const theirs = db
+    .select({ id: item.id, list_id: item.list_id, household_id: list.household_id })
+    .from(item)
+    .innerJoin(list, eq(list.id, item.list_id))
+    .where(eq(item.section_id, section_id))
+    .all()
+  for (const { id, ...where } of theirs) {
+    const seq = logChange(db, { at, made_at: at, by, kind: 'item', object_id: id, did: 'details', ...where })
+    db.update(item).set({ seq }).where(eq(item.id, id)).run()
+  }
 }
 
 export const setStoreOrder = (
@@ -269,6 +296,8 @@ export const setStoreOrder = (
   if (new Set(kept).size < kept.length) throw refused('bad_request', 'A section can only be there once')
 
   for (const id of known.filter((one) => !kept.includes(one))) {
+    logThings(db, eq(thing.section_id, id), 'details', doing)
+    logItems(db, id, doing)
     db.delete(section).where(eq(section.id, id)).run()
   }
   for (const [position, { id = newId(), name }] of sections.entries()) {

@@ -5,7 +5,7 @@ import type { House } from '../testing/house.ts'
 
 import { account, household, list, listGuest, member, section, stock, thing } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
-import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
+import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
 
 const forThoseWhoRunIt = { runs: 'yes', member: 'not_allowed', guest: 'not_found', stranger: 'not_found' }
 
@@ -72,6 +72,29 @@ describe('the people of a household', () => {
     expect((await ask(maja, 'get_household', { household_id })).members).toHaveLength(1)
   })
 
+  it('need someone who runs it and can sign in', async () => {
+    const { deps, db, answerTo, ask, elin, maja, sten, household_id } = openHouse()
+    await ask(elin, 'set_member_role', { household_id, account_id: maja.id, role: 'runs' })
+    await ask(sten, 'pause_user', { account_id: maja.id })
+    expect(await answerTo(elin, 'leave_household', { household_id })).toBe('conflict')
+
+    const olle = makePerson(deps, 'Olle Ek')
+    const eva = makePerson(deps, 'Eva Ek')
+    for (const [account_id, joined_at] of [
+      [eva.id, '2027-02-01T00:00:00Z'],
+      [olle.id, '2027-01-01T00:00:00Z'],
+    ] as const) {
+      db.insert(member).values({ household_id, account_id, role: 'member', joined_at }).run()
+    }
+    await ask(sten, 'remove_user', { account_id: elin.id })
+    const { members } = await ask(olle, 'get_household', { household_id })
+    expect(members.map(({ person, role }) => [person.name, role])).toEqual([
+      ['Maja Ek', 'runs'],
+      ['Olle Ek', 'runs'],
+      ['Eva Ek', 'member'],
+    ])
+  })
+
   it('can only be changed for someone who is in it', async () => {
     const { answerTo, elin, nils, household_id } = openHouse()
     const someone = { household_id, account_id: nils.id }
@@ -96,18 +119,20 @@ describe('the people of a household', () => {
       { kind: 'list_gone', object_id: list_id, account_id: maja.id },
       { kind: 'household_gone', object_id: household_id, account_id: maja.id },
       { kind: 'household', object_id: household_id, account_id: null },
+      { kind: 'list', object_id: list_id, account_id: null },
     ])
     expect(await answerTo(maja, 'get_household', { household_id })).toBe('not_found')
     expect(app.viewer().connection).toMatchObject({ lists: [], households: [] })
     expect(db.select().from(listGuest).where(eq(listGuest.account_id, maja.id)).all()).toEqual([])
   })
 
-  it('keep the household as long as someone is left, but not longer', async () => {
-    const { db, ask, elin, maja, nils, household_id, list_id, changesDuring } = openHouse()
+  it('keep the household as long as someone is left, and only delete it when they mean to', async () => {
+    const { db, ask, answerTo, elin, maja, nils, household_id, list_id, changesDuring } = openHouse()
     await ask(maja, 'leave_household', { household_id })
     expect(db.select().from(household).all()).toHaveLength(1)
 
-    const leave = () => ask(elin, 'leave_household', { household_id })
+    expect(await answerTo(elin, 'leave_household', { household_id })).toBe('conflict')
+    const leave = () => ask(elin, 'leave_household', { household_id, and_delete: true })
     expect(await changesDuring(leave)).toEqual([
       { kind: 'list_gone', object_id: list_id, account_id: elin.id },
       { kind: 'household_gone', object_id: household_id, account_id: elin.id },
@@ -120,7 +145,7 @@ describe('the people of a household', () => {
 
 describe('the store order', () => {
   it('is set as a whole, and things keep the sections that stay', async () => {
-    const { db, ask, elin, household_id } = openHouse()
+    const { db, ask, elin, household_id, changesDuring } = openHouse()
     const { sections } = await ask(elin, 'set_store_order', {
       household_id,
       sections: [{ name: 'Frukt' }, { name: 'Bröd' }, { name: 'Fryst' }],
@@ -135,6 +160,10 @@ describe('the store order', () => {
     keep('apple', fruit.id)
     keep('bun', bread.id)
 
+    const lost = await changesDuring(() =>
+      ask(elin, 'set_store_order', { household_id, sections: [fruit, frozen] }),
+    )
+    expect(lost).toContainEqual({ kind: 'thing', object_id: 'bun', account_id: null })
     const changed = await ask(elin, 'set_store_order', {
       household_id,
       sections: [frozen, { id: fruit.id, name: 'Frukt och grönt' }, { name: 'Kassan' }],
@@ -213,6 +242,17 @@ describe('the storage places', () => {
     db.insert(thing)
       .values({ id: 'milk', household_id, seq: 0, name: 'Mjölk', name_key: 'mjölk', written: {} })
       .run()
+    db.insert(thing)
+      .values({
+        id: 'ham',
+        household_id,
+        seq: 0,
+        name: 'Skinka',
+        name_key: 'skinka',
+        usual_place_id: fridge.id,
+        written: {},
+      })
+      .run()
     const { by } = db.$client.prepare('select "by" from change limit 1').get() ?? {}
     const put = (id: string, place_id: string, amount: number) =>
       db
@@ -234,6 +274,7 @@ describe('the storage places', () => {
     const remove = async (place_id: string) => ask(elin, 'remove_place', { place_id })
     expect(await changesDuring(() => remove(fridge.id))).toEqual([
       { kind: 'thing', object_id: 'milk', account_id: null },
+      { kind: 'thing', object_id: 'ham', account_id: null },
       { kind: 'household', object_id: household_id, account_id: null },
     ])
     expect((await remove(larder.id)).places).toMatchObject([{ name: 'Frysen', position: 0 }])
@@ -262,6 +303,7 @@ describe('changing your name', () => {
       expect.arrayContaining([
         { kind: 'household', object_id: household_id, account_id: null },
         { kind: 'list', object_id: alone, account_id: null },
+        { kind: 'list', object_id: list_id, account_id: null },
       ]),
     )
     expect(db.$client.prepare('select name, count(*) as n from author group by name').all()).toEqual([
@@ -269,7 +311,6 @@ describe('changing your name', () => {
     ])
     expect(db.select().from(account).where(eq(account.id, maja.id)).get()?.name).toBe('Maja Lind')
     expect(db.select().from(member).where(eq(member.account_id, maja.id)).all()).toHaveLength(3)
-    expect(db.select().from(list).where(eq(list.id, list_id)).get()?.seq).toBe(0)
   })
 
   it('is not for other apps', async () => {

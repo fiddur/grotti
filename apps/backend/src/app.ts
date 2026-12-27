@@ -71,6 +71,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   app.setErrorHandler<FastifyError>((failure, request, reply) => {
     const refusal = refusalIn(failure)
     if (refusal !== undefined) {
+      if (failure.cause !== undefined) request.log.info({ err: failure.cause }, refusal.message)
       if (refusal.error === 'not_signed_in') void reply.header('www-authenticate', 'Bearer')
 
       return reply.code(statusOf(refusal)).send(refusal)

@@ -33,8 +33,8 @@ export const households = {
   remove_member: handle(operations.remove_member, (call, input) =>
     removeMember(call.deps.db, call.viewer, input, doingOf(call)),
   ),
-  leave_household: handle(operations.leave_household, (call, { household_id }) =>
-    leaveHousehold(call.deps.db, call.viewer, household_id, doingOf(call)),
+  leave_household: handle(operations.leave_household, (call, input) =>
+    leaveHousehold(call.deps.db, call.viewer, input, doingOf(call)),
   ),
   set_store_order: handle(operations.set_store_order, (call, input) =>
     setStoreOrder(call.deps.db, call.viewer, input, doingOf(call)),

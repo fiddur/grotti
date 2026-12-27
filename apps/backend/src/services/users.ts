@@ -8,13 +8,14 @@ import type { AccountRow } from './accounts.ts'
 import type { Settings } from './settings.ts'
 import type { Doing } from './sight.ts'
 
-import { account, deviceLink, household, list, listGuest, member, session } from '../db/schema.ts'
+import { account, connection, deviceLink, household, list, listGuest, member } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { listsSeenBy } from './access.ts'
 import { accountById } from './accounts.ts'
 import { passOnHouseholds } from './households.ts'
-import { makeLockedOutLink } from './links.ts'
+import { forgetLinksBy, makeLockedOutLink } from './links.ts'
 import { giveNotice } from './notices.ts'
+import { endOtherSessions } from './sessions.ts'
 import { settingsOf } from './settings.ts'
 import { logList } from './sight.ts'
 import { waysOf } from './ways.ts'
@@ -98,6 +99,16 @@ const inCareOf = (db: Database, viewer: Viewer, account_id: string): AccountRow 
   return row
 }
 
+const takeServerRight = (db: Database, account_id: string): void => {
+  const theirs = db.select().from(connection).where(eq(connection.account_id, account_id)).all()
+  for (const { id, rights } of theirs) {
+    db.update(connection)
+      .set({ rights: rights.filter((right) => right !== 'server:write') })
+      .where(eq(connection.id, id))
+      .run()
+  }
+}
+
 export const setUserRole = (
   db: Database,
   viewer: Viewer,
@@ -107,6 +118,8 @@ export const setUserRole = (
   const row = found(db, account_id)
   if (role !== 'superadmin') keepOneSuperadmin(db, row)
   db.update(account).set({ role }).where(eq(account.id, account_id)).run()
+  if (role !== 'superadmin') forgetLinksBy(db, account_id)
+  if (role === 'user') takeServerRight(db, account_id)
 
   return userNow(db, account_id)
 }
@@ -115,8 +128,9 @@ export const pauseUser = (db: Database, viewer: Viewer, account_id: string, { at
   const row = inCareOf(db, viewer, account_id)
   if (row.paused_at === null) {
     db.update(account).set({ paused_at: at }).where(eq(account.id, account_id)).run()
-    db.delete(session).where(eq(session.account_id, account_id)).run()
+    endOtherSessions(db, account_id)
     db.delete(deviceLink).where(eq(deviceLink.account_id, account_id)).run()
+    forgetLinksBy(db, account_id)
   }
 
   return userNow(db, account_id)
@@ -144,6 +158,7 @@ export const removeUser = (
   doing: Doing,
 ): { done: true } => {
   inCareOf(db, viewer, account_id)
+  forgetLinksBy(db, account_id)
   passOnHouseholds(db, account_id, doing)
 
   const own = db

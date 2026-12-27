@@ -15,7 +15,7 @@ import { accountById } from './accounts.ts'
 import { authorOfAccount } from './authors.ts'
 import { keepChallenge, spendChallenge } from './challenges.ts'
 import { checkDoor, enterThrough } from './doors.ts'
-import { acceptInvite } from './invites.ts'
+import { acceptInvite, workingInvite } from './invites.ts'
 import { addressToAsk, newVerifier, profileFrom, providerOf } from './providers.ts'
 import { accountWith, linkIdentity, noteIdentityUsed } from './ways.ts'
 
@@ -52,13 +52,15 @@ export const startAsking = async (
   if (provider === undefined) throw refused('conflict', 'This way to sign in is turned off')
 
   const token_hash = door.for === 'join' ? digestOf(door.token) : null
-  if (token_hash !== null) checkDoor(db, { for: 'join', token_hash }, now)
+  if (token_hash !== null) workingInvite(db, token_hash, now)
   if (door.for === 'sign_up') checkDoor(db, { for: 'sign_up' }, now)
 
   const state = randomBytes(32).toString('base64url')
   const verifier = newVerifier()
-  const url = await addressToAsk(deps, provider, { state, verifier }).catch(() => {
-    throw refused('other_server_failed', 'The sign-in service does not answer as it should')
+  const url = await addressToAsk(deps, provider, { state, verifier }).catch((failure: unknown) => {
+    throw Object.assign(refused('other_server_failed', 'The sign-in service does not answer as it should'), {
+      cause: failure,
+    })
   })
   keepChallenge(
     db,
@@ -86,9 +88,13 @@ export const startAsking = async (
 
 type Spent = NonNullable<ReturnType<typeof spendChallenge>>
 
+type ProblemPage = '/sign-in' | '/account' | '/join'
+
 export type Outcome =
   | { account_id: string; starts_session: boolean; next: string }
-  | { problem: SignInProblem; page: '/sign-in' | '/account'; failure?: unknown }
+  | { problem: SignInProblem; page: ProblemPage; next?: string; failure?: unknown }
+
+const problemPages = { sign_in: '/sign-in', sign_up: '/sign-in', join: '/join', add: '/account' } as const
 
 const pageFor = ({ household_id }: { household_id: string | null }): string =>
   household_id === null ? '/' : `/?household=${household_id}`
@@ -110,7 +116,7 @@ const addTo = (
   return { account_id, starts_session: false, next: '/account' }
 }
 
-const settle = (db: Database, page: '/sign-in' | '/account', act: () => Outcome): Outcome => {
+const settle = (db: Database, page: ProblemPage, act: () => Outcome): Outcome => {
   try {
     return db.transaction(act, { behavior: 'immediate' })
   } catch (failure) {
@@ -144,7 +150,13 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
     return { account_id: holder, starts_session: true, next: pageFor(joined) }
   }
 
-  if (door === undefined) return { problem: 'not_linked', page: '/sign-in' }
+  if (door === undefined) {
+    return {
+      problem: 'not_linked',
+      page: '/sign-in',
+      ...(kept.next === undefined ? {} : { next: kept.next }),
+    }
+  }
 
   const id = newId()
   const name = spent.name ?? profile.name ?? profile.email ?? 'Grotti'
@@ -166,17 +178,18 @@ export const finishAsking = async (
 ): Promise<Outcome> => {
   const { db } = deps
   const kept = unpacked(cookie)
-  const page = kept?.door === 'add' ? '/account' : '/sign-in'
+  const page = problemPages[kept?.door ?? 'sign_in']
+  const back = { page, ...(kept?.next === undefined ? {} : { next: kept.next }) }
   const state = answer.get('state')
   const provider = providerOf(deps, key)
-  if (provider === undefined) return { problem: 'provider_off', page }
+  if (provider === undefined) return { problem: 'provider_off', ...back }
 
   const spent =
     kept === undefined || state === null
       ? undefined
       : spendChallenge(db, state, purposeOf(key, kept.door), now)
   if (kept === undefined || spent === undefined || spent.nonce !== digestOf(kept.verifier)) {
-    return { problem: 'provider_failed', page }
+    return { problem: 'provider_failed', ...back }
   }
 
   try {
@@ -189,6 +202,6 @@ export const finishAsking = async (
         : arrive(db, kept, spent, profile, now),
     )
   } catch (failure) {
-    return { problem: 'provider_failed', page, failure }
+    return { problem: 'provider_failed', ...back, failure }
   }
 }

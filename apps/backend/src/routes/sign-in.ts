@@ -1,8 +1,9 @@
-import type { PasskeyDoor, SignInProblem, SignInState } from '@grotti/shared'
+import type { PasskeyDoor, SignInState } from '@grotti/shared'
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import { localPath, providerKeys } from '@grotti/shared'
+import { operations } from '@grotti/shared/operations'
 import { LangSchema, NameSchema } from '@grotti/shared/schemas'
 import { z } from 'zod'
 
@@ -27,7 +28,7 @@ import {
 } from '../services/passkeys.ts'
 import { finishAsking, startAsking } from '../services/provider-sign-in.ts'
 import { providerOf } from '../services/providers.ts'
-import { originIn, saveSecrets } from '../services/server-settings.ts'
+import { originIn, updateServerSettings } from '../services/server-settings.ts'
 import { endSession } from '../services/sessions.ts'
 import { mailServerOf, settingsOf } from '../services/settings.ts'
 import { isSetupCode } from '../services/setup.ts'
@@ -50,8 +51,15 @@ const PasskeyDoorSchema = z.discriminatedUnion('for', [
   z.object({ for: z.literal('add') }),
 ])
 
+const NextSchema = z
+  .string()
+  .max(2500)
+  .regex(/^[\x21-\x7E]*$/)
+  .optional()
+  .catch(undefined)
+
 const ProviderDoorSchema = z.discriminatedUnion('for', [
-  z.object({ for: z.literal('sign_in'), lang, next: z.string().max(4000).optional() }),
+  z.object({ for: z.literal('sign_in'), lang, next: NextSchema }),
   z.object({ for: z.literal('join'), token: TokenSchema, name: NameSchema.optional(), lang }),
   z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), lang }),
   z.object({ for: z.literal('add'), lang }),
@@ -79,9 +87,12 @@ const AuthenticationSchema = z.object({ response: z.custom<AuthenticationRespons
 const SecretSchema = z.string().trim().min(1).max(1000).optional()
 
 const SecretsSchema = z.object({
-  google_client_secret: SecretSchema,
-  oidc_client_secret: SecretSchema,
-  email_password: z.string().min(1).max(1000).optional(),
+  settings: operations.update_server_settings.input,
+  secrets: z.object({
+    google_client_secret: SecretSchema,
+    oidc_client_secret: SecretSchema,
+    email_password: z.string().min(1).max(1000).optional(),
+  }),
 })
 
 const ProviderKeySchema = z.enum(providerKeys)
@@ -251,13 +262,14 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
   })
 
   write(
-    '/api/server/secrets',
+    '/api/server/settings-and-secrets',
     (request) => {
       const viewer = inBrowser(request)
-      const secrets = read(SecretsSchema, request.body)
-      db.transaction(() => saveSecrets(deps, viewer, secrets), { behavior: 'immediate' })
+      const { settings, secrets } = read(SecretsSchema, request.body)
 
-      return { done: true }
+      return db.transaction(() => updateServerSettings(deps, viewer, settings, secrets), {
+        behavior: 'immediate',
+      })
     },
     'PUT',
   )
@@ -280,7 +292,6 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
     const now = deps.now()
     const { provider: key } = read(z.object({ provider: ProviderKeySchema }), request.params)
     const { viewer } = callOf(deps, request)
-    const back = (page: string, problem: SignInProblem) => reply.redirect(`${page}?problem=${problem}`)
     const kept = cookieOf(request, FLOW_COOKIE)
     flow(request, reply, '', 0)
 
@@ -291,7 +302,13 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
       now,
     )
     if ('failure' in outcome) request.log.info({ err: outcome.failure }, 'sign-in service failed')
-    if ('problem' in outcome) return back(outcome.page, outcome.problem)
+    if ('problem' in outcome) {
+      const { page, problem, next } = outcome
+
+      return reply.redirect(
+        `${page}?${new URLSearchParams({ problem, ...(next === undefined ? {} : { next }) }).toString()}`,
+      )
+    }
     if (outcome.starts_session) giveSession(deps, request, reply, outcome.account_id, now)
 
     return reply.redirect(localPath(outcome.next))

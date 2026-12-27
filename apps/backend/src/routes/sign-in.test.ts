@@ -14,7 +14,7 @@ import { setupCode } from '../services/setup.ts'
 import { createAuthenticator } from '../testing/authenticator.ts'
 import { openBrowser } from '../testing/browser.ts'
 import { testDeps } from '../testing/harness.ts'
-import { makePerson } from '../testing/people.ts'
+import { makeApp, makePerson } from '../testing/people.ts'
 
 const HOME = 'http://localhost:3000'
 
@@ -76,6 +76,25 @@ describe('the first start', () => {
     const another = openBrowser(buildApp(deps))
     expect((await another.register(door)).status).toBe(409)
     expect((await another.signIn(authenticator)).status).toBe(200)
+    expect(accountsIn(deps)).toBe(1)
+  })
+
+  it('makes one account when two people finish at the same time', async () => {
+    const deps = testDeps()
+    const app = buildApp(deps)
+    const door = setupDoor(deps)
+    const ready = await Promise.all(
+      [openBrowser(app), openBrowser(app)].map(async (browser) => {
+        const { body } = await browser.post('/api/auth/passkey/register/options', door)
+
+        return { browser, response: createAuthenticator(HOME).register(body) }
+      }),
+    )
+    const answers = await Promise.all(
+      ready.map(({ browser, response }) => browser.post('/api/auth/passkey/register', { door, response })),
+    )
+
+    expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 409])
     expect(accountsIn(deps)).toBe(1)
   })
 
@@ -239,6 +258,42 @@ describe('a passkey', () => {
     ).toEqual([me.id, me.id])
   })
 
+  it('is not added by an app, whatever it may do', async () => {
+    const { deps, app, me } = await started()
+    const elin = { id: String(me.id), token: '', viewer: () => expect.fail('Not needed') }
+    const phone = makeApp(deps, elin, { kind: 'phone', rights: ['account:write', 'server:write'] })
+    const headers = { authorization: `Bearer ${phone.token}` }
+    const asPhone = openBrowser(app)
+    const put = async (url: string, body: object, method: 'POST' | 'PUT' = 'POST') =>
+      (await asPhone.ask(method, url, body, headers)).status
+
+    expect((await asPhone.ask('GET', '/api/me/sign-ins', undefined, headers)).status).toBe(200)
+    expect(await put('/api/auth/passkey/register/options', { for: 'add' })).toBe(401)
+    expect(await put('/api/auth/oidc/start', { for: 'add', lang: 'sv' })).toBe(401)
+    const secrets = { settings: {}, secrets: { email_password: 'secret' } }
+    expect(await put('/api/server/settings-and-secrets', secrets, 'PUT')).toBe(401)
+  })
+
+  it('signs out the other browsers when it is removed', async () => {
+    const { app, elin, authenticator } = await started()
+    const thief = openBrowser(app)
+    await thief.signIn(authenticator)
+    const [stolen] = (await elin.ask('GET', '/api/me/sign-ins')).body.sign_ins
+    await elin.register({ for: 'add' })
+    const remove = await app.inject({
+      method: 'DELETE',
+      url: `/api/me/sign-ins/${stolen.id}`,
+      headers: {
+        cookie: `${SESSION_COOKIE}=${elin.cookies.get(SESSION_COOKIE)}`,
+        'sec-fetch-site': 'same-origin',
+      },
+    })
+
+    expect(remove.statusCode).toBe(200)
+    expect((await thief.ask('GET', '/api/me')).status).toBe(401)
+    expect((await elin.ask('GET', '/api/me')).status).toBe(200)
+  })
+
   it('is not taken for another purpose than it was asked for', async () => {
     const { deps, elin } = await started()
     saveSettings(deps.db, { who_can_join: 'anyone' })
@@ -303,6 +358,17 @@ describe('someone who is locked out', () => {
     const late = codeIn(newSetupCode(deps.db, 'Elin Ek', now()))
     pass(61)
     expect((await browser.post('/api/auth/recover', { code: late })).status).toBe(403)
+  })
+
+  it('cannot guess the new setup code for long', async () => {
+    const { deps, app } = await started()
+    const browser = openBrowser(app)
+    for (const _ of Array.from({ length: 10 })) {
+      expect((await browser.post('/api/auth/recover', { code: 'AAAA-AAAA' })).status).toBe(403)
+    }
+    const code = newSetupCode(deps.db, undefined, new Date()).slice(12, 21)
+
+    expect((await browser.post('/api/auth/recover', { code })).status).toBe(429)
   })
 
   it('gets a code only for a superadmin', async () => {
@@ -423,14 +489,21 @@ describe('the sign-in routes', () => {
 describe('the secrets', () => {
   it('are saved by a superadmin and never shown', async () => {
     const { deps, app, elin } = await started()
-    const secrets = { google_client_secret: 'very secret' }
+    const secrets = { settings: {}, secrets: { google_client_secret: 'very secret' } }
     const olle = openBrowser(app)
     olle.cookies.set(SESSION_COOKIE, makePerson(deps, 'Olle Ek', 'admin').token)
 
-    expect((await olle.ask('PUT', '/api/server/secrets', secrets)).status).toBe(403)
-    expect((await openBrowser(app).ask('PUT', '/api/server/secrets', secrets)).status).toBe(401)
-    expect((await elin.ask('PUT', '/api/server/secrets', secrets)).status).toBe(200)
-    expect((await elin.ask('PUT', '/api/server/secrets', { email_password: '' })).status).toBe(400)
+    expect((await olle.ask('PUT', '/api/server/settings-and-secrets', secrets)).status).toBe(403)
+    expect((await openBrowser(app).ask('PUT', '/api/server/settings-and-secrets', secrets)).status).toBe(401)
+    expect((await elin.ask('PUT', '/api/server/settings-and-secrets', secrets)).status).toBe(200)
+    expect(
+      (
+        await elin.ask('PUT', '/api/server/settings-and-secrets', {
+          settings: {},
+          secrets: { email_password: '' },
+        })
+      ).status,
+    ).toBe(400)
 
     const { body } = await elin.ask('GET', '/api/server/settings')
     expect(body).toMatchObject({ google_secret_saved: true, oidc_secret_saved: false })
@@ -438,5 +511,26 @@ describe('the secrets', () => {
     expect(JSON.stringify(deps.db.$client.prepare('select * from setting').all())).not.toContain(
       'very secret',
     )
+  })
+
+  it('are forgotten when the server they belong to changes', async () => {
+    const { elin } = await started()
+    const save = (settings: object, secrets: object = {}) =>
+      elin.ask('PUT', '/api/server/settings-and-secrets', { settings, secrets })
+    const mail = { email_on: true, email_server: 'mail.example.org', email_sender: 'grotti@example.org' }
+    const own = { oidc_on: true, oidc_name: 'Ekens id', oidc_client_id: 'grotti' }
+
+    expect((await save(mail, { email_password: 'hush' })).body.email_password_saved).toBe(true)
+    expect((await save({ email_sender: 'mill@example.org' })).body.email_password_saved).toBe(true)
+    expect((await save({ email_server: 'mail.evil.example' })).body.email_password_saved).toBe(false)
+
+    const at = (oidc_address: string) => ({ ...own, oidc_address })
+    expect((await save(at('https://id.example.org'), { oidc_client_secret: 'hush' })).status).toBe(200)
+    expect((await save(at('https://id.evil.example'))).status).toBe(409)
+    expect((await elin.ask('GET', '/api/server/settings')).body).toMatchObject({
+      oidc_address: 'https://id.example.org',
+      oidc_secret_saved: true,
+    })
+    expect((await save(at('https://id.new.example'), { oidc_client_secret: 'new' })).status).toBe(200)
   })
 })

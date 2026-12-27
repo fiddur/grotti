@@ -47,6 +47,10 @@ export const makePhoneLink = (db: Database, { account: { id } }: Viewer, now: Da
 export const makeLockedOutLink = (db: Database, account_id: string, by: string, now: Date) =>
   makeLink(db, '/sign-in/link', 'locked_out', account_id, by, now)
 
+export const forgetLinksBy = (db: Database, account_id: string): void => {
+  db.delete(deviceLink).where(eq(deviceLink.made_by, account_id)).run()
+}
+
 const codeHash = (code: string): string => digestOf(`code ${plainCode(code)}`)
 
 export const makeRecoveryCode = (db: Database, account_id: string, now: Date): string => {

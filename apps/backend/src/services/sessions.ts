@@ -1,4 +1,4 @@
-import { and, eq, gt, lt } from 'drizzle-orm'
+import { and, eq, gt, lt, ne } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 
@@ -31,6 +31,12 @@ export const startSession = (db: Database, account_id: string, now: Date): strin
 export const endSession = (db: Database, token: string): void => {
   db.delete(session)
     .where(eq(session.token_hash, digestOf(token)))
+    .run()
+}
+
+export const endOtherSessions = (db: Database, account_id: string, kept = ''): void => {
+  db.delete(session)
+    .where(and(eq(session.account_id, account_id), ne(session.token_hash, kept)))
     .run()
 }
 
