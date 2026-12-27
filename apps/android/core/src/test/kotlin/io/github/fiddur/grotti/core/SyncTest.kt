@@ -96,9 +96,9 @@ class SyncTest {
 
     private fun changes(after: Long, answer: Changes) = answer("GET /api/changes?after=$after", answer)
 
-    private fun outcome(): Outcome = runBlocking { sync.catchUp() }
+    private fun catchUp(): Contact = runBlocking { sync.catchUp() }
 
-    private fun catchUp(): Contact = outcome().contact
+    private fun untold(): Sent = runBlocking { sync.takeUntold() }
 
     private fun tick(item: String) = waiting.add(
         "tick_item",
@@ -226,14 +226,17 @@ class SyncTest {
 
     @Test
     fun `forgets a list that is gone before it could be read`() {
-        answer("GET /api/lists", ShoppingLists(listOf(list("week"), list("gone"))))
-        answers["GET /api/lists/gone"] = {
-            answer("GET /api/lists", ShoppingLists(listOf(list("week"))))
-            refusal(404, "not_found")
-        }
+        for ((status, error) in listOf(404 to "not_found", 410 to "deleted")) {
+            answer("GET /api/lists", ShoppingLists(listOf(list("week"), list("gone"))))
+            answers["GET /api/lists/gone"] = {
+                answer("GET /api/lists", ShoppingLists(listOf(list("week"))))
+                refusal(status, error)
+            }
+            copy.clear()
 
-        assertEquals(Contact.GOOD, catchUp())
-        assertEquals(listOf("week"), copy.lists().map { it.id })
+            assertEquals(Contact.GOOD, catchUp())
+            assertEquals(listOf("week"), copy.lists().map { it.id })
+        }
     }
 
     @Test
@@ -258,7 +261,7 @@ class SyncTest {
         asked.clear()
 
         val restarted = Sync(copy, waiting, Grotti(server.url("/").toString().trimEnd('/'), "0.3.0", { "token" }))
-        assertEquals(Contact.GOOD, runBlocking { restarted.catchUp() }.contact)
+        assertEquals(Contact.GOOD, runBlocking { restarted.catchUp() })
 
         assertEquals(emptyList(), asked.filter { it.startsWith("POST") })
         assertEquals("olle", copy.person?.id)
@@ -477,11 +480,24 @@ class SyncTest {
         written("POST /api/lists/week/items/eggs/tick", changed(kept("eggs", gun)))
         written("POST /api/lists/week/items/eggs/untick", change(ChangeKind.LIST_GONE, "week", 9))
 
-        assertEquals(
-            Outcome(Contact.GOOD, Sent(3, listOf(KeptItem("milk", "week", "milk", "Gun")), listOf("week"))),
-            outcome(),
-        )
-        assertEquals(Outcome(Contact.GOOD), outcome())
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(Sent(3, listOf(KeptItem("milk", "week", "milk", "Gun")), listOf("week")), untold())
+        assertEquals(Sent(), untold())
+    }
+
+    @Test
+    fun `remembers what was sent until it has been told, also when the reading after it fails`() {
+        catchUp()
+        lists(listed("week", seen = 5, item("milk", 2)))
+        tick("milk")
+        written("POST /api/lists/week/items/milk/tick", change(ChangeKind.LIST_GONE, "week", 9))
+        answers["GET /api/changes?after=5"] = { refusal(500, "failed") }
+
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+        assertEquals(emptyList(), waiting.all())
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+
+        assertEquals(Sent(1, emptyList(), listOf("week")), untold())
     }
 
     @Test

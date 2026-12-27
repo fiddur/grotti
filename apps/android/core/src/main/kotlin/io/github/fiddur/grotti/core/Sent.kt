@@ -3,11 +3,14 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Change
 import io.github.fiddur.grotti.api.models.ChangeKind
+import kotlinx.serialization.Serializable
 
 /** Something that the person removed, which is kept since [who] changed it meanwhile. */
+@Serializable
 data class KeptItem(val itemId: String, val listId: String, val name: String, val who: String?)
 
 /** What came of sending what had waited. */
+@Serializable
 data class Sent(
     val count: Int = 0,
     val kept: List<KeptItem> = emptyList(),

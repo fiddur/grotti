@@ -2,6 +2,8 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
+import io.github.fiddur.grotti.api.models.Notice
+import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.Removal
@@ -193,9 +195,15 @@ class ListsTest {
         copy.haveSeen(7)
         fun toLookAt() = lists.all().map { "${it.list.id} ${it.toLookAt}" }
         assertEquals(listOf("party 0", "week 1"), toLookAt())
+        val notice = Notice(
+            "kept", NoticeKind.ITEM_KEPT, NOON, touch.by, "milk", "week", null, "milk", null, kept.kept,
+        )
+        assertEquals(true, lists.isOpen(notice))
+        assertEquals(true, lists.isOpen(notice.copy(listId = "not here yet")))
 
         lists.resolveKept("milk", keep = true)
         assertEquals(listOf("party 0", "week 0"), toLookAt())
+        assertEquals(false, lists.isOpen(notice))
         assertEquals(setOf("milk", "butter"), names()?.toSet())
     }
 

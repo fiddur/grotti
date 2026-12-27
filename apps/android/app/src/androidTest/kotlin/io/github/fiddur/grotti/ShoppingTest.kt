@@ -39,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,6 +54,7 @@ import java.time.format.DateTimeFormatter
 private const val WAIT = 30_000L
 private const val LONG_WAIT = 90_000L
 private const val OFFLINE = 8_000L
+private const val A_WHILE = 3_000L
 private const val SEND_JOB = 1
 private val roughly = Duration.ofSeconds(4)
 
@@ -70,7 +72,7 @@ class ShoppingTest {
     val between = BetweenServer()
 
     @get:Rule(order = 9)
-    val picture = PictureOfFailure()
+    val failure = PictureOfFailure()
 
     private val elinsBrowser = browserOf("cookie")
     private val ollesBrowser = browserOf("olle")
@@ -110,6 +112,12 @@ class ShoppingTest {
 
     private fun enter(text: String) = rule.onNode(hasSetTextAction() and hasText(text)).performImeAction()
 
+    /** What was done has to be drawn first, since the test decides when that happens. */
+    private fun picture(name: String) {
+        rule.waitForIdle()
+        shoot(name)
+    }
+
     private fun signIn(link: String) {
         rule.onNode(hasSetTextAction()).performTextReplacement(link)
         press(R.string.sign_in)
@@ -138,8 +146,8 @@ class ShoppingTest {
 
     private fun network(isOn: Boolean) {
         val wanted = if (isOn) "enable" else "disable"
-        shell("svc wifi $wanted")
-        shell("svc data $wanted")
+        shell("sh /system/bin/svc wifi $wanted")
+        shell("sh /system/bin/svc data $wanted")
     }
 
     @Before
@@ -157,7 +165,7 @@ class ShoppingTest {
         signIn(phoneLink())
         press(heading and hasText("Ekbacken"))
         waitFor(R.string.only_yours_in_all)
-        shoot("households")
+        picture("households")
         press("Sommarstugan")
         waitFor("Handla till stugan")
         press(heading and hasText("Sommarstugan"))
@@ -166,16 +174,17 @@ class ShoppingTest {
 
         press(R.string.new_list)
         write(R.string.list_name, "Prov")
-        shoot("new-list")
+        picture("new-list")
         press(R.string.make_list)
         waitFor(R.string.list_empty)
-        shoot("list-empty")
+        picture("list-empty")
         val listId = listNamed("Prov")
 
         addsThings()
         pressIcon(R.string.back)
         changesMilk(listId)
         pressIcon(R.string.back)
+        neverUndoesWhatOthersDid(listId)
 
         meanwhile.launch { EventStream(ollesBrowser, server).listen(listId) {} }
         waitFor(R.string.here_too, "Olle Ek")
@@ -183,7 +192,7 @@ class ShoppingTest {
         waitFor("Kaffe")
         pressIcon(R.string.tick_off, "sylt")
         waitFor(R.string.in_the_cart)
-        shoot("list-live")
+        picture("list-live")
 
         looksAfter(listId)
     }
@@ -192,7 +201,7 @@ class ShoppingTest {
         press(R.string.add)
         write(R.string.add, "2 l mjölk")
         waitFor(R.string.at_home, "3 dl")
-        shoot("add")
+        picture("add")
         press("Mjölk")
         waitFor(R.string.added_now, "Mjölk")
 
@@ -215,23 +224,45 @@ class ShoppingTest {
         waitFor("Laktosfri")
         onServer { comments.addComment(AddCommentInput("Den blå eller den gröna?", itemId = milk.id)) }
         waitFor("Den blå eller den gröna?")
-        shoot("item")
+        picture("item")
 
         press(R.string.name_and_section)
         press("Fryst")
-        shoot("item-details")
+        picture("item-details")
         press(R.string.save)
         waitFor(R.string.item_where_you, "Fryst")
         waitForItem(listId, "Mjölk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
     }
 
+    private fun neverUndoesWhatOthersDid(listId: String) {
+        press("sylt")
+        write(R.string.amount, "2 l")
+        enter("2 l")
+        val jam = waitForItem(listId, "sylt") { item -> item.total.any { it.amount == 2.0 } }
+        write(R.string.amount, "2 l ")
+        enter("2 l ")
+        onServer { items.setItemAmount(listId, jam.id, SetItemAmountInput(5.0, "l")) }
+        waitFor(field(R.string.amount) and hasText("5 l"))
+
+        write(R.string.amount, "7 l")
+        onServer { items.removeItem(listId, jam.id) }
+        waitFor(R.string.item_gone)
+        pressIcon(R.string.back)
+        rule.waitUntilDoesNotExist(hasText("sylt"), WAIT)
+        SystemClock.sleep(A_WHILE)
+        assertNull(itemOnServer(listId, "sylt"))
+
+        onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("sylt")))) }
+        waitFor("sylt")
+    }
+
     private fun looksAfter(listId: String) {
         pressIcon(R.string.list_menu)
         waitFor(R.string.who_sees_it)
-        shoot("list-menu")
+        picture("list-menu")
         press(R.string.name_and_sorting)
         press(R.string.sort_name)
-        shoot("list-settings")
+        picture("list-settings")
         press(R.string.save)
 
         press(R.string.clear)
@@ -243,7 +274,7 @@ class ShoppingTest {
         confirm(R.string.delete_list)
         press(R.string.deleted_lists)
         waitFor("Prov")
-        shoot("deleted-lists")
+        picture("deleted-lists")
         press(R.string.bring_back)
         waitFor(heading and hasText("Prov"))
 
@@ -279,7 +310,7 @@ class ShoppingTest {
         pressIcon(R.string.back)
         waitFor(rule.activity.resources.getQuantityString(R.plurals.changes_waiting, 2, 2))
         if (!rule.activity.mayNotify) waitFor(R.string.notify_ask)
-        shoot("offline")
+        picture("offline")
         SystemClock.sleep(OFFLINE)
 
         network(isOn = true)
@@ -289,7 +320,7 @@ class ShoppingTest {
         assertTrue("Ticked at $ticked, but the server says ${done.at}", wrongBy < roughly)
         assertEquals("Elin Ek", waitForItem(listId, "plåtskruv") { true }.addedBy.name)
         waitFor(hasText(say(R.string.back_online), substring = true))
-        shoot("online-again")
+        picture("online-again")
 
         val both = listOfNotNull(itemOnServer(listId, name), itemOnServer(listId, "plåtskruv"))
         onServer { both.forEach { items.removeItem(listId, it.id) } }
@@ -328,15 +359,16 @@ class ShoppingTest {
         val told = notifications.activeNotifications.single().notification
         assertEquals(context.titleOf(account.copy.notices().first(), account.me), told.extras.getString("android.title"))
         shell("cmd statusbar expand-notifications")
-        shoot("notification")
+        SystemClock.sleep(A_WHILE)
+        picture("notification")
         shell("cmd statusbar collapse")
 
         told.contentIntent.send()
         waitFor(R.string.kept_because)
-        shoot("item-kept")
+        picture("item-kept")
         pressIcon(R.string.back)
         waitFor(R.string.is_kept, name)
-        shoot("list-kept")
+        picture("list-kept")
         press(R.string.keep_it)
         waitForItem(listId, name) { it.kept == null && it.total.single().amount == 2.0 }
         rule.waitUntilDoesNotExist(hasText(say(R.string.is_kept, name)), WAIT)

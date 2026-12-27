@@ -1,14 +1,16 @@
 package io.github.fiddur.grotti.ui
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.Grotti
@@ -20,43 +22,47 @@ import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.sendLater
 import kotlinx.coroutines.launch
 import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Changes that are saved here first, and sent when they can be. */
-class Making(val problem: String?, val make: (Lists.() -> Unit) -> Unit)
+typealias Make = (Lists.() -> Unit) -> Unit
 
-/** What is made is saved also when the person leaves the page, or the app, at once. */
+/** What is made is saved also when the person leaves the page, or the app, at once. That it failed is told anywhere. */
 @Composable
-fun making(account: Account): Making {
-    val context = LocalContext.current
-    var isFull by remember { mutableStateOf(false) }
+fun making(account: Account): Make {
+    val context = LocalContext.current.applicationContext
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    return Making(if (isFull) stringResource(R.string.not_saved) else null) { change ->
+    return { change ->
         context.scope.launch {
-            isFull = !account.make(change)
-            if (account.live.isStaying) account.live.knock() else context.sendLater(account)
+            if (!account.make(change)) Toast.makeText(context, R.string.not_saved, Toast.LENGTH_LONG).show()
+            account.live.knock()
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) context.sendLater(account)
         }
     }
 }
 
 /** What only the server can do, so it needs a connection. */
-class Asking(val isBusy: Boolean, val problem: String?, val ask: (suspend Grotti.() -> Unit) -> Unit)
+class Asking(
+    val isBusy: Boolean,
+    val problem: String?,
+    val forget: () -> Unit,
+    val ask: (suspend Grotti.() -> Unit) -> Unit,
+)
 
+/** It goes on when the page is gone, since the server has perhaps done it already. */
 @Composable
 fun asking(account: Account): Asking {
-    val scope = rememberCoroutineScope()
+    val scope = LocalContext.current.scope
     var isBusy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Exception?>(null) }
 
-    return Asking(isBusy, failure?.let { textOf(it) }) { work ->
+    return Asking(isBusy, failure?.let { textOf(it) }, forget = { failure = null }) { work ->
         if (isBusy) return@Asking
         isBusy = true
         failure = null
         scope.launch {
             try {
                 account.grotti.work()
-            } catch (stopped: CancellationException) {
-                throw stopped
             } catch (problem: Exception) {
                 failure = problem
             } finally {

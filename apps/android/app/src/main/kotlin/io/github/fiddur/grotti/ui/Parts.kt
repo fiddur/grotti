@@ -237,10 +237,23 @@ fun <One> Choice(label: String, options: List<Pair<One, String>>, chosen: One, o
 
 /** Asks once more before something that cannot be taken back at once. */
 @Composable
-fun Ask(title: String, text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
+fun Ask(
+    title: String,
+    text: String,
+    yes: String,
+    no: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    problem: String? = null,
+) = AlertDialog(
     onDismissRequest = onNo,
     title = { Text(title, style = Type.heading) },
-    text = { Text(text, style = Type.body) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(text, style = Type.body)
+            problem?.let { Problem(it) }
+        }
+    },
     confirmButton = { PlainButton(yes, onYes) },
     dismissButton = { MainButton(no, onNo) },
     shape = RoundedCornerShape(14.dp),

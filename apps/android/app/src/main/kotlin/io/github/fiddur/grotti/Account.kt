@@ -110,7 +110,7 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
-    val live = Live(sync::catchUp, EventStream(calls, address)::listen)
+    val live = Live(sync::catchUp, sync::takeUntold, EventStream(calls, address)::listen)
     private val current = MutableStateFlow(signInNow())
     val signIn: StateFlow<SignIn> = current
 
@@ -139,6 +139,15 @@ class Account(
             true
         } catch (_: SQLException) {
             false
+        }
+    }
+
+    /** It is only a wish, so nothing is said when there is no room for it. */
+    suspend fun chooseHousehold(id: String) = withContext(desk) {
+        try {
+            copy.chooseHousehold(id)
+        } catch (_: SQLException) {
+            return@withContext
         }
     }
 
@@ -220,6 +229,7 @@ class Account(
 
     private suspend fun startAs(tokens: Tokens): SigningIn {
         val whose = whoseAre(tokens)
+        val before = copy.person?.id
         val result = try {
             if (sync.startAs(whose.me) { keeper.signedIn(tokens) }) SigningIn.DONE else whose.otherwise
         } catch (_: IOException) {
@@ -227,6 +237,7 @@ class Account(
         } catch (_: SQLException) {
             SigningIn.NOT_SAVED
         }
+        if (copy.person?.id != before) live.forgetSent()
         if (result == SigningIn.NOT_SAVED) keeper.forget()
         if (result != SigningIn.DONE) tokenDesk.giveBack(tokens)
         lookAgain()

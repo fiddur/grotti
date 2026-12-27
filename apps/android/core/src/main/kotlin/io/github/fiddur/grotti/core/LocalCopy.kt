@@ -32,6 +32,7 @@ private const val LAST_READ = "last_read"
 private const val CLOCK = "clock"
 private const val READ_AT = "read_at"
 private const val CHOSEN = "chosen_household"
+private const val UNTOLD = "untold"
 
 private val often = Duration.ofSeconds(30)
 
@@ -70,6 +71,19 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     /** The household whose lists are shown. */
     val chosenHousehold: String?
         get() = fact(CHOSEN)
+
+    /** What came of what was sent, kept until a screen has told of it, which may be long after. */
+    val untold: Sent
+        get() = fact(UNTOLD)?.let { json.decodeFromString<Sent>(it) } ?: Sent()
+
+    fun addUntold(sent: Sent) = write { setFact(UNTOLD, json.encodeToString(sent + untold)) }
+
+    fun takeUntold(): Sent {
+        val sent = untold
+        if (sent != Sent()) write { forgetFact(UNTOLD) }
+
+        return sent
+    }
 
     val unreadLists: List<String>
         get() = unread(Kind.LIST)

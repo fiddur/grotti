@@ -75,6 +75,8 @@ class FirstLookTest {
         press(R.string.sign_in)
         waitFor("Veckohandling")
         waitFor(say(R.string.only_me))
+        waitFor(say(R.string.new_list))
+        rule.waitForIdle()
         shoot("lists")
 
         rule.onNodeWithText("Veckohandling").performScrollTo().performClick()

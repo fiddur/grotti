@@ -168,7 +168,8 @@
     <string name="kept_because">Finns kvar eftersom flera av er ändrade samtidigt</string>
     <string name="kept_everyone">Alla på listan ser det här tills någon av er väljer.</string>
     <string name="kept_one">%1$s, som du tog bort, finns kvar eftersom %2$s ändrade den under tiden.</string>
-    <string name="kept_things">Saker som finns kvar</string>
+    <string name="kept_one_by_someone">%1$s, som du tog bort, finns kvar eftersom någon ändrade den under tiden.</string>
+    <string name="after_sending">Vad som hände med dina ändringar</string>
     <string name="last_updated">Senast uppdaterad %1$s</string>
     <string name="leave_list">Lämna listan</string>
     <string name="leave_list_ask">Du ser inte %1$s längre. Du kan bara komma tillbaka med en ny inbjudan.</string>

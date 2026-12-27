@@ -36,7 +36,6 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.scope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** The household whose lists are shown. With more than one it opens a sheet to choose from. */
@@ -70,7 +69,7 @@ fun HouseholdTitle(account: Account, overview: Overview?) {
                 overview.households.forEach { one ->
                     Choosable(one, one.id == chosen?.id) {
                         isChoosing = false
-                        context.scope.launch(Dispatchers.IO) { account.copy.chooseHousehold(one.id) }
+                        context.scope.launch { account.chooseHousehold(one.id) }
                     }
                 }
             }

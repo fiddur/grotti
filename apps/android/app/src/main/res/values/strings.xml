@@ -169,7 +169,8 @@
     <string name="kept_because">Kept because more than one of you changed it at the same time</string>
     <string name="kept_everyone">Everyone on the list sees this mark until one of you chooses.</string>
     <string name="kept_one">%1$s, which you removed, is kept, because %2$s changed it meanwhile.</string>
-    <string name="kept_things">Things that are kept</string>
+    <string name="kept_one_by_someone">%1$s, which you removed, is kept, because someone changed it meanwhile.</string>
+    <string name="after_sending">What came of your changes</string>
     <string name="last_updated">Last updated %1$s</string>
     <string name="leave_list">Leave the list</string>
     <string name="leave_list_ask">You no longer see %1$s. You can only come back with a new invitation.</string>

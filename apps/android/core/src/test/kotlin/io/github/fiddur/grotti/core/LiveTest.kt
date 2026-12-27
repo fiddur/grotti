@@ -4,12 +4,15 @@ import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.Person
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -32,8 +35,9 @@ class LiveTest {
         val live = Live(
             catchUp = {
                 tried += currentTime / 1000
-                Outcome(Contact.NO_CONNECTION)
+                Contact.NO_CONNECTION
             },
+            takeUntold = { Sent() },
             listen = { _, _ -> awaitCancellation() },
         )
         val staying = launch { live.stay() }
@@ -55,8 +59,9 @@ class LiveTest {
         val live = Live(
             catchUp = {
                 caughtUp += 1
-                Outcome(Contact.GOOD)
+                Contact.GOOD
             },
+            takeUntold = { Sent() },
             listen = { _, onHeard ->
                 listened += 1
                 if (listened <= 2) onHeard(Heard.Ring) else awaitCancellation()
@@ -78,7 +83,7 @@ class LiveTest {
     @Test
     fun `stops when there is no use in going on`() = runTest {
         for (contact in listOf(Contact.SIGNED_OUT, Contact.TOO_OLD)) {
-            val live = Live(catchUp = { Outcome(contact) }, listen = { _, _ -> awaitCancellation() })
+            val live = Live(catchUp = { contact }, takeUntold = { Sent() }, listen = { _, _ -> awaitCancellation() })
 
             live.stay()
 
@@ -129,7 +134,8 @@ class LiveTest {
         val there = listOf(ListPresence("week", listOf(Person("olle", "Olle")), null))
         val opened = mutableListOf<String?>()
         val live = Live(
-            catchUp = { Outcome(Contact.GOOD) },
+            catchUp = { Contact.GOOD },
+            takeUntold = { Sent() },
             listen = { open, onHeard ->
                 opened += open
                 onHeard(Heard.Here(there))
@@ -153,20 +159,26 @@ class LiveTest {
         assertFalse(live.isStaying)
     }
 
-    private fun outcomes(vararg all: Outcome): suspend () -> Outcome {
-        val rest = all.toMutableList()
-
-        return { if (rest.size > 1) rest.removeAt(0) else rest.single() }
+    private class Told(vararg all: Pair<Contact, Sent>) {
+        private val rest = all.toMutableList()
+        private var untold = Sent()
+        val live = Live(
+            catchUp = {
+                val (contact, sent) = if (rest.size > 1) rest.removeAt(0) else rest.single()
+                untold += sent
+                contact
+            },
+            takeUntold = { untold.also { untold = Sent() } },
+            listen = { _, _ -> awaitCancellation() },
+        )
     }
+
+    private val good = Contact.GOOD to Sent()
+    private val lost = Contact.NO_CONNECTION to Sent()
 
     @Test
     fun `says that there is no connection first when it fails twice, and then tells what was sent`() = runTest {
-        val good = Outcome(Contact.GOOD)
-        val lost = Outcome(Contact.NO_CONNECTION)
-        val live = Live(
-            outcomes(good, lost, good.copy(sent = Sent(1)), lost, lost, good.copy(sent = Sent(2)), good),
-            listen = { _, _ -> awaitCancellation() },
-        )
+        val live = Told(good, lost, Contact.GOOD to Sent(1), lost, lost, Contact.GOOD to Sent(2), good).live
         val staying = launch { live.stay() }
         advanceTimeBy(1.seconds)
         val told = List(5) {
@@ -194,12 +206,59 @@ class LiveTest {
     @Test
     fun `tells what was kept also when it was never away`() = runTest {
         val kept = Sent(1, listOf(KeptItem("dill", "week", "Dill", "Gun")))
-        val live = Live(outcomes(Outcome(Contact.GOOD, kept), Outcome(Contact.GOOD)), { _, _ -> awaitCancellation() })
+        val live = Told(Contact.GOOD to kept, good).live
         val staying = launch { live.stay() }
         advanceTimeBy(1.seconds)
 
         assertEquals(SentNow(kept, wasAway = false), live.sent.value)
         staying.cancel()
+    }
+
+    @Test
+    fun `says at once that the phone has lost its network, and nothing when the app is closed`() = runTest {
+        val live = Told(good, lost).live
+        val staying = launch { live.stay() }
+        advanceTimeBy(1.seconds)
+
+        live.haveLostNetwork()
+        assertEquals(Contact.NO_CONNECTION, live.contact.value)
+
+        staying.cancel()
+        advanceTimeBy(1.seconds)
+        val closed = Told(good).live
+        closed.haveLostNetwork()
+        assertNull(closed.contact.value)
+    }
+
+    @Test
+    fun `a screen that is turned stays, also when the one before it takes long to end`() = runTest {
+        var tries = 0
+        val live = Live(
+            catchUp = {
+                tries += 1
+                if (tries == 1) withContext(NonCancellable) { delay(1.seconds) }
+                Contact.GOOD
+            },
+            takeUntold = { Sent() },
+            listen = { _, onHeard ->
+                onHeard(Heard.Here(listOf(ListPresence("week", listOf(Person("gun", "Gun")), null))))
+                awaitCancellation()
+            },
+        )
+        val before = launch { live.stay() }
+        advanceTimeBy(100.milliseconds)
+        before.cancel()
+        val after = launch { live.stay() }
+        advanceTimeBy(10.seconds)
+
+        assertEquals(true, before.isCompleted)
+        assertEquals(true, live.isStaying)
+        assertEquals(listOf("week"), live.here.value.map { it.listId })
+
+        after.cancel()
+        advanceTimeBy(1.seconds)
+        assertFalse(live.isStaying)
+        assertEquals(emptyList(), live.here.value)
     }
 
     private val slowStream = MockResponse.Builder().addHeader("content-type", "text/event-stream")

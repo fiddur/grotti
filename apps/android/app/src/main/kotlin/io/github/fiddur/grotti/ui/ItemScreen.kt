@@ -58,11 +58,11 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
     val open = found ?: return
     val shown = open.shown
     val item = shown?.item(itemId)
-    val making = making(account)
+    val make = making(account)
     var isRemoved by rememberSaveable { mutableStateOf(false) }
     val leaveWith = { change: Lists.() -> Unit ->
         isRemoved = true
-        making.make(change)
+        make(change)
         onBack()
     }
 
@@ -78,7 +78,7 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
     val now = nowFor(item)
     val kept = item.kept
 
-    FullPage(bottom = { NewComment(item, making) }) {
+    FullPage(bottom = { NewComment(item, make) }) {
         PageHeader(item.name, whereIs(shown, item, open.me), onBack) {
             IconAction(
                 Icons.trash,
@@ -90,16 +90,15 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            making.problem?.let { Problem(it) }
             if (kept != null) {
                 KeptCard(item, kept, open.me, showing, now, onOpen = null) { keep ->
-                    if (keep) making.make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
+                    if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
-            Amount(item, showing, making, isRemoved = { isRemoved })
+            Amount(item, showing, make)
             PlainButton(stringResource(R.string.name_and_section), onDetails)
             Parts(item, open.me, showing)
-            Comments(item, open.me, now) { making.make { deleteComment(it) } }
+            Comments(item, open.me, now) { make { deleteComment(it) } }
         }
     }
 }
@@ -117,7 +116,7 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
 
 /** Follows what others change until someone writes here. What is written is saved when they are done with it. */
 @Composable
-private fun Amount(item: Item, showing: Showing, making: Making, isRemoved: () -> Boolean) {
+private fun Amount(item: Item, showing: Showing, make: Make) {
     val now = showQuantities(item.total, showing)
     val focus = LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf(now) }
@@ -125,7 +124,7 @@ private fun Amount(item: Item, showing: Showing, making: Making, isRemoved: () -
     var isWrong by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(now) {
-        if (text == settled) {
+        if (text == settled || text.trim() == now) {
             text = now
             settled = now
         }
@@ -135,14 +134,21 @@ private fun Amount(item: Item, showing: Showing, making: Making, isRemoved: () -
         val wanted = text.trim()
         val amount = readQuantity(wanted)
         when {
-            text == settled || wanted == now || isRemoved() -> isWrong = false
+            text == settled -> isWrong = false
+
+            wanted == now -> {
+                isWrong = false
+                text = now
+                settled = now
+            }
 
             wanted.isNotEmpty() && amount == null -> isWrong = true
 
             else -> {
                 isWrong = false
                 settled = text
-                making.make { setAmount(item.listId, item.id, amount) }
+                // Something that has just been removed would come back by this.
+                make { if (list(item.listId)?.item(item.id) != null) setAmount(item.listId, item.id, amount) }
             }
         }
     }
@@ -230,12 +236,12 @@ private fun OneComment(comment: Comment, isMine: Boolean, now: Instant, onDelete
     }
 
 @Composable
-private fun NewComment(item: Item, making: Making) {
+private fun NewComment(item: Item, make: Make) {
     var text by rememberSaveable { mutableStateOf("") }
     val send = {
         val written = text.trim()
         if (written.isNotEmpty()) {
-            making.make { comment(item.listId, item.id, written) }
+            make { comment(item.listId, item.id, written) }
             text = ""
         }
     }
@@ -260,7 +266,7 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
     val open = found ?: return
     val shown = open.shown
     val item = shown?.item(itemId)
-    val making = making(account)
+    val make = making(account)
 
     FullPage {
         PageHeader(stringResource(R.string.name_and_section), item?.name.orEmpty(), onBack)
@@ -268,7 +274,7 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
             Said(stringResource(if (shown == null) R.string.list_gone else R.string.item_gone))
         } else {
             Details(shown, item) { change ->
-                if (change != null) making.make { update(listId, item.id, change) }
+                if (change != null) make { update(listId, item.id, change) }
                 onBack()
             }
         }

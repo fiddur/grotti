@@ -14,8 +14,6 @@ import kotlin.coroutines.cancellation.CancellationException
 
 enum class Contact { GOOD, NO_CONNECTION, SIGNED_OUT, TOO_OLD, SERVER_TROUBLE }
 
-data class Outcome(val contact: Contact, val sent: Sent = Sent())
-
 private val ends = setOf(
     RefusalCode.BAD_REQUEST,
     RefusalCode.NOT_ALLOWED,
@@ -24,6 +22,8 @@ private val ends = setOf(
     RefusalCode.DELETED,
     RefusalCode.TOO_LARGE,
 )
+
+private val gone = setOf(RefusalCode.NOT_FOUND, RefusalCode.DELETED)
 
 /** So many times the server may fail on one change, when it takes the next, before that one is given up. */
 private const val TRIES = 5
@@ -37,15 +37,12 @@ class Sync(
     private val one = Mutex()
     private var isChecked = false
     private var isOver = false
-    private var sent = Sent()
     private val failures = mutableMapOf<String, Int>()
 
-    suspend fun catchUp(): Outcome = alone {
-        sent = Sent()
-        val contact = if (isOver) Contact.SIGNED_OUT else talk()
+    suspend fun catchUp(): Contact = alone { if (isOver) Contact.SIGNED_OUT else talk() }
 
-        Outcome(contact, sent)
-    }
+    /** What has been sent since this was last asked. */
+    suspend fun takeUntold(): Sent = alone { copy.takeUntold() }
 
     /**
      * Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. When the server
@@ -118,9 +115,7 @@ class Sync(
     /** Good also when the server will never take it, since the rest can go on then. */
     private suspend fun sendOne(change: WaitingChange): Contact {
         try {
-            val answer = grotti.send(change)
-            sent += sentWith(change, answer.changes, copy.person?.let(::authorOf)) { copy.list(it)?.name }
-            waiting.sent(change, answer)
+            waiting.sent(change, grotti.send(change))
         } catch (_: CannotBeSent) {
             waiting.refused(change, RefusalCode.BAD_REQUEST)
         } catch (failure: Exception) {
@@ -178,7 +173,7 @@ class Sync(
         try {
             read()
         } catch (failure: Exception) {
-            if (refusalIn(failure)?.error != RefusalCode.NOT_FOUND) throw failure
+            if (refusalIn(failure)?.error !in gone) throw failure
             null
         }
 

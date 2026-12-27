@@ -68,7 +68,7 @@ fun Connection(
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val sent by account.live.sent.collectAsStateWithLifecycle()
-    val told by account.here { ToTell(lists.waitingCount(), lists.refused(), copy.notices()) }
+    val told by account.here { ToTell(lists.waitingCount(), lists.refused(), copy.notices().filter(lists::isOpen)) }
     val (waiting, refused, notices) = told ?: return
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -138,7 +138,8 @@ private fun textOf(sent: Sent, wasAway: Boolean): String {
     val said = mutableListOf<String>()
     if (wasAway && sent.count > 0) said += pluralStringResource(R.plurals.changes_sent, sent.count, sent.count)
     sent.kept.singleOrNull()?.let {
-        said += stringResource(R.string.kept_one, it.name, it.who ?: stringResource(R.string.someone))
+        said += it.who?.let { who -> stringResource(R.string.kept_one, it.name, who) }
+            ?: stringResource(R.string.kept_one_by_someone, it.name)
     }
     if (sent.kept.size > 1) said += pluralStringResource(R.plurals.kept_many, sent.kept.size, sent.kept.size)
     if (sent.listsGone.isNotEmpty()) {
@@ -200,7 +201,7 @@ private fun AskToNotify(phone: Phone) {
 
 @Composable
 private fun RefusedCard(account: Account, refused: RefusedChanges) {
-    val making = making(account)
+    val make = making(account)
     val count = refused.changes.size
     val names = refused.names.joinToString()
 
@@ -209,7 +210,7 @@ private fun RefusedCard(account: Account, refused: RefusedChanges) {
         pluralStringResource(R.plurals.refused, count, count),
         if (names.isEmpty()) stringResource(R.string.refused_text_plain) else stringResource(R.string.refused_text, names),
     ) {
-        PlainButton(stringResource(R.string.understood), { making.make { forget(refused) } }, Modifier.fillMaxWidth())
+        PlainButton(stringResource(R.string.understood), { make { forget(refused) } }, Modifier.fillMaxWidth())
     }
 }
 

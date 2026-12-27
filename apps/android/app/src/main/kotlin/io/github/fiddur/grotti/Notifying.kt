@@ -15,7 +15,7 @@ import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.core.Between
 import io.github.fiddur.grotti.core.between
 
-private const val KEPT = "kept"
+private const val AFTER_SENDING = "after_sending"
 private const val LIST = "list"
 private const val ITEM = "item"
 
@@ -41,37 +41,41 @@ fun Context.titleOf(notice: Notice, me: Author?): String {
 }
 
 /** For when the app is closed. When it is open it tells by itself. */
-fun Context.notifyOf(notices: List<Notice>, me: Author?) {
-    val kept = notices.filter { it.kind == NoticeKind.ITEM_KEPT }
-    if (kept.isEmpty() || !mayNotify) return
-    notifications.createNotificationChannel(
-        NotificationChannel(KEPT, getString(R.string.kept_things), NotificationManager.IMPORTANCE_DEFAULT),
-    )
-    kept.forEach { notice ->
-        val told = Notification.Builder(this, KEPT)
-            .setSmallIcon(R.drawable.ic_notice)
-            .setColor(getColor(R.color.notice))
-            .setContentTitle(titleOf(notice, me))
-            .setContentText(getString(R.string.notice_kept_text))
-            .setContentIntent(opening(notice))
-            .setAutoCancel(true)
-            .build()
-        notifications.notify(notice.id, 0, told)
+fun Context.notifyOf(notices: List<Notice>, me: Author?) =
+    notices.filter { it.kind == NoticeKind.ITEM_KEPT }.forEach { notice ->
+        val open = Intent(this, MainActivity::class.java).putExtra(LIST, notice.listId).putExtra(ITEM, notice.itemId)
+        tell(notice.id, titleOf(notice, me), getString(R.string.notice_kept_text), open)
     }
+
+/** The person changed something on them while someone else deleted them. */
+fun Context.notifyOfGone(lists: List<String>) = lists.forEach { name ->
+    tell(name, name, resources.getQuantityString(R.plurals.lists_gone, 1, name), Intent(this, MainActivity::class.java))
 }
 
-fun Context.forgetNotifications() = notifications.cancelAll()
-
-private fun Context.opening(notice: Notice): PendingIntent {
-    val open = Intent(this, MainActivity::class.java).putExtra(LIST, notice.listId).putExtra(ITEM, notice.itemId)
-
-    return PendingIntent.getActivity(
+private fun Context.tell(tag: String, title: String, text: String, open: Intent) {
+    if (!mayNotify) return
+    val opening = PendingIntent.getActivity(
         this,
-        notice.id.hashCode(),
+        tag.hashCode(),
         open,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+    val told = Notification.Builder(this, AFTER_SENDING)
+        .setSmallIcon(R.drawable.ic_notice)
+        .setColor(getColor(R.color.notice))
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(Notification.BigTextStyle().bigText(text))
+        .setContentIntent(opening)
+        .setAutoCancel(true)
+        .build()
+    notifications.createNotificationChannel(
+        NotificationChannel(AFTER_SENDING, getString(R.string.after_sending), NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    notifications.notify(tag, 0, told)
 }
+
+fun Context.forgetNotifications() = notifications.cancelAll()
 
 fun toOpenIn(intent: Intent): ToOpen? {
     val list = intent.getStringExtra(LIST) ?: return null

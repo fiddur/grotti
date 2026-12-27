@@ -55,7 +55,9 @@ class Waiting(
         WaitingChange(operation, input, stamp, null)
     }
 
+    /** What came of it is saved with the answer, since the app may be stopped right after. */
     fun sent(change: WaitingChange, answer: Written) = copy.write {
+        copy.addUntold(sentWith(change, answer.changes, copy.person?.let(::authorOf)) { copy.list(it)?.name })
         copy.take(answer.changes)
         drop(change)
     }

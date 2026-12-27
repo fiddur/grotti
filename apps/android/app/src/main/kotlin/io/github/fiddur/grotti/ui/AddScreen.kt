@@ -61,11 +61,11 @@ private val BETWEEN_LETTERS = 150.milliseconds
 
 /** Nothing is told when it fails, since the phone has suggestions of its own. */
 @Composable
-private fun suggested(account: Account, listId: String, wanted: String): State<Suggested?> {
+private fun suggested(account: Account, listId: String, wanted: String, onList: Int = 0): State<Suggested?> {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val key = nameKey(wanted)
 
-    return produceState(null, account, listId, key, contact) {
+    return produceState(null, account, listId, key, onList, contact) {
         if (contact != Contact.GOOD) return@produceState
         if (key.isNotEmpty()) delay(BETWEEN_LETTERS)
         try {
@@ -150,7 +150,7 @@ fun Rows(rows: List<@Composable () -> Unit>) =
 
 @Composable
 fun OftenBought(account: Account, open: OpenList, shown: ShownList, onAdd: (WrittenItem, thingId: String?) -> Unit) {
-    val asked by suggested(account, shown.list.id, "")
+    val asked by suggested(account, shown.list.id, "", shown.items.size)
     val showing = showing(open.household?.measures)
     val often = shown.oftenBought(asked?.things.orEmpty())
     if (often.isEmpty()) return
@@ -199,7 +199,7 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown
-    val making = making(account)
+    val make = making(account)
     val showing = showing(open.household?.measures)
     val focus = remember { FocusRequester() }
     var text by rememberSaveable { mutableStateOf("") }
@@ -207,7 +207,7 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
     val written = readItem(text)
     val add = { item: WrittenItem, thingId: String? ->
         if (item.name.isNotEmpty()) {
-            making.make { add(listId, item, thingId) }
+            make { add(listId, item, thingId) }
             text = ""
             added = item.name
         }
@@ -234,9 +234,8 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().focusRequester(focus),
                 label = stringResource(R.string.add),
                 placeholder = stringResource(R.string.add_example),
-                onEnter = { add(written, null) },
+                onEnter = { add(readItem(text), null) },
             )
-            making.problem?.let { Problem(it) }
             if (added.isNotEmpty() || written.name.isEmpty()) {
                 Text(
                     if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),

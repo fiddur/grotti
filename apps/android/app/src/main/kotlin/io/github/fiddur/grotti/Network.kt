@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.core.Contact
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,12 +18,12 @@ import kotlinx.coroutines.withContext
 private const val SEND_JOB = 1
 
 /** When the phone gets a connection, and when it loses it. */
-fun Context.whenConnected(onChanged: () -> Unit): () -> Unit {
+fun Context.whenConnected(onConnected: () -> Unit, onLost: () -> Unit): () -> Unit {
     val connections = getSystemService(ConnectivityManager::class.java)
     val listener = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = onChanged()
+        override fun onAvailable(network: Network) = onConnected()
 
-        override fun onLost(network: Network) = onChanged()
+        override fun onLost(network: Network) = onLost()
     }
     connections.registerDefaultNetworkCallback(listener)
 
@@ -40,19 +41,22 @@ suspend fun Context.sendLater(account: Account) {
     getSystemService(JobScheduler::class.java).schedule(job)
 }
 
+private data class News(val notices: List<Notice>, val listsGone: List<String>)
+
+private fun newsIn(account: Account) = News(account.copy.notices(), account.copy.untold.listsGone)
+
 class SendJob : JobService() {
     private var sending: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         val account = phone.account.value ?: return false
         sending = scope.launch {
-            val known = withContext(Dispatchers.IO) { account.copy.notices().map { it.id } }
-            val (contact) = account.sync.catchUp()
+            val known = withContext(Dispatchers.IO) { newsIn(account) }
+            val contact = account.sync.catchUp()
             if (!account.live.isStaying) {
-                val (new, me) = withContext(Dispatchers.IO) {
-                    account.copy.notices().filter { it.id !in known } to account.me
-                }
-                notifyOf(new, me)
+                val (now, me) = withContext(Dispatchers.IO) { newsIn(account) to account.me }
+                notifyOf(now.notices - known.notices.toSet(), me)
+                notifyOfGone(now.listsGone - known.listsGone.toSet())
             }
             jobFinished(params, contact == Contact.NO_CONNECTION || contact == Contact.SERVER_TROUBLE)
         }

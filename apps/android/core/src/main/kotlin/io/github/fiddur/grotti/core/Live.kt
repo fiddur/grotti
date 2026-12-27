@@ -4,6 +4,7 @@ import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.StreamHere
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -101,7 +103,8 @@ data class Patience(
 data class SentNow(val sent: Sent, val wasAway: Boolean)
 
 class Live(
-    private val catchUp: suspend () -> Outcome,
+    private val catchUp: suspend () -> Contact,
+    private val takeUntold: suspend () -> Sent,
     private val listen: suspend (open: String?, onHeard: (Heard) -> Unit) -> Unit,
     private val patience: Patience = Patience(),
 ) {
@@ -110,7 +113,9 @@ class Live(
     private val lastSent = MutableStateFlow<SentNow?>(null)
     private val present = MutableStateFlow(emptyList<ListPresence>())
     private val open = MutableStateFlow<String?>(null)
-    private val staying = MutableStateFlow(false)
+
+    /** A screen that is turned starts a new stay, and the one before it may end later than that. */
+    private val stays = MutableStateFlow(0)
 
     /** One failure in a row does not count, since phones change networks all the time. */
     val contact: StateFlow<Contact?> = last
@@ -119,10 +124,16 @@ class Live(
 
     /** While the app is on the screen. */
     val isStaying: Boolean
-        get() = staying.value
+        get() = stays.value > 0
 
     fun knock() {
         knocks.trySend(Unit)
+    }
+
+    /** The phone has no network, so there is no need to try before the person is told. */
+    fun haveLostNetwork() {
+        if (isStaying) last.value = Contact.NO_CONNECTION
+        knock()
     }
 
     fun forgetSent() {
@@ -138,20 +149,20 @@ class Live(
         val listening = launch { keepListening() }
         var next = patience.first
         var failures = 0
-        staying.value = true
+        stays.update { it + 1 }
         try {
             while (true) {
-                val (contact, sent) = catchUp()
+                val contact = catchUp()
                 failures = if (contact == Contact.GOOD) 0 else failures + 1
-                tell(contact, sent, failures)
+                // What has been taken is not anywhere else, so it is told also if the screen goes away meanwhile.
+                withContext(NonCancellable) { tell(contact, takeUntold(), failures) }
                 if (contact == Contact.SIGNED_OUT || contact == Contact.TOO_OLD) break
                 val wait = if (contact == Contact.GOOD) patience.whenGood else next
                 val knocked = withTimeoutOrNull(wait) { knocks.receive() } != null
                 next = if (knocked || contact == Contact.GOOD) patience.first else longer(next)
             }
         } finally {
-            staying.value = false
-            present.value = emptyList()
+            if (stays.updateAndGet { it - 1 } == 0) present.value = emptyList()
             listening.cancel()
         }
     }

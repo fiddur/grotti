@@ -9,6 +9,7 @@ import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Section
@@ -82,6 +83,14 @@ class Lists(
 
             ShownList(counted(list, items), copy.sections(id), there, unsent, boughtIn(gone))
         }
+    }
+
+    /** Nothing is left to choose about something that is settled here already, though the server does not know it yet. */
+    fun isOpen(notice: Notice): Boolean {
+        val item = notice.itemId ?: return true
+        val shown = notice.listId?.let(::list) ?: return true
+
+        return shown.item(item)?.kept != null
     }
 
     fun waitingCount(): Int = waiting.unsent().size

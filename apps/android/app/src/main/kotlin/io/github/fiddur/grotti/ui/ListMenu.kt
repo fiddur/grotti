@@ -43,13 +43,16 @@ fun ListMenu(
     shown: ShownList,
     chosen: InMenu?,
     onChoose: (InMenu?) -> Unit,
-    making: Making,
+    make: Make,
     onSettings: () -> Unit,
     onLeft: () -> Unit,
 ) {
     val list = shown.list
     val asking = asking(account)
-    val close = { onChoose(null) }
+    val close = {
+        asking.forget()
+        onChoose(null)
+    }
     val leave = { how: InMenu ->
         asking.ask {
             if (how == InMenu.DELETE) lists.deleteList(list.id) else lists.leaveList(list.id)
@@ -72,7 +75,7 @@ fun ListMenu(
             yes = stringResource(R.string.clear),
             no = stringResource(R.string.cancel),
             onYes = {
-                if (ticked.isNotEmpty()) making.make { clear(list.id, ticked.map { it.id }) }
+                if (ticked.isNotEmpty()) make { clear(list.id, ticked.map { it.id }) }
                 close()
             },
             onNo = close,
@@ -84,11 +87,12 @@ fun ListMenu(
 
             Ask(
                 title,
-                asking.problem ?: stringResource(if (isDeleting) R.string.delete_list_ask else R.string.leave_list_ask, list.name),
+                stringResource(if (isDeleting) R.string.delete_list_ask else R.string.leave_list_ask, list.name),
                 yes = title,
                 no = stringResource(R.string.cancel),
                 onYes = { leave(chosen) },
                 onNo = close,
+                problem = asking.problem,
             )
         }
     }

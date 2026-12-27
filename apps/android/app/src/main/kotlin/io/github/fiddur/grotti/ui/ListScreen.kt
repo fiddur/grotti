@@ -77,8 +77,6 @@ import io.github.fiddur.grotti.core.rowInItsPlace
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 
 data class OpenList(
@@ -112,11 +110,11 @@ fun ListScreen(
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown
-    val making = making(account)
+    val make = making(account)
     var inMenu by rememberSaveable { mutableStateOf<InMenu?>(null) }
 
     LaunchedEffect(open.household?.id) {
-        open.household?.let { withContext(Dispatchers.IO) { account.copy.chooseHousehold(it.id) } }
+        open.household?.let { account.chooseHousehold(it.id) }
     }
 
     FullPage(bottom = if (shown == null || !open.hasRead) null else ({ AddButton(onAdd) })) {
@@ -126,16 +124,15 @@ fun ListScreen(
             return@FullPage
         }
         Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
-        AboveTheList { Connection(phone, account, listId, onItem, onDeleted) }
-        making.problem?.let { Box(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) { Problem(it) } }
+        AboveTheList { Connection(phone, account, listId, onItem, onDeleted, Modifier.padding(bottom = 12.dp)) }
         if (open.hasRead) {
-            Items(account, open, shown, making, onClear = { inMenu = InMenu.CLEAR }, onItem)
+            Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onItem)
         } else {
             Said(readingText(account))
         }
     }
     if (shown != null) {
-        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, making, onSettings, onLeft = onBack)
+        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, onSettings, onLeft = onBack)
     }
 }
 
@@ -210,7 +207,7 @@ private fun Items(
     account: Account,
     open: OpenList,
     shown: ShownList,
-    making: Making,
+    make: Make,
     onClear: () -> Unit,
     onItem: (ToOpen) -> Unit,
 ) {
@@ -239,22 +236,22 @@ private fun Items(
                     val kept = item.kept
                     val onOpen = { onItem(ToOpen(item.listId, item.id)) }
                     if (kept == null) {
-                        ItemRow(row, open.me, showing, now, isUnsent = isWaiting && item.id in shown.unsent, onOpen, making.make)
+                        ItemRow(row, open.me, showing, now, isUnsent = isWaiting && item.id in shown.unsent, onOpen, make)
                     } else {
                         Box(Modifier.padding(bottom = 10.dp)) {
-                            KeptCard(item, kept, open.me, showing, now, onOpen) { making.make { resolveKept(item.id, it) } }
+                            KeptCard(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
                         }
                     }
                 }
             }
         }
-        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") { NothingLeft(account, open, shown, making) }
+        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") { NothingLeft(account, open, shown, make) }
     }
 }
 
 /** What people do most with an empty list is to start the next one. */
 @Composable
-private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, making: Making) =
+private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make: Make) =
     Column(Modifier.padding(top = 12.dp)) {
         val isNew = shown.items.isEmpty() && shown.list.latest == null
         Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.chip, contentColor = colors.text) {
@@ -267,7 +264,7 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, maki
                 Text(stringResource(if (isNew) R.string.list_empty_text else R.string.all_done_text))
             }
         }
-        OftenBought(account, open, shown) { item, thingId -> making.make { add(shown.list.id, item, thingId) } }
+        OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
     }
 
 @Composable
@@ -283,7 +280,7 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit) =
             Modifier.weight(1f),
         )
         if (row.group == TICKED_OFF) {
-            TextButton(onClear, Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClear, Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.clear), style = Type.strong, color = colors.link)
             }
         }
