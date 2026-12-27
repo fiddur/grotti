@@ -15,6 +15,7 @@ interface Server {
   setupCode: string
   newSetupCode: () => string
   runSql: (sql: string) => void
+  has_app: boolean
 }
 
 const wide = { width: 1280, height: 800 }
@@ -328,6 +329,24 @@ const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) =
   ok(true, 'the app can be changed and removed on the account page')
 }
 
+const getApp = async (page: Page, shoot: Walking['shoot'], { has_app }: Server) => {
+  await page.goto('/app')
+  await heading(page, 'Grotti for Android')
+  const download = page.getByRole('link', { name: 'Download the app' })
+  if (!has_app) {
+    await page.locator('main .lead').waitFor()
+    ok((await download.count()) === 0, 'no app is offered when the server has none')
+
+    return
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
+  ok(file.suggestedFilename() === 'grotti.apk', 'the app can be downloaded')
+  await page.goto('/account')
+  await press(page, 'Show the code')
+  await page.locator('.qr').waitFor()
+  await shoot(page, 'phone-code', wideLight)
+}
+
 const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) => {
   const { context, page, problems } = await openWithPasskeys(wideLight)
   await page.goto('/setup')
@@ -358,6 +377,8 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
       { what: 'sign-in', url: '/sign-in' },
       { what: 'join-new', url: invitation },
       { what: 'sign-in-link', url: link },
+      { what: 'app', url: '/app' },
+      { what: 'app-link', url: '/app/link#code' },
     ]) {
       await stranger.page.goto(url)
       await stranger.page.getByRole('heading', { level: 1 }).waitFor()
@@ -447,6 +468,7 @@ export const walk = async (server: Server) => {
     await signOutAndIn(elin.page)
     await recover(steps, server)
     await letAppIn(elin.page, steps.shoot, server)
+    await getApp(elin.page, steps.shoot, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
 

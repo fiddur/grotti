@@ -116,6 +116,15 @@ that lets you in once at the new one. Everyone else needs a link of that kind to
 Grotti only sends invitations by email, and only if you give it a mail server under Server and Settings. Without
 it, invitations are links and QR codes.
 
+## The Android app
+
+From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
+page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones
+reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from
+Let's Encrypt. A certificate from an authority of your own does not work.
+
+The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
+
 ## Update
 
 ```sh

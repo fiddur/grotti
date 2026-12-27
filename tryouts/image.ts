@@ -96,6 +96,13 @@ try {
   const build = process.env.BUILD_SHA
   ok(build === undefined || version.build === build, `the server says it is build ${version.build}`)
 
+  const has_app = version.android_app !== null
+  const expected = process.env.EXPECT_APP
+  ok(
+    expected === undefined || String(has_app) === expected,
+    `the server carries ${has_app ? 'an' : 'no'} app`,
+  )
+
   await fetch(`${base}/nowhere?code=hush`)
   await until('the log has the request', () => logs().includes('/nowhere'))
   ok(!logs().includes('hush'), 'the log leaves out what comes after the question mark')
@@ -112,6 +119,7 @@ try {
     setupCode: setupCode ?? '',
     newSetupCode,
     runSql,
+    has_app,
   })
 
   docker('restart', name)

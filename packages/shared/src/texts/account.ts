@@ -33,7 +33,6 @@ export const account = area({
     code_old: 'Koden har gått ut.',
     no_app_yet: 'Har du inte appen än?',
     open_on_phone: 'Öppna {address} i telefonen.',
-    get_app: 'Hämta appen',
   },
   en: {
     account_text: 'Your account and what it is connected to',
@@ -67,6 +66,5 @@ export const account = area({
     code_old: 'The code has run out.',
     no_app_yet: 'Don’t have the app yet?',
     open_on_phone: 'Open {address} on the phone.',
-    get_app: 'Get the app',
   },
 })

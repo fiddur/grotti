@@ -13,6 +13,7 @@ import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
 import { Navigation } from './navigation.tsx'
 import { Outside } from './outside.tsx'
+import { AppLinkPage, AppPage } from './pages/app.tsx'
 import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
 import { ConnectPage } from './pages/connect.tsx'
@@ -58,6 +59,7 @@ const About = ({ here: { say } }: { here: Here }) => {
     <footer>
       <span>Grotti {answer.value.version}</span>
       <a href="/changelog">{say('whats_new')}</a>
+      {answer.value.android_app === null ? null : <a href="/app">{say('get_app')}</a>}
       <a href={answer.value.source_url}>{say('source')}</a>
     </footer>
   )
@@ -126,6 +128,8 @@ const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh:
   const { url, path, query } = useLocation()
   const { state, mine } = known
 
+  if (path === '/app') return <AppPage say={outer.say} />
+  if (path === '/app/link') return <AppLinkPage say={outer.say} />
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
   if (path === '/join') return <Join outer={outer} me={mine?.me} />

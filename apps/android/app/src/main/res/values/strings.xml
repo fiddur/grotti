@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Back</string>
+    <string name="connect">Connect</string>
+    <string name="connect_headline">Lists for everyone at home</string>
+    <string name="connect_text">Grotti runs on a server of your own. Its address is the one you use in the browser.</string>
+    <string name="connecting">Looking for the server…</string>
+    <string name="household">Household</string>
+    <string name="leave_server">Disconnect from the server</string>
+    <string name="leave_server_text">Then you can connect to another one.</string>
+    <string name="lists">Lists</string>
+    <string name="no_answer">No answer from %1$s. Check the address and the connection.</string>
+    <string name="no_browser">There is no browser on this phone to open the page with.</string>
+    <string name="not_safe">There is no safe connection to %1$s. The server needs https, with a certificate that Android trusts.</string>
+    <string name="not_an_address">That is not an address. It looks like grotti.example.org.</string>
+    <string name="not_built">This part is not built yet. It comes in a later version.</string>
+    <string name="not_grotti">There is no Grotti at %1$s.</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="on_your_server">On your server</string>
+    <string name="pantry">Pantry</string>
+    <string name="recipes">Recipes</string>
+    <string name="server_address">Your server’s address</string>
+    <string name="server_address_example" translatable="false">https://grotti.example.org</string>
+    <string name="server_no_answer">The server does not answer right now.</string>
+    <string name="source_code">Source code</string>
+    <string name="this_phone">This phone</string>
+    <string name="connected_to">Connected to %1$s</string>
+    <string name="whats_new">What’s new</string>
+</resources>
