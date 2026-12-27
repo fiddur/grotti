@@ -1,7 +1,7 @@
 import type { Deed, Right } from '@grotti/shared'
 import type { SQL } from 'drizzle-orm'
 
-import { hasRight } from '@grotti/shared'
+import { hasRight, rights } from '@grotti/shared'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -11,6 +11,7 @@ import { connection as connected, list, listGuest, member, notice, thing } from 
 import { withPicks } from '../gateway/viewer.ts'
 import { forgetLostLists, householdsSeen, listsSeen } from './access.ts'
 import { logChange } from './changes.ts'
+import { mayRead } from './readable.ts'
 
 export interface Doing {
   by: string | null
@@ -19,7 +20,8 @@ export interface Doing {
 
 interface Seer {
   account_id: string
-  connection: (Connection & { rights: readonly Right[] }) | null
+  connection: Connection | null
+  rights: readonly Right[]
 }
 
 const seersIn = (db: Database, account_ids: readonly string[]): Seer[] => {
@@ -30,13 +32,16 @@ const seersIn = (db: Database, account_ids: readonly string[]): Seer[] => {
     .all()
 
   return [
-    ...account_ids.map((account_id) => ({ account_id, connection: null })),
+    ...account_ids.map((account_id) => ({ account_id, connection: null, rights })),
     ...connections.map((row) => ({
       account_id: row.account_id,
-      connection: { ...withPicks(db, row), rights: row.rights },
+      connection: withPicks(db, row),
+      rights: row.rights,
     })),
   ]
 }
+
+const seeingAs = ({ account_id, ...seer }: Seer) => ({ ...seer, account: { id: account_id } })
 
 interface Sight {
   lists: string[]
@@ -45,9 +50,9 @@ interface Sight {
 
 const NO_SIGHT: Sight = { lists: [], households: [] }
 
-const seenBy = (db: Database, { account_id, connection }: Seer): Sight => {
-  const seeing = { account: { id: account_id }, connection }
-  const may = (right: Right) => connection === null || hasRight(connection.rights, right)
+const seenBy = (db: Database, seer: Seer): Sight => {
+  const seeing = seeingAs(seer)
+  const may = (right: Right) => hasRight(seer.rights, right)
   const has_pantry = may('pantry:read')
 
   return {
@@ -98,6 +103,24 @@ const tellOf =
     logChange(db, { at, made_at: at, by, kind, object_id: id, ...whose, ...about })
   }
 
+const tellToRead = (
+  db: Database,
+  accounts: readonly string[],
+  doing: Doing,
+  which: (seen: Sight) => string[],
+): void => {
+  for (const seer of seersIn(db, [...new Set(accounts)])) {
+    const tell = tellOf(db, seer, doing)
+    for (const id of which(seenBy(db, seer))) tell('list_added', id)
+  }
+}
+
+export const tellListIsNew = (
+  db: Database,
+  { list_id, accounts }: { list_id: string; accounts: readonly string[] },
+  doing: Doing,
+): void => tellToRead(db, accounts, doing, ({ lists }) => lists.filter((id) => id === list_id))
+
 export const tellToReadAgain = (db: Database, household_id: string, doing: Doing): void => {
   const lists = new Set(listsIn(db, [household_id]))
   const guests = db
@@ -110,27 +133,23 @@ export const tellToReadAgain = (db: Database, household_id: string, doing: Doing
     .from(member)
     .where(eq(member.household_id, household_id))
     .all()
-  const accounts = new Set([...members, ...guests].map(({ id }) => id))
+  const accounts = [...members, ...guests].map(({ id }) => id)
 
-  for (const seer of seersIn(db, [...accounts])) {
-    const seen = seenBy(db, seer)
-    const tell = tellOf(db, seer, doing)
-    if (seen.households.some(({ id }) => id === household_id)) continue
-    for (const id of seen.lists.filter((one) => lists.has(one))) tell('list_added', id)
-  }
+  tellToRead(db, accounts, doing, (seen) =>
+    seen.households.some(({ id }) => id === household_id) ? [] : seen.lists.filter((id) => lists.has(id)),
+  )
 }
 
-const noticesTo = (db: Database, account_ids: readonly string[]) =>
-  db
-    .select({
-      id: notice.id,
-      account_id: notice.account_id,
-      list_id: notice.list_id,
-      household_id: notice.household_id,
-    })
-    .from(notice)
-    .where(inArray(notice.account_id, [...account_ids]))
-    .all()
+const noticesRead = (db: Database, seer: Seer): Set<string> =>
+  new Set(
+    db
+      .select()
+      .from(notice)
+      .where(eq(notice.account_id, seer.account_id))
+      .all()
+      .filter(mayRead(db, seeingAs(seer)))
+      .map(({ id }) => id),
+  )
 
 const keyOf = ({ account_id, connection }: Seer): string => `${account_id}/${connection?.id ?? ''}`
 
@@ -149,19 +168,21 @@ const differing = (before: Sight, after: Sight) => {
 const changingSightOf = <Result>(
   db: Database,
   doing: Doing,
-  { account_ids, findSeers }: { account_ids: readonly string[]; findSeers: () => Seer[] },
+  findSeers: () => Seer[],
   change: () => Result,
 ): Result => {
-  const before = new Map(findSeers().map((seer) => [keyOf(seer), seenBy(db, seer)]))
-  const notices = noticesTo(db, account_ids)
+  const before = new Map(
+    findSeers().map((seer) => [keyOf(seer), { sight: seenBy(db, seer), notices: noticesRead(db, seer) }]),
+  )
   const result = change()
   forgetLostLists(db)
 
   for (const seer of findSeers()) {
     const tell = tellOf(db, seer, doing)
+    const earlier = before.get(keyOf(seer))
     const now = seenBy(db, seer)
     const { households_added, lists_added, lists_gone, households_gone } = differing(
-      before.get(keyOf(seer)) ?? NO_SIGHT,
+      earlier?.sight ?? NO_SIGHT,
       now,
     )
     for (const id of lists_gone) tell('list_gone', id)
@@ -171,10 +192,9 @@ const changingSightOf = <Result>(
     const lists_to_read = now.lists.filter((id) => lists_added.includes(id) || looks_new.has(id))
     for (const id of lists_to_read) tell('list_added', id)
 
-    const changed = new Set([...lists_gone, ...households_gone, ...households_added, ...lists_added])
-    for (const { id, account_id, list_id, household_id } of notices) {
-      if (account_id === seer.account_id && changed.has(list_id ?? household_id ?? '')) tell('notice', id)
-    }
+    const could = earlier?.notices ?? new Set<string>()
+    const can = noticesRead(db, seer)
+    for (const id of could.symmetricDifference(can)) tell('notice', id)
   }
 
   return result
@@ -188,7 +208,7 @@ export const changingSight = <Result>(
 ): Result => {
   const account_ids = [...new Set(accounts)]
 
-  return changingSightOf(db, doing, { account_ids, findSeers: () => seersIn(db, account_ids) }, change)
+  return changingSightOf(db, doing, () => seersIn(db, account_ids), change)
 }
 
 export const changingPicks = (
@@ -197,9 +217,8 @@ export const changingPicks = (
   doing: Doing,
   change: () => void,
 ): void => {
-  const account_ids = [account_id]
   const findSeers = () =>
-    seersIn(db, account_ids).filter(({ connection }) => connection?.id === connection_id)
+    seersIn(db, [account_id]).filter(({ connection }) => connection?.id === connection_id)
 
-  changingSightOf(db, doing, { account_ids, findSeers }, change)
+  changingSightOf(db, doing, findSeers, change)
 }

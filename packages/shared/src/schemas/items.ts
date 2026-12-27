@@ -112,7 +112,12 @@ export const ItemSchema = named(
     list_id: z.string(),
     seq: SeqSchema.describe('The number of its last change'),
     name: z.string(),
-    thing_id: z.string().nullable().describe('What it is in the household’s pantry'),
+    thing_id: z
+      .string()
+      .nullable()
+      .describe(
+        'What it is in the household’s pantry. Always null for guests, and for apps that may not see the pantry',
+      ),
     section_id: z.string().nullable(),
     added_by: AuthorSchema,
     added_at: TimeSchema,

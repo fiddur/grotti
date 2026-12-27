@@ -1,11 +1,11 @@
-import type { Written } from '@grotti/shared'
+import type { ThingDeed, Written } from '@grotti/shared'
 
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
 
-import { bought, itemPart, needBought, needSet, thing } from '../db/schema.ts'
+import { bought, itemPart, needBought, needSet, place, stock, thing } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeList } from '../testing/people.ts'
 import { changeThing } from './writes.ts'
@@ -319,6 +319,16 @@ describe('taking things off', () => {
     for (const who of [elin, maja, nils]) expect((await ask(who, 'list_notices', {})).notices).toHaveLength(1)
   })
 
+  it('leaves an item alone when the choice was already known, with a stamp too', async () => {
+    const house = openHouse()
+    const { ask, elin, list_id } = house
+    const { id: item_id } = await add(house)
+    const stamp = await seenNow(house)
+
+    expect(itemIn(await ask(elin, 'resolve_kept', { item_id, keep: false, ...stamp() })).removed).toBeNull()
+    expect((await ask(elin, 'get_list', { list_id })).items).toHaveLength(1)
+  })
+
   it('leaves an item that somebody else has chosen to keep, for someone with an old screen', async () => {
     const house = openHouse()
     const { ask, elin, maja, nils, list_id } = house
@@ -402,6 +412,22 @@ describe('taking things off', () => {
     await ask(elin, 'clear_ticked', { list_id, ...stamp() })
 
     expect((await ask(elin, 'get_list', { list_id })).items).toEqual([])
+  })
+
+  it('forgets that it was bought when it comes back to the list', async () => {
+    const house = openHouse()
+    const { ask, db, elin, list_id } = house
+    const { id: item_id } = await add(house)
+    const buy = async () => {
+      await ask(elin, 'tick_item', { list_id, item_id })
+      await ask(elin, 'clear_ticked', { list_id })
+    }
+    await buy()
+    await ask(elin, 'resolve_kept', { item_id, keep: true })
+    expect(db.select().from(bought).all()).toEqual([])
+    await buy()
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    expect(db.select().from(bought).all()).toHaveLength(1)
   })
 
   it('counts as bought only what was ticked', async () => {
@@ -554,4 +580,69 @@ it('knows a late choice about a pantry thing by what the other one chose', async
   expect(unmarked.changes[0]).toMatchObject({ household_id, thing: { kept: null, removed: null } })
   const late = await ask(elin, 'resolve_kept', { thing_id: 'flour', keep: false, change: change() })
   expect(late.changes[0]?.thing).toMatchObject({ removed: null, kept: { because: [{ did: 'kept' }] } })
+})
+
+describe('a late choice about a pantry thing', () => {
+  const pantry = () => {
+    const clock = { at: Date.parse('2026-12-27T12:00:00Z') }
+    const house = openHouse({ now: () => new Date((clock.at += 1000)) })
+    const { ask, deps, db, elin, maja, household_id } = house
+    addThing(house, 'flour', 'Mjöl')
+    for (const id of ['a', 'b']) {
+      db.insert(place).values({ id, household_id, name: id, position: 0 }).run()
+      db.insert(stock)
+        .values({ id: `in-${id}`, thing_id: 'flour', place_id: id, level: 'some', amount: 1, unit: 'kg' })
+        .run()
+    }
+    const doAs = (who: typeof elin, deed: ThingDeed): number => {
+      const now = deps.now()
+      const made = { at: now.toISOString(), seen: 'everything' as const }
+
+      return changeThing(db, { deps, now, viewer: who.viewer(), made, acting_for: null }, 'flour', deed).seq
+    }
+    const choose = async (who: typeof elin, keep: boolean, seen?: number) => {
+      const change = { id: crypto.randomUUID(), made_at: '2026-12-27T12:00:00Z', seen: seen ?? 0 }
+      const { changes } = await ask(who, 'resolve_kept', {
+        thing_id: 'flour',
+        keep,
+        ...(seen === undefined ? {} : { change }),
+      })
+
+      return changes[0]?.thing
+    }
+
+    return { ...house, elin, maja, doAs, choose }
+  }
+
+  it('is still about the removal when the other one did more afterwards', async () => {
+    const { ask, elin, maja, doAs, choose } = pantry()
+    const seen = doAs(elin, { did: 'removed' })
+    await choose(maja, true)
+    await ask(maja, 'add_comment', { thing_id: 'flour', text: 'Behövs' })
+
+    expect(await choose(elin, false, seen)).toMatchObject({
+      kept: { removal: { did: 'removed', by: { account_id: elin.id } } },
+    })
+  })
+
+  it('is about the place that was used up then, not one that was used up later', async () => {
+    const { elin, maja, doAs, choose } = pantry()
+    const seen = doAs(elin, { did: 'used_up', place_id: 'b' })
+    doAs(elin, { did: 'used_up', place_id: 'b' })
+    doAs(elin, { did: 'used_up', place_id: 'a' })
+
+    const kept = await choose(maja, true, seen)
+    expect(kept?.kept).toMatchObject({
+      removal: { did: 'used_up', place_id: 'b' },
+      because: [{ did: 'kept_there', place_id: 'b' }],
+    })
+  })
+
+  it('changes nothing when it says what is so already', async () => {
+    const { elin, maja, doAs, choose } = pantry()
+    const seq = doAs(elin, { did: 'removed' })
+
+    expect(await choose(maja, false)).toMatchObject({ removed: { by: { account_id: elin.id } }, seq })
+    expect(await choose(maja, false, seq)).toMatchObject({ removed: { by: { account_id: elin.id } }, seq })
+  })
 })
