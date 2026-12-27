@@ -132,6 +132,9 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun gone(list_id: String) = write { forgetList(list_id) }
 
+    /** Everything that [read] sees is from the same moment. */
+    internal fun <Result> together(read: () -> Result): Result = sql.together(read)
+
     internal fun <Result> write(work: () -> Result): Result {
         val result = sql.together(work)
         times.update { it + 1 }
