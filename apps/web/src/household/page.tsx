@@ -25,6 +25,7 @@ export interface InHousehold {
 const About = ({ here: { say, refresh }, household, put }: InHousehold) => {
   const { id: household_id, role } = household
   const [name, setName] = useState(household.name)
+  const isSame = name.trim() === household.name
   const doing = useDoing(say)
   const update = (change: { name?: string; measures?: Household['measures'] }) =>
     void doing.run(async () => {
@@ -45,9 +46,9 @@ const About = ({ here: { say, refresh }, household, put }: InHousehold) => {
 
   return (
     <Card title={say('about_household')}>
-      <Form doing={doing} onSubmit={() => update({ name })}>
+      <Form doing={doing} onSubmit={() => isSame || update({ name })}>
         <TextField label={say('household_name')} value={name} onValue={setName} required autocomplete="off" />
-        {name.trim() === household.name ? null : (
+        {isSame ? null : (
           <div class="buttons">
             <Button type="submit" busy={doing.busy}>
               {say('save')}

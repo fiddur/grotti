@@ -2,16 +2,19 @@ import { useState } from 'preact/hooks'
 
 import type { Setting } from './settings.tsx'
 
+import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, Switch, TextField } from '../form.tsx'
 import { Card } from '../page.tsx'
 import { shortAddress, webAddress } from '../recipes/address.ts'
 import { useDoing } from '../use.ts'
 
-const AddServer = ({ here: { say }, settings: { byggvir_addresses }, update }: Setting) => {
+const listedNow = async () => (await call('get_server_settings', {})).byggvir_addresses
+
+const AddServer = ({ here: { say }, update }: Setting) => {
   const [address, setAddress] = useState('')
   const doing = useDoing(say)
   const add = async () => {
-    await update({ byggvir_addresses: [...byggvir_addresses, webAddress(address)] })
+    await update({ byggvir_addresses: [...(await listedNow()), webAddress(address)] })
     setAddress('')
   }
 
@@ -44,6 +47,10 @@ export const ByggvirServers = (all: Setting) => {
   } = all
   const doing = useDoing(say)
   const save = (change: Parameters<typeof update>[0]) => void doing.run(() => update(change))
+  const remove = (address: string) =>
+    void doing.run(async () =>
+      update({ byggvir_addresses: (await listedNow()).filter((one) => one !== address) }),
+    )
 
   return (
     <Card title="Byggvir">
@@ -76,9 +83,7 @@ export const ByggvirServers = (all: Setting) => {
                   <Button
                     label={say('byggvir_remove_server', { address: shortAddress(address) })}
                     busy={doing.busy}
-                    onClick={() =>
-                      save({ byggvir_addresses: byggvir_addresses.filter((one) => one !== address) })
-                    }
+                    onClick={() => remove(address)}
                   >
                     {say('remove')}
                   </Button>

@@ -1,11 +1,13 @@
 import type { Quantity } from '@grotti/shared'
 
 import { readQuantity } from '@grotti/shared'
-import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { useEffect, useId, useState } from 'preact/hooks'
 
 import type { Here } from './here.ts'
+import type { Typing } from './typed.ts'
 
 import { Problem, TextField } from './form.tsx'
+import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
 
 export const AmountField = ({
   here: { say },
@@ -20,36 +22,25 @@ export const AmountField = ({
   small?: boolean
   onAmount: (quantity: Quantity | null) => void
 }) => {
-  const [text, setText] = useState(now)
+  const [typing, setTyping] = useState<Typing>()
   const [isWrong, setWrong] = useState(false)
-  const settled = useRef({ text: now, isSent: false })
   const problem = useId()
+  const value = textIn(typing, now)
+  const write = (text: string) => setTyping((typed) => typedInto(typed, text, now))
 
-  const followOthers = () => {
-    settled.current = { text: now, isSent: false }
-    setText(now)
-  }
-
-  useEffect(() => {
-    if (text === settled.current.text) followOthers()
-  }, [now])
+  useEffect(() => setTyping((typed) => afterChange(typed, now)), [now])
 
   const save = () => {
-    const wanted = text.trim()
-    if (text === settled.current.text) {
+    const text = toSend(typing, now)
+    if (text === undefined) {
       setWrong(false)
 
-      return settled.current.isSent ? undefined : followOthers()
+      return typing?.is_sent === true ? undefined : setTyping(undefined)
     }
-    if (wanted === now) {
-      setWrong(false)
-
-      return followOthers()
-    }
-    const quantity = wanted === '' ? null : readQuantity(wanted)
+    const quantity = text.trim() === '' ? null : readQuantity(text)
     setWrong(quantity === undefined)
     if (quantity === undefined) return undefined
-    settled.current = { text, isSent: true }
+    setTyping(asSent(text, now))
 
     return onAmount(quantity)
   }
@@ -69,14 +60,14 @@ export const AmountField = ({
           aria-label={label}
           aria-invalid={isWrong || undefined}
           aria-describedby={isWrong ? problem : undefined}
-          value={text}
+          value={value}
           placeholder={say('amount')}
           autocomplete="off"
           maxLength={60}
-          onInput={({ currentTarget }) => setText(currentTarget.value)}
+          onInput={({ currentTarget }) => write(currentTarget.value)}
         />
       ) : (
-        <TextField label={label} value={text} onValue={setText} autocomplete="off" maxLength={60} />
+        <TextField label={label} value={value} onValue={write} autocomplete="off" maxLength={60} />
       )}
       {isWrong ? (
         <div id={problem}>

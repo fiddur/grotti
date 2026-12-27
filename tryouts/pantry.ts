@@ -221,12 +221,12 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openThing(page, 'porridge rice')
   await openThing(olle.page, 'porridge rice')
   await stockCard(page, 'Larder').getByRole('button', { name: 'Move', exact: true }).click()
-  await page.getByRole('dialog').getByLabel('To', { exact: true }).selectOption({ label: 'Freezer' })
+  await page.getByRole('dialog').getByLabel('To', { exact: true }).selectOption({ label: 'Chest freezer' })
   await page.getByRole('dialog').getByLabel('Amount, if you know it').fill('600 g')
   await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click()
   for (const one of [page, olle.page]) {
     await has(one, 'Larder', '400 g')
-    await has(one, 'Freezer', '600 g')
+    await has(one, 'Chest freezer', '600 g')
   }
   await olle.page.getByText('1 kg at home, in 2 places.').waitFor()
   ok(true, 'some of it is moved to another place, and shows for the other at once')
@@ -238,8 +238,8 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   ok(true, 'a thing has more than one name')
 
   await cut(elin)
-  const isOut = stockCard(page, 'Freezer').getByRole('button', { name: 'Out', pressed: true })
-  await stockCard(page, 'Freezer').getByRole('button', { name: 'Used up', exact: true }).click()
+  const isOut = stockCard(page, 'Chest freezer').getByRole('button', { name: 'Out', pressed: true })
+  await stockCard(page, 'Chest freezer').getByRole('button', { name: 'Used up', exact: true }).click()
   await isOut.waitFor()
   await openThing(page, 'almond flour')
   await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()

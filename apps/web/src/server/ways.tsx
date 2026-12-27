@@ -88,14 +88,20 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
     update,
     onClose,
   } = all
-  const [name, setName] = useState(settings.oidc_name ?? '')
-  const [address, setAddress] = useState(settings.oidc_address ?? '')
-  const [client_id, setClientId] = useState(settings.oidc_client_id ?? '')
+  const [before] = useState(settings)
+  const [name, setName] = useState(before.oidc_name ?? '')
+  const [address, setAddress] = useState(before.oidc_address ?? '')
+  const [client_id, setClientId] = useState(before.oidc_client_id ?? '')
   const [secret, setSecret] = useState('')
   const doing = useDoing(say)
   const save = async () => {
     await update(
-      { oidc_on: true, oidc_name: name, oidc_address: address.trim(), oidc_client_id: client_id },
+      {
+        oidc_on: true,
+        ...(name.trim() === before.oidc_name ? {} : { oidc_name: name }),
+        ...(address.trim() === before.oidc_address ? {} : { oidc_address: address.trim() }),
+        ...(client_id.trim() === before.oidc_client_id ? {} : { oidc_client_id: client_id }),
+      },
       secret === '' ? {} : { oidc_client_secret: secret },
     )
     onClose()
