@@ -22,7 +22,7 @@ const wide = { width: 1280, height: 800 }
 
 const phone = { width: 390, height: 844 }
 
-const looks = [
+export const looks = [
   { look: 'wide-light', locale: 'en-GB', colorScheme: 'light', viewport: wide },
   { look: 'wide-dark', locale: 'sv-SE', colorScheme: 'dark', viewport: wide },
   { look: 'phone-light', locale: 'sv-SE', colorScheme: 'light', viewport: phone },
@@ -46,21 +46,23 @@ const watch = (context: BrowserContext, base: string) => {
   return problems
 }
 
-const heading = (page: Page, name: string | RegExp) =>
+export const heading = (page: Page, name: string | RegExp) =>
   page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
 
-const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click()
+export const press = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: true }).click()
 
-const write = (page: Page, label: string, text: string) => page.getByLabel(label, { exact: true }).fill(text)
+export const write = (page: Page, label: string, text: string) =>
+  page.getByLabel(label, { exact: true }).fill(text)
 
-const answerOf = async (page: Page, method: string, url: string, data?: object): Promise<unknown> => {
+export const answerOf = async (page: Page, method: string, url: string, data?: object): Promise<unknown> => {
   const answer = await page.request.fetch(url, { method, ...(data === undefined ? {} : { data }) })
   if (!answer.ok()) throw new Error(`${method} ${url} answered ${answer.status()}: ${await answer.text()}`)
 
   return answer.json()
 }
 
-const textIn = (value: unknown, ...keys: string[]): string => {
+export const textIn = (value: unknown, ...keys: string[]): string => {
   const found = keys.reduce<unknown>(
     (inside, key) =>
       typeof inside === 'object' && inside !== null
@@ -73,7 +75,7 @@ const textIn = (value: unknown, ...keys: string[]): string => {
   return found
 }
 
-const walking = (browser: Browser, { base, shots }: Server) => {
+export const walking = (browser: Browser, { base, shots }: Pick<Server, 'base' | 'shots'>) => {
   const shoot = async (
     page: Page,
     what: string,
@@ -325,7 +327,7 @@ const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) =
   await heading(page, 'Elin')
   await press(page, 'Remove Byggvir')
   await press(page, 'Remove')
-  await page.getByText('Byggvir').waitFor({ state: 'detached' })
+  await page.getByRole('link', { name: 'Change Byggvir' }).waitFor({ state: 'detached' })
   ok(true, 'the app can be changed and removed on the account page')
 }
 
@@ -392,6 +394,7 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
     for (const { what, url } of [
       { what: 'home', url: '/' },
       { what: 'household', url: '/household' },
+      { what: 'recipes-none', url: '/recipes' },
       { what: 'account', url: '/account' },
       { what: 'users', url: '/server' },
       { what: 'settings', url: '/server/settings' },
@@ -420,11 +423,14 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
 
 const idOf = async (page: Page) => textIn(await answerOf(page, 'GET', '/api/me'), 'id')
 
-export const walk = async (server: Server) => {
-  mkdirSync(server.shots, { recursive: true })
-  const browser = await chromium.launch(
+export const openBrowser = (): Promise<Browser> =>
+  chromium.launch(
     process.env.CHROMIUM === undefined ? { channel: 'chrome' } : { executablePath: process.env.CHROMIUM },
   )
+
+export const walk = async (server: Server) => {
+  mkdirSync(server.shots, { recursive: true })
+  const browser = await openBrowser()
   const steps = walking(browser, server)
 
   try {

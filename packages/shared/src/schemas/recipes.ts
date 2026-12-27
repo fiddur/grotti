@@ -28,8 +28,17 @@ export const ApprovalSchema = named(
 
 export const RecipeSourcesSchema = named(
   'RecipeSources',
-  'The Byggvirs that the person has connected',
-  z.object({ sources: z.array(RecipeSourceSchema) }),
+  'The Byggvirs that the person has connected, and which ones this server lets them connect',
+  z.object({
+    sources: z.array(RecipeSourceSchema),
+    can_connect: z.boolean().describe('false: the superadmin has turned Byggvir off'),
+    any_address: z.boolean().describe('Any Byggvir on the internet, not only the listed ones'),
+    addresses: z
+      .array(z.string())
+      .describe(
+        'The Byggvirs that the superadmin has listed. Empty for other apps, which cannot connect any',
+      ),
+  }),
 )
 
 export const RecipeSummarySchema = named(
@@ -48,7 +57,12 @@ export const RecipeSummarySchema = named(
 export const RecipesSchema = named(
   'Recipes',
   'Recipes from the connected Byggvirs',
-  z.object({ recipes: z.array(RecipeSummarySchema) }),
+  z.object({
+    recipes: z.array(RecipeSummarySchema),
+    unanswered: z
+      .array(z.string())
+      .describe('The ids of the sources that could not be read now, so their recipes are missing'),
+  }),
 )
 
 export const RecipeIngredientSchema = named(
@@ -99,7 +113,9 @@ export const ComparedSchema = named(
   'Compared',
   'An ingredient compared with what is at home. enough: nothing to buy. short: some of it is missing. some: it is there, but nobody has said how much. missing: not at home. always: the household always has it',
   z.object({
-    id: z.string().describe('The id of the recipe’s ingredient, or the number of the row that was sent'),
+    id: z
+      .string()
+      .describe('The id of the recipe’s ingredient, or the number of the row that was sent, from 1'),
     name: z.string(),
     thing_id: z.string().nullable(),
     needed: QuantitySchema.nullable(),

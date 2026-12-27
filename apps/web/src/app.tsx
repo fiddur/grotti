@@ -20,6 +20,7 @@ import { ConnectPage } from './pages/connect.tsx'
 import { Home, Notices } from './pages/home.tsx'
 import { NewKeyPage } from './pages/new-key.tsx'
 import { NotFound } from './pages/not-found.tsx'
+import { RecipesPage } from './recipes/page.tsx'
 import { SettingsPage } from './server/settings.tsx'
 import { UsersPage } from './server/users.tsx'
 import { Join } from './sign-in/join.tsx'
@@ -74,6 +75,7 @@ const Inside = ({ here }: { here: Here }) => (
         <Router>
           <Route path="/" component={Home} here={here} />
           <Route path="/household" component={HouseholdPage} here={here} />
+          <Route path="/recipes/:source_id?/:recipe_id?" component={RecipesPage} here={here} />
           <Route path="/account" component={AccountPage} here={here} />
           <Route path="/account/apps/new" component={NewKeyPage} say={here.say} />
           <Route path="/account/apps/:id" component={ChangeAppPage} say={here.say} />
