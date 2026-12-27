@@ -7,6 +7,7 @@ import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
 import { sendBySmtp } from './services/mail.ts'
+import { askPublic } from './services/outgoing.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
 import { readAndroidApp } from './services/versions.ts'
@@ -38,6 +39,7 @@ const app = buildApp(
     key: readKey(config.data_dir),
     attempts: createAttempts(now),
     fetch,
+    ask_outside: askPublic,
     send_mail: sendBySmtp,
   },
   { logger: true },

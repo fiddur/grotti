@@ -53,6 +53,7 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
   const [password, setPassword] = useState('')
   const [sender, setSender] = useState(settings.email_sender ?? '')
   const doing = useDoing(say)
+  const keepsPassword = settings.email_password_saved && server.trim() === settings.email_server
   const save = async () => {
     await update(
       {
@@ -68,7 +69,7 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
   }
 
   return (
-    <Form doing={doing} onSubmit={() => void doing.run(save)}>
+    <Form doing={doing} onSubmit={() => void doing.run(save, { conflict: 'not_complete' })}>
       <TextField
         label={say('mail_server')}
         value={server}
@@ -97,7 +98,7 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
       />
       <TextField
         label={say('mail_password')}
-        hint={settings.email_password_saved ? say('password_saved') : undefined}
+        hint={keepsPassword ? say('password_saved') : undefined}
         type="password"
         value={password}
         onValue={setPassword}
@@ -116,7 +117,7 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
         <Button look="main" type="submit" busy={doing.busy}>
           {say('save')}
         </Button>
-        {settings.email_on ? null : <Button onClick={onDone}>{say('cancel')}</Button>}
+        <Button onClick={onDone}>{say('cancel')}</Button>
       </div>
     </Form>
   )

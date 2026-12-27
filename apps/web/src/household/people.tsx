@@ -74,10 +74,22 @@ const ChangeMember = ({
 
 const Leave = ({
   here: { say, refresh },
-  household: { id, members },
+  household: { id: household_id, members },
+  put,
   onClose,
 }: InHousehold & { onClose: () => void }) => {
   const isLast = members.length === 1
+  const leave = async () => {
+    const now = await call('get_household', { household_id })
+    put(now)
+    if (now.members.length === 1 && !isLast) return 'ask again'
+    await call('leave_household', { household_id, ...(isLast ? { and_delete: true } : {}) })
+    await refresh()
+    history.replaceState(null, '', '/')
+    location.reload()
+
+    return 'left'
+  }
 
   return (
     <Confirm
@@ -87,12 +99,7 @@ const Leave = ({
       say={say}
       problems={{ conflict: 'someone_has_to_run' }}
       onClose={onClose}
-      act={async () => {
-        await call('leave_household', { household_id: id })
-        await refresh()
-        history.replaceState(null, '', '/')
-        location.reload()
-      }}
+      act={leave}
     />
   )
 }

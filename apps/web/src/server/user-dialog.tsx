@@ -25,7 +25,8 @@ const RoleChoice = ({ here: { say, me, refresh }, user, load }: Changing) => {
   }))
   const setRole = async (role: ServerRole) => {
     await call('set_user_role', { account_id: user.id, role })
-    await (user.id === me.id ? refresh() : load())
+    if (user.id === me.id) await refresh()
+    if (user.id !== me.id || role !== 'user') await load()
   }
 
   return (

@@ -160,7 +160,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
       signed_in: callOf(deps, request).viewer !== null,
       name,
       address,
-      anyone_can_join: who_can_join === 'anyone',
+      who_can_join,
       google: providerOf(deps, 'google') !== undefined,
       oidc: providerOf(deps, 'oidc') === undefined ? null : oidc_name,
       sends_email: mailServerOf(deps) !== undefined,
@@ -238,7 +238,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
   })
 
   write('/api/auth/link/use', (request, reply, now) => {
-    const found = spendLink(db, read(z.object({ token: TokenSchema }), request.body).token, now)
+    const found = spendLink(db, read(z.object({ token: TokenSchema }), request.body).token, 'locked_out', now)
     if (found === undefined) throw refused('not_found', 'The link does not work any more')
     giveSession(deps, request, reply, found.id, now)
 

@@ -22,7 +22,9 @@ export const account = area({
     connect_service: 'Koppla {service}',
     remove_way: 'Ta bort {name}?',
     remove_way_text:
-      'Du kan inte logga in med den längre. Själva passkeyn ligger kvar i din enhet tills du tar bort den där.',
+      'Du kan inte logga in med den här längre. Andra webbläsare där du är inloggad loggas ut.',
+    remove_passkey_text:
+      'Du kan inte logga in med den här längre, och andra webbläsare där du är inloggad loggas ut. Själva passkeyn ligger kvar i din enhet tills du tar bort den där.',
     phone: 'Logga in i telefonen',
     phone_text:
       'Skanna koden i Grotti-appen. Den loggar in dig på den här servern, gäller en gång och i tio minuter.',
@@ -54,7 +56,9 @@ export const account = area({
     connect_service: 'Connect {service}',
     remove_way: 'Remove {name}?',
     remove_way_text:
-      'You can’t sign in with it any more. The passkey itself stays on your device until you remove it there.',
+      'You can’t sign in with it here any more. Other browsers where you are signed in are signed out.',
+    remove_passkey_text:
+      'You can’t sign in with it here any more, and other browsers where you are signed in are signed out. The passkey itself stays on your device until you remove it there.',
     phone: 'Sign in on your phone',
     phone_text:
       'Scan this in the Grotti app. It signs you in on this server, works once and lasts 10 minutes.',

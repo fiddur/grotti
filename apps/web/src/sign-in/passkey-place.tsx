@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import type { Outer } from '../here.ts'
 
 import { Problem } from '../form.tsx'
+import { isNumber } from './passkey.ts'
 
 export const PasskeyPlace = ({
   outer: { state, say },
@@ -23,6 +24,7 @@ export const PasskeyPlace = ({
       </div>
     )
   }
+  if (isNumber(location.hostname)) return <Problem>{say('passkey_needs_name')}</Problem>
   if (!isSecureContext) return <Problem>{say('needs_https')}</Problem>
 
   return <>{children}</>

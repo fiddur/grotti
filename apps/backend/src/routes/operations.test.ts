@@ -256,6 +256,9 @@ describe('MCP', () => {
       payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     })
 
-    expect([answer.statusCode, answer.headers['www-authenticate']]).toEqual([401, 'Bearer'])
+    expect([answer.statusCode, answer.headers['www-authenticate']]).toEqual([
+      401,
+      'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"',
+    ])
   })
 })

@@ -5,24 +5,41 @@ import { useId } from 'preact/hooks'
 import type { IconName } from './icons.tsx'
 import type { Doing } from './use.ts'
 
+import { focusNow } from './focus-now.ts'
 import { Icon } from './icons.tsx'
 
 export const Button = ({
   look = 'plain',
   icon,
   children,
+  label,
   busy = false,
+  off = false,
+  focused = false,
   type = 'button',
   onClick,
 }: {
   look?: 'main' | 'plain' | 'quiet' | 'danger'
   icon?: IconName
   children: ComponentChildren
+  label?: string
   busy?: boolean
+  off?: boolean
+  focused?: boolean
   type?: 'button' | 'submit'
   onClick?: () => void
 }) => (
-  <button type={type} class={`button ${look}`} disabled={busy} onClick={onClick}>
+  <button
+    type={type}
+    class={`button ${look}`}
+    ref={focused ? focusNow : undefined}
+    aria-label={label}
+    aria-disabled={busy || off || undefined}
+    onClick={(event) => {
+      if (busy || off) event.preventDefault()
+      else onClick?.()
+    }}
+  >
     {icon === undefined ? null : <Icon name={icon} />}
     {children}
   </button>
@@ -62,6 +79,7 @@ type InputFields = Pick<
   | 'placeholder'
   | 'maxLength'
   | 'inputMode'
+  | 'pattern'
   | 'readOnly'
   | 'min'
   | 'max'
@@ -72,6 +90,7 @@ export const TextField = ({
   hint,
   value,
   onValue,
+  onLeave,
   options,
   ...input
 }: InputFields & {
@@ -79,6 +98,7 @@ export const TextField = ({
   hint?: string
   value: string
   onValue?: (value: string) => void
+  onLeave?: () => void
   options?: string[]
 }) => {
   const id = useId()
@@ -94,6 +114,7 @@ export const TextField = ({
         list={options === undefined ? undefined : `${id}-options`}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         onInput={(event) => onValue?.(event.currentTarget.value)}
+        onBlur={onLeave}
       />
       {options === undefined ? null : (
         <datalist id={`${id}-options`}>
@@ -134,11 +155,12 @@ export const Choice = <Value extends string>({
       <select
         id={id}
         value={value}
-        disabled={busy}
+        aria-disabled={busy || undefined}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         onChange={(event) => {
           const chosen = options.find((option) => option.value === event.currentTarget.value)
-          if (chosen !== undefined) onValue(chosen.value)
+          event.currentTarget.value = value
+          if (chosen !== undefined && !busy) onValue(chosen.value)
         }}
       >
         {options.map((option) => (
@@ -186,12 +208,12 @@ export const Switch = ({
         type="checkbox"
         role="switch"
         checked={on}
-        disabled={busy}
+        aria-disabled={busy || undefined}
         aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         onChange={(event) => {
           const wanted = event.currentTarget.checked
           event.currentTarget.checked = on
-          onChange(wanted)
+          if (!busy) onChange(wanted)
         }}
       />
     </div>

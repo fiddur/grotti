@@ -5,9 +5,11 @@ import { BlockList, isIPv6 } from 'node:net'
 
 import type { Deps } from './deps.ts'
 
+import { challengeFor } from './gateway/address.ts'
 import { refusalIn, statusOf } from './refusal.ts'
 import { registerHealthRoute } from './routes/health.ts'
 import { registerMcpRoute } from './routes/mcp.ts'
+import { registerOauthRoutes } from './routes/oauth.ts'
 import { registerOperationRoutes } from './routes/operations.ts'
 import { registerSignInRoutes } from './routes/sign-in.ts'
 import { registerWebRoutes } from './routes/web.ts'
@@ -72,7 +74,9 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
     const refusal = refusalIn(failure)
     if (refusal !== undefined) {
       if (failure.cause !== undefined) request.log.info({ err: failure.cause }, refusal.message)
-      if (refusal.error === 'not_signed_in') void reply.header('www-authenticate', 'Bearer')
+      if (refusal.error === 'not_signed_in') {
+        void reply.header('www-authenticate', challengeFor(deps, request))
+      }
 
       return reply.code(statusOf(refusal)).send(refusal)
     }
@@ -90,6 +94,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   registerOperationRoutes(app, deps)
   registerMcpRoute(app, deps)
   registerSignInRoutes(app, deps)
+  registerOauthRoutes(app, deps)
   registerWebRoutes(app, deps)
 
   return app

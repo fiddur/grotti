@@ -28,6 +28,7 @@ export const testDeps = (env: Record<string, string> = {}, overrides: Partial<De
     attempts: createAttempts(now),
     fetch: () => Promise.reject(new Error('Tests ask nobody else unless they say so')),
     send_mail: () => Promise.reject(new Error('Tests send no mail unless they say so')),
+    ask_outside: () => Promise.reject(new Error('Tests do not ask the outside')),
     ...overrides,
   }
 }

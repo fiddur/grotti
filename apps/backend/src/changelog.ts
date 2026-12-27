@@ -17,6 +17,10 @@ export const releases: Release[] = [
         sv: 'Starta ett hushåll, bjud in dem du bor med och bestäm förvaringsplatser och butiksordning',
         en: 'Start a household, invite those you live with and set up storage places and store order',
       },
+      {
+        sv: 'Assistenter och andra appar kan ansluta till Grotti, och du kan göra API-nycklar. Du väljer vad var och en får göra och på vilka listor',
+        en: 'Assistants and other apps can connect to Grotti, and you can make API keys. You choose what each may do and on which lists',
+      },
     ],
   },
 ]

@@ -4,16 +4,19 @@ import { useState } from 'preact/hooks'
 
 import type { Outer, Words } from '../here.ts'
 
-import { ask, call } from '../api.ts'
+import { ask, call, codeOf } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
-import { Button, Form, TextField } from '../form.tsx'
+import { Button, Form, Problem, TextField } from '../form.tsx'
 import { INVITATION, keepHousehold } from '../here.ts'
 import { Icon } from '../icons.tsx'
 import { Outside } from '../outside.tsx'
+import { NotLoaded } from '../page.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
 import { deviceName, makePasskey, passkeyProblem } from './passkey.ts'
 import { Providers } from './providers.tsx'
+import { useToken } from './token.ts'
+import { signInProblem } from './told.ts'
 
 const ANDROID_APP = 'io.github.fiddur.grotti'
 
@@ -28,7 +31,7 @@ const tokenHere = (): string => {
 const enter = ({ household_id }: Pick<Entered, 'household_id'>): void => {
   sessionStorage.removeItem(INVITATION)
   if (household_id !== null) keepHousehold(household_id)
-  location.assign('/')
+  location.replace('/')
 }
 
 const whatIsGiven = ({ say }: Words, { to, name, item_count }: InviteOffer): string => {
@@ -78,6 +81,20 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
     enter(await makePasskey({ for: 'join', token, name, lang }, deviceName()))
   }
 
+  const have_account = (
+    <a class="centered" href="/sign-in?next=/join">
+      {say('have_account')}
+    </a>
+  )
+  if (outer.state.who_can_join === 'nobody') {
+    return (
+      <>
+        <Problem>{say('problem_nobody_can_join')}</Problem>
+        {have_account}
+      </>
+    )
+  }
+
   return (
     <>
       <Form
@@ -106,9 +123,7 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
         doing={doing}
         door={() => ({ for: 'join', token, lang, ...(name.trim() === '' ? {} : { name }) })}
       />
-      <a class="centered" href="/sign-in?next=/join">
-        {say('have_account')}
-      </a>
+      {have_account}
     </>
   )
 }
@@ -127,17 +142,21 @@ const OpenInApp = ({ outer: { say, state }, token }: { outer: Outer; token: stri
   )
 }
 
-export const Join = ({ outer, me }: { outer: Outer; me: Me | undefined }) => {
+const Joining = ({ outer, me, token }: { outer: Outer; me: Me | undefined; token: string }) => {
   const { say } = outer
-  const [token] = useState(tokenHere)
-  const { answer } = useAnswer(() => call('read_invite', { token }), [token])
+  const { answer, load } = useAnswer(() => call('read_invite', { token }))
+  const [told] = useState(() => signInProblem(say))
 
   if (answer.state === 'failed') {
-    return (
+    return codeOf(answer.failure) === 'not_found' ? (
       <Outside title={say('invite_gone')}>
         <h1>{say('invite_gone')}</h1>
         <p>{say('invite_gone_text')}</p>
         <a href="/">{say('to_start')}</a>
+      </Outside>
+    ) : (
+      <Outside title={say('use_invitation')}>
+        <NotLoaded failure={answer.failure} load={() => void load()} say={say} />
       </Outside>
     )
   }
@@ -157,6 +176,7 @@ export const Join = ({ outer, me }: { outer: Outer; me: Me | undefined }) => {
       below={<OpenInApp outer={outer} token={token} />}
     >
       <Offer outer={outer} offer={offer} who={who} />
+      {told === undefined ? null : <Problem>{told}</Problem>}
       {me === undefined ? (
         <JoinAsNew outer={outer} token={token} who={who} />
       ) : (
@@ -164,4 +184,10 @@ export const Join = ({ outer, me }: { outer: Outer; me: Me | undefined }) => {
       )}
     </Outside>
   )
+}
+
+export const Join = ({ outer, me }: { outer: Outer; me: Me | undefined }) => {
+  const token = useToken(tokenHere)
+
+  return <Joining key={token} outer={outer} me={me} token={token} />
 }

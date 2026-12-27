@@ -166,6 +166,48 @@ const firstStart = async ({ shoot, open, openWithPasskeys }: Walking, { setupCod
   return first
 }
 
+const saved = (page: Page) => page.waitForLoadState('networkidle')
+
+const orderIn = async (page: Page, title: string) =>
+  page
+    .locator('.card', { has: page.getByRole('heading', { name: title }) })
+    .locator('button.row')
+    .allTextContents()
+
+const sortStore = async (page: Page) => {
+  const before = await orderIn(page, 'Store order')
+  const [first = '', second = '', third = ''] = before
+  await page.getByRole('button', { name: `Move ${first}.` }).focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await saved(page)
+  ok(
+    (await orderIn(page, 'Store order')).slice(0, 3).join() === [second, third, first].join(),
+    'arrow keys move a section again and again',
+  )
+
+  const other = await page.context().newPage()
+  await other.goto('/household')
+  await press(other, 'Add a section')
+  await other.getByRole('dialog').getByLabel('Name of the section').fill('Garden')
+  await other.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+  await other.getByRole('button', { name: 'Garden', exact: true }).waitFor()
+  await other.close()
+
+  await page.getByRole('button', { name: first, exact: true }).click()
+  await press(page, 'Move up')
+  await page.getByRole('dialog').getByText(`${first} is now number 2`).waitFor()
+  await press(page, 'Move up')
+  await page.getByRole('dialog').getByText(`${first} is now number 1`).waitFor()
+  await page.keyboard.press('Escape')
+  ok(
+    (await orderIn(page, 'Store order')).join() === [...before, 'Garden'].join(),
+    'sorting with buttons keeps what someone else added meanwhile',
+  )
+  const focused = await page.evaluate(() => document.activeElement?.textContent)
+  ok(focused === first, 'closing a dialog gives the focus back')
+}
+
 const addPlaces = async (page: Page) => {
   await page.getByRole('link', { name: 'Household', exact: true }).click()
   await page.getByRole('heading', { name: 'Storage places' }).waitFor()
@@ -181,6 +223,7 @@ const addPlaces = async (page: Page) => {
     await page.getByRole('button', { name, exact: true }).waitFor()
   }
   await page.getByRole('button', { name: /^Move Larder/ }).press('ArrowUp')
+  await saved(page)
   await page.reload()
   await page.getByRole('button', { name: 'Larder', exact: true }).waitFor()
   const kept = await page.locator('button.row').allTextContents()
@@ -223,6 +266,54 @@ const signOutAndIn = async (page: Page) => {
   ok(page.url().endsWith('/household'), 'after signing in, you are on the page you wanted')
 }
 
+const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) => {
+  const back = `${base}/changelog`
+  const registering = { client_name: 'Byggvir', redirect_uris: [back] }
+  const client_id = textIn(await answerOf(page, 'POST', '/oauth/register', registering), 'client_id')
+  const asked = new URLSearchParams({
+    response_type: 'code',
+    client_id,
+    redirect_uri: back,
+    scope: 'lists:read lists:add',
+    state: 'a&b',
+    code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+    code_challenge_method: 'S256',
+  })
+  await page.goto('/account')
+  await press(page, 'Sign out')
+  await heading(page, /^Sign in to/)
+  await page.goto(`/oauth/authorize?${asked}`)
+  await heading(page, /^Sign in to/)
+  await press(page, 'Sign in with a passkey')
+  await heading(page, /Byggvir wants to use/)
+  await shoot(page, 'connect', wideLight)
+  await press(page, 'Allow')
+  await page.waitForURL(/\/changelog\?/)
+  ok(
+    new URL(page.url()).searchParams.get('state') === 'a&b' && page.url().includes('code='),
+    'another app sends someone to sign in and allow it, and gets its answer',
+  )
+  const tokens = await page.request.post('/oauth/token', {
+    form: {
+      grant_type: 'authorization_code',
+      client_id,
+      code: new URL(page.url()).searchParams.get('code') ?? '',
+      code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+      redirect_uri: back,
+    },
+  })
+  ok(tokens.ok(), 'the app is connected')
+  await page.goto('/account')
+  await page.getByRole('link', { name: 'Change Byggvir' }).click()
+  await heading(page, 'Byggvir')
+  await press(page, 'Save')
+  await heading(page, 'Elin')
+  await press(page, 'Remove Byggvir')
+  await press(page, 'Remove')
+  await page.getByText('Byggvir').waitFor({ state: 'detached' })
+  ok(true, 'the app can be changed and removed on the account page')
+}
+
 const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) => {
   const { context, page, problems } = await openWithPasskeys(wideLight)
   await page.goto('/setup')
@@ -233,7 +324,7 @@ const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) 
   await page.getByRole('dialog').getByRole('button', { name: 'Add a passkey here' }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   ok(
-    (await page.getByRole('button', { name: 'Remove', exact: true }).count()) === 2,
+    (await page.getByRole('button', { name: /^Remove / }).count()) === 2,
     'a locked out superadmin gets in with a code from the container and adds a passkey',
   )
   ok(problems.length === 0, `no problems when getting in again ${problems.join(' | ')}`)
@@ -280,6 +371,9 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
     await page.goto('/household')
     await page.locator('.switcher .chosen').click()
     await shoot(page, 'switcher', look)
+    await press(page, lang === 'sv' ? 'Starta ett hushåll' : 'Start a household')
+    await page.getByRole('dialog').waitFor()
+    await shoot(page, 'start-household', look)
     await page.goto('/server')
     await page.locator('.users').getByRole('button', { name: 'Olle' }).click()
     await shoot(page, 'user', look)
@@ -301,6 +395,7 @@ export const walk = async (server: Server) => {
   try {
     const elin = await firstStart(steps, server)
     await addPlaces(elin.page)
+    await sortStore(elin.page)
 
     const link = await inviteByLink(elin.page, steps.shoot)
     const olle = await join(steps, { link, name: 'Olle', look: phoneDark, what: 'join-household' })
@@ -337,6 +432,7 @@ export const walk = async (server: Server) => {
 
     await signOutAndIn(elin.page)
     await recover(steps, server)
+    await letAppIn(elin.page, steps.shoot, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
 

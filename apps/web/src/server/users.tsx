@@ -111,7 +111,7 @@ const Roles = ({ say }: { say: Say }) => (
 
 const Users = ({ here }: { here: Here }) => {
   const { say, state } = here
-  const { answer, load } = useAnswer(() => call('list_users', {}))
+  const asked = useAnswer(() => call('list_users', {}))
   const [isInviting, setInviting] = useState(false)
 
   return (
@@ -125,8 +125,8 @@ const Users = ({ here }: { here: Here }) => {
       }
     >
       <ServerTabs here={here} on="users" />
-      <Loaded answer={answer} say={say}>
-        {({ users }) => <ManyUsers here={here} users={users} load={load} />}
+      <Loaded asked={asked} say={say}>
+        {({ users }) => <ManyUsers here={here} users={users} load={asked.load} />}
       </Loaded>
       <Roles say={say} />
       {isInviting ? (

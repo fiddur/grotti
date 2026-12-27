@@ -249,11 +249,17 @@ export const connection = sqliteTable(
     access_expires_at: text('access_expires_at'),
     refresh_hash: text('refresh_hash').unique(),
     refresh_expires_at: text('refresh_expires_at'),
+    earlier_refresh_hash: text('earlier_refresh_hash'),
+    renewed_at: text('renewed_at'),
+    renewal_used: yes('renewal_used').notNull().default(false),
     app_version: text('app_version'),
     created_at: text('created_at').notNull(),
     last_used_at: text('last_used_at'),
   },
-  (table) => [index('connection_account_idx').on(table.account_id)],
+  (table) => [
+    index('connection_account_idx').on(table.account_id),
+    uniqueIndex('connection_earlier_refresh_idx').on(table.earlier_refresh_hash),
+  ],
 )
 
 export const connectionList = sqliteTable(
@@ -296,7 +302,20 @@ export const oauthCode = sqliteTable('oauth_code', {
   code_challenge: text('code_challenge').notNull(),
   resource: text('resource'),
   expires_at: text('expires_at').notNull(),
+  is_spent: yes('is_spent').notNull().default(false),
 })
+
+export const spentRefresh = sqliteTable(
+  'spent_refresh',
+  {
+    token_hash: text('token_hash').primaryKey(),
+    connection_id: text('connection_id')
+      .notNull()
+      .references(() => connection.id, { onDelete: 'cascade' }),
+    spent_at: text('spent_at').notNull(),
+  },
+  (table) => [index('spent_refresh_connection_idx').on(table.connection_id)],
+)
 
 export const author = sqliteTable(
   'author',

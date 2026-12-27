@@ -2,6 +2,8 @@ import type { InputOf, OperationName, OutputOf, Refusal, RefusalCode, Say, TextK
 
 import { refusals, requestFor } from '@grotti/shared'
 
+export const SIGNED_OUT = 'grotti_signed_out'
+
 export interface Refused extends Error {
   refusal: Refusal
 }
@@ -11,6 +13,12 @@ const isRefusalCode = (value: unknown): value is RefusalCode =>
 
 export const isRefused = (failure: unknown): failure is Refused =>
   failure instanceof Error && 'refusal' in failure
+
+export const gone = (): Refused =>
+  Object.assign(new Error('It is not there any more'), { refusal: { error: 'not_found' as const } })
+
+export const codeOf = (failure: unknown): RefusalCode | undefined =>
+  isRefused(failure) ? failure.refusal.error : undefined
 
 const refusalFrom = async (response: Response): Promise<Refusal> => {
   const body: unknown = await response.json().catch(() => null)
@@ -30,9 +38,10 @@ const answerTo = async (method: string, url: string, body: string | undefined) =
     ...(body === undefined ? {} : { body, headers: { 'content-type': 'application/json' } }),
   })
   if (!response.ok) {
-    throw Object.assign(new Error(`${url} answered ${response.status}`), {
-      refusal: await refusalFrom(response),
-    })
+    const refusal = await refusalFrom(response)
+    if (refusal.error === 'not_signed_in') globalThis.dispatchEvent(new Event(SIGNED_OUT))
+
+    throw Object.assign(new Error(`${url.split('?')[0]} answered ${response.status}`), { refusal })
   }
 
   return response.json()

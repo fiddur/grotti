@@ -50,9 +50,11 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
         <Icon name="phone" />
         <span class="grow">
           <strong>{say('no_app_yet')}</strong>
-          <small>{say('open_on_phone', { address: `${state.address ?? location.origin}/app` })}</small>
+          <small>
+            {say('open_on_phone', { address: `${state.address ?? location.origin}/app/grotti.apk` })}
+          </small>
         </span>
-        <a class="button plain" href="/app">
+        <a class="button plain" href="/app/grotti.apk" download="grotti.apk">
           {say('get_app')}
         </a>
       </div>

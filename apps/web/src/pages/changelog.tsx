@@ -6,12 +6,12 @@ import { Loaded, Page } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 
 export const ChangelogPage = ({ lang, say }: Words) => {
-  const { answer } = useAnswer(() => call('get_changelog', {}))
+  const asked = useAnswer(() => call('get_changelog', {}))
   const longDate = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' })
 
   return (
     <Page title={say('whats_new')}>
-      <Loaded answer={answer} say={say}>
+      <Loaded asked={asked} say={say}>
         {({ releases }) =>
           releases.map((release) => (
             <section class="card" key={release.version}>

@@ -6,16 +6,26 @@ import type { Problems } from './api.ts'
 
 import { problemIn } from './api.ts'
 
-export type Answer<Value> = { state: 'waiting' } | { state: 'failed' } | { state: 'ready'; value: Value }
+export type Answer<Value> =
+  | { state: 'waiting' }
+  | { state: 'failed'; failure: unknown }
+  | { state: 'ready'; value: Value }
 
-export const useAnswer = <Value>(ask: () => Promise<Value>, on: readonly unknown[] = []) => {
+export interface Asked<Value> {
+  answer: Answer<Value>
+  load: () => Promise<void>
+  put: (value: Value) => void
+}
+
+export const useAnswer = <Value>(ask: () => Promise<Value>, on: readonly unknown[] = []): Asked<Value> => {
   const [answer, setAnswer] = useState<Answer<Value>>({ state: 'waiting' })
   const asking = useCallback(ask, on)
   const load = useCallback(
     () =>
       asking().then(
         (value) => setAnswer({ state: 'ready', value }),
-        () => setAnswer({ state: 'failed' }),
+        (failure: unknown) =>
+          setAnswer((before) => (before.state === 'ready' ? before : { state: 'failed', failure })),
       ),
     [asking],
   )

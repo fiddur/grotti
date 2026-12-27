@@ -7,14 +7,17 @@ import { useEffect, useState } from 'preact/hooks'
 import type { Here, Outer } from './here.ts'
 
 import { AccountPage } from './account/page.tsx'
-import { ask, call } from './api.ts'
+import { ask, call, SIGNED_OUT } from './api.ts'
 import { Button, Problem } from './form.tsx'
 import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
 import { Navigation } from './navigation.tsx'
 import { Outside } from './outside.tsx'
+import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
+import { ConnectPage } from './pages/connect.tsx'
 import { Home, Notices } from './pages/home.tsx'
+import { NewKeyPage } from './pages/new-key.tsx'
 import { NotFound } from './pages/not-found.tsx'
 import { SettingsPage } from './server/settings.tsx'
 import { UsersPage } from './server/users.tsx'
@@ -70,6 +73,8 @@ const Inside = ({ here }: { here: Here }) => (
           <Route path="/" component={Home} here={here} />
           <Route path="/household" component={HouseholdPage} here={here} />
           <Route path="/account" component={AccountPage} here={here} />
+          <Route path="/account/apps/new" component={NewKeyPage} say={here.say} />
+          <Route path="/account/apps/:id" component={ChangeAppPage} say={here.say} />
           <Route path="/server" component={UsersPage} here={here} />
           <Route path="/server/settings" component={SettingsPage} here={here} />
           <Route path="/changelog" component={ChangelogPage} lang={here.lang} say={here.say} />
@@ -132,11 +137,22 @@ const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh:
     return <GoTo path={url === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(url)}`} />
   }
 
+  if (path === '/connect') return <ConnectPage say={outer.say} />
+
   return <SignedIn outer={outer} mine={mine} refresh={refresh} />
 }
 
 export const App = () => {
   const { answer, load: refresh } = useAnswer(load)
+  const isInside = answer.state === 'ready' && answer.value.mine !== undefined
+
+  useEffect(() => {
+    if (!isInside) return undefined
+    const stop = new AbortController()
+    globalThis.addEventListener(SIGNED_OUT, () => void refresh(), { signal: stop.signal })
+
+    return () => stop.abort()
+  }, [isInside])
   const lang = useLanguage(answer.state === 'ready' ? answer.value : undefined)
   const say = sayIn(lang)
   if (answer.state === 'waiting') return null

@@ -37,14 +37,35 @@ const useClosing = (isOpen: boolean, close: () => void) => {
   return box
 }
 
-export const HouseholdSwitcher = ({ here }: { here: Here }) => {
+export type AskedFor = 'start' | 'invitation'
+
+export const SwitcherDialog = ({
+  here,
+  asked_for,
+  onClose,
+}: {
+  here: Here
+  asked_for: AskedFor
+  onClose: () => void
+}) => (
+  <Dialog
+    title={here.say(asked_for === 'start' ? 'start_household' : 'use_invitation')}
+    say={here.say}
+    onClose={onClose}
+  >
+    {asked_for === 'start' ? <StartHousehold here={here} onDone={onClose} /> : <UseInvitation here={here} />}
+  </Dialog>
+)
+
+export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: AskedFor) => void }) => {
   const { say, household, households, choose } = here
   const [isOpen, setOpen] = useState(false)
-  const [asking, setAsking] = useState<'start' | 'invitation'>()
   const box = useClosing(isOpen, () => setOpen(false))
-  const askFor = (what: 'start' | 'invitation') => {
+  const focusChosen = () => box.current?.querySelector('button')?.focus()
+  const askFor = (what: AskedFor) => {
     setOpen(false)
-    setAsking(what)
+    focusChosen()
+    onAsk(what)
   }
 
   return (
@@ -73,6 +94,7 @@ export const HouseholdSwitcher = ({ here }: { here: Here }) => {
               onClick={() => {
                 choose(one.id)
                 setOpen(false)
+                focusChosen()
               }}
             >
               <Icon name="home" />
@@ -95,19 +117,6 @@ export const HouseholdSwitcher = ({ here }: { here: Here }) => {
           <p class="hint">{say('household_own')}</p>
         </div>
       ) : null}
-      {asking === undefined ? null : (
-        <Dialog
-          title={say(asking === 'start' ? 'start_household' : 'use_invitation')}
-          say={say}
-          onClose={() => setAsking(undefined)}
-        >
-          {asking === 'start' ? (
-            <StartHousehold here={here} onDone={() => setAsking(undefined)} />
-          ) : (
-            <UseInvitation here={here} />
-          )}
-        </Dialog>
-      )}
     </div>
   )
 }

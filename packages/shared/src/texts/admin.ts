@@ -51,6 +51,7 @@ export const admin = area({
     join_nobody: 'Ingen',
     who_can_join_text:
       'Alla kan bjuda in någon till en lista. Är personen ny kan inbjudan också skapa ett konto.',
+    join_nobody_text: 'Inbjudningar fungerar bara för dem som redan har ett konto här.',
     passkey_text: 'Fingeravtryck, ansikte eller skärmlås. Det finns inga lösenord.',
     always_on: 'Alltid på',
     google_text: 'Med klient-id och hemlighet från Google.',
@@ -68,7 +69,7 @@ export const admin = area({
     oidc_address: 'Tjänstens adress (issuer)',
     lock_yourself_out:
       'Då kan du inte logga in själv längre. Lägg först till ett annat sätt att logga in på din kontosida.',
-    not_complete: 'Fyll i alla fält först.',
+    not_complete: 'Något saknas eller är tomt. Fyll i alla fält, hemligheten också.',
     email_text: 'Används bara för att skicka inbjudningar. Utan det delar ni dem som länkar eller koder.',
     email_on: 'Skicka inbjudningar med e-post',
     mail_server: 'SMTP-server',
@@ -93,7 +94,9 @@ export const admin = area({
     free_software: 'Grotti är fri programvara under AGPL.',
     get_source: 'Hämta källkoden',
     just_now: 'Nu',
+    just_now_inside: 'nyss',
     today_at: 'I dag {time}',
+    today_at_inside: 'i dag {time}',
   },
   en: {
     users: 'Users',
@@ -146,6 +149,7 @@ export const admin = area({
     join_nobody: 'Nobody',
     who_can_join_text:
       'Any user can invite someone to a list. If that person is new, the invitation also lets them make an account.',
+    join_nobody_text: 'Invitations only work for those who already have an account here.',
     passkey_text: 'Fingerprint, face or screen lock. There are no passwords.',
     always_on: 'Always on',
     google_text: 'With a client ID and secret from Google.',
@@ -163,7 +167,7 @@ export const admin = area({
     oidc_address: 'Address of the service (issuer)',
     lock_yourself_out:
       'You could not sign in yourself after that. Add another way to sign in on your account page first.',
-    not_complete: 'Fill in all the fields first.',
+    not_complete: 'Something is missing or empty. Fill in all the fields, the secret too.',
     email_text: 'Only for sending invitations. Without it, you share them as links or codes.',
     email_on: 'Send invitations by email',
     mail_server: 'SMTP server',
@@ -188,6 +192,8 @@ export const admin = area({
     free_software: 'Grotti is free software under the AGPL.',
     get_source: 'Get the source code',
     just_now: 'Now',
+    just_now_inside: 'just now',
     today_at: 'Today {time}',
+    today_at_inside: 'today {time}',
   },
 })

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "8b1474cf-a07d-49c7-9a1a-91bfa7ca8dd5",
+  "id": "3d084558-1fb5-4993-a245-038ffc2bffdf",
   "prevIds": ["ea0050c5-bf1e-480c-b0db-3e9783893681"],
   "ddl": [
     {
@@ -138,6 +138,10 @@
     },
     {
       "name": "setting",
+      "entityType": "tables"
+    },
+    {
+      "name": "spent_refresh",
       "entityType": "tables"
     },
     {
@@ -806,6 +810,36 @@
       "autoincrement": false,
       "default": null,
       "generated": null,
+      "name": "earlier_refresh_hash",
+      "entityType": "columns",
+      "table": "connection"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "renewed_at",
+      "entityType": "columns",
+      "table": "connection"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "renewal_used",
+      "entityType": "columns",
+      "table": "connection"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
       "name": "app_version",
       "entityType": "columns",
       "table": "connection"
@@ -1127,16 +1161,6 @@
       "default": null,
       "generated": null,
       "name": "email",
-      "entityType": "columns",
-      "table": "identity"
-    },
-    {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "name",
       "entityType": "columns",
       "table": "identity"
     },
@@ -2091,6 +2115,16 @@
       "table": "oauth_code"
     },
     {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "is_spent",
+      "entityType": "columns",
+      "table": "oauth_code"
+    },
+    {
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -2117,16 +2151,6 @@
       "default": null,
       "generated": null,
       "name": "credential_id",
-      "entityType": "columns",
-      "table": "passkey"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": "''",
-      "generated": null,
-      "name": "rp_id",
       "entityType": "columns",
       "table": "passkey"
     },
@@ -2479,6 +2503,36 @@
       "name": "value",
       "entityType": "columns",
       "table": "setting"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "token_hash",
+      "entityType": "columns",
+      "table": "spent_refresh"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "connection_id",
+      "entityType": "columns",
+      "table": "spent_refresh"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "spent_at",
+      "entityType": "columns",
+      "table": "spent_refresh"
     },
     {
       "type": "text",
@@ -3579,6 +3633,17 @@
       "table": "session"
     },
     {
+      "columns": ["connection_id"],
+      "tableTo": "connection",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_spent_refresh_connection_id_connection_id_fk",
+      "entityType": "fks",
+      "table": "spent_refresh"
+    },
+    {
       "columns": ["thing_id"],
       "tableTo": "thing",
       "columnsTo": ["id"],
@@ -3956,6 +4021,13 @@
       "entityType": "pks"
     },
     {
+      "columns": ["token_hash"],
+      "nameExplicit": false,
+      "name": "spent_refresh_pk",
+      "table": "spent_refresh",
+      "entityType": "pks"
+    },
+    {
       "columns": ["id"],
       "nameExplicit": false,
       "name": "stock_pk",
@@ -4170,6 +4242,20 @@
       "where": null,
       "origin": "manual",
       "name": "connection_account_idx",
+      "entityType": "indexes",
+      "table": "connection"
+    },
+    {
+      "columns": [
+        {
+          "value": "earlier_refresh_hash",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "name": "connection_earlier_refresh_idx",
       "entityType": "indexes",
       "table": "connection"
     },
@@ -4470,6 +4556,20 @@
       "name": "session_account_idx",
       "entityType": "indexes",
       "table": "session"
+    },
+    {
+      "columns": [
+        {
+          "value": "connection_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "spent_refresh_connection_idx",
+      "entityType": "indexes",
+      "table": "spent_refresh"
     },
     {
       "columns": [

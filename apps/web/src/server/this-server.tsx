@@ -23,7 +23,11 @@ export const ThisServer = ({ here: { say, lang, me }, settings, update }: Settin
   const doing = useDoing(say)
   const isChanged = name.trim() !== settings.name || address.trim() !== (settings.address ?? '')
   const movesPasskeys = hostIn(address.trim()) !== hostIn(settings.address)
-  const save = () => update({ name, address: address.trim() })
+  const save = async () => {
+    const saved = await update({ name, address: address.trim() })
+    setName(saved.name)
+    setAddress(saved.address ?? '')
+  }
   const move = async () => {
     await save()
     setLink(await call('make_sign_in_link', { account_id: me.id }))

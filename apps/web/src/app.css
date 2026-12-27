@@ -12,6 +12,7 @@
   --field-border: #8a9794;
   --control: #6e8075;
   --control-on: #1f4d3a;
+  --knob: #ffffff;
   --dial: #cad5c7;
   --link: #1f5c45;
   --focus: #3d4c9c;
@@ -53,7 +54,7 @@
     --placeholder: #9dada2;
     --line: #33443b;
     --field-border: #74867b;
-    --control: #8fa096;
+    --control: #7f9086;
     --control-on: #3f8765;
     --dial: #3a4d43;
     --link: #8ccbaa;
@@ -96,6 +97,11 @@ a:hover {
   outline-offset: 2px;
 }
 
+h1:focus,
+h2:focus {
+  outline: none;
+}
+
 nav :focus-visible {
   outline-color: var(--accent);
 }
@@ -130,6 +136,150 @@ small {
 }
 
 time,
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 4px;
+  color: var(--text-soft);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.choice.tick {
+  flex-direction: row-reverse;
+  gap: 14px;
+}
+
+.choice.toggle {
+  min-height: 62px;
+  border-bottom: 1px solid var(--line);
+}
+
+.choice strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.choice input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  margin: 0;
+  background: var(--control);
+  cursor: pointer;
+}
+
+.tick input {
+  place-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--control);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.tick input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.tick input:checked::before {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--on-accent);
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+}
+
+.group {
+  margin-top: 8px;
+  padding: 12px 16px 6px;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.group h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.asking {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
+  min-height: 100vh;
+  padding: calc(32px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  background: var(--bar);
+  color: var(--bar-text);
+}
+
+.asking > * {
+  width: 100%;
+  max-width: 576px;
+}
+
+.asking header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet {
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sheet h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.answers {
+  display: flex;
+  gap: 10px;
+}
+
+.answers button {
+  flex: 1;
+  min-height: 50px;
+}
+
 footer {
   color: var(--text-soft);
   font-size: 14px;
@@ -298,7 +448,7 @@ main {
   cursor: pointer;
 }
 
-.button:disabled {
+.button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
@@ -309,7 +459,7 @@ main {
   font-weight: 700;
 }
 
-.button.main:hover:enabled,
+.button.main:hover:not([aria-disabled='true']),
 a.button.main:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--on-accent));
   color: var(--on-accent);
@@ -320,8 +470,8 @@ a.button.main:hover {
   background: var(--surface);
 }
 
-.button.plain:hover:enabled,
-.button.quiet:hover:enabled,
+.button.plain:hover:not([aria-disabled='true']),
+.button.quiet:hover:not([aria-disabled='true']),
 a.button.plain:hover {
   background: var(--hover);
 }
@@ -340,7 +490,7 @@ a.button.plain:hover {
   color: var(--on-person);
 }
 
-.button.danger:hover:enabled {
+.button.danger:hover:not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--danger) 88%, black);
 }
 
@@ -450,7 +600,8 @@ input::placeholder {
   gap: 16px;
 }
 
-.switch input {
+.switch input,
+.toggle input {
   position: relative;
   flex: none;
   width: 50px;
@@ -462,7 +613,8 @@ input::placeholder {
   cursor: pointer;
 }
 
-.switch input::after {
+.switch input::after,
+.toggle input::after {
   content: '';
   position: absolute;
   top: 4px;
@@ -470,15 +622,17 @@ input::placeholder {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--on-person);
+  background: var(--knob);
   transition: translate 0.15s;
 }
 
-.switch input:checked {
+.switch input:checked,
+.toggle input:checked {
   background: var(--control-on);
 }
 
-.switch input:checked::after {
+.switch input:checked::after,
+.toggle input:checked::after {
   translate: 20px;
 }
 
@@ -766,7 +920,8 @@ dialog::backdrop {
   position: relative;
 }
 
-.switcher button {
+.switcher > button,
+.choices > button {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -782,7 +937,8 @@ dialog::backdrop {
   cursor: pointer;
 }
 
-.switcher button > span {
+.switcher > button > span,
+.choices > button > span {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -821,7 +977,7 @@ dialog::backdrop {
   color: var(--text);
 }
 
-.choices button:hover {
+.choices > button:hover {
   background: var(--hover);
 }
 
@@ -1158,5 +1314,9 @@ footer {
 
   h1 {
     font-size: 34px;
+  }
+
+  .sheet {
+    padding: 20px;
   }
 }

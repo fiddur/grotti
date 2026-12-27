@@ -20,6 +20,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   adding a way to sign in, and saving secrets.
 - `apps/backend/src/testing/house.ts`: `whoMay` tries an operation as everyone in a household, a guest and a
   stranger. Use it for every rule about who may do what.
+- `apps/backend/src/services/oauth.ts` and `oauth-clients.ts`: how other apps get in, with the routes in
+  `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
+  `deps.ask_outside`, which stops at anything that is not on the open internet.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/android/api`: the Kotlin client, made from `openapi.json` at build time.
 - `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
@@ -27,7 +30,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   and takes pictures of every screen. CI runs it before anything is published.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
   <folder>` puts it in a new data folder and prints cookies to sign in with.
-- `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs.
+- `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs. `docs/API.md`: what someone who
+  connects an app needs.
 
 ## Code
 

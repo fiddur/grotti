@@ -5,7 +5,7 @@ import type { Right } from '../rights.ts'
 import { buildOpenApi, inputProperties } from '../openapi/index.ts'
 import { refusals } from '../refusals.ts'
 import { requestFor } from '../request.ts'
-import { hasRight, meets, rights } from '../rights.ts'
+import { hasRight, meets, rights, withoutRight, withRight } from '../rights.ts'
 import {
   areas,
   isOperation,
@@ -264,6 +264,7 @@ describe('rights', () => {
         'disconnect_app',
         'disconnect_ica',
         'disconnect_recipe_source',
+        'get_app_options',
         'link_ica_list',
         'list_connected_apps',
         'list_ica_lists',
@@ -271,6 +272,7 @@ describe('rights', () => {
         'make_phone_link',
         'make_sign_in_link',
         'remove_sign_in',
+        'set_user_role',
         'update_connected_app',
         'update_me',
       ].toSorted(),
@@ -288,6 +290,12 @@ describe('rights', () => {
       'pantry:write',
     ])
     expect(rights.filter((right) => hasRight(['lists:add'], right))).toEqual(['lists:add'])
+  })
+
+  it('are given and taken together with those they include', () => {
+    expect(withRight(['lists:add'], 'lists:write')).toEqual(['lists:read', 'lists:add', 'lists:write'])
+    expect(withoutRight(['lists:write', 'pantry:read'], 'lists:read')).toEqual(['lists:add', 'pantry:read'])
+    expect(withoutRight(['lists:write'], 'lists:write')).toEqual(['lists:read', 'lists:add'])
   })
 
   it('are all needed, or one of them', () => {

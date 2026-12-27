@@ -124,6 +124,38 @@
         }
       }
     },
+    "/api/me/app-options": {
+      "get": {
+        "operationId": "get_app_options",
+        "tags": [
+          "me"
+        ],
+        "summary": "The rights, lists and households that the person can give to an app or an API key",
+        "description": "The rights, lists and households that the person can give to an app or an API key.\n\nNeeds the right account:write.",
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/apps/{app_id}": {
       "patch": {
         "operationId": "update_connected_app",
@@ -131,7 +163,7 @@
           "me"
         ],
         "summary": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use",
-        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. server:write can only be given by an admin, and account:write by nobody.\n\nNeeds the right account:write.",
+        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. Lists are only kept together with a right to lists, and households with a right to pantries or households. server:write can only be given by an admin, and account:write by nobody.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "app_id",
@@ -504,7 +536,7 @@
           "households"
         ],
         "summary": "The households that the person is in",
-        "description": "The households that the person is in. An app sees only those it may use.\n\nNeeds one of the rights lists:read, pantry:read, households:write.",
+        "description": "The households that the person is in. An app sees only those it may use.\n\nNeeds one of the rights pantry:read, households:write.",
         "responses": {
           "200": {
             "description": "Done",
@@ -4184,6 +4216,51 @@
         ],
         "description": "phone: Grotti’s own app. key: made by hand for a script"
       },
+      "AppOptions": {
+        "type": "object",
+        "properties": {
+          "rights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Right"
+            }
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListChoice"
+            }
+          },
+          "households": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Picked"
+            }
+          },
+          "address": {
+            "nullable": true,
+            "description": "The address of the server, where assistants add /mcp. Empty when its admin has not said it",
+            "type": "string"
+          },
+          "mcp_on": {
+            "type": "boolean",
+            "description": "Assistants can connect to /mcp on this server"
+          },
+          "keys_on": {
+            "type": "boolean",
+            "description": "People can make API keys"
+          }
+        },
+        "required": [
+          "rights",
+          "lists",
+          "households",
+          "address",
+          "mcp_on",
+          "keys_on"
+        ],
+        "description": "What the person can choose between when an app is let in or changed, or an API key is made"
+      },
       "Approval": {
         "type": "object",
         "properties": {
@@ -5626,6 +5703,28 @@
             "maxLength": 200
           }
         }
+      },
+      "ListChoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "household_name": {
+            "nullable": true,
+            "description": "Empty for a list outside the households",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "household_name"
+        ],
+        "description": "A list that the person can let an app use"
       },
       "ListSort": {
         "type": "string",

@@ -21,7 +21,7 @@ export const households = area({
     method: 'GET',
     path: '/api/households',
     about: 'The households that the person is in. An app sees only those it may use.',
-    needs: { one_of: ['lists:read', 'pantry:read', 'households:write'] },
+    needs: { one_of: ['pantry:read', 'households:write'] },
     reads: true,
     input: z.object({}),
     output: HouseholdsSchema,

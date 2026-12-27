@@ -8,6 +8,7 @@ import { ask, call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
 import { Card, Page } from '../page.tsx'
 import { useDoing } from '../use.ts'
+import { ConnectedApps } from './connected-apps.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
 
@@ -81,6 +82,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
         </div>
         <div>
           <Ways here={here} />
+          <ConnectedApps lang={here.lang} say={say} />
         </div>
       </div>
     </Page>

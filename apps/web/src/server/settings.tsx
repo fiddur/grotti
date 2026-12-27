@@ -20,7 +20,7 @@ export type Secrets = Partial<
 export interface Setting {
   here: Here
   settings: ServerSettings
-  update: (change: InputOf<'update_server_settings'>, secrets?: Secrets) => Promise<void>
+  update: (change: InputOf<'update_server_settings'>, secrets?: Secrets) => Promise<ServerSettings>
 }
 
 const WhoJoins = ({ here: { say }, settings, update }: Setting) => {
@@ -35,7 +35,7 @@ const WhoJoins = ({ here: { say }, settings, update }: Setting) => {
     <Card title={say('who_can_join')}>
       <Choice
         label={say('new_accounts')}
-        hint={say('who_can_join_text')}
+        hint={say(settings.who_can_join === 'nobody' ? 'join_nobody_text' : 'who_can_join_text')}
         value={settings.who_can_join}
         options={options}
         busy={doing.busy}
@@ -48,18 +48,20 @@ const WhoJoins = ({ here: { say }, settings, update }: Setting) => {
 
 const Settings = ({ here }: { here: Here }) => {
   const { say, state, refresh } = here
-  const { answer, put } = useAnswer(() => call('get_server_settings', {}))
+  const asked = useAnswer(() => call('get_server_settings', {}))
   const { answer: version } = useAnswer(() => call('get_version', {}))
-  const update: Setting['update'] = async (change, secrets = {}) => {
-    if (Object.keys(secrets).length > 0) await ask('PUT', '/api/server/secrets', secrets)
-    put(await call('update_server_settings', change))
+  const update: Setting['update'] = async (settings, secrets = {}) => {
+    const saved = await ask<ServerSettings>('PUT', '/api/server/settings-and-secrets', { settings, secrets })
+    asked.put(saved)
     await refresh()
+
+    return saved
   }
 
   return (
     <Page title={say('settings')} text={state.name}>
       <ServerTabs here={here} on="settings" />
-      <Loaded answer={answer} say={say}>
+      <Loaded asked={asked} say={say}>
         {(settings) => {
           const all = { here, settings, update }
 

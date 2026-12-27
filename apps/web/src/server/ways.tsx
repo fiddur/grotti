@@ -4,24 +4,23 @@ import { useState } from 'preact/hooks'
 
 import type { Setting } from './settings.tsx'
 
-import { Copy } from '../copy.tsx'
+import { CopyField } from '../copy.tsx'
 import { Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { Card } from '../page.tsx'
 import { useDoing } from '../use.ts'
 
-const problems = { conflict: 'lock_yourself_out' } as const
+const turningOff = { conflict: 'lock_yourself_out' } as const
+
+const settingUp = { conflict: 'not_complete' } as const
 
 const RedirectAddress = ({ here: { say }, settings, of }: Setting & { of: ProviderKey }) => (
-  <div class="field">
-    <span class="as-label">{say('redirect_address')}</span>
-    <Copy
-      label={say('redirect_address')}
-      text={`${settings.address ?? location.origin}/api/auth/${of}/callback`}
-      say={say}
-    />
-  </div>
+  <CopyField
+    label={say('redirect_address')}
+    text={`${settings.address ?? location.origin}/api/auth/${of}/callback`}
+    say={say}
+  />
 )
 
 const SecretField = ({
@@ -63,7 +62,7 @@ const SetUpGoogle = (all: Setting & { onClose: () => void }) => {
   return (
     <Dialog title="Google" say={say} onClose={onClose}>
       <RedirectAddress {...all} of="google" />
-      <Form doing={doing} onSubmit={() => void doing.run(save, problems)}>
+      <Form doing={doing} onSubmit={() => void doing.run(save, settingUp)}>
         <TextField
           label={say('client_id')}
           value={client_id}
@@ -105,7 +104,7 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
   return (
     <Dialog title={say('oidc')} say={say} onClose={onClose}>
       <RedirectAddress {...all} of="oidc" />
-      <Form doing={doing} onSubmit={() => void doing.run(save, problems)}>
+      <Form doing={doing} onSubmit={() => void doing.run(save, settingUp)}>
         <TextField
           label={say('oidc_name')}
           value={name}
@@ -132,7 +131,12 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
           required
           autocomplete="off"
         />
-        <SecretField {...all} isSaved={settings.oidc_secret_saved} value={secret} onValue={setSecret} />
+        <SecretField
+          {...all}
+          isSaved={settings.oidc_secret_saved && address.trim() === settings.oidc_address}
+          value={secret}
+          onValue={setSecret}
+        />
         <div class="buttons">
           <Button look="main" type="submit" busy={doing.busy}>
             {say(settings.oidc_on ? 'save' : 'turn_on')}
@@ -149,7 +153,7 @@ export const WaysToSignIn = (all: Setting) => {
     settings,
     update,
   } = all
-  const [settingUp, setSettingUp] = useState<ProviderKey>()
+  const [chosen, setChosen] = useState<ProviderKey>()
   const doing = useDoing(say)
   const { google_on, oidc_on, oidc_name, oidc_address } = settings
   const rows = [
@@ -185,9 +189,9 @@ export const WaysToSignIn = (all: Setting) => {
               <small>{text}</small>
             </span>
             <span class="buttons">
-              <Button onClick={() => setSettingUp(key)}>{say(on ? 'change' : 'set_up')}</Button>
+              <Button onClick={() => setChosen(key)}>{say(on ? 'change' : 'set_up')}</Button>
               {on ? (
-                <Button busy={doing.busy} onClick={() => void doing.run(() => update(off), problems)}>
+                <Button busy={doing.busy} onClick={() => void doing.run(() => update(off), turningOff)}>
                   {say('turn_off')}
                 </Button>
               ) : null}
@@ -196,8 +200,8 @@ export const WaysToSignIn = (all: Setting) => {
         ))}
       </ul>
       {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
-      {settingUp === 'google' ? <SetUpGoogle {...all} onClose={() => setSettingUp(undefined)} /> : null}
-      {settingUp === 'oidc' ? <SetUpOidc {...all} onClose={() => setSettingUp(undefined)} /> : null}
+      {chosen === 'google' ? <SetUpGoogle {...all} onClose={() => setChosen(undefined)} /> : null}
+      {chosen === 'oidc' ? <SetUpOidc {...all} onClose={() => setChosen(undefined)} /> : null}
     </Card>
   )
 }

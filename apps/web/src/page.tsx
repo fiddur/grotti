@@ -3,9 +3,16 @@ import type { ComponentChildren } from 'preact'
 
 import { useEffect } from 'preact/hooks'
 
-import type { Answer } from './use.ts'
+import type { Asked } from './use.ts'
 
-import { Problem } from './form.tsx'
+import { problemIn } from './api.ts'
+import { Button, Problem } from './form.tsx'
+
+export const useTitle = (title: string): void => {
+  useEffect(() => {
+    document.title = `${title} · Grotti`
+  }, [title])
+}
 
 export const Page = ({
   title,
@@ -18,15 +25,13 @@ export const Page = ({
   actions?: ComponentChildren
   children?: ComponentChildren
 }) => {
-  useEffect(() => {
-    document.title = `${title} · Grotti`
-  }, [title])
+  useTitle(title)
 
   return (
     <>
       <header class="page-head">
         <div>
-          <h1>{title}</h1>
+          <h1 tabIndex={-1}>{title}</h1>
           {text === undefined ? null : <p class="soft">{text}</p>}
         </div>
         {actions === undefined ? null : <div class="buttons">{actions}</div>}
@@ -61,17 +66,28 @@ export const Card = ({
   </section>
 )
 
+export const NotLoaded = ({ failure, load, say }: { failure: unknown; load: () => void; say: Say }) => (
+  <div class="stack">
+    <Problem>{problemIn(failure, say)}</Problem>
+    <div class="buttons">
+      <Button onClick={load}>{say('try_again')}</Button>
+    </div>
+  </div>
+)
+
 export const Loaded = <Value,>({
-  answer,
+  asked: { answer, load },
   say,
   children,
 }: {
-  answer: Answer<Value>
+  asked: Asked<Value>
   say: Say
   children: (value: Value) => ComponentChildren
 }) => {
   if (answer.state === 'waiting') return <p class="soft">{say('waiting')}</p>
-  if (answer.state === 'failed') return <Problem>{say('load_failed')}</Problem>
+  if (answer.state === 'failed') {
+    return <NotLoaded failure={answer.failure} load={() => void load()} say={say} />
+  }
 
   return <>{children(answer.value)}</>
 }

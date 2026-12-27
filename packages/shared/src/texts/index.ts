@@ -2,6 +2,7 @@ import type { Lang } from '../lang.ts'
 
 import { account } from './account.ts'
 import { admin } from './admin.ts'
+import { apps } from './apps.ts'
 import { forms } from './forms.ts'
 import { home } from './home.ts'
 import { household } from './household.ts'
@@ -16,6 +17,7 @@ const texts = {
   sv: {
     ...account.sv,
     ...admin.sv,
+    ...apps.sv,
     ...forms.sv,
     ...home.sv,
     ...household.sv,
@@ -29,6 +31,7 @@ const texts = {
   en: {
     ...account.en,
     ...admin.en,
+    ...apps.en,
     ...forms.en,
     ...home.en,
     ...household.en,

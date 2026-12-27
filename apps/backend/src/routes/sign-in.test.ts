@@ -94,7 +94,7 @@ describe('the first start', () => {
       ready.map(({ browser, response }) => browser.post('/api/auth/passkey/register', { door, response })),
     )
 
-    expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 409])
+    expect(new Set(answers.map(({ status }) => status))).toEqual(new Set([200, 409]))
     expect(accountsIn(deps)).toBe(1)
   })
 

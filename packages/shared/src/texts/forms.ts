@@ -3,7 +3,6 @@ import { area } from './area.ts'
 export const forms = area({
   sv: {
     save: 'Spara',
-    saved: 'Sparat',
     cancel: 'Avbryt',
     close: 'Stäng',
     remove: 'Ta bort',
@@ -16,6 +15,8 @@ export const forms = area({
     waiting: 'Hämtar …',
     move: 'Flytta {name}. Dra, eller använd piltangenterna.',
     moved_to: '{name} är nu nummer {place} av {count}',
+    move_up: 'Flytta upp',
+    move_down: 'Flytta ner',
     try_again: 'Försök igen',
     load_failed: 'Det gick inte att hämta sidan. Försök igen om en stund.',
     problem_failed: 'Något gick fel på servern. Försök igen om en stund.',
@@ -28,7 +29,6 @@ export const forms = area({
   },
   en: {
     save: 'Save',
-    saved: 'Saved',
     cancel: 'Cancel',
     close: 'Close',
     remove: 'Remove',
@@ -41,6 +41,8 @@ export const forms = area({
     waiting: 'Loading …',
     move: 'Move {name}. Drag, or use the arrow keys.',
     moved_to: '{name} is now number {place} of {count}',
+    move_up: 'Move up',
+    move_down: 'Move down',
     try_again: 'Try again',
     load_failed: 'Could not load the page. Try again in a while.',
     problem_failed: 'Something went wrong on the server. Try again in a while.',

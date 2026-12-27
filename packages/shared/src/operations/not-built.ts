@@ -1,7 +1,7 @@
 import type { OperationName } from './index.ts'
 
 export const notBuilt = {
-  me: ['list_connected_apps', 'update_connected_app', 'create_api_key', 'disconnect_app', 'get_changes'],
+  me: ['get_changes'],
   households: [],
   invites: [],
   lists: [

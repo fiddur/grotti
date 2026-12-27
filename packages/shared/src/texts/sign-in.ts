@@ -18,6 +18,8 @@ export const signIn = area({
     open_address: 'Öppna {address}',
     needs_https:
       'Webbläsaren skapar bara passkeys på en säker adress som börjar med https. Öppna servern genom din proxy.',
+    passkey_needs_name:
+      'Passkeys fungerar bara på en adress med ett namn, som grotti.example.org, inte på ett IP-nummer. Öppna servern med dess namn.',
     recover: 'Kom in med en ny startkod',
     recover_text:
       'För den som är superadmin och inte kan logga in. Hämta en ny startkod med det här kommandot på datorn som kör servern. Den gäller en gång, i en timme.',
@@ -44,6 +46,7 @@ export const signIn = area({
       'Servern känner inte igen den här passkeyn. Den kan vara borttagen här, eller gjord för en annan adress.',
     passkey_rejected: 'Passkeyn godtogs inte. Försök igen.',
     passkey_exists: 'Den här enheten har redan en passkey för ditt konto.',
+    passkey_failed: 'Webbläsaren kunde inte använda en passkey. Prova en annan webbläsare eller enhet.',
     account_paused: 'Kontot är pausat. Prata med den som sköter servern.',
     service_failed: 'Inloggningstjänsten svarade inte som den ska. Försök igen om en stund.',
     problem_provider_off: 'Det sättet att logga in är avstängt.',
@@ -81,6 +84,8 @@ export const signIn = area({
     open_address: 'Open {address}',
     needs_https:
       'The browser only makes passkeys on a secure address that starts with https. Open the server through your proxy.',
+    passkey_needs_name:
+      'Passkeys only work on an address with a name, such as grotti.example.org, not on an IP number. Open the server by its name.',
     recover: 'Get in with a new setup code',
     recover_text:
       'For a superadmin who can’t sign in. Get a new setup code with this command on the machine that runs the server. It works once, within an hour.',
@@ -107,6 +112,7 @@ export const signIn = area({
       'The server does not know this passkey. It may have been removed here, or made for another address.',
     passkey_rejected: 'The passkey was not accepted. Try again.',
     passkey_exists: 'This device already has a passkey for your account.',
+    passkey_failed: 'The browser could not use a passkey. Try another browser or device.',
     account_paused: 'The account is paused. Talk to the person who runs the server.',
     service_failed: 'The sign-in service did not answer as it should. Try again in a while.',
     problem_provider_off: 'That way to sign in is turned off.',

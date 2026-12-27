@@ -8,8 +8,9 @@ import { call } from '../api.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Card } from '../page.tsx'
-import { Sortable } from '../sortable.tsx'
+import { MoveButtons, Sortable } from '../sortable.tsx'
 import { useDoing } from '../use.ts'
+import { indexAmong } from './order.ts'
 
 const roomsOf = (places: readonly Place[]): { room: string; places: Place[] }[] =>
   [...new Set(places.map(({ room }) => room))].map((room) => ({
@@ -17,22 +18,16 @@ const roomsOf = (places: readonly Place[]): { room: string; places: Place[] }[] 
     places: places.filter((place) => place.room === room),
   }))
 
-const positionAmong = (all: readonly Place[], room: readonly Place[], moved: Place): number => {
-  const others = all.filter(({ id }) => id !== moved.id)
-  const place = room.findIndex(({ id }) => id === moved.id)
-  const [next, before] = [room[place + 1], room[place - 1]]
-  if (next !== undefined) return others.findIndex(({ id }) => id === next.id)
-
-  return others.findIndex(({ id }) => id === before?.id) + 1
-}
+type Move = (order: Place[], moved: Place) => Promise<void>
 
 const PlaceForm = ({
   here: { say },
   household: { id: household_id, places },
   put,
   place,
+  move,
   onClose,
-}: InHousehold & { place: Place | undefined; onClose: () => void }) => {
+}: InHousehold & { place: Place | undefined; move: Move; onClose: () => void }) => {
   const [name, setName] = useState(place?.name ?? '')
   const [room, setRoom] = useState(place?.room ?? '')
   const [isRemoving, setRemoving] = useState(false)
@@ -82,6 +77,15 @@ const PlaceForm = ({
           )}
         </div>
       </Form>
+      {place === undefined ? null : (
+        <MoveButtons
+          items={places.filter((one) => one.room === place.room)}
+          item={place}
+          busy={doing.busy}
+          say={say}
+          onOrder={(order, moved) => doing.run(() => move(order, moved))}
+        />
+      )}
     </Dialog>
   )
 }
@@ -89,11 +93,17 @@ const PlaceForm = ({
 export const Places = (all: InHousehold) => {
   const { here, household, put } = all
   const { say } = here
-  const { places, role } = household
+  const { id: household_id, places, role } = household
   const [chosen, setChosen] = useState<Place | 'new'>()
   const doing = useDoing(say)
   const rooms = useMemo(() => roomsOf(places), [places])
   const canChange = role === 'runs'
+  const move: Move = async (order, moved) => {
+    const now = await call('get_household', { household_id })
+    put(now)
+    const position = indexAmong(now.places, order, moved)
+    put(await call('update_place', { place_id: moved.id, position }))
+  }
 
   return (
     <Card
@@ -117,15 +127,7 @@ export const Places = (all: InHousehold) => {
               say={say}
               onOrder={
                 canChange && held.length > 1
-                  ? (order, moved) =>
-                      void doing.run(async () =>
-                        put(
-                          await call('update_place', {
-                            place_id: moved.id,
-                            position: positionAmong(places, order, moved),
-                          }),
-                        ),
-                      )
+                  ? (order, moved) => doing.run(() => move(order, moved))
                   : undefined
               }
             >
@@ -149,6 +151,7 @@ export const Places = (all: InHousehold) => {
         <PlaceForm
           {...all}
           place={chosen === 'new' ? undefined : chosen}
+          move={move}
           onClose={() => setChosen(undefined)}
         />
       )}

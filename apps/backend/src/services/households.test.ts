@@ -237,6 +237,20 @@ describe('the storage places', () => {
     ])
   })
 
+  it('stay together with the others in the same room', async () => {
+    const { ask, elin, household_id, freezer, fridge } = await withPlaces()
+    const names = (places: { name: string }[]) => places.map(({ name }) => name)
+
+    const added = await ask(elin, 'add_place', { household_id, name: 'Fruktskålen', room: 'Köket' })
+    expect(names(added.places)).toEqual(['Kylskåpet', 'Skafferiet', 'Fruktskålen', 'Frysen'])
+    const moved = await ask(elin, 'update_place', { place_id: fridge.id, position: 2 })
+    expect(names(moved.places)).toEqual(['Skafferiet', 'Fruktskålen', 'Kylskåpet', 'Frysen'])
+    const into = await ask(elin, 'update_place', { place_id: freezer.id, room: 'Köket' })
+    expect(names(into.places)).toEqual(['Skafferiet', 'Fruktskålen', 'Kylskåpet', 'Frysen'])
+    const out = await ask(elin, 'update_place', { place_id: fridge.id, room: 'Källaren' })
+    expect(names(out.places)).toEqual(['Skafferiet', 'Fruktskålen', 'Frysen', 'Kylskåpet'])
+  })
+
   it('leave what was there in the pantry, added to what had no place', async () => {
     const { db, ask, elin, household_id, fridge, larder, changesDuring } = await withPlaces()
     db.insert(thing)

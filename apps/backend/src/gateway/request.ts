@@ -7,7 +7,7 @@ import type { Viewer } from './viewer.ts'
 import { refused } from '../refusal.ts'
 import { oldestApp } from '../version.ts'
 import { isOlder } from './versions.ts'
-import { viewerByAccessToken, viewerBySession } from './viewer.ts'
+import { noteUse, viewerByAccessToken, viewerBySession } from './viewer.ts'
 
 export const SESSION_COOKIE = 'grotti_session'
 
@@ -35,14 +35,26 @@ export const isFromElsewhere = ({ headers, host }: FastifyRequest): boolean => {
 
 const isRead = ({ method }: FastifyRequest): boolean => method === 'GET' || method === 'HEAD'
 
+const versionIn = ({ headers }: FastifyRequest): string | null => {
+  const version = headers[APP_VERSION_HEADER]
+
+  return typeof version === 'string' ? version.slice(0, 40) : null
+}
+
 export const appViewer = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null => {
   const bearer = bearerOf(request)
+  const viewer = bearer === undefined ? null : viewerByAccessToken(deps.db, bearer, now)
+  if (viewer?.connection) noteUse(deps.db, viewer.connection.id, now, versionIn(request))
 
-  return bearer === undefined ? null : viewerByAccessToken(deps.db, bearer, now)
+  return viewer
 }
 
 const viewerOf = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null => {
-  if (request.headers.authorization !== undefined) return appViewer(deps, request, now)
+  if (request.headers.authorization !== undefined) {
+    const viewer = appViewer(deps, request, now)
+
+    return viewer?.connection?.kind === 'assistant' ? null : viewer
+  }
 
   const token = cookieOf(request, SESSION_COOKIE)
   if (token === undefined || (!isRead(request) && isFromElsewhere(request))) return null

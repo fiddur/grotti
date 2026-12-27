@@ -36,6 +36,13 @@ const putInOrder = (db: Database, ids: readonly string[]): void => {
   }
 }
 
+type PlaceRow = typeof place.$inferSelect
+
+const roomByRoom = (places: readonly PlaceRow[]): string[] =>
+  [...new Set(places.map(({ room }) => room))].flatMap((room) =>
+    places.filter((one) => one.room === room).map(({ id }) => id),
+  )
+
 export const addPlace = (
   db: Database,
   viewer: Viewer,
@@ -45,6 +52,7 @@ export const addPlace = (
   householdRun(db, viewer, household_id)
   const position = (placesIn(db, household_id).at(-1)?.position ?? -1) + 1
   db.insert(place).values({ id: newId(), household_id, name, room, position }).run()
+  putInOrder(db, roomByRoom(placesIn(db, household_id)))
   logHousehold(db, household_id, doing)
 
   return getHousehold(db, viewer, household_id)
@@ -56,15 +64,17 @@ export const updatePlace = (
   { place_id, name, room, position }: ReadInputOf<'update_place'>,
   doing: Doing,
 ): Household => {
-  const { household_id } = placeRun(db, viewer, place_id)
+  const before = placeRun(db, viewer, place_id)
+  const { household_id } = before
   if (name !== undefined || room !== undefined) {
     db.update(place).set({ name, room }).where(eq(place.id, place_id)).run()
   }
-  if (position !== undefined) {
-    const others = placesIn(db, household_id)
-      .map(({ id }) => id)
-      .filter((id) => id !== place_id)
-    putInOrder(db, others.toSpliced(position, 0, place_id))
+  const changes_room = room !== undefined && room !== before.room
+  if (position !== undefined || changes_room) {
+    const places = placesIn(db, household_id)
+    const others = places.filter(({ id }) => id !== place_id)
+    const itself = places.filter(({ id }) => id === place_id)
+    putInOrder(db, roomByRoom(others.toSpliced(position ?? others.length, 0, ...itself)))
   }
   logHousehold(db, household_id, doing)
 

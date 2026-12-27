@@ -12,7 +12,8 @@ export const household = area({
     no_household: 'Inget hushåll',
     choose_household: 'Välj hushåll',
     start_household: 'Starta ett hushåll',
-    household_own: 'Varje hushåll har egna listor, eget skafferi och egna förvaringsplatser.',
+    household_own:
+      'Varje hushåll har egna listor, eget skafferi, egna förvaringsplatser och egen butiksordning.',
     household_name: 'Hushållets namn',
     household_name_text: 'Till exempel Hemma eller Sommarstugan.',
     household_text: 'Alla här delar skafferiet och hushållets listor.',

@@ -61,7 +61,7 @@ export const makeRecoveryCode = (db: Database, account_id: string, now: Date): s
   return code
 }
 
-const behind = (db: Database, token_hash: string, now: Date): AccountRow | undefined => {
+const behind = (db: Database, token_hash: string, kind: LinkKind, now: Date): AccountRow | undefined => {
   const found = db
     .select({ account })
     .from(deviceLink)
@@ -69,7 +69,7 @@ const behind = (db: Database, token_hash: string, now: Date): AccountRow | undef
     .where(
       and(
         eq(deviceLink.token_hash, token_hash),
-        eq(deviceLink.kind, 'locked_out'),
+        eq(deviceLink.kind, kind),
         gt(deviceLink.expires_at, now.toISOString()),
       ),
     )
@@ -79,17 +79,17 @@ const behind = (db: Database, token_hash: string, now: Date): AccountRow | undef
 }
 
 export const readLink = (db: Database, token: string, now: Date): AccountRow | undefined =>
-  behind(db, digestOf(token), now)
+  behind(db, digestOf(token), 'locked_out', now)
 
-const spend = (db: Database, token_hash: string, now: Date): AccountRow | undefined => {
-  const found = behind(db, token_hash, now)
+const spend = (db: Database, token_hash: string, kind: LinkKind, now: Date): AccountRow | undefined => {
+  const found = behind(db, token_hash, kind, now)
   if (found !== undefined) db.delete(deviceLink).where(eq(deviceLink.token_hash, token_hash)).run()
 
   return found
 }
 
-export const spendLink = (db: Database, token: string, now: Date): AccountRow | undefined =>
-  spend(db, digestOf(token), now)
+export const spendLink = (db: Database, token: string, kind: LinkKind, now: Date): AccountRow | undefined =>
+  spend(db, digestOf(token), kind, now)
 
 export const spendCode = (db: Database, code: string, now: Date): AccountRow | undefined =>
-  spend(db, codeHash(code), now)
+  spend(db, codeHash(code), 'locked_out', now)

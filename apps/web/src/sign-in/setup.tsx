@@ -6,7 +6,7 @@ import { ask } from '../api.ts'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Outside } from '../outside.tsx'
 import { useDoing } from '../use.ts'
-import { deviceName, makePasskey, passkeyProblem } from './passkey.ts'
+import { deviceName, isNumber, makePasskey, passkeyProblem } from './passkey.ts'
 
 const Log = ({ command, title }: { command: string; title?: string }) => (
   <div class="log">
@@ -45,18 +45,19 @@ const Recover = ({ outer: { say } }: { outer: Outer }) => {
 }
 
 const originIn = (address: string): string | undefined =>
-  URL.canParse(address) ? new URL(address).origin : undefined
+  URL.canParse(address) && /^https?:$/.test(new URL(address).protocol) ? new URL(address).origin : undefined
 
 const First = ({ outer: { say, lang } }: { outer: Outer }) => {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [address, setAddress] = useState(location.origin)
+  const [written, setWritten] = useState(address)
   const doing = useDoing(say, passkeyProblem)
-  const wanted = originIn(address)
+  const wanted = originIn(written)
   const isElsewhere = wanted !== undefined && wanted !== location.origin
 
   const start = async () => {
-    await makePasskey({ for: 'setup', code, name, address: wanted ?? address, lang }, deviceName())
+    await makePasskey({ for: 'setup', code, name, address: originIn(address) ?? address, lang }, deviceName())
     location.assign('/')
   }
 
@@ -73,7 +74,16 @@ const First = ({ outer: { say, lang } }: { outer: Outer }) => {
     >
       <Form
         doing={doing}
-        onSubmit={() => void doing.run(start, { not_allowed: 'wrong_code', conflict: 'set_up_already' })}
+        onSubmit={() => {
+          setWritten(address)
+          const there = originIn(address)
+          if (there !== undefined && there !== location.origin) return
+          void doing.run(start, {
+            not_allowed: 'wrong_code',
+            conflict: 'set_up_already',
+            bad_request: 'address_wrong',
+          })
+        }}
       >
         <TextField
           label={say('setup_code')}
@@ -89,6 +99,7 @@ const First = ({ outer: { say, lang } }: { outer: Outer }) => {
           hint={say('server_address_text')}
           value={address}
           onValue={setAddress}
+          onLeave={() => setWritten(address)}
           type="url"
           required
         />
@@ -99,6 +110,8 @@ const First = ({ outer: { say, lang } }: { outer: Outer }) => {
               {say('open_address', { address: wanted })}
             </a>
           </>
+        ) : isNumber(location.hostname) ? (
+          <Problem>{say('passkey_needs_name')}</Problem>
         ) : isSecureContext ? (
           <Button look="main" icon="key" type="submit" busy={doing.busy}>
             {say('create_and_start')}

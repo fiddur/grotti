@@ -1,6 +1,4 @@
-import type { Say } from '@grotti/shared'
-
-import { localPath, signInProblems } from '@grotti/shared'
+import { localPath } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Outer } from '../here.ts'
@@ -11,13 +9,7 @@ import { useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
 import { deviceName, makePasskey, passkeyProblem, signInWithPasskey } from './passkey.ts'
 import { Providers } from './providers.tsx'
-
-export const signInProblem = (say: Say): string | undefined => {
-  const told = new URLSearchParams(location.search).get('problem')
-  const problem = signInProblems.find((one) => one === told)
-
-  return problem === undefined ? undefined : say(`problem_${problem}`)
-}
+import { signInProblem } from './told.ts'
 
 const nextPage = (): string => localPath(new URLSearchParams(location.search).get('next'))
 
@@ -106,7 +98,7 @@ export const SignIn = ({ outer }: { outer: Outer }) => {
       below={is_new ? undefined : <p>{say('new_here')}</p>}
     >
       {is_new ? <NewAccount outer={outer} /> : <SignInForm outer={outer} />}
-      {state.anyone_can_join ? (
+      {state.who_can_join === 'anyone' ? (
         <button type="button" class="as-link" onClick={() => setNew(!is_new)}>
           {say(is_new ? 'have_account' : 'make_account')}
         </button>

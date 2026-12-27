@@ -33,6 +33,11 @@ The server needs:
 There is no other database and nothing to configure in files. [Hosting](docs/HOSTING.md) has the Apache setup,
 ways to sign in, updates and backup.
 
+## Connect to it
+
+Assistants use `/mcp` on your server, scripts use an API key, and other apps ask you first. You pick what each may
+do, and on which lists. [The API](docs/API.md) has the details.
+
 ## Work on it
 
 Node 24 and pnpm. The conventions are in [CLAUDE.md](CLAUDE.md).
@@ -40,7 +45,7 @@ Node 24 and pnpm. The conventions are in [CLAUDE.md](CLAUDE.md).
 ```sh
 pnpm install
 pnpm dev:backend   # http://localhost:3000
-pnpm dev:web       # http://localhost:5173, passes /api on to the backend
+pnpm dev:web       # http://localhost:5173, passes the rest on to the backend
 pnpm check && pnpm test
 ```
 

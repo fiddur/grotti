@@ -33,3 +33,10 @@ export const Copy = ({ label, text, say }: { label: string; text: string; say: S
     </div>
   )
 }
+
+export const CopyField = ({ label, text, say }: { label: string; text: string; say: Say }) => (
+  <div class="field">
+    <span class="as-label">{label}</span>
+    <Copy label={label} text={text} say={say} />
+  </div>
+)

@@ -1,11 +1,15 @@
 import type { Say } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
-import { useEffect, useId, useRef } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef } from 'preact/hooks'
 
 import { Button } from './form.tsx'
 import { Icon } from './icons.tsx'
 import { useDoing } from './use.ts'
+
+const focusSomewhere = () => {
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1')?.focus()
+}
 
 export const Dialog = ({
   title,
@@ -19,17 +23,27 @@ export const Dialog = ({
   children: ComponentChildren
 }) => {
   const dialog = useRef<HTMLDialogElement>(null)
+  const is_gone = useRef(false)
   const id = useId()
 
-  useEffect(() => {
-    dialog.current?.showModal()
+  useLayoutEffect(() => {
+    const shown = dialog.current
+    shown?.showModal()
+
+    return () => {
+      is_gone.current = true
+      shown?.close()
+      setTimeout(focusSomewhere)
+    }
   }, [])
 
   return (
     <dialog
       ref={dialog}
       aria-labelledby={id}
-      onClose={onClose}
+      onClose={() => {
+        if (!is_gone.current) onClose()
+      }}
       onClick={(event) => {
         if (event.target === dialog.current) dialog.current?.close()
       }}
@@ -73,7 +87,7 @@ export const Confirm = ({
 
   return (
     <Dialog title={title} say={say} onClose={onClose}>
-      <p>{text}</p>
+      <p aria-live="polite">{text}</p>
       {doing.problem === undefined ? null : (
         <p class="problem" role="alert">
           {doing.problem}
@@ -83,11 +97,7 @@ export const Confirm = ({
         <Button
           look="danger"
           busy={doing.busy}
-          onClick={() =>
-            void doing.run(act, problems).then((done) => {
-              if (done) onClose()
-            })
-          }
+          onClick={() => void doing.run(async () => (await act()) === 'ask again' || onClose(), problems)}
         >
           {action}
         </Button>

@@ -4,60 +4,89 @@ import { useState } from 'preact/hooks'
 
 import type { InHousehold } from './page.tsx'
 
-import { call } from '../api.ts'
+import { call, gone } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Card } from '../page.tsx'
-import { Sortable } from '../sortable.tsx'
+import { MoveButtons, Sortable } from '../sortable.tsx'
 import { useDoing } from '../use.ts'
+import { indexAmong, isIn, without } from './order.ts'
 
 type NewSection = { id?: string; name: string }
+
+type Change = (sections: readonly Section[]) => NewSection[]
+
+type Save = (change: Change) => Promise<void>
+
+const added =
+  (name: string): Change =>
+  (sections) => [...sections, { name }]
+
+const renamed =
+  ({ id }: Section, name: string): Change =>
+  (sections) =>
+    sections.map((one) => (one.id === id ? { ...one, name } : one))
+
+const removed =
+  (section: Section): Change =>
+  (sections) =>
+    without(sections, section)
+
+const reordered =
+  (order: Section[], moved: Section): Change =>
+  (sections) => {
+    if (!isIn(sections, moved)) throw gone()
+
+    return without(sections, moved).toSpliced(indexAmong(sections, order, moved), 0, moved)
+  }
 
 const SectionForm = ({
   here: { say },
   household: { sections },
   section,
-  onSave,
+  save,
   onClose,
-}: InHousehold & {
-  section: Section | undefined
-  onSave: (sections: NewSection[]) => Promise<void>
-  onClose: () => void
-}) => {
+}: InHousehold & { section: Section | undefined; save: Save; onClose: () => void }) => {
   const [name, setName] = useState(section?.name ?? '')
   const doing = useDoing(say)
-  const saving = (next: NewSection[]) =>
+  const finish = (change: Change) =>
     void doing.run(async () => {
-      await onSave(next)
+      await save((now) => {
+        if (section !== undefined && !isIn(now, section)) throw gone()
+
+        return change(now)
+      })
       onClose()
     })
-  const save = () =>
-    saving(
-      section === undefined
-        ? [...sections, { name }]
-        : sections.map((one) => (one.id === section.id ? { ...one, name } : one)),
-    )
 
   return (
     <Dialog title={section?.name ?? say('add_section')} say={say} onClose={onClose}>
-      <Form doing={doing} onSubmit={save}>
+      <Form
+        doing={doing}
+        onSubmit={() => finish(section === undefined ? added(name) : renamed(section, name))}
+      >
         <TextField label={say('section_name')} value={name} onValue={setName} required autocomplete="off" />
         <div class="buttons">
           <Button look="main" type="submit" busy={doing.busy}>
             {say(section === undefined ? 'add' : 'save')}
           </Button>
           {section === undefined ? null : (
-            <Button
-              look="quiet"
-              busy={doing.busy}
-              onClick={() => saving(sections.filter(({ id }) => id !== section.id))}
-            >
+            <Button look="quiet" busy={doing.busy} onClick={() => finish(removed(section))}>
               {say('remove_section')}
             </Button>
           )}
         </div>
         {section === undefined ? null : <p class="hint">{say('remove_section_text')}</p>}
       </Form>
+      {section === undefined ? null : (
+        <MoveButtons
+          items={sections}
+          item={section}
+          busy={doing.busy}
+          say={say}
+          onOrder={(order, moved) => doing.run(() => save(reordered(order, moved)))}
+        />
+      )}
     </Dialog>
   )
 }
@@ -69,8 +98,11 @@ export const StoreOrder = (all: InHousehold) => {
   const [chosen, setChosen] = useState<Section | 'new'>()
   const doing = useDoing(say)
   const canChange = role === 'runs'
-  const save = async (next: NewSection[]) =>
-    put(await call('set_store_order', { household_id, sections: next }))
+  const save: Save = async (change) => {
+    const now = await call('get_household', { household_id })
+    put(now)
+    put(await call('set_store_order', { household_id, sections: change(now.sections) }))
+  }
 
   return (
     <Card
@@ -87,7 +119,7 @@ export const StoreOrder = (all: InHousehold) => {
       <Sortable
         items={sections}
         say={say}
-        onOrder={canChange ? (order) => void doing.run(() => save(order)) : undefined}
+        onOrder={canChange ? (order, moved) => doing.run(() => save(reordered(order, moved))) : undefined}
       >
         {(section) =>
           canChange ? (
@@ -104,7 +136,7 @@ export const StoreOrder = (all: InHousehold) => {
         <SectionForm
           {...all}
           section={chosen === 'new' ? undefined : chosen}
-          onSave={save}
+          save={save}
           onClose={() => setChosen(undefined)}
         />
       )}

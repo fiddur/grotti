@@ -1,11 +1,12 @@
 import type { Lang } from './lang.ts'
+import type { WhoCanJoin } from './types.ts'
 
 export interface SignInState {
   needs_setup: boolean
   signed_in: boolean
   name: string
   address: string | null
-  anyone_can_join: boolean
+  who_can_join: WhoCanJoin
   google: boolean
   oidc: string | null
   sends_email: boolean

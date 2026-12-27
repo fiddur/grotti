@@ -35,6 +35,11 @@ const ONLY_FOR_OWN_APPS: Right = 'account:write'
 const allowed = (given: readonly Right[], role: Viewer['account']['role']): Right[] =>
   given.filter((right) => role !== 'user' || right !== ONLY_FOR_ADMINS)
 
+export const rightsOf = (
+  { rights: given, kind }: { rights: readonly Right[]; kind: Connection['kind'] },
+  role: Viewer['account']['role'],
+): Right[] => allowed(given, role).filter((right) => right !== ONLY_FOR_OWN_APPS || kind === 'phone')
+
 export const viewerBySession = (db: Database, token: string, now: Date): Viewer | null => {
   const found = db
     .select({ account, session })
@@ -71,9 +76,7 @@ export const viewerByAccessToken = (db: Database, token: string, now: Date): Vie
 
   return {
     account: found.account,
-    rights: allowed(found.connection.rights, found.account.role).filter(
-      (right) => right !== ONLY_FOR_OWN_APPS || found.connection.kind === 'phone',
-    ),
+    rights: rightsOf(found.connection, found.account.role),
     connection: {
       ...found.connection,
       lists: db
@@ -90,4 +93,20 @@ export const viewerByAccessToken = (db: Database, token: string, now: Date): Vie
         .map(({ household_id }) => household_id),
     },
   }
+}
+
+const USE_IS_NOTED_EVERY = 5 * 60 * 1000
+
+export const noteUse = (db: Database, id: string, now: Date, version: string | null): void => {
+  const found = db.select().from(connection).where(eq(connection.id, id)).get()
+  if (found === undefined) return
+
+  const app_version = version ?? found.app_version
+  const is_fresh = now.getTime() - Date.parse(found.last_used_at ?? '') < USE_IS_NOTED_EVERY
+  if (is_fresh && found.renewal_used && app_version === found.app_version) return
+
+  db.update(connection)
+    .set({ last_used_at: now.toISOString(), renewal_used: true, app_version })
+    .where(eq(connection.id, id))
+    .run()
 }
