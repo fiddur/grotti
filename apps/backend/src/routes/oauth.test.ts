@@ -620,6 +620,7 @@ describe('Grotti on Android', () => {
     const link = (kind: 'phone' | 'locked_out') => {
       const { token, token_hash } = mintToken()
       const expires_at = new Date(clock.time + 10 * MINUTE).toISOString()
+      deps.db.delete(deviceLink).where(eq(deviceLink.kind, kind)).run()
       deps.db.insert(deviceLink).values({ account_id: olle.id, kind, token_hash, expires_at }).run()
 
       return token

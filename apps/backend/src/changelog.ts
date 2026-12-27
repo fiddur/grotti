@@ -6,8 +6,16 @@ export const releases: Release[] = [
     date: '2026-12-27',
     notes: [
       {
-        sv: 'Grotti går att installera. Servern startar och visar sin första sida, men konton och listor är inte byggda än',
-        en: 'Grotti can be installed. The server starts and shows its first page, but accounts and lists are not built yet',
+        sv: 'Den som sätter upp servern skapar det första kontot i webbläsaren, med startkoden från loggen',
+        en: 'Whoever sets up the server makes the first account in the browser, with the setup code from the log',
+      },
+      {
+        sv: 'Logga in med passkey, Google eller en egen inloggningstjänst. Det finns inga lösenord',
+        en: 'Sign in with a passkey, Google or your own sign-in service. There are no passwords',
+      },
+      {
+        sv: 'Starta ett hushåll, bjud in dem du bor med och bestäm förvaringsplatser och butiksordning',
+        en: 'Start a household, invite those you live with and set up storage places and store order',
       },
       {
         sv: 'Assistenter och andra appar kan ansluta till Grotti, och du kan göra API-nycklar. Du väljer vad var och en får göra och på vilka listor',

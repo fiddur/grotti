@@ -1,13 +1,14 @@
 import type { AppOptions, Reach, Say } from '@grotti/shared'
 
-import { useCallback, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 
-import { CopyField } from '../account/copy-field.tsx'
 import { inputOf, ReachForm } from '../account/reach-form.tsx'
 import { call } from '../api.ts'
+import { CopyField } from '../copy.tsx'
 import { focusNow } from '../focus-now.ts'
+import { Button, Problem, TextField } from '../form.tsx'
 import { Page } from '../page.tsx'
-import { useAnswer } from '../use-answer.ts'
+import { useAnswer } from '../use.ts'
 
 const TO_BEGIN_WITH: Reach = {
   rights: ['lists:read'],
@@ -24,10 +25,10 @@ const KeyMade = ({ name, value, say }: { name: string; value: string; say: Say }
         {name}
       </h2>
       <p>{say('key_made_text')}</p>
-      <CopyField label={say('api_key')} value={value} say={say} />
+      <CopyField label={say('api_key')} text={value} say={say} />
       <p class="soft">{say('key_use')}</p>
       <div class="buttons">
-        <a class="button" href="/account">
+        <a class="button plain" href="/account">
           {say('done')}
         </a>
       </div>
@@ -53,20 +54,16 @@ const KeyForm = ({ options, say }: { options: AppOptions; say: Say }) => {
     <Page title={say('new_key')}>
       <p class="lead">{say('new_key_text')}</p>
       <form class="card" onSubmit={make}>
-        <div class="field">
-          <label for="key-name">{say('key_name')}</label>
-          <input
-            id="key-name"
-            value={name}
-            required
-            pattern=".*\S.*"
-            maxLength={100}
-            autocomplete="off"
-            aria-describedby="key-name-text"
-            onInput={({ currentTarget }) => setName(currentTarget.value)}
-          />
-          <small id="key-name-text">{say('key_name_text')}</small>
-        </div>
+        <TextField
+          label={say('key_name')}
+          hint={say('key_name_text')}
+          value={name}
+          onValue={setName}
+          required
+          pattern=".*\S.*"
+          maxLength={100}
+          autocomplete="off"
+        />
         <ReachForm
           asks={options.rights}
           title={say('it_may')}
@@ -75,12 +72,12 @@ const KeyForm = ({ options, say }: { options: AppOptions; say: Say }) => {
           reach={reach}
           change={(changed) => setReach({ ...reach, ...changed })}
         />
-        {state === 'failed' ? <p role="alert">{say('could_not_save')}</p> : null}
+        {state === 'failed' ? <Problem>{say('could_not_save')}</Problem> : null}
         <div class="buttons">
-          <button type="submit" class="main" disabled={state === 'waiting' || reach.rights.length === 0}>
+          <Button look="main" type="submit" busy={state === 'waiting'} off={reach.rights.length === 0}>
             {say('make_key')}
-          </button>
-          <a class="button" href="/account">
+          </Button>
+          <a class="button plain" href="/account">
             {say('cancel')}
           </a>
         </div>
@@ -90,14 +87,13 @@ const KeyForm = ({ options, say }: { options: AppOptions; say: Say }) => {
 }
 
 export const NewKeyPage = ({ say }: { say: Say }) => {
-  const ask = useCallback(() => call('get_app_options', {}), [])
-  const answer = useAnswer(ask)
+  const { answer } = useAnswer(() => call('get_app_options', {}))
   if (answer.state === 'waiting') return null
   if (answer.state === 'ready' && answer.value.keys_on) return <KeyForm options={answer.value} say={say} />
 
   return (
     <Page title={say('new_key')}>
-      <p role="alert">{say(answer.state === 'failed' ? 'could_not_load' : 'keys_switched_off')}</p>
+      <Problem>{say(answer.state === 'failed' ? 'load_failed' : 'keys_switched_off')}</Problem>
     </Page>
   )
 }

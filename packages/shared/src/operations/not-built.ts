@@ -1,26 +1,9 @@
 import type { OperationName } from './index.ts'
 
 export const notBuilt = {
-  me: [
-    'update_me',
-    'make_phone_link',
-    'list_sign_ins',
-    'remove_sign_in',
-    'get_changes',
-    'list_notices',
-    'dismiss_notice',
-  ],
-  households: [
-    'list_households',
-    'create_household',
-    'get_household',
-    'update_household',
-    'set_member_role',
-    'remove_member',
-    'leave_household',
-    'set_store_order',
-  ],
-  invites: ['create_invite', 'list_invites', 'revoke_invite', 'read_invite', 'accept_invite'],
+  me: ['get_changes'],
+  households: [],
+  invites: [],
   lists: [
     'list_lists',
     'create_list',
@@ -57,9 +40,6 @@ export const notBuilt = {
     'set_stock',
     'move_stock',
     'use_up',
-    'add_place',
-    'update_place',
-    'remove_place',
   ],
   recipes: [
     'list_recipe_sources',
@@ -79,17 +59,7 @@ export const notBuilt = {
     'sync_ica_now',
     'disconnect_ica',
   ],
-  server: [
-    'list_users',
-    'set_user_role',
-    'pause_user',
-    'resume_user',
-    'remove_user',
-    'make_sign_in_link',
-    'send_test_email',
-    'get_server_settings',
-    'update_server_settings',
-  ],
+  server: [],
   versions: [],
 } as const satisfies Record<string, readonly OperationName[]>
 
