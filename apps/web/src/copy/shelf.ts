@@ -26,6 +26,7 @@ const HELD = 'held'
 const WRITTEN = 'written'
 const ORDER = 'order'
 const LIST = 'list '
+const PANTRY = 'pantry '
 
 const PATIENCE = 4000
 
@@ -49,11 +50,12 @@ const inTime = <Result>(work: Promise<Result>): Promise<Result | typeof LATE> =>
 
 type Records = ReadonlyMap<string, unknown>
 
-const recordsOf = ({ lists, ...rest }: Copy): Records =>
+const recordsOf = ({ lists, pantries, ...rest }: Copy): Records =>
   new Map<string, unknown>([
     ...Object.entries(rest),
     [ORDER, lists.map(({ list }) => list.id).join(' ')],
     ...lists.map((held): [string, unknown] => [`${LIST}${held.list.id}`, held]),
+    ...pantries.map((held): [string, unknown] => [`${PANTRY}${held.household_id}`, held]),
   ])
 
 const write = (held: IDBObjectStore, before: Records, after: Records): boolean => {
@@ -109,7 +111,8 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
           saved.delete(WRITTEN)
           const ids = String(saved.get(ORDER) ?? '').split(' ')
           const lists = ids.flatMap((id) => saved.get(`${LIST}${id}`) ?? [])
-          run(opened({ ...Object.fromEntries(saved), lists }, version), saved)
+          const pantries = [...saved].flatMap(([key, value]) => (key.startsWith(PANTRY) ? [value] : []))
+          run(opened({ ...Object.fromEntries(saved), lists, pantries }, version), saved)
         })
       }
 

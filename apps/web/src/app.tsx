@@ -10,7 +10,7 @@ import type { Here, Outer } from './here.ts'
 
 import { AccountPage } from './account/page.tsx'
 import { call } from './api.ts'
-import { shownLists } from './copy/shown.ts'
+import { shownIn } from './copy/shown.ts'
 import { Button, Problem } from './form.tsx'
 import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
@@ -27,6 +27,10 @@ import { ConnectPage } from './pages/connect.tsx'
 import { Home } from './pages/home.tsx'
 import { NewKeyPage } from './pages/new-key.tsx'
 import { NotFound } from './pages/not-found.tsx'
+import { CountPage } from './pantry/count.tsx'
+import { PantryPage } from './pantry/page.tsx'
+import { PutAwayPage } from './pantry/put-away.tsx'
+import { ThingPage } from './pantry/thing.tsx'
 import { RecipesPage } from './recipes/page.tsx'
 import { SettingsPage } from './server/settings.tsx'
 import { UsersPage } from './server/users.tsx'
@@ -70,7 +74,11 @@ const Inside = ({ here }: { here: Here }) => (
         <Router>
           <Route path="/" component={Home} here={here} />
           <Route path="/lists/deleted" component={DeletedLists} here={here} />
+          <Route path="/lists/:id/put-away" component={PutAwayPage} here={here} />
           <Route path="/lists/:id/:item?" component={ListPage} here={here} />
+          <Route path="/pantry" component={PantryPage} here={here} />
+          <Route path="/pantry/count/:place?" component={CountPage} here={here} />
+          <Route path="/pantry/things/:id" component={ThingPage} here={here} />
           <Route path="/household" component={HouseholdPage} here={here} />
           <Route path="/recipes/:source_id?/:recipe_id?" component={RecipesPage} here={here} />
           <Route path="/account" component={AccountPage} here={here} />
@@ -115,7 +123,7 @@ const useChosen = (households: readonly HouseholdSummary[]) => {
 
 const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; outer: Outer }) => {
   const { copy, contact, here: present, sent } = now
-  const lists = useMemo(() => shownLists(copy), [copy])
+  const { lists, pantries } = useMemo(() => shownIn(copy), [copy])
   const households = (copy.known?.households ?? []).map((one) => ({
     ...one,
     list_count: lists.filter(({ list }) => list.household_id === one.id).length,
@@ -125,7 +133,20 @@ const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; 
 
   return (
     <Inside
-      here={{ ...outer, ...chosen, me, households, refresh, live, copy, lists, contact, present, sent }}
+      here={{
+        ...outer,
+        ...chosen,
+        me,
+        households,
+        refresh,
+        live,
+        copy,
+        lists,
+        pantries,
+        contact,
+        present,
+        sent,
+      }}
     />
   )
 }

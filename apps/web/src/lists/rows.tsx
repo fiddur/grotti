@@ -7,6 +7,7 @@ import type { Group } from './groups.ts'
 import { isTicked } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
+import { pantryOf } from '../pantry/words.ts'
 import { groupsOf } from './groups.ts'
 import { amountOf, isCutOff, isMe, keptBetween } from './words.ts'
 
@@ -153,9 +154,14 @@ export const Rows = ({
             <header>
               <h2>{title}</h2>
               {group.kind === 'cart' ? (
-                <button type="button" class="as-link" onClick={onClear}>
-                  {here.say('clear')}
-                </button>
+                <div class="buttons">
+                  {pantryOf(here, shown.list.household_id) === undefined ? null : (
+                    <a href={`/lists/${shown.list.id}/put-away`}>{here.say('put_away')}</a>
+                  )}
+                  <button type="button" class="as-link" onClick={onClear}>
+                    {here.say('clear')}
+                  </button>
+                </div>
               ) : null}
             </header>
           )}

@@ -58,6 +58,7 @@ export const Navigation = ({ here }: { here: Here }) => {
     )
 
   const home: Place[] = [
+    ...(household === undefined ? [] : [{ path: '/pantry', icon: 'pantry' as const, label: say('pantry') }]),
     { path: '/recipes', icon: 'recipes', label: say('recipes') },
     ...(household === undefined
       ? []

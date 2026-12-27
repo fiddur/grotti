@@ -9,6 +9,8 @@ import { Button, Choice, Form, TextField } from '../form.tsx'
 import { InviteDialog } from '../invite.tsx'
 import { Card, Loaded, Page } from '../page.tsx'
 import { NotFound } from '../pages/not-found.tsx'
+import { AlwaysAtHome } from '../pantry/always.tsx'
+import { pantryOf } from '../pantry/words.ts'
 import { useAnswer, useDoing } from '../use.ts'
 import { People } from './people.tsx'
 import { Places } from './places.tsx'
@@ -68,6 +70,7 @@ const Shown = ({ here, household, put }: InHousehold) => {
   const { say } = here
   const [isInviting, setInviting] = useState(false)
   const all = { here, household, put }
+  const pantry = pantryOf(here, household.id)
 
   return (
     <Page
@@ -89,6 +92,9 @@ const Shown = ({ here, household, put }: InHousehold) => {
         <div>
           <Places {...all} />
           <StoreOrder {...all} />
+          {pantry === undefined ? null : (
+            <AlwaysAtHome here={here} pantry={pantry} canChange={household.role === 'runs'} />
+          )}
         </div>
       </div>
       {isInviting ? (

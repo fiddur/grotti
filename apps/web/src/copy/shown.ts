@@ -1,17 +1,43 @@
-import type { Author, Item, ItemDeed, ListSummary, Made, NewItem, Person, Section } from '@grotti/shared'
+import type {
+  Author,
+  Item,
+  ItemDeed,
+  ListSummary,
+  NewItem,
+  Person,
+  Place,
+  PutAway,
+  Section,
+  Thing,
+} from '@grotti/shared'
 
-import { hasId, mergeItem, nameKey, withTotals } from '@grotti/shared'
+import { hasId, isPutAwayAlready, mergeItem, nameKey, withTotals } from '@grotti/shared'
 
-import type { Copy, HeldList } from './copy.ts'
+import type { Copy, HeldList, HeldPantry } from './copy.ts'
+import type { Building, Doing } from './shown-things.ts'
 import type { Waiting } from './waiting.ts'
 
 import { unsentIn } from './copy.ts'
+import { doneInPantry, findThing, put, putInPantry } from './shown-things.ts'
 
 export interface ShownList {
   list: ListSummary
   sections: Section[]
   items: Item[]
   unsent: ReadonlySet<string>
+}
+
+export interface ShownPantry {
+  household_id: string
+  places: Place[]
+  sections: Section[]
+  things: Thing[]
+  unsent: ReadonlySet<string>
+}
+
+export interface Shown {
+  lists: ShownList[]
+  pantries: ShownPantry[]
 }
 
 export const authorOf = ({ id, name }: Person): Author => ({
@@ -21,11 +47,6 @@ export const authorOf = ({ id, name }: Person): Author => ({
   account_id: id,
   through: null,
 })
-
-interface Doing {
-  waiting: Waiting
-  made: Made
-}
 
 export const isTicked = ({ ticks }: Item): boolean => ticks.length > 0
 
@@ -42,32 +63,22 @@ const doingsIn = (copy: Copy): Doing[] => {
   }))
 }
 
-interface Building {
-  items: Item[]
-  unsent: string[]
-}
-
-const put = ({ items, unsent }: Building, item: Item): Building => ({
-  items: items.some(({ id }) => id === item.id)
-    ? items.map((one) => (one.id === item.id ? item : one))
-    : [...items, item],
-  unsent: [...unsent, item.id],
-})
+type Items = Building<Item>
 
 const sectionBefore = (items: readonly Item[], name: string): string | null =>
   items.find((item) => item.section_id !== null && nameKey(item.name) === nameKey(name))?.section_id ?? null
 
-const withNew = (building: Building, list_id: string, { waiting, made }: Doing, news: readonly NewItem[]) =>
+const withNew = (building: Items, list_id: string, { waiting, made }: Doing, news: readonly NewItem[]) =>
   news.reduce((so_far, wanted, at) => {
     const id = wanted.id ?? `${waiting.id}-${at}`
-    const item = mergeItem(so_far.items, made, {
+    const item = mergeItem(so_far.all, made, {
       list_id,
       deed: {
         did: 'added',
         id,
         name: wanted.name,
         thing_id: wanted.thing_id ?? null,
-        section_id: wanted.section_id ?? sectionBefore(so_far.items, wanted.name),
+        section_id: wanted.section_id ?? sectionBefore(so_far.all, wanted.name),
         part: {
           id: `${waiting.id}-${at}`,
           kind: wanted.recipe_name === undefined ? 'added' : 'recipe',
@@ -82,7 +93,7 @@ const withNew = (building: Building, list_id: string, { waiting, made }: Doing, 
     return item === null ? so_far : put(so_far, withTotals(item, null))
   }, building)
 
-const withDeed = (building: Building, { made }: Doing, item: Item | undefined, deed: ItemDeed): Building => {
+const withDeed = (building: Items, { made }: Doing, item: Item | undefined, deed: ItemDeed): Items => {
   if (item === undefined) return building
   const changed = mergeItem([item], made, { list_id: item.list_id, item_id: item.id, deed })
 
@@ -126,12 +137,17 @@ const deedOn = (waiting: Waiting): { item_id: string | undefined; deed: ItemDeed
   }
 }
 
-const withCleared = (building: Building, doing: Doing, item_ids: readonly string[] | undefined): Building =>
-  building.items
+const withCleared = (building: Items, doing: Doing, item_ids: readonly string[] | undefined): Items =>
+  building.all
     .filter((item) => isTicked(item) && (item_ids?.some((id) => hasId(item, id)) ?? true))
     .reduce((so_far, item) => withDeed(so_far, doing, item, { did: 'cleared' }), building)
 
-const doneTo = (building: Building, list_id: string, doing: Doing): Building => {
+const withPutAway = (building: Items, doing: Doing, wanted: readonly PutAway[]): Items =>
+  building.all
+    .filter((item) => wanted.some(({ item_id }) => hasId(item, item_id)))
+    .reduce((so_far, item) => withDeed(so_far, doing, item, { did: 'put_away' }), building)
+
+const doneTo = (building: Items, list_id: string, doing: Doing): Items => {
   const { waiting } = doing
   switch (waiting.operation) {
     case 'add_items':
@@ -142,9 +158,11 @@ const doneTo = (building: Building, list_id: string, doing: Doing): Building => 
       return waiting.input.list_id === list_id
         ? withCleared(building, doing, waiting.input.item_ids)
         : building
+    case 'put_away':
+      return waiting.input.list_id === list_id ? withPutAway(building, doing, waiting.input.items) : building
     case 'delete_comment': {
       const { comment_id } = waiting.input
-      const item = building.items.find(({ comments }) => comments.some(({ id }) => id === comment_id))
+      const item = building.all.find(({ comments }) => comments.some(({ id }) => id === comment_id))
 
       return withDeed(building, doing, item, { did: 'comment_deleted', comment_id })
     }
@@ -156,7 +174,7 @@ const doneTo = (building: Building, list_id: string, doing: Doing): Building => 
       return withDeed(
         building,
         doing,
-        building.items.find((item) => hasId(item, id)),
+        building.all.find((item) => hasId(item, id)),
         on.deed,
       )
     }
@@ -171,25 +189,110 @@ const sectionsOf = ({ households }: Copy, { list, sections }: HeldList): Section
 const compareAdded = (one: Item, other: Item): number =>
   Date.parse(one.added_at) - Date.parse(other.added_at) || (one.id < other.id ? -1 : 1)
 
-const showing = (copy: Copy, held: HeldList, doings: readonly Doing[]): ShownList => {
-  const all = doings.reduce<Building>((so_far, doing) => doneTo(so_far, held.list.id, doing), {
-    items: held.items,
-    unsent: [],
-  })
-  const items = all.items.filter(({ removed }) => removed === null).toSorted(compareAdded)
+interface InList extends Items {
+  held: HeldList
+}
+
+interface InPantry extends Building<Thing> {
+  held: HeldPantry
+}
+
+interface Everywhere {
+  lists: readonly InList[]
+  pantries: readonly InPantry[]
+}
+
+const putAwayFrom = (pantry: InPantry, lists: readonly InList[], doing: Doing): Building<Thing> => {
+  const { waiting, made } = doing
+  const { household_id } = pantry.held
+  if (waiting.operation !== 'put_away') return pantry
+  const { list_id, items: wanted } = waiting.input
+  const from = lists.find(({ held: { list } }) => list.id === list_id && list.household_id === household_id)
+
+  return (from?.all ?? []).reduce<Building<Thing>>((so_far, item) => {
+    const own = wanted.filter(({ item_id }) => hasId(item, item_id))
+
+    return own.length === 0 || isPutAwayAlready(item, made)
+      ? so_far
+      : putInPantry(so_far, household_id, doing, item, own)
+  }, pantry)
+}
+
+const doneEverywhere = ({ lists, pantries }: Everywhere, doing: Doing): Everywhere => ({
+  lists: lists.map((one) => ({ ...one, ...doneTo(one, one.held.list.id, doing) })),
+  pantries: pantries.map((one) => ({
+    ...one,
+    ...(doing.waiting.operation === 'put_away'
+      ? putAwayFrom(one, lists, doing)
+      : doneInPantry(one, one.held.household_id, doing)),
+  })),
+})
+
+export const thingFor = (
+  things: readonly Thing[],
+  { thing_id, name }: Pick<Item, 'thing_id' | 'name'>,
+): Thing | undefined => {
+  const own = thing_id === null ? undefined : findThing(things, thing_id)
+  if (own !== undefined) return own
+  const key = nameKey(name)
+
+  return (
+    things.find((thing) => nameKey(thing.name) === key) ??
+    things.find(({ other_names }) => other_names.some((other) => nameKey(other) === key))
+  )
+}
+
+const isThere = ({ removed }: Pick<Thing, 'removed'>): boolean => removed === null
+
+const withHome = (item: Item, pantry: InPantry | undefined): Item => {
+  if (pantry === undefined) return item
+  const thing = thingFor(pantry.all.filter(isThere), item)
+
+  return withTotals(item, { stock: thing?.stock ?? [], grams_per_dl: thing?.grams_per_dl ?? null })
+}
+
+const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly InPantry[]): ShownList => {
+  const pantry = pantries.find(({ held: { household_id } }) => household_id === held.list.household_id)
+  const isOther = (item: Item): boolean =>
+    unsent.includes(item.id) || (pantry !== undefined && pantry.unsent.length > 0)
+  const items = all
+    .filter(({ removed }) => removed === null)
+    .map((item) => (isOther(item) ? withHome(item, pantry) : item))
+    .toSorted(compareAdded)
 
   return {
     list: { ...held.list, left: items.filter(isLeft).length, ticked: items.filter(isTicked).length },
     sections: sectionsOf(copy, held),
     items,
-    unsent: new Set(all.unsent),
+    unsent: new Set(unsent),
   }
 }
 
-export const shownLists = (copy: Copy): ShownList[] => {
-  const doings = doingsIn(copy)
+const compareNamed = (one: Thing, other: Thing): number =>
+  nameKey(one.name).localeCompare(nameKey(other.name), 'sv') || (one.id < other.id ? -1 : 1)
 
-  return copy.lists.map((held) => showing(copy, held, doings))
+const showPantry = ({ households }: Copy, { held: { household_id }, all, unsent }: InPantry): ShownPantry => {
+  const household = households.find(({ id }) => id === household_id)
+
+  return {
+    household_id,
+    places: household?.places ?? [],
+    sections: household?.sections ?? [],
+    things: all.filter(isThere).toSorted(compareNamed),
+    unsent: new Set(unsent),
+  }
+}
+
+export const shownIn = (copy: Copy): Shown => {
+  const { lists, pantries } = doingsIn(copy).reduce<Everywhere>(doneEverywhere, {
+    lists: copy.lists.map((held) => ({ held, all: held.items, unsent: [] })),
+    pantries: copy.pantries.map((held) => ({ held, all: held.things, unsent: [] })),
+  })
+
+  return {
+    lists: lists.map((one) => showList(copy, one, pantries)),
+    pantries: pantries.map((one) => showPantry(copy, one)),
+  }
 }
 
 export const boughtBefore = ({ lists }: Copy, list_id: string): string[] => {

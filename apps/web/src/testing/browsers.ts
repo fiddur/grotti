@@ -12,7 +12,7 @@ import { inTurn } from '../copy/alone.ts'
 import { emptyCopy, withWaiting } from '../copy/copy.ts'
 import { newId } from '../copy/new-id.ts'
 import { memoryShelf } from '../copy/shelf.ts'
-import { shownLists } from '../copy/shown.ts'
+import { shownIn } from '../copy/shown.ts'
 import { createStore } from '../copy/store.ts'
 import { createSync } from '../copy/sync.ts'
 
@@ -119,13 +119,17 @@ export const openBrowser = (
     }
   }
 
-  const shown = (list_id: string) => shownLists(store.now()).find(({ list }) => list.id === list_id)
+  const shown = (list_id: string) => shownIn(store.now()).lists.find(({ list }) => list.id === list_id)
   const item = (name: string) =>
-    shownLists(store.now())
-      .flatMap(({ items }) => items)
+    shownIn(store.now())
+      .lists.flatMap(({ items }) => items)
       .find((one) => one.name === name)
 
-  return { state, store, sync, make, shown, item, catchUp: sync.catchUp }
+  const pantry = () =>
+    shownIn(store.now()).pantries.find(({ household_id }) => household_id === house.household_id)
+  const thing = (name: string) => pantry()?.things.find((one) => one.name === name)
+
+  return { state, store, sync, make, shown, item, pantry, thing, catchUp: sync.catchUp }
 }
 
 export type Browser = ReturnType<typeof openBrowser>

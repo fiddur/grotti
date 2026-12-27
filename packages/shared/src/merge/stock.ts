@@ -11,6 +11,19 @@ export interface Count {
   unit: string | null
 }
 
+export const countedAs = ({
+  level,
+  amount,
+  unit,
+}: {
+  level: Stock['level']
+  amount?: number | undefined
+  unit?: string | undefined
+}): Count =>
+  level === 'some' && amount !== undefined
+    ? { level, amount, unit: unit ?? null }
+    : { level, amount: null, unit: null }
+
 type Added = Stock['added'][number]
 
 export const emptyStock = (place_id: string | null): Stock => ({

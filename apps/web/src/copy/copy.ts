@@ -6,18 +6,20 @@ import type {
   ListSummary,
   Me,
   Notice,
+  Pantry,
   Person,
   RefusalCode,
   Section,
   ShoppingList,
   SignInState,
+  Thing,
 } from '@grotti/shared'
 
 import type { InputStep, Making, Waiting } from './waiting.ts'
 
 import { asWrittenNow } from './waiting.ts'
 
-export const SHAPE = 1
+export const SHAPE = 2
 
 export interface Known {
   state: SignInState
@@ -31,6 +33,11 @@ export interface HeldList {
   items: Item[]
 }
 
+export interface HeldPantry {
+  household_id: string
+  things: Thing[]
+}
+
 export interface Copy {
   shape: number
   person: Person | null
@@ -42,6 +49,7 @@ export interface Copy {
   households: Household[]
   notices: Notice[]
   lists: HeldList[]
+  pantries: HeldPantry[]
   waiting: Waiting[]
 }
 
@@ -56,6 +64,7 @@ export const emptyCopy: Copy = {
   households: [],
   notices: [],
   lists: [],
+  pantries: [],
   waiting: [],
 }
 
@@ -105,11 +114,13 @@ export interface Stamp {
 
 const A_LITTLE = 10 * 1000
 
-const afterWhatIsShown = ({ lists, waiting }: Copy, { input }: Making, at: number): number => {
+const afterWhatIsShown = ({ lists, pantries, waiting }: Copy, { input }: Making, at: number): number => {
   const list_id = 'list_id' in input ? input.list_id : undefined
   const items = lists.flatMap((held) => (list_id === undefined || held.list.id === list_id ? held.items : []))
   const shown = [
-    ...items.flatMap(({ touches }) => touches.map((one) => one.at)),
+    ...[...items, ...pantries.flatMap(({ things }) => things)].flatMap(({ touches }) =>
+      touches.map((one) => one.at),
+    ),
     ...waiting.map((one) => one.made_at),
   ]
 
@@ -144,12 +155,15 @@ export const withRefused = (copy: Copy, id: string, refused: RefusalCode): Copy 
   waiting: copy.waiting.map((one) => (one.id === id ? { ...one, refused } : one)),
 })
 
-const withItem = (items: readonly Item[], item: Item): Item[] => {
-  const at = items.findIndex(({ id }) => id === item.id)
-  if (at === -1) return [...items.filter(({ id }) => !item.also_ids.includes(id)), item]
-  if ((items[at]?.seq ?? 0) > item.seq) return [...items]
+const withLatest = <One extends Pick<Item | Thing, 'id' | 'seq' | 'also_ids'>>(
+  all: readonly One[],
+  one: One,
+): One[] => {
+  const at = all.findIndex(({ id }) => id === one.id)
+  if (at === -1) return [...all.filter(({ id }) => !one.also_ids.includes(id)), one]
+  if ((all[at]?.seq ?? 0) > one.seq) return [...all]
 
-  return items.with(at, item).filter(({ id }) => !item.also_ids.includes(id))
+  return all.with(at, one).filter(({ id }) => !one.also_ids.includes(id))
 }
 
 const changeList = (copy: Copy, id: string | null, change: (held: HeldList) => HeldList): Copy => {
@@ -158,6 +172,13 @@ const changeList = (copy: Copy, id: string | null, change: (held: HeldList) => H
 
   return held === undefined ? copy : { ...copy, lists: copy.lists.with(at, change(held)) }
 }
+
+const withThing = (copy: Copy, thing: Thing): Copy => ({
+  ...copy,
+  pantries: copy.pantries.map((held) =>
+    held.household_id === thing.household_id ? { ...held, things: withLatest(held.things, thing) } : held,
+  ),
+})
 
 const latestIn = (item: Item, seen: number): Pick<ListSummary, 'latest'> | undefined => {
   const done = [...item.touches, ...item.removals]
@@ -180,7 +201,7 @@ const replaced = <One extends { id: string }>(all: readonly One[], one: One): On
 }
 
 export const withChange = (copy: Copy, change: Change): Copy => {
-  const { kind, id, item, list, household, notice } = change
+  const { kind, id, item, thing, list, household, notice } = change
   switch (kind) {
     case 'item':
       return item === null
@@ -188,8 +209,10 @@ export const withChange = (copy: Copy, change: Change): Copy => {
         : changeList(copy, item.list_id, (held) => ({
             ...held,
             list: { ...held.list, ...latestIn(item, copy.seen) },
-            items: withItem(held.items, item),
+            items: withLatest(held.items, item),
           }))
+    case 'thing':
+      return thing === null ? copy : withThing(copy, thing)
     case 'list':
       return list === null
         ? copy
@@ -199,7 +222,11 @@ export const withChange = (copy: Copy, change: Change): Copy => {
     case 'household':
       return household === null ? copy : { ...copy, households: replaced(copy.households, household) }
     case 'household_gone':
-      return { ...copy, households: withoutId(copy.households, id) }
+      return {
+        ...copy,
+        households: withoutId(copy.households, id),
+        pantries: copy.pantries.filter(({ household_id }) => household_id !== id),
+      }
     case 'notice':
       return {
         ...copy,
@@ -216,20 +243,33 @@ export const withChange = (copy: Copy, change: Change): Copy => {
 export const withList = (copy: Copy, { list, sections, items, seen }: ShoppingList): Copy => {
   const at = copy.lists.findIndex((held) => held.list.id === list.id)
   const later = (copy.lists[at]?.items ?? []).filter(({ seq }) => seq > seen)
-  const read = { list, sections, items: later.reduce(withItem, items) }
+  const read = { list, sections, items: later.reduce(withLatest, items) }
 
   return { ...copy, lists: at === -1 ? [...copy.lists, read] : copy.lists.with(at, read) }
 }
 
-export const withHousehold = (copy: Copy, household: Household): Copy => ({
-  ...copy,
-  households: replaced(copy.households, household),
-})
+export interface ReadHousehold {
+  household: Household
+  pantry: Pantry
+}
+
+export const withHousehold = (copy: Copy, { household, pantry }: ReadHousehold): Copy => {
+  const { household_id, things, seen } = pantry
+  const at = copy.pantries.findIndex((held) => held.household_id === household_id)
+  const later = (copy.pantries[at]?.things ?? []).filter(({ seq }) => seq > seen)
+  const read = { household_id, things: later.reduce(withLatest, things) }
+
+  return {
+    ...copy,
+    households: replaced(copy.households, household),
+    pantries: at === -1 ? [...copy.pantries, read] : copy.pantries.with(at, read),
+  }
+}
 
 export interface Everything {
   seen: number
   lists: ShoppingList[]
-  households: Household[]
+  households: ReadHousehold[]
   notices: Notice[]
 }
 
@@ -241,7 +281,8 @@ export const withEverything = (
   ...copy,
   seen,
   read_by: build,
-  households,
+  households: households.map(({ household }) => household),
+  pantries: households.map(({ pantry: { household_id, things } }) => ({ household_id, things })),
   notices,
   lists: lists.map(({ list, sections, items }) => ({ list, sections, items })),
   waiting: seen < copy.seen ? copy.waiting.map((one) => ({ ...one, seen: 0 })) : copy.waiting,

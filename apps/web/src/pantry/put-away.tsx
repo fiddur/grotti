@@ -1,0 +1,244 @@
+import type { Item, Quantity } from '@grotti/shared'
+
+import { useLocation } from 'preact-iso'
+import { useEffect, useId, useState } from 'preact/hooks'
+
+import type { ShownList, ShownPantry } from '../copy/shown.ts'
+import type { Here } from '../here.ts'
+
+import { newId } from '../copy/new-id.ts'
+import { clearable, thingFor } from '../copy/shown.ts'
+import { Button, Problem } from '../form.tsx'
+import { Icon } from '../icons.tsx'
+import { amountOf } from '../lists/words.ts'
+import { Page, useTitle } from '../page.tsx'
+import { placeOptions } from './add.tsx'
+import { readAmounts } from './amounts.ts'
+import { NOT_KEPT, NOWHERE, puttingAway, whereItGoes } from './putting.ts'
+import { howMuch, isAtHome, pantryOf } from './words.ts'
+
+interface Chosen {
+  text?: string
+  place?: string
+}
+
+interface InPutAway {
+  here: Here
+  shown: ShownList
+  pantry: ShownPantry
+}
+
+interface Going {
+  item: Item
+  place: string
+  text: string
+  quantities: Quantity[] | undefined
+}
+
+const goingOf = ({ here, shown, pantry }: InPutAway, item: Item, chosen: Chosen | undefined): Going => {
+  const bought = amountOf(here, shown, item.total)
+  const text = chosen?.text ?? bought
+
+  return {
+    item,
+    place: chosen?.place ?? whereItGoes(pantry, item),
+    text,
+    quantities: text.trim() === bought ? item.total : readAmounts(text),
+  }
+}
+
+const About = ({ here, shown, pantry, going: { item, place, text } }: InPutAway & { going: Going }) => {
+  const { say } = here
+  const thing = thingFor(pantry.things, item)
+  const there = thing?.stock.find((one) => (one.place_id ?? NOWHERE) === place && isAtHome(one))
+  const isFromRecipe = item.parts.some(({ kind }) => kind !== 'added' && kind !== 'total')
+  const needed = amountOf(here, shown, item.total)
+  const about = [
+    ...(needed !== '' && (isFromRecipe || needed !== text.trim()) ? [say('needed', { amount: needed })] : []),
+    ...(there === undefined
+      ? []
+      : [say('there_already', { amount: howMuch(here, pantry.household_id, there) })]),
+    ...(thing === undefined && place !== NOT_KEPT ? [say('new_in_pantry')] : []),
+  ]
+
+  return about.length === 0 ? null : <small>{about.join('. ')}</small>
+}
+
+const Row = ({
+  going,
+  isWrong,
+  onChoose,
+  ...all
+}: InPutAway & { going: Going; isWrong: boolean; onChoose: (chosen: Chosen) => void }) => {
+  const { here, pantry } = all
+  const { say } = here
+  const { item, place, text } = going
+  const problem = useId()
+  const isKept = place !== NOT_KEPT
+
+  return (
+    <li class="to-put">
+      <div class="grow">
+        <strong>{item.name}</strong>
+        <About {...all} going={going} />
+      </div>
+      <input
+        class="bought"
+        aria-label={say('amount_of', { name: item.name })}
+        aria-invalid={isWrong || undefined}
+        aria-describedby={isWrong ? problem : undefined}
+        value={text}
+        placeholder={say('amount')}
+        disabled={!isKept}
+        autocomplete="off"
+        maxLength={80}
+        onInput={({ currentTarget }) => onChoose({ text: currentTarget.value })}
+      />
+      <select
+        class={isKept ? 'goes-in' : undefined}
+        aria-label={say('where_to_put', { name: item.name })}
+        value={place}
+        onChange={({ currentTarget }) => onChoose({ place: currentTarget.value })}
+      >
+        {[...placeOptions(pantry, here), { value: NOT_KEPT, label: say('not_in_pantry') }].map(
+          ({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ),
+        )}
+      </select>
+      {isWrong ? (
+        <div id={problem} class="wrong">
+          <Problem>{say('amount_wrong')}</Problem>
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+const Putting = (all: InPutAway) => {
+  const { here, shown, pantry } = all
+  const { say, live } = here
+  const { list } = shown
+  const { route } = useLocation()
+  const [chosen, setChosen] = useState<Readonly<Record<string, Chosen>>>({})
+  const [isChecked, setChecked] = useState(false)
+  const items = clearable(shown.items)
+  const rows = items.map((item) => goingOf(all, item, chosen[item.id]))
+  const isWrong = ({ place, quantities }: Going) => place !== NOT_KEPT && quantities === undefined
+  const kept = rows.filter(({ place }) => place !== NOT_KEPT).length
+  const back = `/lists/${list.id}`
+  useTitle(say('put_away'))
+
+  const putAll = async () => {
+    setChecked(true)
+    if (rows.some(isWrong)) return
+    const going = rows.map((row) => ({ ...row, quantities: row.quantities ?? [] }))
+    await live.make(...puttingAway(pantry, list.id, going, newId))
+    route(back, true)
+  }
+  const justClear = async () => {
+    await live.make({
+      operation: 'clear_ticked',
+      input: { list_id: list.id, item_ids: items.map(({ id }) => id) },
+    })
+    route(back, true)
+  }
+
+  return (
+    <div class="put-away-page">
+      <header class="page-head with-back">
+        <a class="round" href={back} aria-label={say('back_to_list')}>
+          <Icon name="back" />
+        </a>
+        <div>
+          <h1 tabIndex={-1}>{say('put_away')}</h1>
+          <p class="soft">
+            {items.length === 0
+              ? say('put_away_nothing', { list: list.name })
+              : say(items.length === 1 ? 'put_away_text_one' : 'put_away_text_many', {
+                  count: items.length,
+                  list: list.name,
+                })}
+          </p>
+        </div>
+      </header>
+      {items.length === 0 ? (
+        <div class="buttons">
+          <a class="button plain" href={back}>
+            {say('back_to_list')}
+          </a>
+        </div>
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            void putAll()
+          }}
+        >
+          <ul class="rows card">
+            {rows.map((going) => (
+              <Row
+                key={going.item.id}
+                {...all}
+                going={going}
+                isWrong={isChecked && isWrong(going)}
+                onChoose={(change) =>
+                  setChosen((before) => ({
+                    ...before,
+                    [going.item.id]: { ...before[going.item.id], ...change },
+                  }))
+                }
+              />
+            ))}
+          </ul>
+          <div class="buttons at-end">
+            <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
+            <Button look="main" type="submit">
+              {kept === 0
+                ? say('take_off_list')
+                : kept === 1
+                  ? say('put_in_one')
+                  : say('put_in_many', { count: kept })}
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
+export const PutAwayPage = ({ here, params: { id } }: { here: Here; params: { id?: string } }) => {
+  const { say, lists, live, contact, copy } = here
+  const shown = lists.find(({ list }) => list.id === id)
+  const pantry = pantryOf(here, shown?.list.household_id)
+
+  useEffect(() => {
+    if (id === undefined) return undefined
+    live.watch(id)
+
+    return () => live.watch(null)
+  }, [id])
+
+  if (shown !== undefined && pantry !== undefined) {
+    return <Putting key={shown.list.id} here={here} shown={shown} pantry={pantry} />
+  }
+  if (contact === 'asking' || (copy.read_by === null && contact === 'good')) {
+    return <p class="soft">{say('waiting')}</p>
+  }
+
+  return shown === undefined ? (
+    <Page title={say('list_gone')} text={say('list_gone_text')}>
+      <p>
+        <a href="/">{say('back_to_lists')}</a>
+      </p>
+    </Page>
+  ) : (
+    <Page title={say('put_away')} text={say('put_away_not_here')}>
+      <p>
+        <a href={`/lists/${shown.list.id}`}>{say('back_to_list')}</a>
+      </p>
+    </Page>
+  )
+}

@@ -8,6 +8,7 @@ import { call } from '../api.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Card } from '../page.tsx'
+import { howMany, isAtHome, pantryOf } from '../pantry/words.ts'
 import { MoveButtons, Sortable } from '../sortable.tsx'
 import { useDoing } from '../use.ts'
 import { indexAmong } from './order.ts'
@@ -98,6 +99,11 @@ export const Places = (all: InHousehold) => {
   const doing = useDoing(say)
   const rooms = useMemo(() => roomsOf(places), [places])
   const canChange = role === 'runs'
+  const pantry = pantryOf(here, household_id)
+  const howManyIn = (place_id: string) =>
+    (pantry?.things ?? []).filter(({ stock }) =>
+      stock.some((one) => one.place_id === place_id && isAtHome(one)),
+    ).length
   const move: Move = async (order, moved) => {
     const now = await call('get_household', { household_id })
     put(now)
@@ -134,11 +140,13 @@ export const Places = (all: InHousehold) => {
               {(place) =>
                 canChange ? (
                   <button type="button" class="row" onClick={() => setChosen(place)}>
-                    <strong>{place.name}</strong>
+                    <strong class="grow">{place.name}</strong>
+                    <small>{howMany(howManyIn(place.id), say)}</small>
                   </button>
                 ) : (
                   <span class="row">
-                    <strong>{place.name}</strong>
+                    <strong class="grow">{place.name}</strong>
+                    <small>{howMany(howManyIn(place.id), say)}</small>
                   </span>
                 )
               }
