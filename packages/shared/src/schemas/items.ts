@@ -79,11 +79,14 @@ export const ItemPartSchema = named(
 
 export const BoughtSchema = named(
   'Bought',
-  'What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again',
+  'What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. When it is put in the pantry with an amount it goes, since it then counts as at home',
   z.object({
     by: AuthorSchema,
     at: TimeSchema,
-    amount: z.number().nullable().describe('Empty: everything that was needed then'),
+    amount: z
+      .number()
+      .nullable()
+      .describe('Empty when nobody knew how much was needed. It then covers all of it'),
     unit: z.string().nullable(),
   }),
 )
