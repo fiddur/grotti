@@ -1,7 +1,7 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.Grotti
-import io.github.fiddur.grotti.api.infrastructure.Serializer
+import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.AddCommentInput
 import io.github.fiddur.grotti.api.models.AddItemsInput
 import io.github.fiddur.grotti.api.models.ChangeStamp
@@ -19,10 +19,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 
 private inline fun <reified Input> WaitingChange.body(): Input {
-    val json = Serializer.kotlinxSerializationJson
-    val change = json.encodeToJsonElement(ChangeStamp.serializer(), stamp)
+    val change = apiJson.encodeToJsonElement(ChangeStamp.serializer(), stamp)
 
-    return json.decodeFromJsonElement<Input>(JsonObject(input + ("change" to change)))
+    return apiJson.decodeFromJsonElement<Input>(JsonObject(input + ("change" to change)))
 }
 
 private fun WaitingChange.id(name: String): String =

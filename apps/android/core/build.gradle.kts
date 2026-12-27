@@ -21,6 +21,10 @@ dependencies {
     testImplementation(libs.sqlite.jdbc)
 }
 
+val repository = rootDir.resolve("../..")
+
 tasks.test {
     useJUnitPlatform()
+    inputs.dir(repository.resolve("amount-cases"))
+    systemProperty("repository", repository.path)
 }

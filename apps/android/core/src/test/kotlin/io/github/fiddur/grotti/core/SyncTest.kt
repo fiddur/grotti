@@ -1,7 +1,7 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.Grotti
-import io.github.fiddur.grotti.api.infrastructure.Serializer
+import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.Changes
 import io.github.fiddur.grotti.api.models.HouseholdRole
 import io.github.fiddur.grotti.api.models.HouseholdSummary
@@ -25,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SyncTest {
-    private val json = Serializer.kotlinxSerializationJson
+    private val json = apiJson
     private val server = MockWebServer()
     private val sql = TestSql()
     private val copy = LocalCopy(sql, "0.3.0")

@@ -1,6 +1,6 @@
 package io.github.fiddur.grotti.core
 
-import io.github.fiddur.grotti.api.infrastructure.Serializer
+import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.Change
 import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Household
@@ -28,7 +28,7 @@ private const val READ_BY = "read_by"
  * in here, but in [Waiting], and are shown on top of this.
  */
 class LocalCopy(private val sql: Sql, private val app: String) {
-    private val json = Serializer.kotlinxSerializationJson
+    private val json = apiJson
     private val times = MutableStateFlow(0L)
 
     init {
