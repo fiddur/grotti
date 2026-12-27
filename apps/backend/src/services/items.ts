@@ -1,0 +1,188 @@
+import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
+
+import { nameKey, withTotals } from '@grotti/shared'
+import { and, eq, inArray, notInArray, or } from 'drizzle-orm'
+
+import type { Database } from '../db/client.ts'
+import type { FindAuthor } from './saved.ts'
+
+import { item, itemAlias, itemPart, itemTick, needBought } from '../db/schema.ts'
+import {
+  asComment,
+  asTouch,
+  authorsById,
+  commentsOn,
+  groupBy,
+  heldColumns,
+  saveComments,
+  saveTouches,
+  touchesOn,
+} from './saved.ts'
+import { readThings } from './things.ts'
+
+type PartRow = typeof itemPart.$inferSelect
+
+const needOf = ({ need_set_id, need_key }: Pick<PartRow, 'need_set_id' | 'need_key'>): string =>
+  JSON.stringify([need_set_id, need_key])
+
+const boughtFor = (db: Database, parts: readonly PartRow[]) => {
+  const sets = [...new Set(parts.flatMap(({ need_set_id }) => need_set_id ?? []))]
+
+  return db
+    .select()
+    .from(needBought)
+    .where(inArray(needBought.need_set_id, sets))
+    .orderBy(needBought.at, needBought.id)
+    .all()
+}
+
+const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart => {
+  const { id, seq, kind, by, at, amount, unit, label, url } = row
+  const added_by = find(by)
+  const isHidden = row.url_private && (reader === null || added_by.account_id !== reader)
+
+  return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
+}
+
+export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
+  const wanted = [...ids]
+  const rows = db.select().from(item).where(inArray(item.id, wanted)).orderBy(item.added_at, item.id).all()
+  const parts = db
+    .select()
+    .from(itemPart)
+    .where(inArray(itemPart.item_id, wanted))
+    .orderBy(itemPart.at, itemPart.id)
+    .all()
+  const ticks = db
+    .select()
+    .from(itemTick)
+    .where(inArray(itemTick.item_id, wanted))
+    .orderBy(itemTick.at, itemTick.by)
+    .all()
+  const aliases = db
+    .select()
+    .from(itemAlias)
+    .where(inArray(itemAlias.item_id, wanted))
+    .orderBy(itemAlias.id)
+    .all()
+  const bought = boughtFor(db, parts)
+  const touches = touchesOn(db, 'item_id', wanted)
+  const comments = commentsOn(db, 'item_id', wanted)
+  const find = authorsById(db, [
+    ...rows.map(({ added_by }) => added_by),
+    ...[...parts, ...ticks, ...bought, ...touches, ...comments].map(({ by }) => by),
+  ])
+  const things = new Map(
+    readThings(
+      db,
+      rows.flatMap(({ thing_id }) => thing_id ?? []),
+    ).map((one) => [one.id, one]),
+  )
+
+  const partsOf = groupBy(parts, ({ item_id }) => item_id)
+  const ticksOf = groupBy(ticks, ({ item_id }) => item_id)
+  const aliasesOf = groupBy(aliases, ({ item_id }) => item_id)
+  const boughtOf = groupBy(bought, needOf)
+  const touchesOf = groupBy(touches, ({ item_id }) => item_id)
+  const commentsOf = groupBy(comments, ({ item_id }) => item_id)
+
+  return rows.map(({ name_key: _, removed_at: __, ...row }) => {
+    const mine = partsOf.get(row.id) ?? []
+    const needs = [...new Set(mine.filter(({ kind }) => kind === 'need').map(needOf))]
+    const known = row.thing_id === null ? undefined : things.get(row.thing_id)
+
+    return withTotals(
+      {
+        ...row,
+        added_by: find(row.added_by),
+        parts: mine.map((part) => asPart(part, reader?.id ?? null, find)),
+        total: [],
+        bought: needs
+          .flatMap((need) => boughtOf.get(need) ?? [])
+          .map(({ by, at, amount, unit }): Bought => ({ by: find(by), at, amount, unit })),
+        to_buy: [],
+        enough: false,
+        ticks: (ticksOf.get(row.id) ?? []).map(({ seq, by, at }): Tick => ({ seq, by: find(by), at })),
+        comments: (commentsOf.get(row.id) ?? []).map((one) => asComment(one, find)),
+        also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
+        touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
+      },
+      { stock: known?.stock ?? [], grams_per_dl: known?.grams_per_dl ?? null },
+    )
+  })
+}
+
+export const itemIdsNamed = (db: Database, list_id: string, item_id: string): string[] =>
+  db
+    .selectDistinct({ id: item.id })
+    .from(item)
+    .leftJoin(itemAlias, eq(itemAlias.item_id, item.id))
+    .where(and(eq(item.list_id, list_id), or(eq(item.id, item_id), eq(itemAlias.id, item_id))))
+    .all()
+    .map(({ id }) => id)
+
+export const itemIdsLike = (
+  db: Database,
+  list_id: string,
+  { name, thing_id }: { name: string; thing_id: string | null },
+): string[] =>
+  db
+    .select({ id: item.id })
+    .from(item)
+    .where(
+      and(
+        eq(item.list_id, list_id),
+        or(eq(item.name_key, nameKey(name)), thing_id === null ? undefined : eq(item.thing_id, thing_id)),
+      ),
+    )
+    .all()
+    .map(({ id }) => id)
+
+export type PartExtras = ReadonlyMap<
+  string,
+  Partial<Pick<PartRow, 'url_private' | 'need_set_id' | 'need_key'>>
+>
+
+const saveParts = (db: Database, item_id: string, parts: readonly ItemPart[], extras: PartExtras): void => {
+  const ids = parts.map(({ id }) => id)
+  db.delete(itemPart)
+    .where(and(eq(itemPart.item_id, item_id), notInArray(itemPart.id, ids)))
+    .run()
+  for (const { by, ...part } of parts) {
+    const { seq, amount, unit } = part
+    db.insert(itemPart)
+      .values({ ...part, ...extras.get(part.id), item_id, by: by.id })
+      .onConflictDoUpdate({ target: itemPart.id, set: { seq, amount, unit } })
+      .run()
+  }
+}
+
+export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map()): void => {
+  const { id, list_id, seq, name, thing_id, section_id, added_by, added_at, written } = saved
+  const row = {
+    seq,
+    name,
+    name_key: nameKey(name),
+    thing_id,
+    section_id,
+    added_by: added_by.id,
+    added_at,
+    written,
+    ...heldColumns(saved),
+  }
+  db.insert(item)
+    .values({ id, list_id, ...row })
+    .onConflictDoUpdate({ target: item.id, set: row })
+    .run()
+
+  saveParts(db, id, saved.parts, extras)
+  db.delete(itemTick).where(eq(itemTick.item_id, id)).run()
+  for (const { by, at, seq: tick_seq } of saved.ticks) {
+    db.insert(itemTick).values({ item_id: id, by: by.id, at, seq: tick_seq }).run()
+  }
+  for (const also_id of saved.also_ids) {
+    db.insert(itemAlias).values({ id: also_id, item_id: id }).onConflictDoNothing().run()
+  }
+  saveTouches(db, { item_id: id }, saved.touches)
+  saveComments(db, { item_id: id }, saved.comments)
+}

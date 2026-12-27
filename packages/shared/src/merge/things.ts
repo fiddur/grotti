@@ -1,0 +1,238 @@
+import type { Stock, Thing, Touch } from '../types.ts'
+import type { Made } from './held.ts'
+import type { Count } from './stock.ts'
+
+import {
+  mayWrite,
+  removalOf,
+  touchOf,
+  usedUpIn,
+  withKept,
+  withPlaceKept,
+  withRemoval,
+  withTouch,
+} from './held.ts'
+import { withComment } from './items.ts'
+import { count, emptied, emptyStock, putIn, setSpot, withAmounts } from './stock.ts'
+
+type Place = string | null
+
+export type ThingDetails = Partial<
+  Pick<
+    Thing,
+    | 'name'
+    | 'other_names'
+    | 'note'
+    | 'section_id'
+    | 'usual_place_id'
+    | 'skips_pantry'
+    | 'always_at_home'
+    | 'grams_per_dl'
+  >
+>
+
+export type ThingDeed =
+  | { did: 'details'; details: ThingDetails }
+  | ({ did: 'counted'; place_id: Place; spot?: string } & Count)
+  | {
+      did: 'put_away'
+      place_id: Place
+      added_id: string
+      amount: number | null
+      unit: string | null
+      spot?: string
+    }
+  | {
+      did: 'moved'
+      from_place_id: Place
+      to_place_id: Place
+      added_id: string
+      amount: number | null
+      unit: string | null
+    }
+  | { did: 'used_up' | 'kept_there'; place_id: Place }
+  | { did: 'commented'; comment_id: string; text: string }
+  | { did: 'comment_deleted'; comment_id: string }
+  | { did: 'kept' | 'removed' | 'restored' }
+
+const stockIn = (thing: Thing, place_id: Place): Stock =>
+  thing.stock.find((stock) => stock.place_id === place_id) ?? emptyStock(place_id)
+
+const keyOf = ({ place_id }: Stock): string => place_id ?? ''
+
+const withStock = (thing: Thing, stock: Stock): Thing => ({
+  ...thing,
+  stock: [...thing.stock.filter(({ place_id }) => place_id !== stock.place_id), stock].toSorted(
+    (one, other) => (keyOf(one) < keyOf(other) ? -1 : 1),
+  ),
+})
+
+export const withLevels = (thing: Thing): Thing => ({
+  ...thing,
+  stock: thing.stock.map((stock) =>
+    withAmounts({ ...stock, used_up: usedUpIn(thing, stock.place_id) }, thing.grams_per_dl),
+  ),
+})
+
+const touchPlace = (thing: Thing, made: Made, touch: Touch): Thing => {
+  const touched = withTouch(thing, made, touch)
+  const over = thing.removals.filter(
+    (removal) =>
+      removal.did === 'used_up' && removal.place_id === touch.place_id && !touched.removals.includes(removal),
+  )
+  if (over.length === 0) return touched
+
+  return withStock(touched, over.reduce(emptied, stockIn(touched, touch.place_id)))
+}
+
+const writeField = <Field extends keyof ThingDetails>(
+  thing: Thing,
+  before: Thing,
+  made: Made,
+  field: Field,
+  value: ThingDetails[Field],
+): Thing =>
+  value !== undefined && mayWrite(before, made, field, value, before[field])
+    ? { ...thing, [field]: value, written: { ...thing.written, [field]: made.at } }
+    : thing
+
+const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
+  const fields = [
+    'name',
+    'other_names',
+    'note',
+    'section_id',
+    'usual_place_id',
+    'skips_pantry',
+    'always_at_home',
+    'grams_per_dl',
+  ] as const
+
+  return fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
+}
+
+const putAway = (thing: Thing, made: Made, deed: ThingDeed & { did: 'put_away' }): Thing => {
+  const { place_id, added_id, amount, unit, spot } = deed
+  const { by, at } = made
+  const touched = touchPlace(thing, made, touchOf(made, 'put_away', { place_id, amount, unit }))
+  const stock = putIn(stockIn(touched, place_id), made, thing.seq, { id: added_id, by, at, amount, unit })
+  const stocked = withStock(touched, setSpot(stock, made, thing.seq, spot))
+
+  return place_id === null ? stocked : write(stocked, made, { usual_place_id: place_id })
+}
+
+const moveAll = (from: Stock, to: Stock, made: Made, seq: number, added_id: string): [Stock, Stock] => {
+  const { by, at } = made
+  const emptyFrom = count(from, made, seq, { level: 'out', amount: null, unit: null })
+  if (from.level === 'plenty') {
+    return [emptyFrom, count(to, made, seq, { level: 'plenty', amount: null, unit: null })]
+  }
+  if (from.level !== 'some') return [emptyFrom, to]
+
+  const moved = from.amounts.length === 0 ? [{ amount: null, unit: null }] : from.amounts
+
+  return [
+    emptyFrom,
+    moved.reduce(
+      (stock, { amount, unit }, at_index) =>
+        putIn(stock, made, seq, { id: `${added_id}-${at_index}`, by, at, amount, unit }),
+      to,
+    ),
+  ]
+}
+
+const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
+  const { from_place_id, to_place_id, added_id, amount, unit } = deed
+  if (from_place_id === to_place_id) return thing
+
+  const touched = [from_place_id, to_place_id].reduce(
+    (one, place_id) => touchPlace(one, made, touchOf(made, 'moved', { place_id, amount, unit })),
+    thing,
+  )
+  const { by, at } = made
+  const from = withAmounts(stockIn(touched, from_place_id), thing.grams_per_dl)
+  const to = stockIn(touched, to_place_id)
+  const [left, there] =
+    amount === null
+      ? moveAll(from, to, made, thing.seq, added_id)
+      : [
+          putIn(from, made, thing.seq, { id: `${added_id}-out`, by, at, amount: -amount, unit }),
+          putIn(to, made, thing.seq, { id: `${added_id}-in`, by, at, amount, unit }),
+        ]
+
+  return withStock(withStock(touched, left), there)
+}
+
+const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
+  switch (deed.did) {
+    case 'details':
+      return withTouch(
+        write(thing, made, deed.details),
+        made,
+        touchOf(made, 'details', { text: deed.details.name ?? null }),
+      )
+    case 'counted': {
+      const { place_id, amount, unit, spot } = deed
+      const touched = touchPlace(thing, made, touchOf(made, 'counted', { place_id, amount, unit }))
+      const counted = count(stockIn(touched, place_id), made, thing.seq, deed)
+
+      return withStock(touched, setSpot(counted, made, thing.seq, spot))
+    }
+    case 'put_away':
+      return putAway(thing, made, deed)
+    case 'moved':
+      return move(thing, made, deed)
+    case 'used_up':
+      return withRemoval(
+        withStock(thing, stockIn(thing, deed.place_id)),
+        removalOf(made, 'used_up', deed.place_id),
+      )
+    case 'commented':
+      return withTouch(
+        { ...thing, comments: withComment(thing.comments, made, deed) },
+        made,
+        touchOf(made, 'commented', { text: deed.text }),
+      )
+    case 'comment_deleted':
+      return { ...thing, comments: thing.comments.filter(({ id }) => id !== deed.comment_id) }
+    case 'kept':
+      return withKept(thing, made)
+    case 'kept_there':
+      return withPlaceKept(thing, made, deed.place_id)
+    case 'restored':
+      return withTouch(thing, made, touchOf(made, 'restored'))
+    case 'removed':
+      return withRemoval(thing, removalOf(made, 'removed'))
+  }
+}
+
+export const mergeThing = (thing: Thing, made: Made, deed: ThingDeed): Thing => ({
+  ...withLevels(change(thing, made, deed)),
+  seq: made.seq,
+})
+
+export const newThing = (
+  household_id: string,
+  made: Made,
+  { id, name, ...details }: { id: string; name: string } & ThingDetails,
+): Thing => ({
+  id,
+  household_id,
+  seq: made.seq,
+  name,
+  other_names: [],
+  note: '',
+  section_id: null,
+  usual_place_id: null,
+  skips_pantry: false,
+  always_at_home: false,
+  grams_per_dl: null,
+  ...details,
+  stock: [],
+  comments: [],
+  kept: null,
+  removed: null,
+  touches: [touchOf(made, 'added')],
+  removals: [],
+  written: {},
+})

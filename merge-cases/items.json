@@ -1,0 +1,2399 @@
+{
+  "people": {
+    "anna": {
+      "id": "anna",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": null
+    },
+    "olle": {
+      "id": "olle",
+      "name": "Olle",
+      "kind": "person",
+      "account_id": "olle",
+      "through": null
+    },
+    "maja": {
+      "id": "maja",
+      "name": "Maja",
+      "kind": "person",
+      "account_id": "maja",
+      "through": null
+    },
+    "anna_app": {
+      "id": "anna-app",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": "Claude"
+    },
+    "ada": {
+      "id": "ada",
+      "name": "Ada",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    },
+    "bo": {
+      "id": "bo",
+      "name": "Bo",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    }
+  },
+  "cases": [
+    {
+      "about": "someone removes what nobody else has touched",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "a tick that the remover had not seen keeps the item",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "ticked"
+              }
+            ]
+          },
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the same, when the removal comes first",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "ticked"
+              }
+            ]
+          },
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a tick that the remover had seen does not",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "a comment keeps it",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Laktosfri!"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "cleared"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "cleared"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "commented"
+              }
+            ]
+          },
+          "comments": [
+            {
+              "id": "c1",
+              "text": "Laktosfri!"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a changed amount keeps it",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "put_away"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t1",
+            "amount": 3,
+            "unit": "l"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "put_away"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "amount"
+              }
+            ]
+          },
+          "total": [
+            {
+              "amount": 3,
+              "unit": "l"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "two others touched it",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Två!"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "ticked"
+              },
+              {
+                "by": {
+                  "id": "anna"
+                },
+                "did": "commented"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "what the remover did before does not keep it, though it comes after",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Hej"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "nor what they did through an app",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna_app",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Hej"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "anna"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "people without an account are not mixed up",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "ada",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "bo",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "bo"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "ada"
+                },
+                "did": "ticked"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "a removal by someone who has seen everything wins over an earlier one that was held back",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 3,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "anna"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "two removals at once",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "the later of two that were held back is shown",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:07:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "maja"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "anna"
+                },
+                "did": "ticked"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "someone chooses to keep it",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 3,
+          "item_id": "milk",
+          "deed": {
+            "did": "kept"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": null,
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "someone chooses to remove it",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 3,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        }
+      }
+    },
+    {
+      "about": "keeping something that was cleared puts it back among what is left",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:01:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "En till!"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "cleared"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 4,
+          "item_id": "milk",
+          "deed": {
+            "did": "kept"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": null,
+          "ticks": []
+        }
+      }
+    },
+    {
+      "about": "the mark stays when people do other things, and shows those too",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 3,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Va?"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "ticked"
+              },
+              {
+                "by": {
+                  "id": "anna"
+                },
+                "did": "commented"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "someone who knows of the removal brings it back without a mark",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": null,
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "added again by someone who did not know that it was removed",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 5,
+              "unit": "dl",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "by": {
+                "id": "olle"
+              },
+              "did": "removed"
+            },
+            "because": [
+              {
+                "by": {
+                  "id": "maja"
+                },
+                "did": "added"
+              }
+            ]
+          },
+          "total": [
+            {
+              "amount": 1.5,
+              "unit": "l"
+            }
+          ],
+          "also_ids": ["milk2"]
+        }
+      }
+    },
+    {
+      "about": "added again by someone who knew becomes a new item",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 5,
+              "unit": "dl",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "kept": null,
+          "removed": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "removed"
+          }
+        },
+        "milk2": {
+          "kept": null,
+          "removed": null,
+          "total": [
+            {
+              "amount": 5,
+              "unit": "dl"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "two add the same thing at once",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk2",
+            "name": "  mjölk ",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 7,
+              "unit": "dl",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "total": [
+            {
+              "amount": 1.7,
+              "unit": "l"
+            }
+          ],
+          "name": "Mjölk",
+          "also_ids": ["milk2"],
+          "added_by": {
+            "id": "anna"
+          },
+          "parts": [
+            {
+              "id": "p1"
+            },
+            {
+              "id": "p2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the id that was not used still works",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 7,
+              "unit": "dl",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 0,
+          "item_id": "milk2",
+          "deed": {
+            "did": "ticked"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "ticks": [
+            {
+              "by": {
+                "id": "olle"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the same thing in the pantry by another name",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Rundkornigt ris",
+            "thing_id": "thing-rice",
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "kg",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice2",
+            "name": "Grötris",
+            "thing_id": "thing-rice",
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": "kg",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "total": [
+            {
+              "amount": 2,
+              "unit": "kg"
+            }
+          ],
+          "name": "Rundkornigt ris"
+        }
+      }
+    },
+    {
+      "about": "different things with the same name",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "a",
+            "name": "Paprika",
+            "thing_id": "thing-spice",
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": null,
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "b",
+            "name": "Paprika",
+            "thing_id": "thing-fruit",
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": null,
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "a": {
+          "total": [
+            {
+              "amount": 1,
+              "unit": null
+            }
+          ]
+        },
+        "b": {
+          "total": [
+            {
+              "amount": 1,
+              "unit": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a recipe keeps its name when someone writes the whole amount",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:01:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "m2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "recipe",
+              "amount": 7,
+              "unit": "dl",
+              "label": "Risgrynsgröt",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t1",
+            "amount": 2,
+            "unit": "l"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "total": [
+            {
+              "amount": 2,
+              "unit": "l"
+            }
+          ],
+          "parts": [
+            {
+              "id": "p2",
+              "label": "Risgrynsgröt",
+              "amount": null
+            },
+            {
+              "id": "t1",
+              "kind": "total",
+              "amount": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the whole amount does not take away what its writer had not seen",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "m2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 5,
+              "unit": "dl",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t1",
+            "amount": 2,
+            "unit": "l"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "total": [
+            {
+              "amount": 2.5,
+              "unit": "l"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the amount written last wins, whichever comes first",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t1",
+            "amount": 2,
+            "unit": "l"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t2",
+            "amount": 3,
+            "unit": "l"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "total": [
+            {
+              "amount": 2,
+              "unit": "l"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the name written last wins, and other fields stay",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "details",
+            "name": "Havremjölk"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "details",
+            "name": "Lättmjölk",
+            "section_id": "dairy"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "name": "Havremjölk",
+          "section_id": "dairy"
+        }
+      }
+    },
+    {
+      "about": "no amount",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "amount",
+            "part_id": "t1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "total": []
+        }
+      }
+    },
+    {
+      "about": "two tick it off",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            },
+            {
+              "by": {
+                "id": "olle"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a tick counts, though someone who had not seen it unticked an earlier one",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "milk",
+          "deed": {
+            "did": "unticked"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "ticks": [
+            {
+              "by": {
+                "id": "maja"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "adding more of something that is ticked puts it back among what is left",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "m2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "ticks": [],
+          "total": [
+            {
+              "amount": 2,
+              "unit": "l"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "but not when the tick had not been seen",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "m2",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "ticks": [
+            {
+              "by": {
+                "id": "olle"
+              }
+            }
+          ],
+          "total": [
+            {
+              "amount": 2,
+              "unit": "l"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a comment is taken away",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "anna",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "milk",
+            "name": "Mjölk",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p1",
+              "kind": "added",
+              "amount": 1,
+              "unit": "l",
+              "label": null,
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Hej"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 1,
+          "item_id": "milk",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c2",
+            "text": "Hopp"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 3,
+          "item_id": "milk",
+          "deed": {
+            "did": "comment_deleted",
+            "comment_id": "c1"
+          }
+        }
+      ],
+      "items": {
+        "milk": {
+          "comments": [
+            {
+              "id": "c2"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

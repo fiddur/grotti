@@ -1,0 +1,401 @@
+import { describe, expect, it } from 'vitest'
+
+import type { Author, Item, Thing } from '../types.ts'
+import type { ItemChange, ItemDeed, Made, ThingDeed } from './index.ts'
+
+import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
+import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
+import { ItemSchema, stockLevels, ThingSchema } from '../schemas/index.ts'
+import { mergeItem, mergeThing, newThing, withTotals } from './index.ts'
+import { ItemCasesSchema, ThingCasesSchema } from './testing.ts'
+
+const LIST = 'list'
+const NOTHING_AT_HOME = { stock: [], grams_per_dl: null }
+
+const timeOf = (minute: number): string => new Date(Date.UTC(2026, 11, 27, 12, minute)).toISOString()
+
+const personOf = (people: Record<string, Author>, name: string): Author => {
+  const found = people[name]
+  if (found === undefined) throw new Error(`There is no ${name}`)
+
+  return found
+}
+
+const withItem = (items: readonly Item[], made: Made, change: ItemChange): Item[] => {
+  const merged = mergeItem(items, made, change)
+  if (merged === null) return [...items]
+
+  return [...items.filter(({ id }) => id !== merged.id), withTotals(merged, NOTHING_AT_HOME)]
+}
+
+describe('the cases for items', () => {
+  const { people, cases } = ItemCasesSchema.parse(itemCases)
+
+  it.each(cases)('$about', ({ changes, items: expected }) => {
+    const items = changes.reduce<Item[]>((all, { seq, seen, by, at, item_id, deed }) => {
+      const made = { seq, seen, by: personOf(people, by), at }
+
+      return deed.did === 'added'
+        ? withItem(all, made, { list_id: LIST, deed })
+        : withItem(all, made, { list_id: LIST, item_id: item_id ?? '', deed })
+    }, [])
+
+    for (const item of items) expect(ItemSchema.strict().parse(item)).toEqual(item)
+    expect(Object.fromEntries(items.map((item) => [item.id, item]))).toMatchObject(expected)
+    expect(items.map(({ id }) => id).toSorted()).toEqual(Object.keys(expected).toSorted())
+  })
+})
+
+describe('the cases for things', () => {
+  const { people, cases } = ThingCasesSchema.parse(thingCases)
+  const created = { seq: 1, seen: 0, by: personOf(people, 'anna'), at: timeOf(0) }
+
+  it.each(cases)('$about', ({ changes, thing: expected }) => {
+    const thing = changes.reduce(
+      (one, { seq, seen, by, at, deed }) =>
+        mergeThing(one, { seq, seen, by: personOf(people, by), at }, deed),
+      newThing('household', created, { id: 'rice', name: 'Grötris' }),
+    )
+
+    expect(ThingSchema.strict().parse(thing)).toEqual(thing)
+    expect(thing).toMatchObject(expected)
+  })
+})
+
+const randomOf = (seed: number) => {
+  let state = seed
+  const upTo = (limit: number): number => {
+    state = (state * 48_271) % 2_147_483_647
+
+    return state % limit
+  }
+  const oneOf = <One>(all: readonly [One, ...One[]]): One => all[upTo(all.length)] ?? all[0]
+
+  return { upTo, oneOf }
+}
+
+type Random = ReturnType<typeof randomOf>
+
+const account = (id: string, account_id: string | null = id, through: string | null = null): Author => ({
+  id,
+  name: id,
+  kind: account_id === null ? 'outside_person' : 'person',
+  account_id,
+  through,
+})
+
+const people: [Author, ...Author[]] = [
+  account('anna'),
+  account('olle'),
+  account('maja'),
+  account('ada', null, 'Sage Burner'),
+  account('bo', null, 'Sage Burner'),
+]
+
+interface Wish<Deed> {
+  by: Author
+  at: string
+  deed: Deed
+}
+
+const mixed = <Deed>(random: Random, queues: readonly (readonly Wish<Deed>[])[]): Wish<Deed>[] => {
+  const waiting = queues.map((queue) => [...queue])
+  const all: Wish<Deed>[] = []
+  while (waiting.some((queue) => queue.length > 0)) {
+    const next = waiting[random.upTo(waiting.length)]?.shift()
+    if (next !== undefined) all.push(next)
+  }
+
+  return all
+}
+
+const wishes = <Deed>(random: Random, deedOf: (id: string) => Deed): Wish<Deed>[][] =>
+  people.slice(0, 2 + random.upTo(people.length - 1)).map((by) =>
+    Array.from({ length: 1 + random.upTo(3) }, () => 20 + random.upTo(12))
+      .toSorted((one, other) => one - other)
+      .map((minute, at) => ({ by, at: timeOf(minute), deed: deedOf(`${by.id}-${at}`) })),
+  )
+
+const withoutNumbers = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (key, held: unknown) => (key === 'seq' ? undefined : held)))
+
+const described = (orders: Wish<unknown>[][]): string =>
+  orders
+    .map((order) =>
+      order.map(({ by, at, deed }) => `${by.id} ${at.slice(14, 16)} ${JSON.stringify(deed)}`).join('\n'),
+    )
+    .join('\n\n')
+
+const units = [null, 'dl', 'l', 'pkt'] as const
+
+const itemDeed = (random: Random, id: string): ItemChange['deed'] => {
+  const amount = random.oneOf([null, 1, 2, 5])
+  const unit = amount === null ? null : random.oneOf(units)
+  const plain = ['ticked', 'unticked', 'kept', 'removed', 'cleared', 'put_away'] as const
+  const deeds: [ItemChange['deed'], ...ItemDeed[]] = [
+    {
+      did: 'added',
+      id: `item-${id}`,
+      name: 'Mjölk',
+      thing_id: null,
+      section_id: null,
+      part: {
+        id: `part-${id}`,
+        kind: random.oneOf(['added', 'recipe']),
+        amount,
+        unit,
+        label: null,
+        url: null,
+      },
+    },
+    { did: 'amount', part_id: `part-${id}`, amount, unit },
+    { did: 'details', name: random.oneOf(['Mjölk', 'mjölk ', ' MJÖLK']) },
+    { did: 'details', section_id: random.oneOf([null, 'dairy', 'cold']) },
+    { did: 'commented', comment_id: `comment-${id}`, text: id },
+    { did: random.oneOf(plain) },
+    { did: 'removed' },
+    { did: 'ticked' },
+  ]
+
+  return random.oneOf(deeds)
+}
+
+const takesAway = (did: string): boolean => ['removed', 'cleared', 'put_away'].includes(did)
+
+const withoutAddingAgain = (queue: Wish<ItemChange['deed']>[]): Wish<ItemChange['deed']>[] =>
+  queue.filter(
+    ({ deed }, at) =>
+      deed.did !== 'added' || !queue.slice(0, at).some((earlier) => takesAway(earlier.deed.did)),
+  )
+
+const itemMade = (list: Item[], seen: number, seq: number, { by, at, deed }: Wish<ItemChange['deed']>) =>
+  withItem(
+    list,
+    { seq, seen, by, at },
+    deed.did === 'added' ? { list_id: LIST, deed } : { list_id: LIST, item_id: 'item-first', deed },
+  )
+
+const first: Wish<ItemChange['deed']> = {
+  by: account('anna'),
+  at: timeOf(0),
+  deed: {
+    did: 'added',
+    id: 'item-first',
+    name: 'Mjölk',
+    thing_id: null,
+    section_id: null,
+    part: { id: 'part-first', kind: 'added', amount: 1, unit: 'l', label: null, url: null },
+  },
+}
+
+const itemStarts: [Wish<ItemChange['deed']>[], ...Wish<ItemChange['deed']>[][]] = [
+  [first],
+  [first, { by: account('olle'), at: timeOf(2), deed: { did: 'ticked' } }],
+  [
+    first,
+    { by: account('olle'), at: timeOf(2), deed: { did: 'commented', comment_id: 'c', text: 'Hej' } },
+    { by: account('maja'), at: timeOf(3), deed: { did: 'removed' } },
+  ],
+]
+
+const thingDeed = (random: Random, id: string): ThingDeed => {
+  const amount = random.oneOf([null, 1, 2, 5])
+  const unit = amount === null ? null : random.oneOf(units)
+  const place_id = random.oneOf([null, 'shelf', 'freezer'])
+  const spot = random.oneOf([undefined, 'R1', 'R2'])
+  const deeds: [ThingDeed, ...ThingDeed[]] = [
+    { did: 'details', details: { name: random.oneOf(['Ris', 'Grötris']), note: id } },
+    { did: 'details', details: { grams_per_dl: random.oneOf([null, 60, 90]) } },
+    { did: 'counted', place_id, level: random.oneOf(stockLevels), amount, unit, spot },
+    { did: 'put_away', place_id, added_id: `added-${id}`, amount, unit, spot },
+    {
+      did: 'moved',
+      from_place_id: place_id,
+      to_place_id: random.oneOf([null, 'shelf', 'freezer']),
+      added_id: `moved-${id}`,
+      amount: amount ?? 1,
+      unit,
+    },
+    { did: 'used_up', place_id },
+    { did: random.oneOf(['used_up', 'kept_there']), place_id },
+    { did: 'commented', comment_id: `comment-${id}`, text: id },
+    { did: random.oneOf(['kept', 'removed', 'restored']) },
+  ]
+
+  return random.oneOf(deeds)
+}
+
+const thingStarts: [Wish<ThingDeed>[], ...Wish<ThingDeed>[][]] = [
+  [],
+  [
+    {
+      by: account('olle'),
+      at: timeOf(2),
+      deed: { did: 'counted', place_id: 'shelf', level: 'some', amount: 3, unit: 'dl' },
+    },
+  ],
+  [
+    {
+      by: account('olle'),
+      at: timeOf(2),
+      deed: { did: 'put_away', place_id: 'shelf', added_id: 'first', amount: 3, unit: 'dl' },
+    },
+    { by: account('maja'), at: timeOf(3), deed: { did: 'used_up', place_id: 'shelf' } },
+  ],
+]
+
+const thingMade = (thing: Thing, seen: number, seq: number, { by, at, deed }: Wish<ThingDeed>) =>
+  mergeThing(thing, { seq, seen, by, at }, deed)
+
+describe('changes made without knowing of each other', () => {
+  it('give the same item in whatever order they come', () => {
+    const random = randomOf(1)
+
+    for (let time = 0; time < 3000; time += 1) {
+      const start = random.oneOf(itemStarts)
+      const before = start.reduce<Item[]>(
+        (list, wish, at) => itemMade(list, wish.deed.did === 'removed' ? 1 : at, at + 1, wish),
+        [],
+      )
+      const queues = wishes(random, (id) => itemDeed(random, id)).map(withoutAddingAgain)
+      const play = (order: Wish<ItemChange['deed']>[]) =>
+        withoutNumbers(
+          order.reduce((list, wish, at) => itemMade(list, start.length, start.length + at + 1, wish), before),
+        )
+      const orders = Array.from({ length: 4 }, () => mixed(random, queues))
+      const [one, ...others] = orders.map(play)
+
+      for (const other of others) expect(other, described(orders)).toEqual(one)
+    }
+  })
+
+  it('give the same thing in whatever order they come', () => {
+    const random = randomOf(2)
+
+    for (let time = 0; time < 3000; time += 1) {
+      const start = random.oneOf(thingStarts)
+      const before = start.reduce(
+        (thing, wish, at) => thingMade(thing, 1, at + 2, wish),
+        newThing(
+          'household',
+          { seq: 1, seen: 0, by: account('anna'), at: timeOf(0) },
+          { id: 'rice', name: 'Grötris' },
+        ),
+      )
+      const queues = wishes(random, (id) => thingDeed(random, id))
+      const base = start.length + 1
+      const play = (order: Wish<ThingDeed>[]) =>
+        withoutNumbers(order.reduce((thing, wish, at) => thingMade(thing, base, base + at + 1, wish), before))
+      const orders = Array.from({ length: 4 }, () => mixed(random, queues))
+      const [one, ...others] = orders.map(play)
+
+      for (const other of others) expect(other, described(orders)).toEqual(one)
+    }
+  })
+})
+
+interface Sent {
+  made: Made
+  change: ItemChange
+}
+
+interface Phone {
+  by: Author
+  copy: Item[]
+  seen: number
+  waiting: Omit<Sent['made'], 'seq'>[]
+  changes: ItemChange[]
+}
+
+const byId = (items: readonly Item[]): Item[] => items.toSorted((one, other) => (one.id < other.id ? -1 : 1))
+
+const viewOf = ({ copy, seen, waiting, changes }: Phone): Item[] =>
+  changes.reduce((items, change, at) => {
+    const made = waiting[at]
+
+    return made === undefined ? items : withItem(items, { ...made, seq: seen + 1 + at }, change)
+  }, copy)
+
+const REMOVALS = ['removed', 'cleared', 'put_away']
+
+const isAboutItem =
+  ({ id, also_ids }: Item) =>
+  ({ change }: Sent): boolean =>
+    [id, ...also_ids].includes(change.deed.did === 'added' ? change.deed.id : (change.item_id ?? ''))
+
+describe('phones that are offline now and then', () => {
+  const evening = (random: Random) => {
+    const log: Sent[] = []
+    let server: Item[] = []
+    let minute = 0
+    const phones = people.map((by): Phone => ({ by, copy: [], seen: 0, waiting: [], changes: [] }))
+
+    const send = (phone: Phone) => {
+      phone.changes.forEach((change, at) => {
+        const waiting = phone.waiting[at]
+        if (waiting === undefined) return
+
+        const made = { ...waiting, seq: log.length + 1 }
+        log.push({ made, change })
+        server = withItem(server, made, change)
+      })
+      Object.assign(phone, { copy: server, seen: log.length, waiting: [], changes: [] })
+    }
+
+    const act = (phone: Phone) => {
+      const item = viewOf(phone)
+        .filter(({ removed }) => removed === null)
+        .at(random.upTo(3))
+      const id = `${phone.by.id}-${minute}`
+      const deed = itemDeed(random, id)
+      if (deed.did !== 'added' && item === undefined) return
+
+      phone.waiting.push({ seen: phone.seen, by: phone.by, at: timeOf(minute) })
+      phone.changes.push(
+        deed.did === 'added'
+          ? { list_id: LIST, deed: { ...deed, name: random.oneOf(['Mjölk', 'Smör', 'Ägg']) } }
+          : { list_id: LIST, item_id: item?.id ?? '', deed },
+      )
+    }
+
+    for (minute = 1; minute < 60; minute += 1) {
+      const phone = phones[random.upTo(phones.length)]
+      if (phone === undefined) continue
+
+      act(phone)
+      if (random.upTo(3) === 0) send(phone)
+    }
+    for (const phone of [...phones, ...phones]) send(phone)
+
+    return { log, server, phones }
+  }
+
+  it('end up with the same list, and have lost nothing', () => {
+    const random = randomOf(3)
+
+    for (let time = 0; time < 200; time += 1) {
+      const { log, server, phones } = evening(random)
+
+      for (const { copy } of phones) expect(byId(copy)).toEqual(byId(server))
+
+      const comments = log.flatMap(({ change: { deed } }) =>
+        deed.did === 'commented' ? [deed.comment_id] : [],
+      )
+      expect(server.flatMap((item) => item.comments.map(({ id }) => id)).toSorted()).toEqual(
+        comments.toSorted(),
+      )
+
+      for (const item of server.filter(({ removed }) => removed !== null)) {
+        const changes = log.filter(isAboutItem(item))
+        const removals = changes.filter(({ change }) => REMOVALS.includes(change.deed.did))
+        const wasKnown = removals.some(({ made: removal }) =>
+          changes
+            .filter((one) => !removals.includes(one) && one.made.by.id !== removal.by.id)
+            .every(({ made }) => made.seq <= removal.seen),
+        )
+
+        expect(wasKnown, JSON.stringify(changes, null, 1)).toBe(true)
+      }
+    }
+  })
+})

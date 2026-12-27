@@ -91,6 +91,10 @@ export const BoughtSchema = named(
   }),
 )
 
+const removals = z
+  .array(RemovalSchema)
+  .describe('Every removal that nobody has settled. For merging. removed and kept show the last of them')
+
 const written = z
   .record(z.string(), TimeSchema)
   .describe('When each field was last written, by its name. The last one written wins')
@@ -128,6 +132,7 @@ export const ItemSchema = named(
         'Ids of the same thing added by someone else at the same time. They work as ids for this one',
       ),
     touches: z.array(TouchSchema),
+    removals,
     written,
   }),
 )
@@ -165,6 +170,9 @@ export const StockSchema = named(
     counted_by: AuthorSchema.nullable(),
     counted_at: TimeSchema.nullable(),
     added: z.array(StockAddedSchema),
+    used_up: RemovalSchema.nullable().describe(
+      'Who used it up here. The count stays until somebody who knows it counts again or puts something in',
+    ),
     spot: z.string().describe('Where in the place, such as a box number. Empty when nobody has said'),
     spot_at: TimeSchema.nullable(),
   }),
@@ -190,6 +198,7 @@ export const ThingSchema = named(
     kept: KeptSchema.nullable(),
     removed: RemovalSchema.nullable(),
     touches: z.array(TouchSchema),
+    removals,
     written,
   }),
 )
