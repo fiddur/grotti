@@ -110,5 +110,7 @@ export const readQuantity = (text: string): Quantity | undefined => {
   const unit = findUnit(rest)?.id
   if (unit !== undefined) return { amount, unit }
 
-  return is_apart && /^\p{L}/u.test(rest) && rest.length <= LONGEST_UNIT ? { amount, unit: rest } : undefined
+  return is_apart && /^\p{L}\D*$/u.test(rest) && rest.length <= LONGEST_UNIT
+    ? { amount, unit: rest }
+    : undefined
 }

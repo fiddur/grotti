@@ -38,9 +38,8 @@ const Amount = ({ here, shown, item }: InItem) => {
 
       return typing?.is_sent === true ? undefined : setTyping(undefined)
     }
-    const wanted = text.trim()
     const quantity: Quantity | { amount: null; unit: null } | undefined =
-      wanted === '' ? { amount: null, unit: null } : readQuantity(wanted)
+      text === '' ? { amount: null, unit: null } : readQuantity(text)
     setWrong(quantity === undefined)
     if (quantity === undefined) return undefined
     setTyping(asSent(text, now))
@@ -50,6 +49,15 @@ const Amount = ({ here, shown, item }: InItem) => {
       input: { list_id: item.list_id, item_id: item.id, ...quantity },
     })
   }
+
+  useEffect(() => {
+    const saveHidden = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    document.addEventListener('visibilitychange', saveHidden)
+
+    return () => document.removeEventListener('visibilitychange', saveHidden)
+  })
 
   return (
     <form
@@ -66,6 +74,7 @@ const Amount = ({ here, shown, item }: InItem) => {
         onValue={(text) => setTyping((typed) => typedInto(typed, text, now))}
         autocomplete="off"
         maxLength={60}
+        aria-invalid={isWrong}
       />
       {isWrong ? <Problem>{say('amount_wrong')}</Problem> : null}
     </form>
