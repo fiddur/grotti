@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -46,9 +46,14 @@ import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
 import io.github.fiddur.grotti.core.AboutList
+import io.github.fiddur.grotti.core.ENOUGH_AT_HOME
+import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.aboutFor
+import io.github.fiddur.grotti.core.rowInItsPlace
+import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +95,7 @@ fun ListScreen(account: Account, listId: String, onBack: () -> Unit) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             PageHeader(
                 shown?.list?.name ?: stringResource(R.string.lists),
-                textOf(about).orEmpty(),
+                textOf(about, nowFor(found)).orEmpty(),
                 onBack,
             )
             if (isFull) Box(Modifier.padding(horizontal = 20.dp)) { Problem(stringResource(R.string.not_saved)) }
@@ -116,48 +121,43 @@ private fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp,
 
 @Composable
 private fun Items(shown: ShownList, showing: Showing, onTick: (Item, Boolean) -> Unit) {
-    val sorted = remember(shown) { shown.sorted() }
-    val others = stringResource(R.string.other_things)
-    val enough = stringResource(R.string.enough_at_home)
-    val done = stringResource(R.string.ticked)
-
+    val rows = remember(shown) { shown.sorted().rows() }
     val place = rememberLazyListState()
-    var last by remember { mutableStateOf(sorted) }
-    if (last != sorted) {
+    var before by remember { mutableStateOf(rows) }
+    if (before != rows) {
         SideEffect {
-            last = sorted
-            place.requestScrollToItem(place.firstVisibleItemIndex, place.firstVisibleItemScrollOffset)
+            rowInItsPlace(before, rows, place.firstVisibleItemIndex)
+                ?.let { place.requestScrollToItem(it, place.firstVisibleItemScrollOffset) }
+            before = rows
         }
     }
 
     LazyColumn(state = place, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        sorted.left.forEach { (section, items) ->
-            group(section?.name ?: others.takeIf { sorted.left.size > 1 }, items, showing, onTick)
+        items(rows, key = { it.key }, contentType = { it is ListRow.Heading }) { row ->
+            when (row) {
+                is ListRow.Heading -> Heading(row)
+                is ListRow.OfItem -> ItemRow(row.item, showing, onTick)
+            }
         }
-        group(enough, sorted.enough, showing, onTick)
-        group(done, sorted.ticked, showing, onTick)
     }
 }
 
-private fun LazyListScope.group(name: String?, all: List<Item>, showing: Showing, onTick: (Item, Boolean) -> Unit) {
-    if (all.isEmpty()) return
-    if (name != null) {
-        item {
-            Text(
-                name,
-                Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp).semantics { heading() },
-                style = Type.group,
-                color = colors.textSoft,
-            )
-        }
-    }
-    items(all, key = { it.id }) { ItemRow(it, showing, onTick) }
-}
+@Composable
+private fun Heading(row: ListRow.Heading) = Text(
+    when (row.group) {
+        ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
+        TICKED_OFF -> stringResource(R.string.ticked)
+        else -> row.name ?: stringResource(R.string.other_things)
+    },
+    Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp).semantics { heading() },
+    style = Type.group,
+    color = colors.textSoft,
+)
 
 @Composable
 private fun ItemRow(item: Item, showing: Showing, onTick: (Item, Boolean) -> Unit) {
     val isTicked = item.ticks.isNotEmpty()
-    val amount = showQuantities(if (isTicked || item.enough) item.total else item.toBuy, showing)
+    val amount = showQuantities(if (item.enough) item.total else item.toBuy, showing)
     val color = if (isTicked) colors.textSoft else colors.text
 
     Column {
@@ -171,13 +171,19 @@ private fun ItemRow(item: Item, showing: Showing, onTick: (Item, Boolean) -> Uni
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tick(isTicked)
-            Text(
-                item.name,
+            FlowRow(
                 Modifier.weight(1f),
-                color = color,
-                style = if (isTicked) Type.body.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
-            )
-            if (amount.isNotEmpty()) Text(amount, color = colors.textSoft)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    item.name,
+                    Modifier.padding(end = 14.dp),
+                    color = color,
+                    style = if (isTicked) Type.body.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
+                )
+                if (amount.isNotEmpty()) Text(amount, color = colors.textSoft)
+            }
         }
         HorizontalDivider(color = colors.line)
     }

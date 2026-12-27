@@ -161,6 +161,7 @@ class UpdateTest {
 
         pressFurtherAway("Update now")
         find(By.text("Update Grotti"))
+        assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
         press("Download and install")
         find(By.text("Allow updates"))
         press("Open the setting")

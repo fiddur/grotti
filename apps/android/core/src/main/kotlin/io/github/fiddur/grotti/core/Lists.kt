@@ -120,9 +120,16 @@ private fun withChange(items: List<Item>, listId: String, change: WaitingChange,
         }
 
         else -> deedIn(change)?.let { deed ->
-            items.map { if (isMeant(it, change)) mergeItem(it, made, deed).withTotals(null) else it }
+            items.map { if (isMeant(it, change)) withDeed(it, made, deed) else it }
         } ?: items
     }
+
+/** A tick changes no amounts, and the phone cannot always add them up as the server does. */
+private fun withDeed(item: Item, made: Made, deed: ItemDeed): Item {
+    val merged = mergeItem(item, made, deed)
+
+    return if (deed is ItemDeed.Tick || deed is ItemDeed.Untick) merged else merged.withTotals(null)
+}
 
 private fun isMeant(item: Item, change: WaitingChange): Boolean {
     val comment = change.text("comment_id")

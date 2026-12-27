@@ -82,6 +82,7 @@
     <string name="sign_in_again_text">Servern har avslutat inloggningen i telefonen. Listorna finns kvar, och det du ändrar väntar tills du har loggat in.</string>
     <string name="ticked_of">Avbockade: %1$d av %2$d</string>
     <string name="only_me">Bara jag</string>
+    <string name="shared_by_you">Delade av dig</string>
     <string name="as_guest">Delade med dig</string>
     <string name="nobody_else">Ingen annan ser den här</string>
     <string name="one_too">%1$s också</string>

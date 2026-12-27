@@ -10,6 +10,7 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.PhoneLink
@@ -27,6 +28,7 @@ import io.github.fiddur.grotti.core.Waiting
 import io.github.fiddur.grotti.core.readSignIn
 import io.github.fiddur.grotti.core.signInPage
 import io.github.fiddur.grotti.core.signedInWith
+import io.github.fiddur.grotti.core.overview
 import io.github.fiddur.grotti.core.startSignIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,9 +100,16 @@ class Account(
     val lists = Lists(copy, waiting)
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
+    /** Shown at once when someone comes back to the overview. */
+    @Volatile
+    var overview: Overview? = null
+        private set
     val live = Live(sync::catchUp, EventStream(calls, address)::listen)
     private val current = MutableStateFlow(signInNow())
     val signIn: StateFlow<SignIn> = current
+
+    fun readOverview(): Overview =
+        Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id).also { overview = it }
 
     fun startSignIn(): String {
         val started = startSignIn(address)

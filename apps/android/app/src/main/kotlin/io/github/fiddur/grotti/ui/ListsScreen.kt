@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,7 +13,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -20,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
@@ -28,11 +33,10 @@ import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.LastChanged
-import io.github.fiddur.grotti.core.ListGroup
+import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.WhoseLists
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.lastChanged
-import io.github.fiddur.grotti.core.overview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -44,23 +48,33 @@ import java.util.Locale
 
 /** What [read] finds on this phone, read again each time something there changes. Null until it has been read. */
 @Composable
-fun <Read> Account.here(vararg keys: Any?, read: Account.() -> Read): State<Read?> {
+fun <Read> Account.here(vararg keys: Any?, first: Read? = null, read: Account.() -> Read): State<Read?> {
     val changes by copy.changed.collectAsStateWithLifecycle()
 
-    return produceState(null, this, changes, *keys) { value = withContext(Dispatchers.IO) { read() } }
+    return produceState(first, this, changes, *keys) { value = withContext(Dispatchers.IO) { read() } }
 }
 
-private data class Overview(val groups: List<ListGroup>, val isComplete: Boolean, val personId: String?)
+/** Read again when someone comes back to the app, since "today" may be yesterday by then. */
+@Composable
+fun nowFor(shown: Any?): Instant {
+    var visits by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        visits++
+        onPauseOrDispose {}
+    }
+
+    return remember(shown, visits) { Instant.now() }
+}
 
 @Composable
-fun ListsOverview(account: Account, onOpen: (ListSummary) -> Unit, modifier: Modifier = Modifier) {
-    val found by account.here { Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id) }
-    val (groups, isComplete, personId) = found ?: return
+fun ListsOverview(account: Account, found: Overview, onOpen: (ListSummary) -> Unit, modifier: Modifier = Modifier) {
+    val (groups, isComplete, personId) = found
+    val now = nowFor(found)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         groups.forEach { group ->
             Text(nameOf(group.whose), Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
-            group.lists.forEach { ListCard(it, it.aboutFor(personId), onClick = { onOpen(it) }) }
+            group.lists.forEach { ListCard(it, textOf(it.aboutFor(personId), now), onClick = { onOpen(it) }) }
         }
         if (groups.isEmpty()) NoLists(isComplete, account)
     }
@@ -96,11 +110,12 @@ fun readingText(account: Account): String {
 private fun nameOf(whose: WhoseLists): String = when (whose) {
     is WhoseLists.Of -> whose.household ?: stringResource(R.string.household)
     WhoseLists.OnlyMine -> stringResource(R.string.only_me)
+    WhoseLists.SharedByMe -> stringResource(R.string.shared_by_you)
     WhoseLists.AsGuest -> stringResource(R.string.as_guest)
 }
 
 @Composable
-private fun ListCard(list: ListSummary, about: AboutList, onClick: () -> Unit) =
+private fun ListCard(list: ListSummary, about: String?, onClick: () -> Unit) =
     Surface(shape = RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
         Row(
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -108,16 +123,23 @@ private fun ListCard(list: ListSummary, about: AboutList, onClick: () -> Unit) =
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Dial(list.left, list.ticked)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(list.name, style = Type.heading)
-                textOf(about)?.let { Text(it, style = Type.small, color = colors.textSoft) }
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(list.name, style = Type.heading)
+                    if (about != null) Text(about, style = Type.small, color = colors.textSoft)
+                }
+                Avatars(list.people)
             }
-            Avatars(list.people)
         }
     }
 
 @Composable
-fun textOf(about: AboutList): String? = when (about) {
+fun textOf(about: AboutList, now: Instant): String? = when (about) {
     AboutList.NobodyElse -> stringResource(R.string.nobody_else)
 
     is AboutList.Others -> about.names.let { names ->
@@ -128,7 +150,7 @@ fun textOf(about: AboutList): String? = when (about) {
         }
     }
 
-    is AboutList.Changed -> changedText(lastChanged(about.at, Instant.now(), ZoneId.systemDefault()))
+    is AboutList.Changed -> changedText(lastChanged(about.at, now, ZoneId.systemDefault()))
 
     AboutList.Nothing -> null
 }

@@ -54,6 +54,18 @@ class ListsTest {
     }
 
     @Test
+    fun `a tick leaves the amounts as the server added them up`() {
+        val gramsAndLitres = listOf(Quantity(160.0, "g"))
+        copy.take(listOf(changed(item("milk", 6).copy(total = gramsAndLitres, toBuy = gramsAndLitres))))
+
+        lists.tick("week", "milk")
+        assertEquals(gramsAndLitres, shown("milk")?.toBuy)
+
+        lists.untick("week", "milk")
+        assertEquals(gramsAndLitres, shown("milk")?.total)
+    }
+
+    @Test
     fun `adds up what is added, and makes new items`() {
         wait("add_items", """{"list_id":"week","items":[{"name":"Milk","amount":1,"unit":"l"},{"name":"eggs"}]}""")
         wait("add_items", """{"list_id":"week","items":[{"name":"milk","amount":5,"unit":"dl","recipe_name":"Gröt"}]}""")

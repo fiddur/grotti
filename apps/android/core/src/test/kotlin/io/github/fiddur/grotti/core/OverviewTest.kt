@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Guest
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.Person
@@ -25,6 +26,7 @@ class OverviewTest {
             changedAt("party", "2026-12-27T12:00:00.000Z"),
             list("presents", household = null).copy(seenAs = SeenAs.MAKER),
             list("boat", household = null).copy(seenAs = SeenAs.GUEST),
+            list("feast", household = null).copy(seenAs = SeenAs.MAKER, guests = listOf(Guest(Person("nils", "Nils"), NOON))),
             changedAt("cabin", NOON, household = "cabin"),
             list("gone").copy(deletedAt = NOON),
         )
@@ -35,6 +37,7 @@ class OverviewTest {
                 WhoseLists.Of("Ekbacken") to listOf("party", "week"),
                 WhoseLists.Of("Sommarstugan") to listOf("cabin"),
                 WhoseLists.OnlyMine to listOf("presents"),
+                WhoseLists.SharedByMe to listOf("feast"),
                 WhoseLists.AsGuest to listOf("boat"),
             ),
             overview(lists, homes).map { group -> group.whose to group.lists.map { it.id } },
@@ -66,6 +69,57 @@ class OverviewTest {
             AboutList.Others(listOf("Elin", "Olle", "Ida")),
             open.copy(seenAs = SeenAs.GUEST, householdId = null).aboutFor("nils"),
         )
+    }
+
+    private val inStore = list("week").copy(sort = ListSort.STORE)
+    private val sections = listOf("fruit", "dairy").map { Section(it, it) }
+    private val apples = item("apples").copy(sectionId = "fruit")
+    private val milk = item("milk").copy(sectionId = "dairy")
+    private val yoghurt = item("yoghurt").copy(sectionId = "dairy")
+
+    private fun rows(vararg items: Item) = ShownList(inStore, sections, items.toList()).sorted().rows()
+
+    private fun Item.ticked() = copy(ticks = listOf(Tick(1, elin, NOON)))
+
+    private fun List<ListRow>.keys() = map { it.key }
+
+    @Test
+    fun `has a heading above each group that is not empty`() {
+        val loose = item("batteries")
+
+        assertEquals(
+            listOf("heading section dairy", "milk", "heading section null", "batteries", "heading ticked", "apples"),
+            rows(milk, loose, apples.ticked()).keys(),
+        )
+        assertEquals(listOf("batteries"), rows(loose).keys())
+    }
+
+    @Test
+    fun `stays in place when the row at the top is ticked, by anyone`() {
+        val before = rows(apples, milk, yoghurt)
+        fun topAfter(key: String, vararg after: Item): String? {
+            val rows = rows(*after)
+            return rowInItsPlace(before, rows, before.keys().indexOf(key))?.let { rows[it].key }
+        }
+
+        assertEquals("yoghurt", topAfter("milk", apples, milk.ticked(), yoghurt))
+        assertEquals("yoghurt", topAfter("milk", apples, yoghurt))
+        assertEquals("heading section dairy", topAfter("apples", apples.ticked(), milk, yoghurt))
+        assertEquals("heading section dairy", topAfter("heading section fruit", apples.ticked(), milk, yoghurt))
+        assertEquals("heading ticked", topAfter("yoghurt", apples, milk, yoghurt.ticked()))
+        assertEquals(null, topAfter("yoghurt"))
+    }
+
+    @Test
+    fun `follows the row at the top when something changes elsewhere`() {
+        val before = rows(apples, milk, yoghurt)
+        val pears = item("pears").copy(sectionId = "fruit")
+        fun hasToMove(vararg after: Item) = rowInItsPlace(before, rows(*after), before.keys().indexOf("milk")) != null
+
+        assertEquals(false, hasToMove(apples, pears, milk, yoghurt))
+        assertEquals(false, hasToMove(apples.ticked(), milk, yoghurt))
+        assertEquals(false, hasToMove(apples, milk.copy(seq = 99), yoghurt))
+        assertEquals(false, hasToMove(apples, milk, yoghurt.ticked()))
     }
 
     @Test

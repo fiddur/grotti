@@ -76,11 +76,12 @@ fun HomeScreen(
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val notNow by phone.notNow.collectAsStateWithLifecycle()
+    val overview by account.here(first = account.overview) { readOverview() }
     val lists: @Composable () -> Unit = {
         Column {
             if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
             UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
-            ListsOverview(account, onOpen, Modifier.padding(bottom = 24.dp))
+            overview?.let { ListsOverview(account, it, onOpen, Modifier.padding(bottom = 24.dp)) }
         }
     }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }

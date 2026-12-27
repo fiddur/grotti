@@ -20,12 +20,16 @@ sealed interface WhoseLists {
 
     data object OnlyMine : WhoseLists
 
+    data object SharedByMe : WhoseLists
+
     data object AsGuest : WhoseLists
 }
 
 data class ListGroup(val whose: WhoseLists, val lists: List<ListSummary>)
 
-/** The households by name, then what only the person sees, and last what others have invited to. */
+data class Overview(val groups: List<ListGroup>, val isComplete: Boolean, val personId: String?)
+
+/** The households by name, then the person's own lists, and last what others have invited to. */
 fun overview(lists: List<ListSummary>, households: List<Household>): List<ListGroup> {
     val all = lists.filter { it.deletedAt == null }
         .sortedWith(compareByDescending<ListSummary> { it.latest?.at }.thenBy(byAlphabet) { it.name })
@@ -35,9 +39,15 @@ fun overview(lists: List<ListSummary>, households: List<Household>): List<ListGr
     val known = households.map { it.id }.toSet()
     val unknown = all.filter { it.householdId != null && it.householdId !in known }
     val (guests, mine) = all.filter { it.householdId == null }.partition { it.seenAs == SeenAs.GUEST }
+    val (shared, alone) = mine.partition { it.guests.isNotEmpty() }
+    val others = listOf(
+        ListGroup(WhoseLists.Of(null), unknown),
+        ListGroup(WhoseLists.OnlyMine, alone),
+        ListGroup(WhoseLists.SharedByMe, shared),
+        ListGroup(WhoseLists.AsGuest, guests),
+    )
 
-    return (ofHouseholds + ListGroup(WhoseLists.Of(null), unknown) + ListGroup(WhoseLists.OnlyMine, mine) + ListGroup(WhoseLists.AsGuest, guests))
-        .filter { it.lists.isNotEmpty() }
+    return (ofHouseholds + others).filter { it.lists.isNotEmpty() }
 }
 
 /** As the server sorts, where å, ä and ö come last. */
@@ -115,4 +125,48 @@ fun ShownList.sorted(): SortedItems {
         enough.sortedWith(byName),
         ticked.sortedByDescending { item -> item.ticks.maxOf { it.at } },
     )
+}
+
+sealed interface ListRow {
+    val key: String
+    val group: String
+
+    /** Without a name for what is in no section. */
+    data class Heading(override val group: String, val name: String?) : ListRow {
+        override val key = "heading $group"
+    }
+
+    data class OfItem(override val group: String, val item: Item) : ListRow {
+        override val key = item.id
+    }
+}
+
+const val ENOUGH_AT_HOME = "enough"
+const val TICKED_OFF = "ticked"
+
+fun SortedItems.rows(): List<ListRow> {
+    fun rowsOf(group: String, items: List<Item>, heading: ListRow.Heading?) =
+        if (items.isEmpty()) emptyList() else listOfNotNull(heading) + items.map { ListRow.OfItem(group, it) }
+
+    fun rowsOf(group: String, items: List<Item>) = rowsOf(group, items, ListRow.Heading(group, null))
+
+    val toFind = left.flatMap { (section, items) ->
+        val group = "section ${section?.id}"
+        val hasHeading = section != null || left.size > 1
+        rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
+    }
+
+    return toFind + rowsOf(ENOUGH_AT_HOME, enough) + rowsOf(TICKED_OFF, ticked)
+}
+
+/**
+ * The row to show at the top when the one that was there has gone to another group, so that the list does not follow
+ * it. Null when it is still in its place, also when others have come or gone above it.
+ */
+fun rowInItsPlace(before: List<ListRow>, after: List<ListRow>, top: Int): Int? {
+    val places = after.withIndex().associate { (at, row) -> row.key to row.group to at }
+    val rest = before.drop(top)
+    if (after.isEmpty() || rest.isEmpty() || rest.first().let { it.key to it.group } in places) return null
+
+    return rest.firstNotNullOfOrNull { places[it.key to it.group] } ?: minOf(top, after.lastIndex)
 }
