@@ -42,6 +42,19 @@ const ItemDeedSchema = z.discriminatedUnion('did', [
 
 const ThingDeedSchema = z.discriminatedUnion('did', [
   z.strictObject({
+    did: z.literal('added'),
+    id: z.string(),
+    name: z.string(),
+    details: z.strictObject({
+      other_names: z.array(z.string()).optional(),
+      note: z.string().optional(),
+      section_id: z.string().nullable().optional(),
+      skips_pantry: z.boolean().optional(),
+      always_at_home: z.boolean().optional(),
+      grams_per_dl: z.number().nullable().optional(),
+    }),
+  }),
+  z.strictObject({
     did: z.literal('details'),
     details: z.strictObject({
       name: z.string().optional(),
@@ -103,6 +116,53 @@ export const ItemCasesSchema = casesOf(
     z.strictObject({ ...made, item_id: z.string(), deed: ItemDeedSchema }),
   ]),
   { items: z.record(z.string(), z.record(z.string(), z.unknown())) },
+)
+
+const some = {
+  things: z.record(
+    z.string(),
+    z.strictObject({
+      name: z.string(),
+      other_names: z.array(z.string()).optional(),
+      also_ids: z.array(z.string()).optional(),
+      removed: z.strictObject(made).optional(),
+    }),
+  ),
+  same: z.string().nullable(),
+}
+
+export const SameThingCasesSchema = z.strictObject({
+  people: z.record(z.string(), AuthorSchema),
+  adding: z.array(
+    z.strictObject({
+      about: z.string(),
+      ...made,
+      ...some,
+      added: z.strictObject({ id: z.string(), name: z.string(), other_names: z.array(z.string()) }),
+    }),
+  ),
+  putting_away: z.array(
+    z.strictObject({
+      about: z.string(),
+      ...made,
+      ...some,
+      item: z.strictObject({ id: z.string(), thing_id: z.string().nullable(), name: z.string() }),
+    }),
+  ),
+})
+
+export const PutAwayCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    removals: z.array(
+      z.strictObject({ did: z.enum(['removed', 'cleared', 'put_away']), at: TimeSchema, seq: z.int() }),
+    ),
+    ticks: z.array(TimeSchema),
+    at: TimeSchema,
+    seen: z.int(),
+    off_the_list: z.boolean(),
+    already: z.boolean(),
+  }),
 )
 
 export const ThingCasesSchema = casesOf(z.strictObject({ ...made, deed: ThingDeedSchema }), {

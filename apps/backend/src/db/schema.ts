@@ -384,6 +384,17 @@ export const thingName = sqliteTable(
   ],
 )
 
+export const thingAlias = sqliteTable(
+  'thing_alias',
+  {
+    id: text('id').primaryKey(),
+    thing_id: text('thing_id')
+      .notNull()
+      .references(() => thing.id, { onDelete: 'cascade' }),
+  },
+  (table) => [index('thing_alias_idx').on(table.thing_id)],
+)
+
 export const stock = sqliteTable(
   'stock',
   {
@@ -481,12 +492,16 @@ export const needBought = sqliteTable(
       .notNull()
       .references(() => needSet.id, { onDelete: 'cascade' }),
     need_key: text('need_key').notNull(),
+    item_id: text('item_id').references(() => item.id, { onDelete: 'set null' }),
     by: authorId('by'),
     at: text('at').notNull(),
     amount: real('amount'),
     unit: text('unit'),
   },
-  (table) => [index('need_bought_idx').on(table.need_set_id, table.need_key)],
+  (table) => [
+    index('need_bought_idx').on(table.need_set_id, table.need_key),
+    index('need_bought_item_idx').on(table.item_id),
+  ],
 )
 
 export const itemPart = sqliteTable(
@@ -577,9 +592,11 @@ export const bought = sqliteTable(
     thing_id: text('thing_id').references(() => thing.id, { onDelete: 'set null' }),
     name: text('name').notNull(),
     name_key: text('name_key').notNull(),
+    item_id: text('item_id').references(() => item.id, { onDelete: 'set null' }),
     at: text('at').notNull(),
   },
   (table) => [
+    index('bought_item_idx').on(table.item_id),
     index('bought_household_idx').on(table.household_id, table.name_key),
     index('bought_account_idx').on(table.account_id, table.name_key),
   ],
@@ -655,6 +672,7 @@ export const change = sqliteTable(
     list_id: text('list_id'),
     household_id: text('household_id'),
     account_id: text('account_id').references(() => account.id, { onDelete: 'cascade' }),
+    connection_id: text('connection_id').references(() => connection.id, { onDelete: 'cascade' }),
     did: text('did', { enum: deeds }),
     amount: real('amount'),
     unit: text('unit'),
@@ -665,6 +683,7 @@ export const change = sqliteTable(
     index('change_list_idx').on(table.list_id, table.seq),
     index('change_household_idx').on(table.household_id, table.seq),
     index('change_account_idx').on(table.account_id, table.seq),
+    index('change_connection_idx').on(table.connection_id),
     index('change_object_idx').on(table.object_id, table.seq),
     index('change_at_idx').on(table.at),
   ],

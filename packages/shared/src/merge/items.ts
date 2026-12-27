@@ -7,7 +7,9 @@ import { nameKey } from '../names.ts'
 import { isSamePerson } from '../people.ts'
 import {
   compareTimes,
+  hasId,
   inOrder,
+  isTakenByOther,
   knows,
   mayWrite,
   removalOf,
@@ -213,8 +215,6 @@ const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedIt
   )
 }
 
-const hasId = (item: Item, id: string): boolean => item.id === id || item.also_ids.includes(id)
-
 const isSameThing = (item: Item, { thing_id }: AddedItem): boolean =>
   thing_id !== null && item.thing_id === thing_id
 
@@ -229,13 +229,11 @@ const itemToAddTo = (all: readonly Item[], made: Made, deed: AddedItem): Item | 
     ...items.filter((item) => isSameThing(item, deed)),
     ...items.filter((item) => hasSameName(item, deed)),
   ]
-  const isTakenByOther = ({ removed }: Item): boolean =>
-    removed !== null && !isSamePerson(removed.by, made.by) && !knows(made, removed)
 
   return (
     items.find((item) => hasId(item, deed.id)) ??
     same.find(({ removed }) => removed === null) ??
-    same.find(isTakenByOther)
+    same.find((item) => isTakenByOther(item, made))
   )
 }
 
@@ -270,3 +268,15 @@ export const mergeItem = (
 
   return item === undefined ? null : { ...changeItem(item, made, deed), seq: made.seq }
 }
+
+export const isPutAwayAlready = (
+  { removals, removed, ticks }: Item,
+  { at, seen }: Pick<Made, 'at' | 'seen'>,
+): boolean =>
+  removals
+    .filter(({ did, seq }) => did === 'put_away' && (removed !== null || seq > seen))
+    .some((removal) => {
+      const [first = at, last = at] = [removal.at, at].toSorted(compareTimes)
+
+      return !ticks.some((one) => compareTimes(one.at, first) > 0 && compareTimes(one.at, last) <= 0)
+    })

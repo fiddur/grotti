@@ -1,0 +1,251 @@
+[
+  {
+    "about": "the same unit",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 200,
+        "unit": "g"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [false]
+  },
+  {
+    "about": "a unit that converts",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [false]
+  },
+  {
+    "about": "a unit that does not convert",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 1,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true]
+  },
+  {
+    "about": "volume and weight when the density is known",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "grams_per_dl": 60,
+    "settle": [false]
+  },
+  {
+    "about": "volume and weight when it is not known",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true]
+  },
+  {
+    "about": "no amount",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true]
+  },
+  {
+    "about": "a need without an amount",
+    "needs": [
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "put": [
+      {
+        "amount": 1,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [false]
+  },
+  {
+    "about": "a need without an amount, and nothing said about how much",
+    "needs": [
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "put": [
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true]
+  },
+  {
+    "about": "nothing was bought",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 0,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [false]
+  },
+  {
+    "about": "only the need in another unit",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "put": [
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true, false]
+  },
+  {
+    "about": "one of each",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "put": [
+      {
+        "amount": 2,
+        "unit": "pkt"
+      },
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [false, false]
+  },
+  {
+    "about": "all of them when a part of it is not counted",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "put": [
+      {
+        "amount": 2,
+        "unit": "pkt"
+      },
+      {
+        "amount": 500,
+        "unit": "g"
+      },
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true, true]
+  },
+  {
+    "about": "all of them when a part is in a unit that counts for none",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "put": [
+      {
+        "amount": 200,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "pkt"
+      }
+    ],
+    "grams_per_dl": null,
+    "settle": [true]
+  }
+]

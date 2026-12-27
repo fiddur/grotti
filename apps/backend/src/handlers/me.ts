@@ -2,6 +2,7 @@ import { operations } from '@grotti/shared/operations'
 
 import { handle } from '../gateway/handler.ts'
 import { updateMe } from '../services/accounts.ts'
+import { changesAfter } from '../services/feed.ts'
 import { makePhoneLink } from '../services/links.ts'
 import { getMe } from '../services/me.ts'
 import { dismissNotice, listNotices } from '../services/notices.ts'
@@ -23,6 +24,7 @@ export const me = {
   remove_sign_in: handle(operations.remove_sign_in, ({ deps: { db }, viewer }, input) => ({
     sign_ins: removeWay(db, settingsOf(db), viewer, input),
   })),
+  get_changes: handle(operations.get_changes, (call, { after, limit }) => changesAfter(call, after, limit)),
   list_notices: handle(operations.list_notices, ({ deps, viewer }) => listNotices(deps.db, viewer)),
   dismiss_notice: handle(operations.dismiss_notice, (call, { notice_id }) =>
     dismissNotice(call.deps.db, call.viewer, notice_id, doingOf(call)),

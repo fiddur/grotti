@@ -1,12 +1,12 @@
 import type { Stock, Thing } from '@grotti/shared'
 
 import { nameKey, withLevels } from '@grotti/shared'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { stock, stockAdded, thing, thingName } from '../db/schema.ts'
+import { stock, stockAdded, thing, thingAlias, thingName } from '../db/schema.ts'
 import { newId } from '../tokens.ts'
 import {
   asComment,
@@ -59,10 +59,16 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
     .where(
       inArray(
         stockAdded.stock_id,
-        stocks.map(({ id }) => id),
+        db.select({ id: stock.id }).from(stock).where(inArray(stock.thing_id, wanted)),
       ),
     )
     .orderBy(stockAdded.at, stockAdded.id)
+    .all()
+  const aliases = db
+    .select()
+    .from(thingAlias)
+    .where(inArray(thingAlias.thing_id, wanted))
+    .orderBy(thingAlias.id)
     .all()
   const touches = touchesOn(db, 'thing_id', wanted)
   const comments = commentsOn(db, 'thing_id', wanted)
@@ -74,6 +80,7 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
   const namesOf = groupBy(names, ({ thing_id }) => thing_id)
   const stocksOf = groupBy(stocks, ({ thing_id }) => thing_id)
   const addedTo = groupBy(added, ({ stock_id }) => stock_id)
+  const aliasesOf = groupBy(aliases, ({ thing_id }) => thing_id)
   const touchesOf = groupBy(touches, ({ thing_id }) => thing_id)
   const commentsOf = groupBy(comments, ({ thing_id }) => thing_id)
 
@@ -83,10 +90,56 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
       other_names: (namesOf.get(row.id) ?? []).map(({ name }) => name),
       stock: (stocksOf.get(row.id) ?? []).map((one) => asStock(one, addedTo.get(one.id) ?? [], find)),
       comments: (commentsOf.get(row.id) ?? []).map((one) => asComment(one, find)),
+      also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
       touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
     }),
   )
 }
+
+export const thingIdOf = (db: Database, id: string): string =>
+  db.select().from(thingAlias).where(eq(thingAlias.id, id)).get()?.thing_id ?? id
+
+const isNamed = (db: Database, name: string, others: readonly string[] = []) => {
+  const key = nameKey(name)
+  const alsoCalled = db.select({ id: thingName.thing_id }).from(thingName).where(eq(thingName.name_key, key))
+
+  return or(inArray(thing.name_key, [name, ...others].map(nameKey)), inArray(thing.id, alsoCalled))
+}
+
+export const thingIdsLike = (
+  db: Database,
+  household_id: string,
+  { id, name, other_names }: Pick<Thing, 'id' | 'name'> & Partial<Pick<Thing, 'other_names'>>,
+): string[] =>
+  db
+    .select({ id: thing.id })
+    .from(thing)
+    .where(
+      and(
+        eq(thing.household_id, household_id),
+        or(eq(thing.id, thingIdOf(db, id)), isNamed(db, name, other_names)),
+      ),
+    )
+    .all()
+    .map((found) => found.id)
+
+export const thingNamed = (db: Database, household_id: string, name: string): string | null => {
+  const found = db
+    .select({ id: thing.id, name_key: thing.name_key })
+    .from(thing)
+    .where(and(eq(thing.household_id, household_id), isNull(thing.removed_at), isNamed(db, name)))
+    .orderBy(thing.id)
+    .all()
+
+  return (found.find(({ name_key }) => name_key === nameKey(name)) ?? found.at(0))?.id ?? null
+}
+
+export const sectionOfThing = (db: Database, household_id: string, id: string): string | null =>
+  db
+    .select({ section_id: thing.section_id })
+    .from(thing)
+    .where(and(eq(thing.id, thingIdOf(db, id)), eq(thing.household_id, household_id)))
+    .get()?.section_id ?? null
 
 const saveNames = (db: Database, { id, other_names }: Thing): void => {
   db.delete(thingName).where(eq(thingName.thing_id, id)).run()
@@ -144,6 +197,9 @@ export const saveThing = (db: Database, saved: Thing): void => {
     .run()
 
   saveNames(db, saved)
+  for (const also_id of saved.also_ids) {
+    db.insert(thingAlias).values({ id: also_id, thing_id: id }).onConflictDoNothing().run()
+  }
   saveStock(db, id, stocks)
   saveTouches(db, { thing_id: id }, touches)
   saveComments(db, { thing_id: id }, comments)

@@ -25,7 +25,7 @@ import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun, householdSeen, householdsSeen } from './access.ts'
 import { logChange } from './changes.ts'
-import { changingSight, logHousehold, logPeopleIn, logThings } from './sight.ts'
+import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
 
 const usualSections = [
   'section_fruit',
@@ -54,7 +54,7 @@ const membersOf = (db: Database, household_id: string) =>
     .all()
     .toSorted((one, other) => Number(other.role === 'runs') - Number(one.role === 'runs'))
 
-const placesOf = (db: Database, household_id: string) =>
+export const placesOf = (db: Database, household_id: string) =>
   db
     .select()
     .from(place)
@@ -62,7 +62,7 @@ const placesOf = (db: Database, household_id: string) =>
     .orderBy(asc(place.position), asc(place.name))
     .all()
 
-const sectionsOf = (db: Database, household_id: string) =>
+export const sectionsOf = (db: Database, household_id: string) =>
   db
     .select({ id: section.id, name: section.name })
     .from(section)
@@ -119,12 +119,12 @@ export const createHousehold = (
         .values({ id: newId(), household_id: id, name: sayIn(lang)(key), position })
         .run()
     }
+    if (viewer.connection !== null && !viewer.connection.every_household) {
+      db.insert(connectionHousehold)
+        .values({ connection_id: viewer.connection.id, household_id: id, account_id })
+        .run()
+    }
   })
-  if (viewer.connection !== null && !viewer.connection.every_household) {
-    db.insert(connectionHousehold)
-      .values({ connection_id: viewer.connection.id, household_id: id, account_id })
-      .run()
-  }
 
   return described(db, { household: { id, name, measures: 'kitchen', created_at: doing.at }, role: 'runs' })
 }
@@ -311,6 +311,7 @@ export const setStoreOrder = (
       .run()
   }
   logHousehold(db, household_id, doing)
+  tellToReadAgain(db, household_id, doing)
 
   return getHousehold(db, viewer, household_id)
 }

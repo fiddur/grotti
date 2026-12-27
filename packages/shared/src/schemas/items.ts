@@ -84,7 +84,7 @@ export const ItemPartSchema = named(
 
 export const BoughtSchema = named(
   'Bought',
-  'What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. When it is put in the pantry with an amount it goes, since it then counts as at home',
+  'What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. Nothing is noted here when it is put in the pantry with an amount that counts for what is needed, since it is then at home',
   z.object({
     by: AuthorSchema,
     at: TimeSchema,
@@ -112,7 +112,12 @@ export const ItemSchema = named(
     list_id: z.string(),
     seq: SeqSchema.describe('The number of its last change'),
     name: z.string(),
-    thing_id: z.string().nullable().describe('What it is in the household’s pantry'),
+    thing_id: z
+      .string()
+      .nullable()
+      .describe(
+        'What it is in the household’s pantry. Always null for guests, and for apps that may not see the pantry',
+      ),
     section_id: z.string().nullable(),
     added_by: AuthorSchema,
     added_at: TimeSchema,
@@ -202,6 +207,11 @@ export const ThingSchema = named(
     comments: z.array(CommentSchema),
     kept: KeptSchema.nullable(),
     removed: RemovalSchema.nullable(),
+    also_ids: z
+      .array(z.string())
+      .describe(
+        'Ids of the same thing added by someone else at the same time, or added when it was there already. They work as ids for this one',
+      ),
     touches: z.array(TouchSchema),
     removals,
     written,

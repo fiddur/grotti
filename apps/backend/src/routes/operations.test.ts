@@ -119,7 +119,7 @@ describe('REST', () => {
       payload: '',
     })
 
-    expect(answer.json().error).toBe('not_built')
+    expect(answer.json().error).toBe('not_found')
   })
 
   it('says nothing about why the server failed', async () => {
@@ -250,7 +250,7 @@ describe('MCP', () => {
     }
 
     expect(await call('list_lists')).toEqual([true, 'not_allowed'])
-    expect(await call('get_pantry')).toEqual([true, 'not_built'])
+    expect(await call('get_pantry')).toEqual([true, 'bad_request'])
     expect(await call('made_up')).toEqual([true, 'not_found'])
   })
 

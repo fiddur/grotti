@@ -37,7 +37,7 @@ export const items = area({
     method: 'GET',
     path: '/api/lists/{list_id}/suggestions',
     about:
-      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself. What is at home needs the right pantry:read too.',
+      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself, and an app with only some lists gets what was bought on those. What is at home needs the right pantry:read too.',
     needs: { all: ['lists:read'] },
     reads: true,
     input: z.object({
@@ -151,7 +151,7 @@ export const items = area({
     method: 'POST',
     path: '/api/lists/{list_id}/put-away',
     about:
-      'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Not for a list outside a household.',
+      'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. An item that is off the list because it was put away is refused with conflict, but when somebody else put it away while an app had no connection, it is just not counted twice. An item that was kept on the list counts as bought again. Only for a list in a household, and not for its guests.',
     needs: { all: ['lists:write', 'pantry:write'] },
     reads: false,
     input: z.object({ list_id: IdSchema, items: z.array(PutAwaySchema).min(1).max(1000), ...sent }),
