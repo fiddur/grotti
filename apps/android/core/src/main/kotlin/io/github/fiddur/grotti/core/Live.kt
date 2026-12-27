@@ -4,7 +4,6 @@ import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.StreamHere
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -104,7 +103,8 @@ data class SentNow(val sent: Sent, val wasAway: Boolean)
 
 class Live(
     private val catchUp: suspend () -> Contact,
-    private val takeUntold: suspend () -> Sent,
+    private val untold: suspend () -> Sent,
+    private val haveTold: suspend (Sent) -> Unit,
     private val listen: suspend (open: String?, onHeard: (Heard) -> Unit) -> Unit,
     private val patience: Patience = Patience(),
 ) {
@@ -136,8 +136,11 @@ class Live(
         knock()
     }
 
-    fun forgetSent() {
-        lastSent.value = null
+    /** The person has seen it. Until then it is told again, also when the app has been closed. */
+    suspend fun forgetSent() {
+        val told = lastSent.value ?: return
+        haveTold(told.sent)
+        lastSent.compareAndSet(told, null)
     }
 
     /** The list that the person looks at now, if any. */
@@ -154,8 +157,7 @@ class Live(
             while (true) {
                 val contact = catchUp()
                 failures = if (contact == Contact.GOOD) 0 else failures + 1
-                // What has been taken is not anywhere else, so it is told also if the screen goes away meanwhile.
-                withContext(NonCancellable) { tell(contact, takeUntold(), failures) }
+                tell(contact, failures)
                 if (contact == Contact.SIGNED_OUT || contact == Contact.TOO_OLD) break
                 val wait = if (contact == Contact.GOOD) patience.whenGood else next
                 val knocked = withTimeoutOrNull(wait) { knocks.receive() } != null
@@ -167,14 +169,17 @@ class Live(
         }
     }
 
-    private fun tell(contact: Contact, sent: Sent, failures: Int) {
+    private suspend fun tell(contact: Contact, failures: Int) {
+        val sent = untold()
         val before = last.value
         val wasAway = before != null && before != Contact.GOOD
         val isHiccup = before == Contact.GOOD && failures == 1 &&
             (contact == Contact.NO_CONNECTION || contact == Contact.SERVER_TROUBLE)
         if (!isHiccup) last.value = contact
-        if (sent.isNews || (sent.count > 0 && wasAway)) {
-            lastSent.update { SentNow(sent + (it?.sent ?: Sent()), wasAway || it?.wasAway == true) }
+        val mayWonder = wasAway || lastSent.value?.wasAway == true
+        when {
+            sent.isNews || (sent.count > 0 && mayWonder) -> lastSent.value = SentNow(sent, mayWonder)
+            sent.count > 0 -> haveTold(sent)
         }
     }
 

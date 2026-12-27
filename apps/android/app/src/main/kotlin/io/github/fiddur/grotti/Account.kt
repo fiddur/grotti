@@ -110,7 +110,12 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
-    val live = Live(sync::catchUp, sync::takeUntold, EventStream(calls, address)::listen)
+    val live = Live(
+        sync::catchUp,
+        untold = { withContext(Dispatchers.IO) { copy.untold } },
+        haveTold = { told -> save { copy.haveTold(told) } },
+        EventStream(calls, address)::listen,
+    )
     private val current = MutableStateFlow(signInNow())
     val signIn: StateFlow<SignIn> = current
 
@@ -133,21 +138,17 @@ class Account(
     }
 
     /** Says whether there was room for it on the phone. */
-    suspend fun make(change: Lists.() -> Unit): Boolean = withContext(desk) {
+    suspend fun make(change: Lists.() -> Unit): Boolean = save { lists.change() }
+
+    /** It is only a wish, so nothing is said when there is no room for it. */
+    suspend fun chooseHousehold(id: String): Boolean = save { copy.chooseHousehold(id) }
+
+    suspend fun save(work: () -> Unit): Boolean = withContext(desk) {
         try {
-            lists.change()
+            work()
             true
         } catch (_: SQLException) {
             false
-        }
-    }
-
-    /** It is only a wish, so nothing is said when there is no room for it. */
-    suspend fun chooseHousehold(id: String) = withContext(desk) {
-        try {
-            copy.chooseHousehold(id)
-        } catch (_: SQLException) {
-            return@withContext
         }
     }
 

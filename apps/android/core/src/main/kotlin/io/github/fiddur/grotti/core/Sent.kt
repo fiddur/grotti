@@ -21,6 +21,9 @@ data class Sent(
 
     operator fun plus(other: Sent) =
         Sent(count + other.count, (kept + other.kept).distinctBy { it.itemId }, (listsGone + other.listsGone).distinct())
+
+    /** What is left when [told] has been told. */
+    operator fun minus(told: Sent) = Sent(maxOf(0, count - told.count), kept - told.kept.toSet(), listsGone - told.listsGone.toSet())
 }
 
 private val removing = setOf("remove_item", "clear_ticked")

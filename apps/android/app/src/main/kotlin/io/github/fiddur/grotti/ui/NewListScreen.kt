@@ -36,14 +36,14 @@ class NewList(
 
 @Composable
 fun newList(account: Account, onMade: (listId: String) -> Unit): NewList {
-    val asking = asking(account)
+    val asking = asking(account, onMade)
     val contact by account.live.contact.collectAsStateWithLifecycle()
 
     return NewList(contact == Contact.GOOD && !asking.isBusy, contact != Contact.GOOD, asking.problem) { name, householdId ->
         asking.ask {
             val made = lists.createList(CreateListInput(name.trim(), householdId))
             account.sync.put { take(made) }
-            onMade(made.list.id)
+            made.list.id
         }
     }
 }

@@ -121,32 +121,32 @@ private fun Amount(item: Item, showing: Showing, make: Make) {
     val focus = LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf(now) }
     var settled by rememberSaveable { mutableStateOf(now) }
+    var isSent by rememberSaveable { mutableStateOf(false) }
     var isWrong by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(now) {
-        if (text == settled || text.trim() == now) {
-            text = now
-            settled = now
-        }
+    val followOthers = {
+        text = now
+        settled = now
+        isSent = false
+        isWrong = false
     }
+
+    LaunchedEffect(now) { if (text == settled || text.trim() == now) followOthers() }
 
     val save by rememberUpdatedState {
         val wanted = text.trim()
         val amount = readQuantity(wanted)
         when {
-            text == settled -> isWrong = false
+            // What was sent from here may not be shown yet.
+            text == settled && isSent -> isWrong = false
 
-            wanted == now -> {
-                isWrong = false
-                text = now
-                settled = now
-            }
+            text == settled || wanted == now -> followOthers()
 
             wanted.isNotEmpty() && amount == null -> isWrong = true
 
             else -> {
                 isWrong = false
                 settled = text
+                isSent = true
                 // Something that has just been removed would come back by this.
                 make { if (list(item.listId)?.item(item.id) != null) setAmount(item.listId, item.id, amount) }
             }

@@ -37,7 +37,8 @@ class LiveTest {
                 tried += currentTime / 1000
                 Contact.NO_CONNECTION
             },
-            takeUntold = { Sent() },
+            untold = { Sent() },
+            haveTold = {},
             listen = { _, _ -> awaitCancellation() },
         )
         val staying = launch { live.stay() }
@@ -61,7 +62,8 @@ class LiveTest {
                 caughtUp += 1
                 Contact.GOOD
             },
-            takeUntold = { Sent() },
+            untold = { Sent() },
+            haveTold = {},
             listen = { _, onHeard ->
                 listened += 1
                 if (listened <= 2) onHeard(Heard.Ring) else awaitCancellation()
@@ -83,7 +85,7 @@ class LiveTest {
     @Test
     fun `stops when there is no use in going on`() = runTest {
         for (contact in listOf(Contact.SIGNED_OUT, Contact.TOO_OLD)) {
-            val live = Live(catchUp = { contact }, takeUntold = { Sent() }, listen = { _, _ -> awaitCancellation() })
+            val live = Live({ contact }, untold = { Sent() }, haveTold = {}, listen = { _, _ -> awaitCancellation() })
 
             live.stay()
 
@@ -135,7 +137,8 @@ class LiveTest {
         val opened = mutableListOf<String?>()
         val live = Live(
             catchUp = { Contact.GOOD },
-            takeUntold = { Sent() },
+            untold = { Sent() },
+            haveTold = {},
             listen = { open, onHeard ->
                 opened += open
                 onHeard(Heard.Here(there))
@@ -162,13 +165,16 @@ class LiveTest {
     private class Told(vararg all: Pair<Contact, Sent>) {
         private val rest = all.toMutableList()
         private var untold = Sent()
-        val live = Live(
+        val live = opened()
+
+        fun opened() = Live(
             catchUp = {
                 val (contact, sent) = if (rest.size > 1) rest.removeAt(0) else rest.single()
                 untold += sent
                 contact
             },
-            takeUntold = { untold.also { untold = Sent() } },
+            untold = { untold },
+            haveTold = { untold -= it },
             listen = { _, _ -> awaitCancellation() },
         )
     }
@@ -215,6 +221,26 @@ class LiveTest {
     }
 
     @Test
+    fun `tells what was kept until the person has seen it, also in an app that has been closed`() = runTest {
+        val kept = Sent(1, listOf(KeptItem("dill", "week", "Dill", "Gun")))
+        val sending = Told(Contact.GOOD to kept, lost)
+        val before = launch { sending.live.stay() }
+        advanceTimeBy(1.seconds)
+        before.cancel()
+
+        val again = sending.opened()
+        val after = launch { again.stay() }
+        advanceTimeBy(1.seconds)
+        assertEquals(kept, again.sent.value?.sent)
+
+        again.forgetSent()
+        again.knock()
+        advanceTimeBy(1.seconds)
+        assertNull(again.sent.value)
+        after.cancel()
+    }
+
+    @Test
     fun `says at once that the phone has lost its network, and nothing when the app is closed`() = runTest {
         val live = Told(good, lost).live
         val staying = launch { live.stay() }
@@ -239,7 +265,8 @@ class LiveTest {
                 if (tries == 1) withContext(NonCancellable) { delay(1.seconds) }
                 Contact.GOOD
             },
-            takeUntold = { Sent() },
+            untold = { Sent() },
+            haveTold = {},
             listen = { _, onHeard ->
                 onHeard(Heard.Here(listOf(ListPresence("week", listOf(Person("gun", "Gun")), null))))
                 awaitCancellation()

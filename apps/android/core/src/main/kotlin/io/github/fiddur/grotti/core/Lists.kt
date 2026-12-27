@@ -88,9 +88,16 @@ class Lists(
     /** Nothing is left to choose about something that is settled here already, though the server does not know it yet. */
     fun isOpen(notice: Notice): Boolean {
         val item = notice.itemId ?: return true
-        val shown = notice.listId?.let(::list) ?: return true
 
-        return shown.item(item)?.kept != null
+        return notice.listId?.let { isOpen(it, item) } ?: true
+    }
+
+    fun isOpen(kept: KeptItem): Boolean = isOpen(kept.listId, kept.itemId)
+
+    private fun isOpen(listId: String, itemId: String): Boolean {
+        val shown = list(listId) ?: return true
+
+        return shown.item(itemId)?.kept != null
     }
 
     fun waitingCount(): Int = waiting.unsent().size

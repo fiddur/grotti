@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import java.time.Duration
 import java.time.Instant
 
@@ -33,6 +35,7 @@ private const val CLOCK = "clock"
 private const val READ_AT = "read_at"
 private const val CHOSEN = "chosen_household"
 private const val UNTOLD = "untold"
+private const val KNOWN = "known"
 
 private val often = Duration.ofSeconds(30)
 
@@ -72,18 +75,18 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     val chosenHousehold: String?
         get() = fact(CHOSEN)
 
-    /** What came of what was sent, kept until a screen has told of it, which may be long after. */
+    /** What came of what was sent, kept until the person has seen it, which may be long after. */
     val untold: Sent
-        get() = fact(UNTOLD)?.let { json.decodeFromString<Sent>(it) } ?: Sent()
+        get() = fact(UNTOLD)?.let { decoded(Sent.serializer(), it) } ?: Sent()
 
     fun addUntold(sent: Sent) = write { setFact(UNTOLD, json.encodeToString(sent + untold)) }
 
-    fun takeUntold(): Sent {
-        val sent = untold
-        if (sent != Sent()) write { forgetFact(UNTOLD) }
+    fun haveTold(told: Sent) = write { setFact(UNTOLD, json.encodeToString(untold - told)) }
 
-        return sent
-    }
+    /** What the person has been told of, or could see, when the app was closed. No notification is needed for that. */
+    var known: Set<String>
+        get() = fact(KNOWN)?.let { decoded(SetSerializer(String.serializer()), it) }.orEmpty()
+        set(value) = write { setFact(KNOWN, json.encodeToString(value)) }
 
     val unreadLists: List<String>
         get() = unread(Kind.LIST)

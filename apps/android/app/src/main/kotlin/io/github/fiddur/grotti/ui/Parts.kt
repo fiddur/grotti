@@ -245,8 +245,9 @@ fun Ask(
     onYes: () -> Unit,
     onNo: () -> Unit,
     problem: String? = null,
+    isBusy: Boolean = false,
 ) = AlertDialog(
-    onDismissRequest = onNo,
+    onDismissRequest = { if (!isBusy) onNo() },
     title = { Text(title, style = Type.heading) },
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -254,8 +255,8 @@ fun Ask(
             problem?.let { Problem(it) }
         }
     },
-    confirmButton = { PlainButton(yes, onYes) },
-    dismissButton = { MainButton(no, onNo) },
+    confirmButton = { PlainButton(yes, onYes, enabled = !isBusy) },
+    dismissButton = { MainButton(no, onNo, enabled = !isBusy) },
     shape = RoundedCornerShape(14.dp),
     containerColor = colors.surface,
     titleContentColor = colors.text,

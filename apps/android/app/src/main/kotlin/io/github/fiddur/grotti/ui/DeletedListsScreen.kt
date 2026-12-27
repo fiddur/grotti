@@ -34,14 +34,14 @@ private fun dayOf(at: String): LocalDate = instantOf(at).atZone(ZoneId.systemDef
 /** Only the server has these, so they are read each time. */
 @Composable
 fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, onBack: () -> Unit) {
-    val reading = asking(account)
-    val restoring = asking(account)
     val contact by account.live.contact.collectAsStateWithLifecycle()
     var found by remember { mutableStateOf<List<ListSummary>?>(null) }
+    val reading = asking<List<ListSummary>>(account) { lists -> found = lists.sortedByDescending { it.deletedAt } }
+    val restoring = asking(account, onRestored)
     val gone = found
 
     LaunchedEffect(contact) {
-        if (contact == Contact.GOOD && found == null) reading.ask { found = lists.listLists(deleted = true).lists }
+        if (contact == Contact.GOOD && found == null) reading.ask { lists.listLists(deleted = true).lists }
     }
 
     FullPage {
@@ -64,7 +64,7 @@ fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, o
                                 restoring.ask {
                                     val back = lists.restoreList(list.id)
                                     account.sync.put { take(back) }
-                                    onRestored(list.id)
+                                    list.id
                                 }
                             }
                         }

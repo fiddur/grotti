@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,17 +41,25 @@ import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.KeptItem
 import io.github.fiddur.grotti.core.RefusedChanges
 import io.github.fiddur.grotti.core.Sent
 import io.github.fiddur.grotti.core.SentNow
 import io.github.fiddur.grotti.mayNotify
+import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.titleOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 private val A_MOMENT = 10.seconds
 
-private data class ToTell(val waiting: Int, val refused: RefusedChanges?, val notices: List<Notice>)
+private data class ToTell(
+    val waiting: Int,
+    val refused: RefusedChanges?,
+    val notices: List<Notice>,
+    val settled: Set<KeptItem>,
+)
 
 /**
  * What the person should know wherever they are: that there is no connection, what came of what they did without one,
@@ -68,8 +77,13 @@ fun Connection(
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val sent by account.live.sent.collectAsStateWithLifecycle()
-    val told by account.here { ToTell(lists.waitingCount(), lists.refused(), copy.notices().filter(lists::isOpen)) }
-    val (waiting, refused, notices) = told ?: return
+    val told by account.here {
+        val settled = copy.untold.kept.filterNot(lists::isOpen).toSet()
+        ToTell(lists.waitingCount(), lists.refused(), copy.notices().filter(lists::isOpen), settled)
+    }
+    val (waiting, refused, notices, settled) = told ?: return
+    val scope = LocalContext.current.scope
+    val forgetSent: () -> Unit = { scope.launch { account.live.forgetSent() } }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
@@ -85,11 +99,13 @@ fun Connection(
             onList != null && contact == Contact.TOO_OLD ->
                 CutOff(stringResource(R.string.update_needed), stringResource(R.string.update_needed_text), waiting)
 
-            else -> sent?.let { SentCard(it, account.live::forgetSent, onOpen) }
+            else -> sent?.let { SentCard(it, settled, forgetSent, onOpen) }
         }
         if (contact.isCutOff && waiting > 0) AskToNotify(phone)
         refused?.let { RefusedCard(account, it) }
-        notices.filter { onList == null || it.listId != onList }.forEach { NoticeCard(account, it, onOpen, onDeleted) }
+        notices.filter { onList == null || it.listId != onList }.forEach {
+            key(it.id) { NoticeCard(account, it, onOpen, onDeleted) }
+        }
     }
 }
 
@@ -150,14 +166,17 @@ private fun textOf(sent: Sent, wasAway: Boolean): String {
 }
 
 @Composable
-private fun SentCard(now: SentNow, onForget: () -> Unit, onOpen: (ToOpen) -> Unit) {
-    val (sent, wasAway) = now
+private fun SentCard(now: SentNow, settled: Set<KeptItem>, onForget: () -> Unit, onOpen: (ToOpen) -> Unit) {
+    val wasAway = now.wasAway
+    val sent = now.sent.copy(kept = now.sent.kept - settled)
+    val hasText = sent.isNews || (wasAway && sent.count > 0)
     if (!sent.isNews) {
-        LaunchedEffect(now) {
-            delay(A_MOMENT)
+        LaunchedEffect(now, hasText) {
+            if (hasText) delay(A_MOMENT)
             onForget()
         }
     }
+    if (!hasText) return
 
     Telling(
         Icons.check,
@@ -219,7 +238,7 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
     val context = LocalContext.current
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val me by account.here { me }
-    val asking = asking(account)
+    val asking = asking<Unit>(account) {}
     val (list, item) = notice.listId to notice.itemId
     val understood = {
         asking.ask {

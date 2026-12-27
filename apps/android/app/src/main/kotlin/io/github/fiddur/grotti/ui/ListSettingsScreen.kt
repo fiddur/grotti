@@ -36,7 +36,7 @@ fun ListSettingsScreen(account: Account, listId: String, onBack: () -> Unit) {
 
 @Composable
 private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
-    val asking = asking(account)
+    val asking = asking<Unit>(account) { onDone() }
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val nameBefore = rememberSaveable { list.name }
     val sortBefore = rememberSaveable { list.sort }
@@ -53,7 +53,6 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
             else -> asking.ask {
                 val changed = lists.updateList(list.id, change)
                 account.sync.put { take(changed) }
-                onDone()
             }
         }
     }

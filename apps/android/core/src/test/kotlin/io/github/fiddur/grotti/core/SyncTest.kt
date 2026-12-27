@@ -98,7 +98,7 @@ class SyncTest {
 
     private fun catchUp(): Contact = runBlocking { sync.catchUp() }
 
-    private fun untold(): Sent = runBlocking { sync.takeUntold() }
+    private fun untold(): Sent = copy.untold
 
     private fun tick(item: String) = waiting.add(
         "tick_item",
@@ -482,7 +482,11 @@ class SyncTest {
 
         assertEquals(Contact.GOOD, catchUp())
         assertEquals(Sent(3, listOf(KeptItem("milk", "week", "milk", "Gun")), listOf("week")), untold())
-        assertEquals(Sent(), untold())
+
+        val told = untold()
+        copy.addUntold(Sent(1, emptyList(), listOf("party")))
+        copy.haveTold(told)
+        assertEquals(Sent(1, emptyList(), listOf("party")), untold())
     }
 
     @Test

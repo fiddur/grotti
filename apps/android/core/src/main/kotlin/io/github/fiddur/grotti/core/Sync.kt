@@ -41,9 +41,6 @@ class Sync(
 
     suspend fun catchUp(): Contact = alone { if (isOver) Contact.SIGNED_OUT else talk() }
 
-    /** What has been sent since this was last asked. */
-    suspend fun takeUntold(): Sent = alone { copy.takeUntold() }
-
     /**
      * Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. When the server
      * could not say who it is, that only works if nobody else has left anything here. Says if they are in.

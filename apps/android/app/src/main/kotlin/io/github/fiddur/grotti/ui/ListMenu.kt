@@ -48,17 +48,19 @@ fun ListMenu(
     onLeft: () -> Unit,
 ) {
     val list = shown.list
-    val asking = asking(account)
-    val close = {
+    val close = { onChoose(null) }
+    val asking = asking<Unit>(account) {
+        close()
+        onLeft()
+    }
+    val choose = { next: InMenu? ->
         asking.forget()
-        onChoose(null)
+        onChoose(next)
     }
     val leave = { how: InMenu ->
         asking.ask {
             if (how == InMenu.DELETE) lists.deleteList(list.id) else lists.leaveList(list.id)
             account.sync.put { listGone(list.id) }
-            close()
-            onLeft()
         }
     }
     // Something with a mark is not cleared before someone has chosen.
@@ -67,7 +69,7 @@ fun ListMenu(
     when (chosen) {
         null -> Unit
 
-        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, onChoose, onSettings) }
+        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, onSettings) }
 
         InMenu.CLEAR -> Ask(
             stringResource(R.string.clear_ticked),
@@ -93,6 +95,7 @@ fun ListMenu(
                 onYes = { leave(chosen) },
                 onNo = close,
                 problem = asking.problem,
+                isBusy = asking.isBusy,
             )
         }
     }

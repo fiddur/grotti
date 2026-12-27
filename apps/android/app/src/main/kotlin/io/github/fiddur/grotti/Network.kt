@@ -34,6 +34,7 @@ suspend fun Context.sendLater(account: Account) {
     val isWaiting = withContext(Dispatchers.IO) { account.lists.waitingCount() > 0 }
     if (!isWaiting) return
 
+    account.save { account.copy.known = newsIn(account).ids }
     val job = JobInfo.Builder(SEND_JOB, ComponentName(this, SendJob::class.java))
         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
         .setPersisted(true)
@@ -41,7 +42,10 @@ suspend fun Context.sendLater(account: Account) {
     getSystemService(JobScheduler::class.java).schedule(job)
 }
 
-private data class News(val notices: List<Notice>, val listsGone: List<String>)
+private data class News(val notices: List<Notice>, val listsGone: List<String>) {
+    val ids: Set<String>
+        get() = (notices.map { it.id } + listsGone).toSet()
+}
 
 private fun newsIn(account: Account) = News(account.copy.notices(), account.copy.untold.listsGone)
 
@@ -51,12 +55,14 @@ class SendJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val account = phone.account.value ?: return false
         sending = scope.launch {
-            val known = withContext(Dispatchers.IO) { newsIn(account) }
             val contact = account.sync.catchUp()
             if (!account.live.isStaying) {
-                val (now, me) = withContext(Dispatchers.IO) { newsIn(account) to account.me }
-                notifyOf(now.notices - known.notices.toSet(), me)
-                notifyOfGone(now.listsGone - known.listsGone.toSet())
+                // What an earlier job found, but was stopped before it could tell, is not known either.
+                val (now, known) = withContext(Dispatchers.IO) { newsIn(account) to account.copy.known }
+                val me = withContext(Dispatchers.IO) { account.me }
+                notifyOf(now.notices.filter { it.id !in known }, me)
+                notifyOfGone(now.listsGone - known)
+                account.save { account.copy.known = known + now.ids }
             }
             jobFinished(params, contact == Contact.NO_CONNECTION || contact == Contact.SERVER_TROUBLE)
         }

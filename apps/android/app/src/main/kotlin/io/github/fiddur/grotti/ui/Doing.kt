@@ -2,15 +2,19 @@ package io.github.fiddur.grotti.ui
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.Grotti
@@ -20,8 +24,10 @@ import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.sendLater
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.UUID
 
 /** Changes that are saved here first, and sent when they can be. */
 typealias Make = (Lists.() -> Unit) -> Unit
@@ -42,27 +48,34 @@ fun making(account: Account): Make {
 }
 
 /** What only the server can do, so it needs a connection. */
-class Asking(
+class Asking<Result>(
     val isBusy: Boolean,
     val problem: String?,
     val forget: () -> Unit,
-    val ask: (suspend Grotti.() -> Unit) -> Unit,
+    val ask: (suspend Grotti.() -> Result) -> Unit,
 )
 
-/** It goes on when the page is gone, since the server has perhaps done it already. */
-@Composable
-fun asking(account: Account): Asking {
-    val scope = LocalContext.current.scope
-    var isBusy by remember { mutableStateOf(false) }
-    var failure by remember { mutableStateOf<Exception?>(null) }
+/** Outlives a turned phone, and answers to the page as it is by then. */
+private class Asked<Result> : ViewModel() {
+    var isBusy by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<Exception?>(null)
+        private set
+    var onDone: (Result) -> Unit = {}
 
-    return Asking(isBusy, failure?.let { textOf(it) }, forget = { failure = null }) { work ->
-        if (isBusy) return@Asking
+    fun forget() {
+        failure = null
+    }
+
+    fun ask(account: Account, scope: CoroutineScope, work: suspend Grotti.() -> Result) {
+        if (isBusy) return
         isBusy = true
         failure = null
         scope.launch {
             try {
-                account.grotti.work()
+                val result = account.grotti.work()
+                isBusy = false
+                onDone(result)
             } catch (problem: Exception) {
                 failure = problem
             } finally {
@@ -71,6 +84,17 @@ fun asking(account: Account): Asking {
             }
         }
     }
+}
+
+/** It goes on when the page is gone, since the server has perhaps done it already. */
+@Composable
+fun <Result> asking(account: Account, onDone: (Result) -> Unit): Asking<Result> {
+    val scope = LocalContext.current.scope
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+    val asked = viewModel(key = key) { Asked<Result>() }
+    SideEffect { asked.onDone = onDone }
+
+    return Asking(asked.isBusy, asked.failure?.let { textOf(it) }, asked::forget) { asked.ask(account, scope, it) }
 }
 
 /** [isMissing] when there is no browser to open them with. */

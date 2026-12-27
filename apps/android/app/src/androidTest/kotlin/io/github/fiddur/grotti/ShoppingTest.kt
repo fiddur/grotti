@@ -39,7 +39,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -144,10 +144,12 @@ class ShoppingTest {
     private fun serverTime(): Instant = elinsBrowser.newCall(Request.Builder().url("$server/api/health").build()).execute()
         .use { ZonedDateTime.parse(it.header("Date"), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }
 
+    /** The emulator with Android 8 keeps its network whatever is turned off, so there the way to the server is cut. */
+    private val isAlwaysConnected = Build.VERSION.SDK_INT == Build.VERSION_CODES.O
+
     private fun network(isOn: Boolean) {
         val wanted = if (isOn) "enable" else "disable"
-        shell("sh /system/bin/svc wifi $wanted")
-        shell("sh /system/bin/svc data $wanted")
+        if (isAlwaysConnected) between.isCut = !isOn else listOf("wifi", "data").forEach { shell("svc $it $wanted") }
     }
 
     @Before
@@ -249,8 +251,9 @@ class ShoppingTest {
         waitFor(R.string.item_gone)
         pressIcon(R.string.back)
         rule.waitUntilDoesNotExist(hasText("sylt"), WAIT)
-        SystemClock.sleep(A_WHILE)
-        assertNull(itemOnServer(listId, "sylt"))
+        rule.waitUntil("everything is sent", WAIT) { rule.activity.phone.account.value?.lists?.waitingCount() == 0 }
+        val left = runBlocking { elin.lists.getList(listId).items.map { it.name } }
+        assertFalse("What Olle removed came back", "sylt" in left)
 
         onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("sylt")))) }
         waitFor("sylt")
@@ -288,14 +291,13 @@ class ShoppingTest {
         val listId = listNamed("Byggvaror")
         val asked = AddItemsInput(listOf(NewItem(name)))
         onServer { items.addItems(listId, asked) }
-        signIn(phoneLink())
+        signIn(if (isAlwaysConnected) between.phoneLink else phoneLink())
         press("Byggvaror")
         waitFor(name)
 
         val before = serverTime()
         val start = SystemClock.elapsedRealtime()
         network(isOn = false)
-        waitFor(hasText(say(R.string.no_connection), substring = true))
         SystemClock.sleep(OFFLINE)
 
         val tick = hasContentDescription(say(R.string.tick_off, name))
@@ -303,6 +305,7 @@ class ShoppingTest {
         press(tick)
         waitFor(tick and isOn())
         val ticked = before.plusMillis(SystemClock.elapsedRealtime() - start)
+        waitFor(hasText(say(R.string.no_connection), substring = true))
         press(R.string.add)
         write(R.string.add, "4 plåtskruv")
         enter("4 plåtskruv")
