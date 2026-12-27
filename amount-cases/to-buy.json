@@ -1041,5 +1041,46 @@
     "total": [],
     "to_buy": [],
     "enough": false
+  },
+  {
+    "about": "a whole amount that a person wrote goes before what an app needs",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      },
+      {
+        "kind": "total",
+        "amount": 10,
+        "unit": "kg"
+      },
+      {
+        "kind": "added",
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "plenty",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 11,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 11,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
   }
 ]

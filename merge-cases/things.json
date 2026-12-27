@@ -1,0 +1,3164 @@
+{
+  "people": {
+    "anna": {
+      "id": "anna",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": null
+    },
+    "olle": {
+      "id": "olle",
+      "name": "Olle",
+      "kind": "person",
+      "account_id": "olle",
+      "through": null
+    },
+    "maja": {
+      "id": "maja",
+      "name": "Maja",
+      "kind": "person",
+      "account_id": "maja",
+      "through": null
+    },
+    "anna_app": {
+      "id": "anna-app",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": "Claude"
+    },
+    "ada": {
+      "id": "ada",
+      "name": "Ada",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    },
+    "bo": {
+      "id": "bo",
+      "name": "Bo",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    }
+  },
+  "cases": [
+    {
+      "about": "counted, and more put in",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1.5,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "usual_place_id": "shelf"
+      }
+    },
+    {
+      "about": "put in before the count, but sent after it",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in after the count, but sent before it",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1.5,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the last count wins, whichever comes first",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "two put things in the same place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a2",
+            "amount": 2,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in without an amount",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "plenty stays plenty",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "plenty",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "plenty",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in where there was none",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "out",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "some is moved",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m1",
+            "amount": 300,
+            "unit": "g"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 300,
+                "unit": "g"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 0.7,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "everything is moved",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "plenty is moved",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "plenty",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "plenty",
+            "amounts": []
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "some without an amount is moved",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": []
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "moved to the same place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "shelf",
+            "added_id": "m1",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the last is taken out",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "used up without having seen that more was put in",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            },
+            "place_id": "shelf"
+          },
+          "because": [
+            {
+              "by": {
+                "id": "maja"
+              },
+              "did": "put_away"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "the same, when that comes first",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            },
+            "place_id": "shelf"
+          },
+          "because": [
+            {
+              "by": {
+                "id": "maja"
+              },
+              "did": "put_away"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "used up in one place while another is counted",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "counted",
+            "place_id": "freezer",
+            "level": "some",
+            "amount": 2,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "kg"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "put in again after it was used up",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 2,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "counted again after it was used up",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "kg"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "someone chooses to keep what was used up",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 4,
+          "deed": {
+            "did": "kept_there",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "kg"
+              }
+            ]
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "someone chooses to empty the place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 4,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "removed while someone wrote on it",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Till festen"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "thing": {
+        "removed": null,
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            },
+            "place_id": null
+          },
+          "because": [
+            {
+              "did": "commented"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "removed and brought back",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "restored"
+          }
+        }
+      ],
+      "thing": {
+        "removed": null,
+        "kept": null,
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "each field by itself",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Grötris",
+              "note": "KRAV"
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris",
+              "always_at_home": true
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Grötris",
+        "note": "KRAV",
+        "always_at_home": true
+      }
+    },
+    {
+      "about": "known weight adds up what was apart",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:16:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "details",
+            "details": {
+              "grams_per_dl": 80
+            }
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1.4,
+                "unit": "kg"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "where in the place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": null,
+            "unit": null,
+            "spot": "R2"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": null,
+            "unit": null,
+            "spot": "R1"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [],
+            "spot": "R2"
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up without a place, and then commented by someone who knew",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": null,
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": null
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "commented",
+            "comment_id": "c",
+            "text": "Köp mer"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "removals": [
+          {
+            "by": {
+              "id": "olle"
+            }
+          }
+        ],
+        "stock": [
+          {
+            "place_id": null,
+            "level": "out",
+            "amounts": [],
+            "used_up": {
+              "by": {
+                "id": "olle"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "about": "a comment or a new name does not keep what somebody used up without a place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "commented",
+            "comment_id": "c",
+            "text": "Köp mer"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris"
+            }
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": null
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "name": "Ris",
+        "stock": [
+          {
+            "place_id": null,
+            "level": "out",
+            "amounts": [],
+            "used_up": {
+              "by": {
+                "id": "olle"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "about": "kept as a whole does not keep what was used up without a place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": null,
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": null
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "kept"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            },
+            "did": "used_up",
+            "place_id": null
+          }
+        },
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up after a clash that was settled, and then filled again",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 4,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 5,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "removals": [],
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in later than it was used up, by someone who did not know",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:30:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 5,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ],
+            "used_up": null
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same, when what was put in comes first",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:30:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ],
+            "used_up": null
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in both before and after it was used up",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:30:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a2",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            }
+          },
+          "because": [
+            {
+              "by": {
+                "id": "anna"
+              },
+              "amount": 3
+            }
+          ]
+        },
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 8,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "counted later than it was used up, by someone who did not know",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "maja",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:30:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 2,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "removals": [],
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 2,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "more is taken out than was written down, and more put in after that",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "out",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:07:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 5,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same with some there",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:07:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 10,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 10,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same, when what was put in comes first, and earlier in time",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m",
+            "amount": 5,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:07:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 10,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 8,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "some of plenty is moved",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "plenty",
+            "amount": null,
+            "unit": null
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m",
+            "amount": 5,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "plenty",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "everything is moved from where nobody has counted",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "moved",
+            "from_place_id": "shelf",
+            "to_place_id": "freezer",
+            "added_id": "m",
+            "amount": null,
+            "unit": null
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "not_counted",
+            "amounts": []
+          },
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ]
+      }
+    },
+    {
+      "about": "an amount that goes with another level than some is left out",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "plenty",
+            "amount": 3,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "plenty",
+            "amounts": [],
+            "counted_amount": null,
+            "counted_unit": null
+          }
+        ]
+      }
+    },
+    {
+      "about": "a unit without an amount is left out",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": null,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [],
+            "counted_amount": null,
+            "counted_unit": null
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up where nobody had written that there was any",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": [],
+            "used_up": {
+              "by": {
+                "id": "olle"
+              }
+            },
+            "counted_level": "not_counted"
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up in two places at once",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "freezer",
+            "level": "some",
+            "amount": 4,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "olle",
+          "at": "2026-12-27T12:11:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "used_up",
+            "place_id": "freezer"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            },
+            "place_id": "shelf"
+          },
+          "because": [
+            {
+              "place_id": "shelf"
+            }
+          ]
+        },
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "out",
+            "amounts": [],
+            "used_up": {
+              "by": {
+                "id": "olle"
+              }
+            }
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ],
+            "used_up": null
+          }
+        ]
+      }
+    },
+    {
+      "about": "kept in one place while another is used up as well",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "freezer",
+            "level": "some",
+            "amount": 4,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "olle",
+          "at": "2026-12-27T12:11:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "freezer"
+          }
+        },
+        {
+          "seq": 6,
+          "by": "anna",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 5,
+          "deed": {
+            "did": "kept_there",
+            "place_id": "freezer"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "removal": {
+            "place_id": "shelf"
+          }
+        },
+        "removals": [
+          {
+            "place_id": "shelf"
+          }
+        ],
+        "stock": [
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 4,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the mark for the whole thing goes before the mark for a place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:11:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "removed": null,
+        "kept": {
+          "removal": {
+            "did": "removed"
+          }
+        },
+        "removals": [
+          {
+            "did": "removed"
+          },
+          {
+            "did": "used_up"
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same person counts in two places, and someone removes it",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "freezer",
+            "level": "some",
+            "amount": 4,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:07:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "commented",
+            "comment_id": "c",
+            "text": "Hej"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "removed"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "because": [
+            {
+              "place_id": "shelf"
+            },
+            {
+              "place_id": "freezer"
+            },
+            {
+              "did": "commented"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "put in at the same moment as the count, by the same person",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 2,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 5,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in at the same moment as a count that was not known",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 2,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "two counts at the same moment",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 2,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same the other way round, two counts",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 2,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "a place is taken away, and what was there is without a place",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": null,
+            "level": "some",
+            "amount": 1,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "counted",
+            "place_id": "freezer",
+            "level": "some",
+            "amount": 4,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 6,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 5,
+          "deed": {
+            "did": "place_removed",
+            "place_id": "shelf",
+            "added_id": "m"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "removals": [],
+        "usual_place_id": null,
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 4,
+                "unit": "dl"
+              }
+            ]
+          },
+          {
+            "place_id": "freezer",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 4,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "a place that was used up is taken away",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": null,
+            "level": "some",
+            "amount": 1,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 4,
+          "deed": {
+            "did": "place_removed",
+            "place_id": "shelf",
+            "added_id": "m"
+          }
+        }
+      ],
+      "thing": {
+        "kept": null,
+        "removals": [],
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "used up offline by someone who then puts more in, though another had put in before",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:08:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "olle",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a2",
+            "amount": 5,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "olle"
+            }
+          },
+          "because": [
+            {
+              "by": {
+                "id": "anna"
+              }
+            }
+          ]
+        },
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 8,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "counted at the same moment as something was put in, by someone who knew",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 4,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 4,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "put in without a place, and the usual place stays",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": null,
+            "added_id": "a2",
+            "amount": 3,
+            "unit": "dl"
+          }
+        }
+      ],
+      "thing": {
+        "usual_place_id": "shelf"
+      }
+    },
+    {
+      "about": "a place is taken away where a removed thing was",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 3,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "removed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 3,
+          "deed": {
+            "did": "place_removed",
+            "place_id": "shelf",
+            "added_id": "m"
+          }
+        }
+      ],
+      "thing": {
+        "removed": {
+          "by": {
+            "id": "olle"
+          }
+        },
+        "kept": null,
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 3,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "about": "a place where the thing never was is taken away",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": null,
+            "level": "some",
+            "amount": 1,
+            "unit": "dl"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "place_removed",
+            "place_id": "shelf",
+            "added_id": "m"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": null,
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 1,
+                "unit": "dl"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

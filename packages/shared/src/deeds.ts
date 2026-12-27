@@ -6,6 +6,7 @@ export const deeds = [
   'unticked',
   'commented',
   'kept',
+  'kept_there',
   'removed',
   'cleared',
   'put_away',

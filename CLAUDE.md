@@ -13,6 +13,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/merge`: how changes to items and things are merged, for the server and the apps.
+  `docs/MERGING.md` has the rules and `merge-cases/` the cases, which the Kotlin version has to pass too.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
   operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
   who sees and manages a list or a household.
@@ -60,6 +62,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `isSamePerson`, never by name or author id.
 - The gateway checks the rights that an operation always needs. One that depends on the input, such as a comment
   on a thing, is checked by the handler with `mustHave` or `pantrySeen`.
+- Items and things are only written through `services/writes.ts`, which merges, saves and logs in one go, and are
+  read with `readItems` and `readThings`. A handler checks first that the caller may do it, and makes the ids of
+  parts itself. `writes.ts` checks that places, sections and things belong to the household. Call it with
+  `place_removed` for each thing in a place before the place is deleted.
 - Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
   that their apps do not get it back by themselves.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.

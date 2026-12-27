@@ -8,7 +8,7 @@ export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
 
 export const TouchSchema = named(
   'Touch',
-  'The last thing one person did to an item or a thing, and in the pantry in each place. A move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did',
+  'The last thing one person did to an item or a thing. In the pantry also everything since the last count in each place, where a move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did',
   z.object({
     seq: SeqSchema,
     by: AuthorSchema,
@@ -17,7 +17,12 @@ export const TouchSchema = named(
     amount: z.number().nullable(),
     unit: z.string().nullable(),
     text: z.string().nullable().describe('The comment, or the new name'),
-    place_id: z.string().nullable().describe('Where, when it was counted, moved or used up in one place'),
+    place_id: z
+      .string()
+      .nullable()
+      .describe(
+        'Where, when it was counted, put in, moved or kept in one place. Empty also when that was without a place',
+      ),
   }),
 )
 
@@ -91,6 +96,10 @@ export const BoughtSchema = named(
   }),
 )
 
+const removals = z
+  .array(RemovalSchema)
+  .describe('Every removal that nobody has settled. For merging. removed and kept show the last of them')
+
 const written = z
   .record(z.string(), TimeSchema)
   .describe('When each field was last written, by its name. The last one written wins')
@@ -128,6 +137,7 @@ export const ItemSchema = named(
         'Ids of the same thing added by someone else at the same time. They work as ids for this one',
       ),
     touches: z.array(TouchSchema),
+    removals,
     written,
   }),
 )
@@ -142,7 +152,7 @@ export const StockLevelSchema = named(
 
 export const StockAddedSchema = named(
   'StockAdded',
-  'What was put in, or taken out when the amount is negative, after the last count',
+  'What was put in, or taken out when the amount is negative, after the last count. More than there is cannot be taken out',
   z.object({
     id: z.string(),
     by: AuthorSchema,
@@ -165,6 +175,9 @@ export const StockSchema = named(
     counted_by: AuthorSchema.nullable(),
     counted_at: TimeSchema.nullable(),
     added: z.array(StockAddedSchema),
+    used_up: RemovalSchema.nullable().describe(
+      'Who used it up here, when nothing has been counted or put in since. The count and what was added before it stay as they were, in case someone chooses to keep it',
+    ),
     spot: z.string().describe('Where in the place, such as a box number. Empty when nobody has said'),
     spot_at: TimeSchema.nullable(),
   }),
@@ -190,6 +203,7 @@ export const ThingSchema = named(
     kept: KeptSchema.nullable(),
     removed: RemovalSchema.nullable(),
     touches: z.array(TouchSchema),
+    removals,
     written,
   }),
 )

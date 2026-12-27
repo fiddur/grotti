@@ -69,7 +69,9 @@ export const ChangeStampSchema = named(
   'For apps that keep changes until they have a connection. Sending the same id again gives the first answer and changes nothing',
   z.object({
     id: NewIdSchema,
-    made_at: TimeSchema.describe('When the person did it. A time in the future counts as now'),
+    made_at: TimeSchema.describe(
+      'When the person did it, by the server’s clock. An app whose clock differs corrects it with the Date header of an answer. A time in the future counts as now',
+    ),
     seen: SeqSchema.describe('The last change number the person had seen when they did it'),
   }),
 )

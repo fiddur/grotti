@@ -359,6 +359,7 @@ export const thing = sqliteTable(
     grams_per_dl: real('grams_per_dl'),
     kept: json<Kept>('kept'),
     removed: json<Removal>('removed'),
+    removals: json<Removal[]>('removals').notNull().default([]),
     removed_at: text('removed_at'),
     written: json<Record<string, string>>('written').notNull(),
   },
@@ -434,6 +435,7 @@ export const item = sqliteTable(
     added_at: text('added_at').notNull(),
     kept: json<Kept>('kept'),
     removed: json<Removal>('removed'),
+    removals: json<Removal[]>('removals').notNull().default([]),
     removed_at: text('removed_at'),
     written: json<Record<string, string>>('written').notNull(),
   },
@@ -539,11 +541,8 @@ export const touch = sqliteTable(
     place_id: text('place_id'),
   },
   (table) => [
-    uniqueIndex('touch_idx').on(
-      sql`coalesce(${table.item_id}, ${table.thing_id})`,
-      table.by,
-      sql`coalesce(${table.place_id}, '')`,
-    ),
+    index('touch_item_idx').on(table.item_id),
+    index('touch_thing_idx').on(table.thing_id),
     check('touch_target_check', sql`(${table.item_id} is null) <> (${table.thing_id} is null)`),
   ],
 )
