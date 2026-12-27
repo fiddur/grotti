@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.util.Log
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import io.github.fiddur.grotti.api.models.AndroidApp
@@ -42,6 +43,9 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
     private val current = MutableStateFlow<Updating>(Updating.No)
     private var work: Job? = null
 
+    @Volatile
+    private var session: Int? = null
+
     val state: StateFlow<Updating> = current
 
     fun isAllowed(): Boolean = context.packageManager.canRequestPackageInstalls()
@@ -67,6 +71,8 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
     }
 
     fun hear(answer: Intent) {
+        if (answer.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != session) return
+
         val question = IntentCompat.getParcelableExtra(answer, Intent.EXTRA_INTENT, Intent::class.java)
         current.value = when (answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION ->
@@ -102,12 +108,20 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
             null
         } catch (_: IOException) {
             UpdateProblem.NO_ROOM
+        } catch (_: SecurityException) {
+            UpdateProblem.REFUSED
         }
     }
 
     private fun handToAndroid(file: File) {
         val installer = context.packageManager.packageInstaller
-        installer.mySessions.forEach { installer.abandonSession(it.sessionId) }
+        installer.mySessions.forEach {
+            try {
+                installer.abandonSession(it.sessionId)
+            } catch (_: SecurityException) {
+                Log.i("Grotti", "Android 8 also lists what an earlier installation left behind")
+            }
+        }
 
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
@@ -117,6 +131,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
         }
 
         val id = installer.createSession(params)
+        session = id
         installer.openSession(id).use { session ->
             session.openWrite("grotti.apk", 0, file.length()).use { to ->
                 file.inputStream().use { it.copyTo(to) }

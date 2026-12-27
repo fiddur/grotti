@@ -48,6 +48,10 @@ fun Versions(onServer: String?) =
     }
 
 @Composable
+private fun UpdateButton(onUpdate: () -> Unit) =
+    MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
+
+@Composable
 fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
     val links = LocalUriHandler.current
     val asked by phone.asked.collectAsStateWithLifecycle()
@@ -80,8 +84,17 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
                     if (asked != null && found == null) {
                         Text(stringResource(R.string.server_no_answer), color = colors.textSoft)
                     }
-                    if (asked?.update is Update.Ready || asked?.update is Update.Needed) {
-                        MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
+                    when (val update = asked?.update) {
+                        is Update.Ready -> UpdateButton(onUpdate)
+
+                        is Update.Needed ->
+                            if (update.app == null) {
+                                Text(stringResource(R.string.update_missing), color = colors.warningText)
+                            } else {
+                                UpdateButton(onUpdate)
+                            }
+
+                        null, Update.None -> Unit
                     }
                 }
                 PlainButton(

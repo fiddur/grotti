@@ -16,7 +16,7 @@ downloaded by the build.
 
 ```sh
 cd apps/android
-./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop
+./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
 ```
 
 The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id

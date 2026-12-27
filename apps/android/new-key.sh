@@ -29,11 +29,22 @@ tool() {
   fi
 }
 
+made=
+clean_up() {
+  if [ -z "$made" ]; then
+    rm -f "$file"
+    echo "No key was made." >&2
+  fi
+}
+trap clean_up EXIT
+
 tool -genkeypair -keystore "$name" -storetype PKCS12 -storepass:env KEY_PASSWORD -alias grotti \
-  -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500 -dname "CN=Grotti" > /dev/null 2>&1
-signer=$(tool -list -v -keystore "$name" -storepass:env KEY_PASSWORD -alias grotti 2> /dev/null \
+  -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 36500 -dname "CN=Grotti" >&2
+chmod 600 "$file"
+signer=$(tool -list -v -keystore "$name" -storepass:env KEY_PASSWORD -alias grotti \
   | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ':' | tr 'A-F' 'a-f')
 test "${#signer}" = 64
+made=yes
 
 cat <<TEXT
 

@@ -1,10 +1,12 @@
 package io.github.fiddur.grotti.updating
 
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -32,7 +34,12 @@ class UpdateTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val server = arguments.getString("server", "http://10.0.2.2:3000")
 
-    private fun version(): String? = instrumentation.context.packageManager.getPackageInfo(APP, 0).versionName
+    /** Android 8 knows of no app for a moment while it puts the new one in. */
+    private fun version(): String? = try {
+        instrumentation.context.packageManager.getPackageInfo(APP, 0).versionName
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
 
     private fun find(what: BySelector, wait: Long = WAIT): UiObject2 {
         val found = device.wait(Until.findObject(what), wait)
@@ -59,7 +66,11 @@ class UpdateTest {
         val yes = By.clickable(true).text(Pattern.compile("update|install", Pattern.CASE_INSENSITIVE))
         val end = System.currentTimeMillis() + LONG_WAIT
         while (version() != newVersion && System.currentTimeMillis() < end) {
-            if (device.currentPackageName != APP) device.findObject(yes)?.click()
+            try {
+                if (device.currentPackageName != APP) device.findObject(yes)?.click()
+            } catch (_: StaleObjectException) {
+                continue
+            }
             device.waitForIdle()
             Thread.sleep(1_000)
         }
@@ -82,7 +93,7 @@ class UpdateTest {
         find(By.text("Allow updates"))
         press("Open the setting")
         find(By.checkable(true)).click()
-        device.wait(Until.findObject(By.checked(true)), WAIT)
+        find(By.checked(true))
         shoot("update-setting")
         device.pressBack()
         pressWhenAsked(newVersion)

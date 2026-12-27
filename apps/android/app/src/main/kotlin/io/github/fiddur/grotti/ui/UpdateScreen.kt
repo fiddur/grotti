@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import io.github.fiddur.grotti.api.models.ReleaseNote
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
+import kotlinx.coroutines.launch
 
 @Composable
 private fun Notice(title: String, text: String, buttons: @Composable () -> Unit) =
@@ -275,6 +277,8 @@ fun UpdateScreen(phone: Phone, updater: Updater, address: String, onBack: () -> 
     val asked by phone.asked.collectAsStateWithLifecycle()
     val updating by updater.state.collectAsStateWithLifecycle()
     val news by produceState<List<ReleaseNote>?>(null, address) { value = phone.news(address) }
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
     var wanted by rememberSaveable { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(updater.isAllowed()) }
     val app = when (val update = asked?.update) {
@@ -311,10 +315,31 @@ fun UpdateScreen(phone: Phone, updater: Updater, address: String, onBack: () -> 
         stringResource(R.string.update_from, hostIn(address)),
         onBack,
         buttons = {
-            if (app != null) {
-                UpdateButtons(app, updating, onStart = { wanted = true }, onAnswer = context::startActivity)
-            } else if (asked?.update == Update.None) {
-                Text(stringResource(R.string.update_latest), color = colors.textSoft)
+            val known = asked
+            when {
+                app != null ->
+                    UpdateButtons(app, updating, onStart = { wanted = true }, onAnswer = context::startActivity)
+
+                known == null || asking -> Progress(stringResource(R.string.connecting), null)
+
+                known.update is Update.Needed -> Text(stringResource(R.string.update_missing))
+
+                known.answer is Answer.Found -> Text(stringResource(R.string.update_latest), color = colors.textSoft)
+
+                else -> {
+                    Text(stringResource(R.string.server_no_answer), color = colors.warningText)
+                    MainButton(
+                        stringResource(R.string.try_again),
+                        onClick = {
+                            asking = true
+                            scope.launch {
+                                phone.askServer()
+                                asking = false
+                            }
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
     ) {

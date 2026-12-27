@@ -4,14 +4,11 @@ import android.app.Application
 import android.content.Context
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.core.InstalledApp
+import io.github.fiddur.grotti.core.hashOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
-import okio.HashingSource
-import okio.blackholeSink
-import okio.buffer
-import okio.source
 import java.io.File
 import java.time.Duration
 
@@ -33,12 +30,7 @@ class GrottiApp : Application() {
 
     val updater by lazy { Updater(this, CoroutineScope(SupervisorJob() + Dispatchers.Main), client) }
 
-    private val ownHash by lazy {
-        HashingSource.sha256(File(applicationInfo.sourceDir).source()).use { hashing ->
-            hashing.buffer().readAll(blackholeSink())
-            hashing.hash.hex()
-        }
-    }
+    private val ownHash by lazy { hashOf(File(applicationInfo.sourceDir)) }
 }
 
 val Context.phone: Phone

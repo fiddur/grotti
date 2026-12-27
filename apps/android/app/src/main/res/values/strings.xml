@@ -51,7 +51,8 @@
     <string name="update_broken">What came from the server was not the app it told of, so it was thrown away. Try again in a moment.</string>
     <string name="update_no_room">There is not enough room on the phone for the update.</string>
     <string name="update_other_app">The app on the server is not this one, so it cannot update it.</string>
-    <string name="update_refused">Android refused the update. That happens when it is signed by someone else than the app you have.</string>
+    <string name="update_refused">Android refused the update. The usual reason is that it is signed with another key than the app you have.</string>
+    <string name="try_again">Try again</string>
     <string name="allow_title">Allow updates</string>
     <string name="allow_first">Only the first time</string>
     <string name="allow_text">The update comes from your own server and not from an app store. Android wants your permission for that.</string>

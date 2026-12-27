@@ -68,6 +68,23 @@ class DownloadTest {
     }
 
     @Test
+    fun `downloads again when the file on the phone is damaged`() {
+        answer(content)
+        val file = assertIs<Download.Done>(download()).file
+        file.writeBytes(content.copyOf(1000))
+        answer(content)
+
+        assertContentEquals(content, assertIs<Download.Done>(download()).file.readBytes())
+    }
+
+    @Test
+    fun `does not take a path for a hash`() = runBlocking {
+        val sly = app.copy(sha256 = "../sly")
+
+        assertEquals(Download.Broken, downloadApp(OkHttpClient(), "http://localhost:9", sly, folder) {})
+    }
+
+    @Test
     fun `can be tried again after no answer`() {
         answer(ByteArray(0), 502)
         answer(content)

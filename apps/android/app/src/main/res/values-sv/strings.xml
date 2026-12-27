@@ -50,7 +50,8 @@
     <string name="update_broken">Det som kom från servern var inte appen som den berättat om, så det slängdes. Försök igen om en stund.</string>
     <string name="update_no_room">Det finns inte plats för uppdateringen i telefonen.</string>
     <string name="update_other_app">Appen på servern är inte den här, så den kan inte uppdatera den.</string>
-    <string name="update_refused">Android sa nej till uppdateringen. Det händer när den är signerad av någon annan än appen du har.</string>
+    <string name="update_refused">Android sa nej till uppdateringen. Det brukar bero på att den är signerad med en annan nyckel än appen du har.</string>
+    <string name="try_again">Försök igen</string>
     <string name="allow_title">Tillåt uppdateringar</string>
     <string name="allow_first">Bara första gången</string>
     <string name="allow_text">Uppdateringen kommer från din egen server och inte från en appbutik. Det vill Android ha din tillåtelse till.</string>
