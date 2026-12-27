@@ -430,6 +430,20 @@ describe('taking things off', () => {
     expect(db.select().from(bought).all()).toHaveLength(1)
   })
 
+  it('clears nothing for someone whose number is from before the server was restored', async () => {
+    const house = openHouse()
+    const { ask, elin, nils, list_id } = house
+    const { id: item_id } = await add(house)
+    await ask(nils, 'tick_item', { list_id, item_id })
+    const change = () => ({ id: crypto.randomUUID(), made_at: new Date().toISOString(), seen: 1000 })
+    await ask(elin, 'clear_ticked', { list_id, change: change() })
+    expect((await ask(elin, 'get_list', { list_id })).items).toHaveLength(1)
+
+    await ask(elin, 'remove_item', { list_id, item_id })
+    await ask(elin, 'resolve_kept', { item_id, keep: true, change: change() })
+    expect((await ask(elin, 'get_list', { list_id })).items).toHaveLength(1)
+  })
+
   it('counts as bought only what was ticked', async () => {
     const house = openHouse()
     await house.ask(house.maja, 'remove_item', await withItem(house))

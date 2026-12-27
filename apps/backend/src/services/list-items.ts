@@ -14,7 +14,7 @@ import { newId } from '../tokens.ts'
 import { mustHave, pantrySeen } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { noteBought, settleNeeds } from './bought.ts'
-import { NOTHING, writtenOf } from './changes.ts'
+import { lastSeq, NOTHING, writtenOf } from './changes.ts'
 import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { changingList } from './lists.ts'
 import { readThings, sectionOfThing, thingIdOf, thingNamed } from './things.ts'
@@ -138,8 +138,14 @@ const takeOff = (
 export const removeItem = (call: SignedInCall, { list_id, item_id }: ReadInputOf<'remove_item'>): Written =>
   changingList(call, list_id, ({ list: from }) => [takeOff(call, from, item_id, 'removed')])
 
+const whatWasSeen = ({ deps, made: { seen } }: SignedInCall): Made['seen'] => {
+  const isFromBeforeARestore = seen !== 'everything' && seen > lastSeq(deps.db)
+
+  return isFromBeforeARestore ? 0 : seen
+}
+
 const isMeant = (call: SignedInCall): ((one: Item) => boolean) => {
-  const { seen } = call.made
+  const seen = whatWasSeen(call)
   if (seen === 'everything') return ({ ticks }) => ticks.length > 0
   const author = authorOf(call.deps.db, call)
   const by = asAuthor(author)
@@ -149,12 +155,13 @@ const isMeant = (call: SignedInCall): ((one: Item) => boolean) => {
 }
 
 const pickedOn = (call: SignedInCall, list_id: string, item_ids: readonly string[]): Item[] => {
-  const { deps, made, viewer } = call
+  const { deps, viewer } = call
+  const seen = whatWasSeen(call)
   const ids = new Set(item_ids.flatMap((id) => itemIdsNamed(deps.db, list_id, id)))
 
   return readItems(deps.db, [...ids], viewer.account).filter(
     ({ ticks, removed, seq }) =>
-      (ticks.length > 0 && removed === null) || (made.seen !== 'everything' && seq > made.seen),
+      (ticks.length > 0 && removed === null) || (seen !== 'everything' && seq > seen),
   )
 }
 
@@ -270,7 +277,7 @@ const resolveThing = (call: SignedInCall, id: string, keep: boolean): Change => 
   const { db } = call.deps
   const [thingNow] = readThings(db, [id])
   if (thingNow === undefined) throw refused('not_found')
-  const deed = thingChoice(db, thingNow, call.made.seen, keep)
+  const deed = thingChoice(db, thingNow, whatWasSeen(call), keep)
 
   return deed === null
     ? asItIs(call, 'thing', thingNow, { household_id: thingNow.household_id, thing: thingNow })
@@ -281,7 +288,7 @@ const resolveItem = (call: SignedInCall, from: SeenList['list'], item_id: string
   const { db } = call.deps
   const [itemNow] = readItems(db, itemIdsNamed(db, from.id, item_id), call.viewer.account)
   if (itemNow === undefined) throw refused('not_found')
-  if (isSettled(itemNow, call.made.seen, keep)) {
+  if (isSettled(itemNow, whatWasSeen(call), keep)) {
     return asItIs(call, 'item', itemNow, { list_id: from.id, household_id: from.household_id, item: itemNow })
   }
 
