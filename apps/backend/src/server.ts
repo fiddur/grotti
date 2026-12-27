@@ -6,6 +6,7 @@ import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
+import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
 import { askPublic } from './services/outgoing.ts'
 import { readKey } from './services/secrets.ts'
@@ -38,6 +39,7 @@ const app = buildApp(
     now,
     key: readKey(config.data_dir),
     attempts: createAttempts(now),
+    live: createLive(),
     fetch,
     ask_outside: askPublic,
     send_mail: sendBySmtp,

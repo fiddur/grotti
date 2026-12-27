@@ -1,0 +1,26 @@
+import { operations } from '@grotti/shared/operations'
+
+import { handle } from '../gateway/handler.ts'
+import { addComment, deleteComment } from '../services/comments.ts'
+import {
+  addItems,
+  changeItem,
+  clearTicked,
+  removeItem,
+  resolveKept,
+  setItemAmount,
+  updateItem,
+} from '../services/list-items.ts'
+
+export const items = {
+  add_items: handle(operations.add_items, addItems),
+  update_item: handle(operations.update_item, updateItem),
+  set_item_amount: handle(operations.set_item_amount, setItemAmount),
+  tick_item: handle(operations.tick_item, (call, which) => changeItem(call, which, { did: 'ticked' })),
+  untick_item: handle(operations.untick_item, (call, which) => changeItem(call, which, { did: 'unticked' })),
+  remove_item: handle(operations.remove_item, removeItem),
+  resolve_kept: handle(operations.resolve_kept, resolveKept),
+  clear_ticked: handle(operations.clear_ticked, clearTicked),
+  add_comment: handle(operations.add_comment, addComment),
+  delete_comment: handle(operations.delete_comment, deleteComment),
+}

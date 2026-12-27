@@ -31,7 +31,12 @@ export const openHouse = (overrides: Partial<Deps> = {}) => {
       .where(gt(change.seq, last))
       .orderBy(asc(change.seq))
       .all()
-      .map(({ kind, object_id, account_id }) => ({ kind, object_id, account_id }))
+      .map(({ kind, object_id, account_id, connection_id }) => ({
+        kind,
+        object_id,
+        account_id,
+        ...(connection_id === null ? {} : { connection_id }),
+      }))
   }
 
   return { deps, db: deps.db, elin, maja, nils, sten, household_id, list_id, ask, answerTo, changesDuring }

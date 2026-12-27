@@ -14,6 +14,8 @@ import { forgetLostLists, listsSeen } from './access.ts'
 import { appOptions, connectedApps, createApiKey, disconnectApp, updateConnectedApp } from './apps.ts'
 import { saveSettings, settingsOf } from './settings.ts'
 
+const doing = { by: null, at: '2026-12-27T12:00:00Z' }
+
 const errorOf = (run: () => unknown): string => {
   try {
     run()
@@ -102,7 +104,7 @@ describe('what a person can give to an app', () => {
 
     expect(key.viewer().rights).toEqual(['lists:read'])
     expect(connectedApps(db, admin.viewer())[0]?.rights).toEqual(['lists:read'])
-    updateConnectedApp(db, admin.viewer(), { app_id: key.id, every_list: true })
+    updateConnectedApp(db, admin.viewer(), { app_id: key.id, every_list: true }, doing)
     db.update(account).set({ role: 'admin' }).where(eq(account.id, admin.id)).run()
     expect(key.viewer().rights).toEqual(['lists:read'])
   })
@@ -188,7 +190,7 @@ describe('changing what an app may do', () => {
       households: [household_id],
     })
     const change = (input: Omit<Parameters<typeof updateConnectedApp>[2], 'app_id'>) =>
-      updateConnectedApp(db, runs.viewer(), { app_id: app.id, ...input })
+      updateConnectedApp(db, runs.viewer(), { app_id: app.id, ...input }, doing)
 
     expect(change({ rights: ['lists:read'] })).toMatchObject({
       rights: ['lists:read'],
@@ -211,7 +213,7 @@ describe('changing what an app may do', () => {
     const app = makeApp(deps, runs, { rights: ['lists:read'] })
     const input = { app_id: app.id, rights: ['lists:write' as const] }
 
-    expect(errorOf(() => updateConnectedApp(db, member.viewer(), input))).toBe('not_found')
+    expect(errorOf(() => updateConnectedApp(db, member.viewer(), input, doing))).toBe('not_found')
     expect(errorOf(() => disconnectApp(db, member.viewer(), app.id))).toBe('not_found')
     expect(connectedApps(db, member.viewer())).toEqual([])
     expect(app.viewer().rights).toEqual(['lists:read'])
@@ -221,9 +223,9 @@ describe('changing what an app may do', () => {
     const { db, deps, runs } = ekbacken()
     const phone = makeApp(deps, runs, { kind: 'phone', rights: ['account:write'], lists: 'every' })
 
-    expect(errorOf(() => updateConnectedApp(db, runs.viewer(), { app_id: phone.id, rights: [] }))).toBe(
-      'not_allowed',
-    )
+    expect(
+      errorOf(() => updateConnectedApp(db, runs.viewer(), { app_id: phone.id, rights: [] }, doing)),
+    ).toBe('not_allowed')
     disconnectApp(db, runs.viewer(), phone.id)
     expect(() => phone.viewer()).toThrow('Nobody is signed in')
   })
@@ -232,7 +234,7 @@ describe('changing what an app may do', () => {
     const { db, deps, runs, list_id } = ekbacken()
     const app = makeApp(deps, runs, { rights: ['lists:read'], lists: [list_id] })
     db.update(listTable).set({ deleted_at: '2026-12-27' }).run()
-    updateConnectedApp(db, runs.viewer(), { app_id: app.id, rights: ['lists:write'] })
+    updateConnectedApp(db, runs.viewer(), { app_id: app.id, rights: ['lists:write'] }, doing)
     db.update(listTable).set({ deleted_at: null }).run()
 
     expect(listsSeen(db, app.viewer())).toHaveLength(1)
@@ -245,7 +247,7 @@ describe('changing what an app may do', () => {
     forgetLostLists(db)
 
     expect(connectedApps(db, guest.viewer())[0]?.lists).toEqual([])
-    updateConnectedApp(db, guest.viewer(), { app_id: app.id, rights: ['lists:write'] })
+    updateConnectedApp(db, guest.viewer(), { app_id: app.id, rights: ['lists:write'] }, doing)
     db.insert(listGuest).values({ list_id, account_id: guest.id, joined_at: '2026-12-27' }).run()
     expect(listsSeen(db, app.viewer())).toEqual([])
   })
