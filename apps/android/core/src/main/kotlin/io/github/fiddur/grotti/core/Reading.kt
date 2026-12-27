@@ -17,7 +17,7 @@ private val firstWords = listOf(Regex("^([^ ]+ [^ ]+)(?: (.*))?$"), Regex("^([^ 
 private val of = Regex("^of (?=.)", RegexOption.IGNORE_CASE)
 private val times = Regex("^[x×] (.+)$", RegexOption.IGNORE_CASE)
 private val startsName = Regex("^[\\p{L}\"'(]")
-private val ownUnit = Regex("^\\p{L}[^0-9]*$")
+private val ownUnit = Regex("^\\p{L}[^0-9+$GLYPHS]*$")
 
 private const val LARGEST = 1_000_000.0
 private const val LARGEST_PART = 16
