@@ -6,6 +6,7 @@ import type { House } from '../testing/house.ts'
 import { account, household, list, listGuest, member, section, stock, thing } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
+import { readThings } from './things.ts'
 
 const forThoseWhoRunIt = { runs: 'yes', member: 'not_allowed', guest: 'not_found', stranger: 'not_found' }
 
@@ -307,10 +308,11 @@ describe('the storage places', () => {
       { kind: 'household', object_id: household_id, account_id: null },
     ])
     expect((await remove(larder.id)).places).toMatchObject([{ name: 'Frysen', position: 0 }])
-    expect(db.select().from(stock).all()).toMatchObject([{ id: 'cold', place_id: null, amount: 2 }])
-    expect(db.$client.prepare('select stock_id, amount, unit from stock_added').all()).toEqual([
-      { stock_id: 'cold', amount: 1, unit: 'l' },
+    const [milk, ham] = readThings(db, ['milk', 'ham'])
+    expect(milk?.stock.map(({ place_id, amounts }) => ({ place_id, amounts }))).toEqual([
+      { place_id: null, amounts: [{ amount: 3, unit: 'l' }] },
     ])
+    expect(ham?.usual_place_id).toBeNull()
   })
 })
 

@@ -1,18 +1,20 @@
 import type { Household } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
+import { asc, eq, inArray, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
+import type { SignedInCall } from '../gateway/handler.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 import type { Doing } from './sight.ts'
 
-import { place, stock, stockAdded, thing } from '../db/schema.ts'
+import { place, stock, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun } from './access.ts'
 import { getHousehold } from './households.ts'
-import { logHousehold, logThings } from './sight.ts'
+import { logHousehold } from './sight.ts'
+import { changeThing } from './writes.ts'
 
 const placesIn = (db: Database, household_id: string) =>
   db
@@ -81,47 +83,22 @@ export const updatePlace = (
   return getHousehold(db, viewer, household_id)
 }
 
-const levels = ['out', 'not_counted', 'some', 'plenty'] as const
-
-type Stock = typeof stock.$inferSelect
-
-const addTo = (db: Database, there: Stock, more: Stock): void => {
-  const level = levels[Math.max(levels.indexOf(there.level), levels.indexOf(more.level))]
-  db.update(stock).set({ level }).where(eq(stock.id, there.id)).run()
-  db.update(stockAdded).set({ stock_id: there.id }).where(eq(stockAdded.stock_id, more.id)).run()
-  if (more.amount !== null && more.counted_by !== null && more.counted_at !== null) {
-    db.insert(stockAdded)
-      .values({
-        id: newId(),
-        stock_id: there.id,
-        by: more.counted_by,
-        at: more.counted_at,
-        amount: more.amount,
-        unit: more.unit,
-      })
-      .run()
-  }
-  db.delete(stock).where(eq(stock.id, more.id)).run()
-}
-
-const withoutPlace = (db: Database, thing_id: string): Stock | undefined =>
+const thingsIn = (db: Database, place_id: string) =>
   db
-    .select()
-    .from(stock)
-    .where(and(eq(stock.thing_id, thing_id), isNull(stock.place_id)))
-    .get()
+    .select({ id: thing.id })
+    .from(thing)
+    .where(
+      or(
+        inArray(thing.id, db.select({ id: stock.thing_id }).from(stock).where(eq(stock.place_id, place_id))),
+        eq(thing.usual_place_id, place_id),
+      ),
+    )
+    .all()
 
-export const removePlace = (db: Database, viewer: Viewer, place_id: string, doing: Doing): Household => {
-  const { household_id } = placeRun(db, viewer, place_id)
-  const kept_there = db.select({ id: stock.thing_id }).from(stock).where(eq(stock.place_id, place_id))
-  logThings(db, or(inArray(thing.id, kept_there), eq(thing.usual_place_id, place_id)), 'moved', doing)
-  for (const held of db.select().from(stock).where(eq(stock.place_id, place_id)).all()) {
-    const there = withoutPlace(db, held.thing_id)
-    if (there === undefined) {
-      db.update(stock).set({ place_id: null, spot: '' }).where(eq(stock.id, held.id)).run()
-    } else {
-      addTo(db, there, held)
-    }
+export const removePlace = (db: Database, call: SignedInCall, place_id: string, doing: Doing): Household => {
+  const { household_id } = placeRun(db, call.viewer, place_id)
+  for (const { id } of thingsIn(db, place_id)) {
+    changeThing(db, call, id, { did: 'place_removed', place_id, added_id: newId() })
   }
   db.delete(place).where(eq(place.id, place_id)).run()
   putInOrder(
@@ -130,5 +107,5 @@ export const removePlace = (db: Database, viewer: Viewer, place_id: string, doin
   )
   logHousehold(db, household_id, doing)
 
-  return getHousehold(db, viewer, household_id)
+  return getHousehold(db, call.viewer, household_id)
 }
