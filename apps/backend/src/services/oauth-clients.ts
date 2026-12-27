@@ -43,14 +43,20 @@ const NOT_APPS = [
   'ftp:',
   'intent:',
   'javascript:',
-  'mailto:',
-  'sms:',
-  'tel:',
+  'jar:',
+  'ldap:',
+  'nfs:',
+  'search-ms:',
+  'smb:',
+  'ssh:',
+  'telnet:',
   'vbscript:',
   'view-source:',
   'ws:',
   'wss:',
 ]
+
+const isNotAnApp = (protocol: string): boolean => NOT_APPS.includes(protocol) || protocol.startsWith('ms-')
 
 const isLoopback = ({ protocol, hostname }: URL): boolean =>
   protocol === 'http:' && LOOPBACK.includes(hostname)
@@ -61,7 +67,9 @@ export const mayRedirectTo = (address: string): boolean => {
   if (url.username !== '' || url.password !== '') return false
   if (url.protocol === 'https:') return true
 
-  return url.protocol === 'http:' ? isLoopback(url) : !NOT_APPS.includes(url.protocol)
+  if (url.protocol === 'http:') return isLoopback(url)
+
+  return url.href.startsWith(`${url.protocol}/`) && !isNotAnApp(url.protocol)
 }
 
 export const isSameRedirect = (registered: string, asked: string): boolean => {
@@ -131,10 +139,16 @@ const makeRoom = (db: Database): void => {
     .run()
 }
 
-export const registerClient = ({ db, now }: Pick<Deps, 'db' | 'now'>, body: unknown): Client | undefined => {
-  const { data } = DescriptionSchema.safeParse(body)
+type Registered = Client | { error: 'invalid_client_metadata' | 'invalid_redirect_uri' }
+
+export const registerClient = ({ db, now }: Pick<Deps, 'db' | 'now'>, body: unknown): Registered => {
+  const { data, error } = DescriptionSchema.safeParse(body)
   const [first] = data?.redirect_uris ?? []
-  if (data === undefined || first === undefined) return undefined
+  if (data === undefined || first === undefined) {
+    const is_redirect = error?.issues.some(({ path }) => path[0] === 'redirect_uris') === true
+
+    return { error: is_redirect ? 'invalid_redirect_uri' : 'invalid_client_metadata' }
+  }
 
   makeRoom(db)
   const saved = db
@@ -150,6 +164,9 @@ export const registerClient = ({ db, now }: Pick<Deps, 'db' | 'now'>, body: unkn
 
   return clientFrom(saved, null)
 }
+
+export const isKnownClient = (db: Database, id: string): boolean =>
+  id === PHONE.id || db.select().from(oauthClient).where(eq(oauthClient.id, id)).get() !== undefined
 
 const isDocumentAddress = (id: string): boolean => {
   if (id.length > 500 || !URL.canParse(id)) return false

@@ -121,6 +121,15 @@ describe('asking the person', () => {
     ])
   })
 
+  it('cannot be shown inside another site', async () => {
+    const { app } = start()
+
+    for (const url of ['/oauth/authorize?client_id=app_1', '/connect?client_id=app_1']) {
+      const { headers } = await app.inject(url)
+      expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+    }
+  })
+
   it('needs someone who is signed in on the web', async () => {
     const { app, deps, olle } = start()
     const phone = makeApp(deps, olle, { kind: 'phone', rights: ['account:write'] })
@@ -177,6 +186,31 @@ describe('asking the person', () => {
     })
   })
 
+  it('suggests nothing from someone else’s connection', async () => {
+    const { app, deps, olle } = start()
+    const elin = makePerson(deps, 'Elin Ek')
+    const query = asking(await register(app))
+    await codeFor(app, elin, query, { every_list: true })
+
+    expect(asked(await read(app, olle, query)).suggested.every_list).toBe(false)
+    expect(asked(await read(app, elin, query)).suggested.every_list).toBe(true)
+  })
+
+  it('never saves a household that the page did not show', async () => {
+    const { app, deps, olle } = start()
+    makeHousehold(deps, { runs: [olle] })
+    const client_id = await register(app)
+    await codeFor(app, olle, asking(client_id), { rights: ['pantry:read'], every_household: true })
+    const { suggested } = asked(await read(app, olle, asking(client_id, { scope: 'lists:read' })))
+    expect(suggested).toMatchObject({ every_household: false, household_ids: [] })
+
+    await decideOn(app, olle, asking(client_id, { scope: 'lists:read' }), {
+      rights: ['lists:read'],
+      every_household: true,
+    })
+    expect(connections(deps).map(({ every_household }) => every_household)).toEqual([true, false])
+  })
+
   it('offers the server only to an admin, and never by itself', async () => {
     const { app, deps, olle } = start()
     const query = asking(await register(app), { scope: 'lists:read server:write account:write' })
@@ -208,14 +242,19 @@ describe('asking the person', () => {
     [{ response_type: 'token' }, 'unsupported_response_type'],
     [{ code_challenge_method: 'plain' }, 'invalid_request'],
     [{ code_challenge: 'short' }, 'invalid_request'],
-    [{ resource: 'https://other.example/mcp' }, 'invalid_target'],
+    [{ resource: 'https://other.example/api' }, 'invalid_target'],
     [{ scope: 'account:write' }, 'invalid_scope'],
   ])('sends them back when the app asks wrongly: %j', async (more, error) => {
     const { app, olle } = start()
     const query = asking(await register(app), more)
     const url = `${BACK}?${new URLSearchParams({ error, state: 'a state', iss: 'http://localhost' }).toString()}`
 
-    expect(await read(app, olle, query)).toEqual({ state: 'back', url })
+    expect(await read(app, olle, query)).toEqual({
+      state: 'back',
+      because: 'asked_wrongly',
+      app: { kind: 'app', name: 'Byggvir', address: 'byggvir.example', described_by: null },
+      url,
+    })
     expect((await decideOn(app, olle, query)).json()).toEqual({ url })
   })
 
@@ -272,6 +311,24 @@ describe('the answer', () => {
     expect(await status()).toBe(400)
   })
 
+  it('cannot give the server without being an admin, or keep it after', async () => {
+    const { app, deps, olle } = start()
+    const admin = makePerson(deps, 'Elin', 'admin')
+    const client_id = await register(app)
+    const query = asking(client_id, { scope: 'lists:read server:write' })
+    const rights = ['lists:read', 'server:write'] as const
+    expect((await decideOn(app, olle, query, { rights: [...rights] })).statusCode).toBe(403)
+    expect(await read(app, olle, asking(client_id, { scope: 'server:write' }))).toMatchObject({
+      state: 'back',
+      because: 'not_yours_to_give',
+    })
+
+    const code = await codeFor(app, admin, query, { rights: [...rights] })
+    deps.db.update(account).set({ role: 'user' }).where(eq(account.id, admin.id)).run()
+    const fields = { grant_type: 'authorization_code', client_id, code, code_verifier: VERIFIER }
+    expect((await askForTokens(app, fields)).scope).toBe('lists:read')
+  })
+
   it('cannot give what the person does not see', async () => {
     const { app, deps, olle } = start()
     const nils = makePerson(deps, 'Nils Berg')
@@ -316,17 +373,28 @@ describe('the code', () => {
     return { app, clock, deps, olle, spend }
   }
 
-  it('works once', async () => {
+  it('works once, and ends what it gave when it comes back', async () => {
+    const { app, spend } = await given()
+    const { status, access_token } = await spend()
+
+    expect(status).toBe(200)
+    expect(await meWith(app, access_token)).toBe(200)
+    expect(await spend()).toEqual({ status: 400, error: 'invalid_grant' })
+    expect(await meWith(app, access_token)).toBe(401)
+  })
+
+  it('is not for another server, and an unknown app has to register again', async () => {
     const { spend } = await given()
 
-    expect((await spend()).status).toBe(200)
-    expect(await spend()).toEqual({ status: 400, error: 'invalid_grant' })
+    expect((await spend({ resource: 'https://other.example/mcp' })).error).toBe('invalid_target')
+    expect((await spend({ client_id: 'app_made-up' })).error).toBe('invalid_client')
+    expect((await spend({ resource: 'http://localhost/api' })).status).toBe(200)
   })
 
   it.each<Record<string, string>>([
     { code_verifier: 'made-up' },
     { redirect_uri: 'https://evil.example/back' },
-    { client_id: 'app_other' },
+    { client_id: 'grotti-android' },
   ])('is spent by a wrong try with %j', async (more) => {
     const { deps, spend } = await given()
 
@@ -387,7 +455,33 @@ describe('tokens', () => {
 
     expect(await meWith(app, third.access_token)).toBe(200)
     expect((await renewWith(app, client_id, lost.refresh_token)).error).toBe('invalid_grant')
+    expect(await meWith(app, third.access_token)).toBe(401)
+  })
+
+  it('end the connection when a spent one comes back after several renewals', async () => {
+    const { app, deps, olle } = start()
+    const { client_id, refresh_token } = await connectApp(app, olle)
+    const second = await renewWith(app, client_id, refresh_token)
+    await meWith(app, second.access_token)
+    const third = await renewWith(app, client_id, second.refresh_token)
     expect(await meWith(app, third.access_token)).toBe(200)
+
+    expect((await renewWith(app, client_id, refresh_token)).error).toBe('invalid_grant')
+    expect(await meWith(app, third.access_token)).toBe(401)
+    expect(connections(deps)).toEqual([])
+  })
+
+  it('that have run out are cleared away, but never a key', async () => {
+    const { app, clock, deps, olle } = start()
+    makeApp(deps, olle, { kind: 'key', name: 'Skärm', rights: ['lists:read'] })
+    await connectApp(app, olle)
+    clock.time += 91 * DAY
+    await decideOn(app, makePerson(deps, 'Elin Ek'), asking(await register(app)))
+
+    expect(connections(deps).map(({ kind, access_hash }) => [kind, access_hash !== null])).toEqual([
+      ['key', true],
+      ['app', false],
+    ])
   })
 
   it('end the connection when a spent one comes back later', async () => {
@@ -409,7 +503,7 @@ describe('tokens', () => {
     const { app, deps, olle } = start()
     const { client_id, refresh_token, access_token } = await connectApp(app, olle)
 
-    expect((await renewWith(app, 'app_other', refresh_token)).error).toBe('invalid_grant')
+    expect((await renewWith(app, 'grotti-android', refresh_token)).error).toBe('invalid_grant')
     expect((await renewWith(app, client_id, access_token)).error).toBe('invalid_grant')
     deps.db.update(account).set({ paused_at: '2026-12-27' }).where(eq(account.id, olle.id)).run()
     expect((await renewWith(app, client_id, refresh_token)).error).toBe('invalid_grant')
@@ -522,10 +616,15 @@ describe('Grotti on Android', () => {
     const code = link('phone')
 
     expect((await spend(link('locked_out'))).error).toBe('invalid_grant')
-    expect((await spend(code, 'app_other')).error).toBe('invalid_grant')
+    expect((await spend(code, await register(app))).error).toBe('invalid_grant')
     const { access_token } = await spend(code)
     expect(await meWith(app, access_token)).toBe(200)
     expect((await spend(code)).error).toBe('invalid_grant')
+
+    const paused = link('phone')
+    deps.db.update(account).set({ paused_at: '2026-12-27' }).where(eq(account.id, olle.id)).run()
+    expect((await spend(paused)).error).toBe('invalid_grant')
+    deps.db.update(account).set({ paused_at: null }).where(eq(account.id, olle.id)).run()
 
     const late = link('phone')
     clock.time += 10 * MINUTE

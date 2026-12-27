@@ -76,24 +76,65 @@ const Answers = ({
   </div>
 )
 
-const Asking = ({ asked, query, say }: { asked: Asked; query: string; say: Say }) => {
+const signIn = (query: string) => location.replace(`/sign-in?next=${encodeURIComponent(`/connect?${query}`)}`)
+
+const WayBack = ({ app, url, say }: { app: AskingApp; url: string; say: Say }) => (
+  <div class="buttons">
+    <a class="button" href={url}>
+      {app.address === null ? say('back_to_app') : say('back_to', { address: app.address })}
+    </a>
+  </div>
+)
+
+const Asking = ({
+  asked,
+  query,
+  say,
+  is_outdated,
+  outdated,
+}: {
+  asked: Asked
+  query: string
+  say: Say
+  is_outdated: boolean
+  outdated: () => void
+}) => {
   const { app, person, asks, options } = asked
   const [reach, setReach] = useState<Reach>(asked.suggested)
-  const [state, setState] = useState<'open' | 'waiting' | 'failed'>('open')
+  const [state, setState] = useState<'open' | 'waiting' | 'failed' | { url: string }>('open')
 
   const decide = (allowed: boolean) => {
     setState('waiting')
     api.decideConnectRequest({ query, reach: allowed ? cleanReach(reach) : null }).then(
-      ({ url }) => location.assign(url),
-      () => setState('failed'),
+      ({ url }) => {
+        setState({ url })
+        location.assign(url)
+      },
+      (failure) => {
+        const status = statusOf(failure)
+        if (status === 401) signIn(query)
+        else if (status === 403 || status === 404) outdated()
+        else setState('failed')
+      },
     )
   }
+  if (typeof state === 'object') {
+    return (
+      <Sheet title={say('going_back')} person={person}>
+        <p role="status">{say('going_back_text')}</p>
+        <WayBack app={app} url={state.url} say={say} />
+      </Sheet>
+    )
+  }
+
   const answers = (yes: string, no: string, can_allow: boolean) => (
     <>
       {state === 'failed' ? <p role="alert">{say('could_not_answer')}</p> : null}
       <Answers yes={yes} no={no} waiting={state === 'waiting'} can_allow={can_allow} decide={decide} />
     </>
   )
+
+  const sees_everyone = reach.rights.includes('server:write')
 
   if (app.kind === 'phone') {
     return (
@@ -106,7 +147,12 @@ const Asking = ({ asked, query, say }: { asked: Asked; query: string; say: Say }
   }
 
   return (
-    <Sheet title={say('wants_to_use', { app: app.name })} person={person} under={say('nothing_else')}>
+    <Sheet
+      title={say('wants_to_use', { app: app.name })}
+      person={person}
+      under={`${say(sees_everyone ? 'sees_everyone' : 'nothing_else')} ${say('works_through_you')}`}
+    >
+      {is_outdated ? <p role="alert">{say('choices_changed')}</p> : null}
       <div>
         <p>{whereFrom(app, say)}</p>
         {app.address === null ? <p>{say('only_if_you_started')}</p> : null}
@@ -127,19 +173,14 @@ const Asking = ({ asked, query, say }: { asked: Asked; query: string; say: Say }
 export const ConnectPage = ({ say }: { say: Say }) => {
   const query = location.search.slice(1)
   const [answer, setAnswer] = useState<ConnectAnswer | 'waiting' | 'failed'>('waiting')
+  const [round, setRound] = useState(0)
 
   useEffect(() => {
-    api.readConnectRequest(query).then(
-      (read) => {
-        setAnswer(read)
-        if (read.state === 'back') location.replace(read.url)
-      },
-      (failure) => {
-        if (statusOf(failure) !== 401) return setAnswer('failed')
-        location.replace(`/sign-in?next=${encodeURIComponent(`/connect?${query}`)}`)
-      },
-    )
-  }, [query])
+    api.readConnectRequest(query).then(setAnswer, (failure) => {
+      if (statusOf(failure) === 401) signIn(query)
+      else setAnswer('failed')
+    })
+  }, [query, round])
 
   if (answer === 'waiting') return <div class="asking" aria-busy="true" />
   if (answer === 'failed') {
@@ -149,7 +190,14 @@ export const ConnectPage = ({ say }: { say: Say }) => {
       </Sheet>
     )
   }
-  if (answer.state === 'back') return <Sheet title={say('going_back')} />
+  if (answer.state === 'back') {
+    return (
+      <Sheet title={say('cannot_connect')}>
+        <p role="alert">{say(answer.because, { app: answer.app.name })}</p>
+        <WayBack app={answer.app} url={answer.url} say={say} />
+      </Sheet>
+    )
+  }
   if (answer.state === 'problem') {
     return (
       <Sheet title={say('cannot_connect')}>
@@ -158,5 +206,16 @@ export const ConnectPage = ({ say }: { say: Say }) => {
     )
   }
 
-  return <Asking asked={answer} query={query} say={say} />
+  return (
+    <Asking
+      asked={answer}
+      query={query}
+      say={say}
+      is_outdated={round > 0}
+      outdated={() => {
+        setAnswer('waiting')
+        setRound(round + 1)
+      }}
+    />
+  )
 }

@@ -5,12 +5,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { Someone } from '../testing/people.ts'
 
-import { account, connection, listGuest } from '../db/schema.ts'
+import { account, connection, listGuest, list as listTable } from '../db/schema.ts'
 import { noteUse } from '../gateway/viewer.ts'
 import { refusalIn } from '../refusal.ts'
 import { testDeps } from '../testing/harness.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
-import { listsSeen } from './access.ts'
+import { forgetLostLists, listsSeen } from './access.ts'
 import { appOptions, connectedApps, createApiKey, disconnectApp, updateConnectedApp } from './apps.ts'
 import { saveSettings, settingsOf } from './settings.ts'
 
@@ -97,6 +97,31 @@ describe('what a person can give to an app', () => {
   })
 })
 
+describe('lists and households', () => {
+  it('are not saved without a right that uses them, since nobody would see that they are', () => {
+    const { db, now, runs, household_id, list_id } = ekbacken()
+    const make = (...rights: Right[]) => {
+      const reach = { rights, list_ids: [list_id], household_ids: [household_id] }
+      const { app } = createApiKey(db, runs.viewer(), { name: 'Skript', ...reach }, now)
+
+      return [app.lists.length, app.households.length]
+    }
+    const all = createApiKey(
+      db,
+      runs.viewer(),
+      { name: 'Allt', rights: ['recipes:read'], every_list: true, every_household: true },
+      now,
+    )
+
+    expect(make('lists:read')).toEqual([1, 0])
+    expect(make('lists:add')).toEqual([1, 0])
+    expect(make('pantry:read')).toEqual([0, 1])
+    expect(make('households:write')).toEqual([0, 1])
+    expect(make('recipes:read')).toEqual([0, 0])
+    expect(all.app).toMatchObject({ every_list: false, every_household: false })
+  })
+})
+
 describe('API keys', () => {
   it('can be limited to one list and to reading', () => {
     const { db, deps, now, runs, list_id } = ekbacken()
@@ -157,13 +182,15 @@ describe('changing what an app may do', () => {
     expect(change({ rights: ['lists:read'] })).toMatchObject({
       rights: ['lists:read'],
       lists: [{ id: list_id }],
-      households: [{ id: household_id }],
+      households: [],
     })
     expect(change({ list_ids: [other] }).lists).toEqual([{ id: other, name: 'Byggvaror' }])
     expect(change({ every_list: true })).toMatchObject({ every_list: true, lists: [] })
-    expect(change({ rights: ['pantry:read'] }).every_list).toBe(true)
+    expect(change({ rights: ['lists:add'] }).every_list).toBe(true)
     expect(change({ list_ids: [list_id] })).toMatchObject({ every_list: false, lists: [{ id: list_id }] })
-    expect(change({ every_household: true, household_ids: undefined }).every_household).toBe(true)
+    expect(change({ rights: ['lists:read', 'pantry:read'], every_household: true }).every_household).toBe(
+      true,
+    )
     expect(errorOf(() => change({ every_list: true, list_ids: [other] }))).toBe('bad_request')
     expect(listsSeen(db, app.viewer()).map(({ list }) => list.id)).toEqual([list_id])
   })
@@ -190,10 +217,21 @@ describe('changing what an app may do', () => {
     expect(() => phone.viewer()).toThrow('Nobody is signed in')
   })
 
+  it('keeps a deleted list for when it is brought back', () => {
+    const { db, deps, runs, list_id } = ekbacken()
+    const app = makeApp(deps, runs, { rights: ['lists:read'], lists: [list_id] })
+    db.update(listTable).set({ deleted_at: '2026-12-27' }).run()
+    updateConnectedApp(db, runs.viewer(), { app_id: app.id, rights: ['lists:write'] })
+    db.update(listTable).set({ deleted_at: null }).run()
+
+    expect(listsSeen(db, app.viewer())).toHaveLength(1)
+  })
+
   it('does not give back a list that was lost and found again', () => {
     const { db, deps, guest, list_id } = ekbacken()
     const app = makeApp(deps, guest, { rights: ['lists:read'], lists: [list_id] })
     db.delete(listGuest).run()
+    forgetLostLists(db)
 
     expect(connectedApps(db, guest.viewer())[0]?.lists).toEqual([])
     updateConnectedApp(db, guest.viewer(), { app_id: app.id, rights: ['lists:write'] })

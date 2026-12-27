@@ -53,11 +53,14 @@ export const isPublicAddress = (address: string): boolean => {
   return version === 6 && openNetworks.check(address, 'ipv6') && !closedNetworks.check(address, 'ipv6')
 }
 
+export const areAllPublic = (found: readonly { address: string }[]): boolean =>
+  found.length > 0 && found.every(({ address }) => isPublicAddress(address))
+
 const publicLookup: LookupFunction = (host, options, done) => {
   lookup(host, { ...options, all: true }, (failure, found) => {
     if (failure !== null) return done(failure, '')
     const [first] = found
-    if (first === undefined || !found.every(({ address }) => isPublicAddress(address))) {
+    if (first === undefined || !areAllPublic(found)) {
       return done(new Error(`${host} is not a public address`), '')
     }
 

@@ -65,7 +65,7 @@ export const me = area({
     method: 'PATCH',
     path: '/api/me/apps/{app_id}',
     about:
-      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. server:write can only be given by an admin, and account:write by nobody.',
+      'Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. Lists are only kept together with a right to lists, and households with a right to pantries or households. server:write can only be given by an admin, and account:write by nobody.',
     needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ app_id: IdSchema, ...reach }),

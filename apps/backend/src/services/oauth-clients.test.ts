@@ -1,14 +1,17 @@
-import { count } from 'drizzle-orm'
+import { count, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 
-import { oauthClient } from '../db/schema.ts'
+import { connection, oauthClient } from '../db/schema.ts'
 import { testDeps } from '../testing/harness.ts'
+import { makeApp, makePerson } from '../testing/people.ts'
 import { clientOf, isSameRedirect, mayRedirectTo, PHONE, registerClient, siteOf } from './oauth-clients.ts'
 
 const DOCUMENT = 'https://assistant.example/client.json'
 
 const answering = (document: unknown, status = 200) =>
   vi.fn(async () => ({ status, body: JSON.stringify(document) }))
+
+const idOf = (registered: ReturnType<typeof registerClient>) => ('id' in registered ? registered.id : '')
 
 const described = {
   client_id: DOCUMENT,
@@ -35,6 +38,10 @@ describe('where an app may send people back', () => {
     'javascript:alert(1)',
     'data:text/html,hello',
     'file:///etc/passwd',
+    'search-ms:query=x',
+    'ms-word:ofe|u|https://evil.example/a.docx',
+    'ms-settings://x',
+    'mailto:elin@example.org',
     'back',
     '',
   ])('%s is not', (address) => {
@@ -70,35 +77,51 @@ describe('apps that register', () => {
     })
 
     expect(client).toMatchObject({ name: 'Byggvir', redirect_uris: ['https://byggvir.example/back'] })
-    expect(await clientOf(deps, client?.id ?? '')).toEqual(client)
+    expect(await clientOf(deps, idOf(client))).toEqual(client)
     expect(await clientOf(deps, 'app_made-up')).toBeUndefined()
   })
 
   it('are named after their site when they give no name', () => {
-    const named = (redirect_uri: string) =>
-      registerClient(testDeps(), { redirect_uris: [redirect_uri] })?.name
+    const named = (redirect_uri: string) => registerClient(testDeps(), { redirect_uris: [redirect_uri] })
 
-    expect(named('https://byggvir.example/back')).toBe('byggvir.example')
-    expect(named('cursor://oauth/back')).toBe('cursor')
+    expect(named('https://byggvir.example/back')).toMatchObject({ name: 'byggvir.example' })
+    expect(named('cursor://oauth/back')).toMatchObject({ name: 'cursor' })
   })
 
-  it.each([undefined, {}, { redirect_uris: [] }, { redirect_uris: ['http://byggvir.example/back'] }])(
-    'are refused with %j',
-    (body) => {
-      expect(registerClient(testDeps(), body)).toBeUndefined()
+  it.each([
+    [undefined, 'invalid_client_metadata'],
+    [{ client_name: 1, redirect_uris: ['https://byggvir.example/back'] }, 'invalid_client_metadata'],
+    [{}, 'invalid_redirect_uri'],
+    [{ redirect_uris: [] }, 'invalid_redirect_uri'],
+    [{ redirect_uris: ['http://byggvir.example/back'] }, 'invalid_redirect_uri'],
+  ])('are refused with %j', (body, error) => {
+    expect(registerClient(testDeps(), body)).toEqual({ error })
+  })
+
+  it.each(['registered', 'described'])(
+    'make room for a new one that is %s, but never where someone is connected',
+    async (way) => {
+      const deps = testDeps({}, { ask_outside: answering(described) })
+      const redirect_uris = ['https://byggvir.example/back']
+      const connected = idOf(registerClient(deps, { redirect_uris }))
+      const { id } = makeApp(deps, makePerson(deps, 'Olle Ek'), { rights: [] })
+      deps.db.update(connection).set({ client_id: connected }).where(eq(connection.id, id)).run()
+      const created_at = '2099-01-01'
+      deps.db.transaction(() => {
+        for (let number = 0; number < 1999; number += 1) {
+          deps.db
+            .insert(oauthClient)
+            .values({ id: `app_${number}`, name: '', redirect_uris, created_at })
+            .run()
+        }
+      })
+      if (way === 'registered') registerClient(deps, { redirect_uris })
+      else await clientOf(deps, DOCUMENT)
+
+      expect(deps.db.select({ total: count() }).from(oauthClient).get()?.total).toBe(1901)
+      expect(await clientOf(deps, connected)).toMatchObject({ id: connected })
     },
   )
-
-  it('make room for new ones when there are too many', () => {
-    const deps = testDeps()
-    deps.db.transaction(() => {
-      for (let number = 0; number < 2001; number += 1) {
-        registerClient(deps, { redirect_uris: ['https://byggvir.example/back'] })
-      }
-    })
-
-    expect(deps.db.select({ total: count() }).from(oauthClient).get()?.total).toBeLessThanOrEqual(2000)
-  })
 })
 
 describe('apps that are described at their own address', () => {

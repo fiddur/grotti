@@ -5,6 +5,7 @@ import { useCallback, useState } from 'preact/hooks'
 import { CopyField } from '../account/copy-field.tsx'
 import { inputOf, ReachForm } from '../account/reach-form.tsx'
 import { call } from '../api.ts'
+import { focusNow } from '../focus-now.ts'
 import { Page } from '../page.tsx'
 import { useAnswer } from '../use-answer.ts'
 
@@ -19,7 +20,9 @@ const TO_BEGIN_WITH: Reach = {
 const KeyMade = ({ name, value, say }: { name: string; value: string; say: Say }) => (
   <Page title={say('key_made')}>
     <section class="card">
-      <h2>{name}</h2>
+      <h2 tabIndex={-1} ref={focusNow}>
+        {name}
+      </h2>
       <p>{say('key_made_text')}</p>
       <CopyField label={say('api_key')} value={value} say={say} />
       <p class="soft">{say('key_use')}</p>

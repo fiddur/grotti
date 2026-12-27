@@ -3,7 +3,6 @@ import type { OAuthClientProvider, StoredOAuthTokens } from '@modelcontextprotoc
 import { rights } from '@grotti/shared'
 import { isBuilt, operationNamed, operationNames, pathFields } from '@grotti/shared/operations'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
-import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { Deps } from '../deps.ts'
@@ -11,6 +10,7 @@ import type { Someone } from '../testing/people.ts'
 
 import { buildApp } from '../app.ts'
 import { connection } from '../db/schema.ts'
+import { connectedApps } from '../services/apps.ts'
 import { saveSettings } from '../services/settings.ts'
 import { webHeaders } from '../testing/connecting.ts'
 import { testDeps } from '../testing/harness.ts'
@@ -28,6 +28,9 @@ const serve = async (deps: Deps) => {
 
   return { app, address: await app.listen({ port: 0, host: '127.0.0.1' }) }
 }
+
+const steady = (answer: unknown): unknown =>
+  JSON.parse(JSON.stringify(answer, (key, value: unknown) => (key === 'last_used_at' ? null : value)))
 
 const textIn = ({ content }: Awaited<ReturnType<Client['callTool']>>) => {
   const [first] = content
@@ -176,12 +179,21 @@ describe('an assistant', () => {
     expect(held.tokens?.access_token).not.toBe(before)
   })
 
-  it('stops at once when the person disconnects it', async () => {
+  it('stops at once when the person disconnects it, and only works on MCP until then', async () => {
     const deps = testDeps()
     const olle = makePerson(deps, 'Olle Ek')
-    const { client } = await connectThroughTheWholeFlow(deps, olle, { modern: true })
-    deps.db.delete(connection).where(eq(connection.account_id, olle.id)).run()
+    const { client, held } = await connectThroughTheWholeFlow(deps, olle, { modern: true })
+    const app = buildApp(deps)
+    const [found] = connectedApps(deps.db, olle.viewer())
+    const by_rest = await app.inject({
+      url: '/api/me',
+      headers: { authorization: `Bearer ${held.tokens?.access_token}` },
+    })
+    expect(by_rest.statusCode).toBe(401)
+    expect((await client.callTool({ name: 'get_me', arguments: {} })).isError).not.toBe(true)
 
+    const url = `/api/me/apps/${found?.id}`
+    expect((await app.inject({ method: 'DELETE', url, headers: webHeaders(olle) })).statusCode).toBe(200)
     await expect(client.callTool({ name: 'get_me', arguments: {} })).rejects.toThrow()
   })
 
@@ -203,7 +215,7 @@ describe('an assistant', () => {
 })
 
 describe('MCP and REST', () => {
-  it('offer the same operations, which answer the same', async () => {
+  it('offer the same operations, which refuse the same and answer the same when they only read', async () => {
     const deps = testDeps()
     const { app, address } = await serve(deps)
     const phone = makeApp(deps, makePerson(deps, 'Elin Ek', 'superadmin'), {
@@ -236,6 +248,7 @@ describe('MCP and REST', () => {
         by_rest.statusCode >= 400,
         by_rest.json().error,
       ])
+      if (operationNamed(name).reads) expect(steady(textIn(by_mcp))).toEqual(steady(by_rest.json()))
     }
   })
 })

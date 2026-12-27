@@ -1,7 +1,7 @@
 import type { AppOptions, ListChoice, Reach, Right, Say } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
-import { everyRightIn, hasRight, withoutRight, withRight } from '@grotti/shared'
+import { everyRightIn, hasRight, usesHouseholds, usesLists, withoutRight, withRight } from '@grotti/shared'
 
 import { Icon } from '../icons.tsx'
 
@@ -159,36 +159,49 @@ export const ReachForm = ({ asks, title, ...given }: Given & { asks: readonly Ri
           )
         })}
       </fieldset>
-      {hasRight(reach.rights, 'lists:read') || hasRight(reach.rights, 'lists:add') ? (
-        <Lists {...given} />
-      ) : null}
-      {hasRight(reach.rights, 'pantry:read') || hasRight(reach.rights, 'households:write') ? (
-        <Households {...given} />
-      ) : null}
+      {usesLists(reach.rights) ? <Lists {...given} /> : null}
+      {usesHouseholds(reach.rights) ? <Households {...given} /> : null}
     </>
   )
 }
 
-export const cleanReach = ({
-  rights,
-  every_list,
-  list_ids,
-  every_household,
-  household_ids,
-}: Reach): Reach => ({
-  rights: everyRightIn(rights),
-  every_list,
-  list_ids: every_list ? [] : list_ids,
-  every_household,
-  household_ids: every_household ? [] : household_ids,
-})
-
-export const inputOf = (reach: Reach) => {
-  const { rights, every_list, list_ids, every_household, household_ids } = cleanReach(reach)
+export const cleanReach = (reach: Reach): Reach => {
+  const { rights, list_ids, household_ids } = reach
+  const every_list = usesLists(rights) && reach.every_list
+  const every_household = usesHouseholds(rights) && reach.every_household
 
   return {
-    rights,
-    ...(every_list ? { every_list } : { list_ids }),
-    ...(every_household ? { every_household } : { household_ids }),
+    rights: everyRightIn(rights),
+    every_list,
+    list_ids: every_list || !usesLists(rights) ? [] : list_ids,
+    every_household,
+    household_ids: every_household || !usesHouseholds(rights) ? [] : household_ids,
+  }
+}
+
+const listsIn = ({ every_list, list_ids }: Reach) => (every_list ? { every_list } : { list_ids })
+
+const householdsIn = ({ every_household, household_ids }: Reach) =>
+  every_household ? { every_household } : { household_ids }
+
+export const inputOf = (reach: Reach) => {
+  const clean = cleanReach(reach)
+
+  return { rights: clean.rights, ...listsIn(clean), ...householdsIn(clean) }
+}
+
+const isSame = (some: readonly string[], others: readonly string[]) =>
+  some.toSorted().join(' ') === others.toSorted().join(' ')
+
+export const changesIn = (before: Reach, reach: Reach) => {
+  const after = cleanReach(reach)
+  const is_same_lists = before.every_list === after.every_list && isSame(before.list_ids, after.list_ids)
+  const is_same_households =
+    before.every_household === after.every_household && isSame(before.household_ids, after.household_ids)
+
+  return {
+    rights: after.rights,
+    ...(is_same_lists ? {} : listsIn(after)),
+    ...(is_same_households ? {} : householdsIn(after)),
   }
 }

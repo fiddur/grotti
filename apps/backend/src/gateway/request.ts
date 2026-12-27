@@ -50,7 +50,11 @@ export const appViewer = (deps: Deps, request: FastifyRequest, now: Date): Viewe
 }
 
 const viewerOf = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null => {
-  if (request.headers.authorization !== undefined) return appViewer(deps, request, now)
+  if (request.headers.authorization !== undefined) {
+    const viewer = appViewer(deps, request, now)
+
+    return viewer?.connection?.kind === 'assistant' ? null : viewer
+  }
 
   const token = cookieOf(request, SESSION_COOKIE)
   if (token === undefined || (!isRead(request) && isFromElsewhere(request))) return null

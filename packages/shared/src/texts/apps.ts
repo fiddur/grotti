@@ -24,8 +24,11 @@ export const apps = area({
     pick_a_household: 'Välj minst ett hushåll, annars ser den inget.',
     allow: 'Tillåt',
     do_not_allow: 'Tillåt inte',
-    nothing_else:
-      'Den ser inga andra listor och hushåll, och inte ditt konto. Den arbetar genom dig, så det du inte längre ser försvinner för den också. Du kan ändra eller ta tillbaka det i ditt konto när du vill.',
+    nothing_else: 'Den ser inga andra listor och hushåll, och inte ditt konto.',
+    sees_everyone:
+      'Den som sköter servern ser alla användare och hushåll på den, och det gör den här appen också.',
+    works_through_you:
+      'Den arbetar genom dig, så det du inte längre ser försvinner för den också. Du kan ändra eller ta tillbaka det i ditt konto när du vill.',
     right_lists_read: 'Se dina listor',
     right_lists_read_text: 'Vad som ska köpas, och kommentarerna',
     right_lists_add: 'Lägga till saker på dina listor',
@@ -58,7 +61,13 @@ export const apps = area({
     switched_off: 'Den här servern tar inte emot andra appar. Den som sköter servern kan slå på det.',
     could_not_ask: 'Det gick inte att nå servern. Ladda om sidan för att försöka igen.',
     could_not_answer: 'Det gick inte att spara svaret. Försök igen.',
-    going_back: 'Du skickas tillbaka …',
+    asked_wrongly: '{app} frågade på ett sätt som Grotti inte förstår. Det är ett fel i appen.',
+    not_yours_to_give: '{app} vill bara ha sådant som du inte kan ge, som att sköta servern.',
+    back_to: 'Tillbaka till {address}',
+    back_to_app: 'Tillbaka till appen',
+    going_back: 'Du skickas tillbaka',
+    going_back_text: 'Om inget händer kan du fortsätta själv.',
+    choices_changed: 'Något du kan välja har ändrats sedan sidan öppnades. Se efter och försök igen.',
 
     assistants_and_apps: 'Assistenter och andra appar',
     assistants_and_apps_text:
@@ -90,7 +99,7 @@ export const apps = area({
     sum_pantry_write: 'ändrar i skafferiet i {what}',
     sum_pantry_read: 'ser skafferiet i {what}',
     sum_recipes_read: 'ser recept',
-    sum_households_write: 'sköter hushåll',
+    sum_households_write: 'sköter {what}',
     sum_server_write: 'sköter servern',
     sum_people_act: 'agerar för andra',
     sum_nothing: 'får inte göra något',
@@ -138,8 +147,11 @@ export const apps = area({
     pick_a_household: 'Pick at least one household, or it sees none.',
     allow: 'Allow',
     do_not_allow: 'Don’t allow',
-    nothing_else:
-      'It can’t see any other lists or households, or your account. It works through you, so what you no longer see is gone for it too. You can change this or take it back in your account whenever you like.',
+    nothing_else: 'It can’t see any other lists or households, or your account.',
+    sees_everyone:
+      'Whoever looks after the server sees all users and households on it, and so will this app.',
+    works_through_you:
+      'It works through you, so what you no longer see is gone for it too. You can change this or take it back in your account whenever you like.',
     right_lists_read: 'See your lists',
     right_lists_read_text: 'What there is to buy, and the comments',
     right_lists_add: 'Put things on your lists',
@@ -172,7 +184,14 @@ export const apps = area({
     switched_off: 'This server doesn’t let other apps in. Whoever runs the server can switch it on.',
     could_not_ask: 'The server could not be reached. Reload the page to try again.',
     could_not_answer: 'Your answer could not be saved. Try again.',
-    going_back: 'Sending you back …',
+    asked_wrongly: '{app} asked in a way that Grotti doesn’t understand. That is an error in the app.',
+    not_yours_to_give: '{app} only wants what you can’t give, such as looking after the server.',
+    back_to: 'Back to {address}',
+    back_to_app: 'Back to the app',
+    going_back: 'Sending you back',
+    going_back_text: 'If nothing happens, go on yourself.',
+    choices_changed:
+      'Something you can choose has changed since the page was opened. Have a look and try again.',
 
     assistants_and_apps: 'Assistants and other apps',
     assistants_and_apps_text:
@@ -204,7 +223,7 @@ export const apps = area({
     sum_pantry_write: 'changes the pantry in {what}',
     sum_pantry_read: 'sees the pantry in {what}',
     sum_recipes_read: 'sees recipes',
-    sum_households_write: 'looks after households',
+    sum_households_write: 'looks after {what}',
     sum_server_write: 'looks after the server',
     sum_people_act: 'acts for others',
     sum_nothing: 'may do nothing',

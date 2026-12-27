@@ -1,6 +1,6 @@
 import type { AppOptions, ConnectedApp, InputOf, Reach, Right } from '@grotti/shared'
 
-import { appRights, everyRightIn } from '@grotti/shared'
+import { appRights, everyRightIn, usesHouseholds, usesLists } from '@grotti/shared'
 import { and, asc, eq, isNotNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -32,12 +32,13 @@ const mayGive = ({ rights }: Viewer): Right[] =>
   appRights.filter((right) => right !== 'server:write' || rights.includes(right))
 
 export const appOptions = (db: Database, viewer: Viewer): AppOptions => {
-  const { mcp_on, keys_on } = settingsOf(db)
+  const { address, mcp_on, keys_on } = settingsOf(db)
 
   return {
     rights: mayGive(viewer),
     lists: listChoices(db, viewer),
     households: householdChoices(db, viewer),
+    address,
     mcp_on,
     keys_on,
   }
@@ -106,10 +107,15 @@ const everyKnown = (ids: readonly string[], choices: readonly { id: string }[]):
   if (!ids.every((id) => choices.some((choice) => choice.id === id))) throw refused('not_found')
 }
 
-export const setPicks = (db: Database, viewer: Viewer, connection_id: string, reach: Reach): void => {
-  const { rights, every_list, every_household } = reach
-  const list_ids = every_list ? [] : [...new Set(reach.list_ids)]
-  const household_ids = every_household ? [] : [...new Set(reach.household_ids)]
+export const mustBeGivable = (
+  db: Database,
+  viewer: Viewer,
+  { rights = [], list_ids = [], household_ids = [] }: Partial<Reach>,
+): void => {
+  const givable = mayGive(viewer)
+  if (!rights.every((right) => givable.includes(right))) {
+    throw refused('not_allowed', 'You cannot give all of these rights')
+  }
   everyKnown(
     list_ids,
     listsSeen(db, viewer).map(({ list }) => list),
@@ -118,9 +124,25 @@ export const setPicks = (db: Database, viewer: Viewer, connection_id: string, re
     household_ids,
     householdsSeen(db, viewer).map(({ household }) => household),
   )
+}
 
+const withoutUnused = ({ rights, ...reach }: Reach): Reach => {
+  const every_list = usesLists(rights) && reach.every_list
+  const every_household = usesHouseholds(rights) && reach.every_household
+
+  return {
+    rights: everyRightIn(rights),
+    every_list,
+    list_ids: every_list || !usesLists(rights) ? [] : [...new Set(reach.list_ids)],
+    every_household,
+    household_ids: every_household || !usesHouseholds(rights) ? [] : [...new Set(reach.household_ids)],
+  }
+}
+
+export const savePicks = (db: Database, viewer: Viewer, connection_id: string, reach: Reach): void => {
+  const { rights, every_list, list_ids, every_household, household_ids } = withoutUnused(reach)
   db.update(connection)
-    .set({ rights: everyRightIn(rights), every_list, every_household })
+    .set({ rights, every_list, every_household })
     .where(eq(connection.id, connection_id))
     .run()
   db.delete(connectionList).where(eq(connectionList.connection_id, connection_id)).run()
@@ -134,13 +156,6 @@ export const setPicks = (db: Database, viewer: Viewer, connection_id: string, re
 }
 
 type GivenReach = Omit<InputOf<'update_connected_app'>, 'app_id'>
-
-const mustBeGivable = (viewer: Viewer, wanted: readonly Right[], had: readonly Right[] = []): void => {
-  const givable = [...mayGive(viewer), ...had]
-  if (!wanted.every((right) => givable.includes(right))) {
-    throw refused('not_allowed', 'You cannot give all of these rights')
-  }
-}
 
 const every = (what: 'every_list' | 'every_household', given: boolean | undefined, ids: unknown): boolean => {
   if (given === true && ids !== undefined) {
@@ -175,17 +190,11 @@ export const updateConnectedApp = (
 ): ConnectedApp => {
   const found = connectedApp(db, viewer, app_id)
   if (found.kind === 'phone') throw refused('not_allowed', 'Grotti’s own app can do all that you can')
-  mustBeGivable(viewer, given.rights ?? [])
+  mustBeGivable(db, viewer, given)
 
-  const seen = described(db, viewer, found)
-  const before = {
-    rights: found.rights,
-    every_list: found.every_list,
-    list_ids: seen.lists.map(({ id }) => id),
-    every_household: found.every_household,
-    household_ids: seen.households.map(({ id }) => id),
-  }
-  setPicks(db, viewer, app_id, reachAfter(given, before))
+  const { rights, every_list, every_household } = found
+  const before = { rights, every_list, every_household, ...picksOf(db, app_id) }
+  savePicks(db, viewer, app_id, reachAfter(given, before))
 
   return described(db, viewer, connectedApp(db, viewer, app_id))
 }
@@ -205,7 +214,7 @@ export const createApiKey = (
   now: Date,
 ): { app: ConnectedApp; key: string } => {
   if (!settingsOf(db).keys_on) throw refused('not_allowed', 'API keys are switched off on this server')
-  mustBeGivable(viewer, given.rights ?? [])
+  mustBeGivable(db, viewer, given)
 
   const { token, token_hash } = mintToken('grotti_key_')
   const id = newId()
@@ -220,7 +229,7 @@ export const createApiKey = (
       created_at: now.toISOString(),
     })
     .run()
-  setPicks(db, viewer, id, reachAfter(given, NOTHING))
+  savePicks(db, viewer, id, reachAfter(given, NOTHING))
 
   return { app: described(db, viewer, connectedApp(db, viewer, id)), key: token }
 }

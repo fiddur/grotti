@@ -1,7 +1,8 @@
 # The API
 
-Everything Grotti's own apps do, another app can do too, over REST or MCP. Both offer the same functions with
-the same input, answers and rules. Your server describes the ones it has at `/api/openapi.json`, so that file is
+Other apps can do what Grotti's own apps do with lists, pantries, recipes, households and the server, over REST
+or MCP. Only a person's own account is left out. Both offer the same functions with the same input, answers and
+rules. Your server describes the ones it has at `/api/openapi.json`, so that file is
 the reference. Here is how to get in and what to know first.
 
 The examples use `https://grotti.example.org`. Change it to your server.
@@ -53,6 +54,9 @@ Grotti is an OAuth 2.1 server for public clients: the authorization code flow wi
     -d '{"client_name": "Byggvir", "redirect_uris": ["https://byggvir.example.org/grotti/back"]}'
   ```
 
+Save the `client_id`, but be ready to register again: one that nobody has connected with can be forgotten, and the
+server then answers `invalid_client`.
+
 A redirect address is `https`, a scheme of the app's own such as `byggvir://back`, or `http` on `localhost` or
 `127.0.0.1`, where any port will do.
 
@@ -69,8 +73,8 @@ A redirect address is `https`, a scheme of the app's own such as `byggvir://back
 | `code_challenge_method` | `S256`                                                                       |
 
 <p>
-  <img src="images/connect.png" alt="The page where someone lets Sage Burner use their Grotti" height="520">
-  <img src="images/connect-phone.png" alt="The same page for Byggvir, on a phone in dark mode" height="520">
+  <img src="images/connect.png" alt="The page where someone lets Byggvir use their Grotti" height="520">
+  <img src="images/connect-phone.png" alt="The same page on a phone, in dark mode" height="520">
 </p>
 
 Ask only for what the app needs. The person sees each right, can switch it off, and picks the lists and
@@ -96,10 +100,11 @@ curl https://grotti.example.org/oauth/token \
 ```
 
 Each answer has a new `refresh_token`. Save it before you use the new access token. If the answer never reached
-you, the last refresh token still works. Once the new tokens have been used it does not, and a much later try
-with it ends the connection, since someone else may have it. A connection that is not renewed for 90 days ends.
+you, the last refresh token still works. Once the new tokens have been used it does not, and a try with it more
+than a minute later, or with one that is older still, ends the connection, since someone else may have it. A
+connection that is not renewed for 90 days ends.
 
-`invalid_grant` means that the connection is over: ask the person again. To end it yourself, post either token as
+`invalid_grant` means that the token no longer works: ask the person again. To end the connection yourself, post either token as
 `token` to `/oauth/revoke`.
 
 ## An assistant
@@ -118,7 +123,8 @@ claude mcp add --transport http grotti https://grotti.example.org/mcp \
   --header "Authorization: Bearer grotti_key_…"
 ```
 
-The tools are the functions in `/api/openapi.json`, by the same names, except those that the assistant has no
+A token that was asked for with `resource` set to the `/mcp` address, as assistants do, only works there. The
+tools are the functions in `/api/openapi.json`, by the same names, except those that the assistant has no
 right to use. Whoever runs the server can switch MCP off.
 
 ## What each right gives
@@ -152,11 +158,14 @@ sometimes a `message` for whoever writes the app:
 | 404    | `not_found`           | It is not there, or the app may not know that it is                      |
 | 409    | `conflict`            | It does not fit with what is there now                                   |
 | 410    | `deleted`             | The list has been deleted                                                |
+| 413    | `too_large`           | The request is too big                                                   |
+| 426    | `app_too_old`         | Grotti's own Android app has to be updated                               |
 | 429    | `too_many`            | Too many tries. Wait a while                                             |
+| 500    | `failed`              | Something is wrong with the server. Its log says what                    |
 | 501    | `not_built`           | This version of Grotti cannot do it yet                                  |
 | 502    | `other_server_failed` | A server that Grotti asked, such as Byggvir, did not answer as it should |
 
-**Changes that can be sent again.** Functions that change lists and pantries take a `change`:
+**Changes that can be sent again.** Functions that change what is on a list or in a pantry take a `change`:
 
 ```json
 { "change": { "id": "a new UUID", "made_at": "2026-12-27T12:00:00Z", "seen": 1234 } }

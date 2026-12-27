@@ -31,6 +31,12 @@ export const meets = (needs: Needs, given: readonly Right[]): boolean => {
     : needs.one_of.some((right) => hasRight(given, right))
 }
 
+export const usesLists = (given: readonly Right[]): boolean =>
+  hasRight(given, 'lists:read') || hasRight(given, 'lists:add')
+
+export const usesHouseholds = (given: readonly Right[]): boolean =>
+  hasRight(given, 'pantry:read') || hasRight(given, 'households:write')
+
 export const appRights: readonly Right[] = rights.filter((right) => right !== 'account:write')
 
 export const everyRightIn = (given: readonly Right[]): Right[] =>

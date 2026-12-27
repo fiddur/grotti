@@ -300,7 +300,20 @@ export const oauthCode = sqliteTable('oauth_code', {
   code_challenge: text('code_challenge').notNull(),
   resource: text('resource'),
   expires_at: text('expires_at').notNull(),
+  is_spent: yes('is_spent').notNull().default(false),
 })
+
+export const spentRefresh = sqliteTable(
+  'spent_refresh',
+  {
+    token_hash: text('token_hash').primaryKey(),
+    connection_id: text('connection_id')
+      .notNull()
+      .references(() => connection.id, { onDelete: 'cascade' }),
+    spent_at: text('spent_at').notNull(),
+  },
+  (table) => [index('spent_refresh_connection_idx').on(table.connection_id)],
+)
 
 export const author = sqliteTable(
   'author',

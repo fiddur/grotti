@@ -56,7 +56,7 @@ const mayDo = (app: ConnectedApp, say: Say): string[] => {
       .filter(held)
       .slice(0, 1)
       .map(([, text]) => say(text, { what: what_households })),
-    ...otherTexts.filter(held).map(([, text]) => say(text)),
+    ...otherTexts.filter(held).map(([, text]) => say(text, { what: what_households })),
   ]
 
   return done.length === 0 ? [say('sum_nothing')] : done

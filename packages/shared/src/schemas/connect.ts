@@ -48,7 +48,12 @@ export const ConnectAnswerSchema = named(
       state: z.literal('problem'),
       problem: z.enum(['unknown_app', 'wrong_address', 'switched_off']),
     }),
-    z.object({ state: z.literal('back'), url: z.string() }),
+    z.object({
+      state: z.literal('back'),
+      because: z.enum(['asked_wrongly', 'not_yours_to_give']),
+      app: AskingAppSchema,
+      url: z.string().describe('Tells the app that it did not work. Only go there when the person says so'),
+    }),
   ]),
 )
 

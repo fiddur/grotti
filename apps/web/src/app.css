@@ -12,6 +12,7 @@
   --field-border: #8a9794;
   --control: #6e8075;
   --control-on: #1f4d3a;
+  --knob: #ffffff;
   --dial: #cad5c7;
   --link: #1f5c45;
   --focus: #3d4c9c;
@@ -89,6 +90,10 @@ a:hover {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+h2:focus {
+  outline: none;
 }
 
 nav :focus-visible {
@@ -429,7 +434,7 @@ legend {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--knob);
 }
 
 .switch input:checked {

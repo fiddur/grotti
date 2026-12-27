@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "dc6a6ff0-eba1-4c72-9ace-be43237e9dd1",
+  "id": "3d084558-1fb5-4993-a245-038ffc2bffdf",
   "prevIds": ["ea0050c5-bf1e-480c-b0db-3e9783893681"],
   "ddl": [
     {
@@ -138,6 +138,10 @@
     },
     {
       "name": "setting",
+      "entityType": "tables"
+    },
+    {
+      "name": "spent_refresh",
       "entityType": "tables"
     },
     {
@@ -2111,6 +2115,16 @@
       "table": "oauth_code"
     },
     {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "is_spent",
+      "entityType": "columns",
+      "table": "oauth_code"
+    },
+    {
       "type": "text",
       "notNull": false,
       "autoincrement": false,
@@ -2489,6 +2503,36 @@
       "name": "value",
       "entityType": "columns",
       "table": "setting"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "token_hash",
+      "entityType": "columns",
+      "table": "spent_refresh"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "connection_id",
+      "entityType": "columns",
+      "table": "spent_refresh"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "spent_at",
+      "entityType": "columns",
+      "table": "spent_refresh"
     },
     {
       "type": "text",
@@ -3589,6 +3633,17 @@
       "table": "session"
     },
     {
+      "columns": ["connection_id"],
+      "tableTo": "connection",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_spent_refresh_connection_id_connection_id_fk",
+      "entityType": "fks",
+      "table": "spent_refresh"
+    },
+    {
       "columns": ["thing_id"],
       "tableTo": "thing",
       "columnsTo": ["id"],
@@ -3963,6 +4018,13 @@
       "nameExplicit": false,
       "name": "setting_pk",
       "table": "setting",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["token_hash"],
+      "nameExplicit": false,
+      "name": "spent_refresh_pk",
+      "table": "spent_refresh",
       "entityType": "pks"
     },
     {
@@ -4494,6 +4556,20 @@
       "name": "session_account_idx",
       "entityType": "indexes",
       "table": "session"
+    },
+    {
+      "columns": [
+        {
+          "value": "connection_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "spent_refresh_connection_idx",
+      "entityType": "indexes",
+      "table": "spent_refresh"
     },
     {
       "columns": [

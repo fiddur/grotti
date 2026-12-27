@@ -84,6 +84,10 @@ export const AppOptionsSchema = named(
     rights: z.array(RightSchema),
     lists: z.array(ListChoiceSchema),
     households: z.array(PickedSchema),
+    address: z
+      .string()
+      .nullable()
+      .describe('The address of the server, where assistants add /mcp. Empty when its admin has not said it'),
     mcp_on: z.boolean().describe('Assistants can connect to /mcp on this server'),
     keys_on: z.boolean().describe('People can make API keys'),
   }),

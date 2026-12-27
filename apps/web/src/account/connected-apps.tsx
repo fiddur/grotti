@@ -1,10 +1,11 @@
 import type { ConnectedApp, Lang, Say } from '@grotti/shared'
 
-import { useCallback, useState } from 'preact/hooks'
+import { useCallback, useRef, useState } from 'preact/hooks'
 
 import type { IconName } from '../icons.tsx'
 
 import { api, call } from '../api.ts'
+import { focusNow } from '../focus-now.ts'
 import { Icon } from '../icons.tsx'
 import { useAnswer } from '../use-answer.ts'
 import { CopyField } from './copy-field.tsx'
@@ -41,10 +42,15 @@ const Row = ({ app, lang, say, gone }: { app: ConnectedApp; lang: Lang; say: Say
       </div>
       {state === 'sure' || state === 'waiting' ? (
         <div class="buttons">
-          <button type="button" class="danger" disabled={state === 'waiting'} onClick={remove} autofocus>
+          <button type="button" class="danger" disabled={state === 'waiting'} onClick={remove}>
             {end}
           </button>
-          <button type="button" disabled={state === 'waiting'} onClick={() => setState('still')}>
+          <button
+            type="button"
+            ref={focusNow}
+            disabled={state === 'waiting'}
+            onClick={() => setState('still')}
+          >
             {say('keep')}
           </button>
         </div>
@@ -65,7 +71,7 @@ const Row = ({ app, lang, say, gone }: { app: ConnectedApp; lang: Lang; say: Say
 }
 
 const Connected = ({
-  answer: [{ apps }, { mcp_on, keys_on }, { source_url }],
+  answer: [{ apps }, { address, mcp_on, keys_on }, { source_url }],
   lang,
   say,
   gone,
@@ -80,7 +86,9 @@ const Connected = ({
   gone: () => void
 }) => (
   <>
-    {mcp_on ? <CopyField label={say('mcp_address')} value={`${location.origin}/mcp`} say={say} /> : null}
+    {mcp_on ? (
+      <CopyField label={say('mcp_address')} value={`${address ?? location.origin}/mcp`} say={say} />
+    ) : null}
     {apps.length === 0 ? null : (
       <ul class="rows">
         {apps.map((app) => (
@@ -103,6 +111,7 @@ const Connected = ({
 )
 
 export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
+  const title = useRef<HTMLHeadingElement>(null)
   const [round, setRound] = useState(0)
   const ask = useCallback(
     () => Promise.all([call('list_connected_apps', {}), call('get_app_options', {}), api.getVersion()]),
@@ -113,12 +122,22 @@ export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
   return (
     <section class="card">
       <div>
-        <h2>{say('assistants_and_apps')}</h2>
+        <h2 tabIndex={-1} ref={title}>
+          {say('assistants_and_apps')}
+        </h2>
         <p class="soft">{say('assistants_and_apps_text')}</p>
       </div>
       {answer.state === 'failed' ? <p role="alert">{say('could_not_load')}</p> : null}
       {answer.state === 'ready' ? (
-        <Connected answer={answer.value} lang={lang} say={say} gone={() => setRound(round + 1)} />
+        <Connected
+          answer={answer.value}
+          lang={lang}
+          say={say}
+          gone={() => {
+            title.current?.focus()
+            setRound(round + 1)
+          }}
+        />
       ) : null}
     </section>
   )

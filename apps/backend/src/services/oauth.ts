@@ -1,6 +1,6 @@
-import type { ConnectAnswer, ConnectBack, ConnectDecision, Reach, Right } from '@grotti/shared'
+import type { AskingApp, ConnectAnswer, ConnectBack, ConnectDecision, Reach, Right } from '@grotti/shared'
 
-import { appRights, everyRightIn, hasRight, rights } from '@grotti/shared'
+import { appRights, everyRightIn, hasRight, rights, usesHouseholds, usesLists } from '@grotti/shared'
 import { and, desc, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 
@@ -9,12 +9,13 @@ import type { Deps } from '../deps.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 import type { Client } from './oauth-clients.ts'
 
-import { account, connection, oauthCode } from '../db/schema.ts'
+import { account, connection, oauthCode, spentRefresh } from '../db/schema.ts'
+import { rightsOf } from '../gateway/viewer.ts'
 import { refused } from '../refusal.ts'
 import { digestOf, mintToken, newId } from '../tokens.ts'
-import { appOptions, picksOf, setPicks } from './apps.ts'
+import { appOptions, mustBeGivable, picksOf, savePicks } from './apps.ts'
 import { spendLink } from './links.ts'
-import { clientOf, isSameRedirect, PHONE, siteOf } from './oauth-clients.ts'
+import { clientOf, isKnownClient, isSameRedirect, PHONE, siteOf } from './oauth-clients.ts'
 import { settingsOf } from './settings.ts'
 
 const MINUTE = 60 * 1000
@@ -139,6 +140,13 @@ const isSwitchedOn = (db: Database, kind: Asked['kind']): boolean => {
 const phoneName = (given: string | undefined): string =>
   (given ?? '').replaceAll(/\p{C}/gu, '').trim().slice(0, 100) || 'Android'
 
+const askingApp = (
+  { described_by }: Client,
+  kind: Asked['kind'],
+  name: string,
+  redirect_uri: string,
+): AskingApp => ({ kind, name, address: siteOf(redirect_uri), described_by })
+
 const check = async (deps: OauthDeps, address: string, query: string): Promise<Checked> => {
   const given: Fields = Object.fromEntries(new URLSearchParams(query))
   const client = await clientOf(deps, given.client_id ?? '')
@@ -152,13 +160,18 @@ const check = async (deps: OauthDeps, address: string, query: string): Promise<C
 
   const back = (values: Fields) => backTo(address, redirect_uri, { ...values, state: given.state })
   const flaw = flawIn(address, given)
-  if (flaw !== null) return { state: 'back', url: back({ error: flaw }) }
+  const name = client.is_phone ? phoneName(given.device_name) : client.name
+  if (flaw !== null) {
+    const app = askingApp(client, kind, name, redirect_uri)
+
+    return { state: 'back', because: 'asked_wrongly', app, url: back({ error: flaw }) }
+  }
 
   return {
     state: 'ask',
     client,
     kind,
-    name: client.is_phone ? phoneName(given.device_name) : client.name,
+    name,
     redirect_uri,
     code_challenge: given.code_challenge ?? '',
     asks: client.is_phone ? [...phoneRights] : asksFor(given.scope),
@@ -204,10 +217,18 @@ const suggest = (db: Database, viewer: Viewer, client_id: string, asks: readonly
 
   return {
     rights: asks.filter((right) => !NOT_SUGGESTED.includes(right)),
-    every_list: before?.every_list ?? false,
-    list_ids: before === undefined ? onlyOne(lists) : still(before.list_ids, lists),
-    every_household: before?.every_household ?? false,
-    household_ids: before === undefined ? onlyOne(households) : still(before.household_ids, households),
+    ...(usesLists(asks)
+      ? {
+          every_list: before?.every_list ?? false,
+          list_ids: before === undefined ? onlyOne(lists) : still(before.list_ids, lists),
+        }
+      : { every_list: false, list_ids: [] }),
+    ...(usesHouseholds(asks)
+      ? {
+          every_household: before?.every_household ?? false,
+          household_ids: before === undefined ? onlyOne(households) : still(before.household_ids, households),
+        }
+      : { every_household: false, household_ids: [] }),
   }
 }
 
@@ -224,10 +245,14 @@ export const readRequest = async (
   const { client, kind, name, redirect_uri } = checked
   const options = appOptions(deps.db, viewer)
   const asks = checked.asks.filter((right) => kind === 'phone' || options.rights.includes(right))
+  const app = askingApp(client, kind, name, redirect_uri)
+  if (asks.length === 0) {
+    return { state: 'back', because: 'not_yours_to_give', app, url: checked.back({ error: 'access_denied' }) }
+  }
 
   return {
     state: 'ask',
-    app: { kind, name, address: siteOf(redirect_uri), described_by: client.described_by },
+    app,
     person: viewer.account.name,
     asks,
     suggested: suggest(deps.db, viewer, client.id, asks),
@@ -236,7 +261,9 @@ export const readRequest = async (
 }
 
 const forgetUnfinished = (db: Database, now: Date): void => {
+  const outdated = new Date(now.getTime() - REFRESH_LASTS).toISOString()
   db.delete(oauthCode).where(lt(oauthCode.expires_at, now.toISOString())).run()
+  db.delete(spentRefresh).where(lt(spentRefresh.spent_at, outdated)).run()
   db.delete(connection)
     .where(
       and(
@@ -274,6 +301,7 @@ export const decide = async (
   if (!given.rights.every((right) => hasRight(asks, right))) {
     throw refused('bad_request', 'The app has not asked for all of this')
   }
+  if (kind !== 'phone') mustBeGivable(deps.db, viewer, given)
 
   const { db } = deps
   const now = deps.now()
@@ -295,7 +323,7 @@ export const decide = async (
           created_at: now.toISOString(),
         })
         .run()
-      setPicks(db, viewer, id, given)
+      savePicks(db, viewer, id, given)
       db.insert(oauthCode)
         .values({
           code_hash: token_hash,
@@ -344,41 +372,58 @@ const freshTokens = (now: Date, given: readonly Right[]) => {
   }
 }
 
-const isPaused = (db: Database, account_id: string): boolean =>
-  db.select().from(account).where(eq(account.id, account_id)).get()?.paused_at !== null
+type Row = typeof connection.$inferSelect
+
+const roleOf = (db: Database, account_id: string) => {
+  const found = db.select().from(account).where(eq(account.id, account_id)).get()
+
+  return found === undefined || found.paused_at !== null ? null : found.role
+}
+
+const endConnection = (db: Database, id: string): null => {
+  db.delete(connection).where(eq(connection.id, id)).run()
+
+  return null
+}
 
 const connectionWith = (db: Database, id: string) =>
   db.select().from(connection).where(eq(connection.id, id)).get()
 
 const exchangeCode = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | null => {
   const at = now()
-  const code = db
-    .delete(oauthCode)
-    .where(eq(oauthCode.code_hash, digestOf(given.code ?? '')))
-    .returning()
-    .get()
+  const code_hash = digestOf(given.code ?? '')
+  const code = db.select().from(oauthCode).where(eq(oauthCode.code_hash, code_hash)).get()
   const found = code && connectionWith(db, code.connection_id)
   if (code === undefined || found === undefined) return null
 
   const challenge = createHash('sha256')
     .update(given.code_verifier ?? '')
     .digest('base64url')
+  const role = roleOf(db, found.account_id)
   const holds =
+    !code.is_spent &&
     code.expires_at > at.toISOString() &&
     found.client_id === given.client_id &&
     (given.redirect_uri === undefined || given.redirect_uri === code.redirect_uri) &&
-    challenge === code.code_challenge &&
-    !isPaused(db, found.account_id)
-  if (!holds) {
-    db.delete(connection).where(eq(connection.id, found.id)).run()
+    challenge === code.code_challenge
+  if (!holds || role === null) return endConnection(db, found.id)
 
-    return null
-  }
-
-  const { tokens, saved } = freshTokens(at, found.rights)
+  db.update(oauthCode).set({ is_spent: true }).where(eq(oauthCode.code_hash, code_hash)).run()
+  const { tokens, saved } = freshTokens(at, rightsOf(found, role))
   db.update(connection).set(saved).where(eq(connection.id, found.id)).run()
 
   return tokens
+}
+
+const noteSpent = (db: Database, { id }: Row, token_hash: string | null, at: Date): void => {
+  if (token_hash === null) return
+  db.insert(spentRefresh).values({ token_hash, connection_id: id, spent_at: at.toISOString() }).run()
+}
+
+const endIfSpent = (db: Database, token_hash: string): null => {
+  const spent = db.select().from(spentRefresh).where(eq(spentRefresh.token_hash, token_hash)).get()
+
+  return spent === undefined ? null : endConnection(db, spent.connection_id)
 }
 
 const renew = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | null => {
@@ -389,18 +434,20 @@ const renew = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | n
     .from(connection)
     .where(or(eq(connection.refresh_hash, token_hash), eq(connection.earlier_refresh_hash, token_hash)))
     .get()
-  if (found === undefined || found.client_id !== given.client_id) return null
-  if ((found.refresh_expires_at ?? '') <= at.toISOString() || isPaused(db, found.account_id)) return null
+  if (found === undefined) return endIfSpent(db, token_hash)
+  const role = roleOf(db, found.account_id)
+  if (role === null || found.client_id !== given.client_id) return null
+  if ((found.refresh_expires_at ?? '') <= at.toISOString()) return null
 
   const is_earlier = found.refresh_hash !== token_hash
   if (is_earlier && found.renewal_used) {
     const since = at.getTime() - Date.parse(found.renewed_at ?? '')
-    if (since > HONEST_MISTAKE) db.delete(connection).where(eq(connection.id, found.id)).run()
 
-    return null
+    return since > HONEST_MISTAKE ? endConnection(db, found.id) : null
   }
 
-  const { tokens, saved } = freshTokens(at, found.rights)
+  const { tokens, saved } = freshTokens(at, rightsOf(found, role))
+  noteSpent(db, found, is_earlier ? found.refresh_hash : found.earlier_refresh_hash, at)
   db.update(connection)
     .set({ ...saved, earlier_refresh_hash: token_hash })
     .where(eq(connection.id, found.id))
@@ -413,9 +460,10 @@ const connectPhone = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tok
   const at = now()
   if (given.client_id !== PHONE.id) return null
   const account_id = spendLink(db, given.code ?? '', 'phone', at)
-  if (account_id === null || isPaused(db, account_id)) return null
+  const role = account_id === null ? null : roleOf(db, account_id)
+  if (account_id === null || role === null) return null
 
-  const { tokens, saved } = freshTokens(at, phoneRights)
+  const { tokens, saved } = freshTokens(at, rightsOf({ rights: phoneRights, kind: 'phone' }, role))
   db.insert(connection)
     .values({
       id: newId(),
@@ -447,6 +495,7 @@ export const giveTokens = (
   const way = Object.hasOwn(ways, given.grant_type ?? '') ? ways[given.grant_type ?? ''] : undefined
   if (way === undefined) return { error: 'unsupported_grant_type' }
   if (!isOwnResource(address, given.resource)) return { error: 'invalid_target' }
+  if (!isKnownClient(deps.db, given.client_id ?? '')) return { error: 'invalid_client' }
 
   return deps.db.transaction(() => way(deps, given), { behavior: 'immediate' }) ?? { error: 'invalid_grant' }
 }

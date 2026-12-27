@@ -163,7 +163,7 @@
           "me"
         ],
         "summary": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use",
-        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. server:write can only be given by an admin, and account:write by nobody.\n\nNeeds the right account:write.",
+        "description": "Change what an app, an assistant or an API key may do, and which lists and pantries it may use. What is left out stays as it is. list_ids and household_ids replace the ones picked before, and end every_list and every_household. Lists are only kept together with a right to lists, and households with a right to pantries or households. server:write can only be given by an admin, and account:write by nobody.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "app_id",
@@ -4217,6 +4217,11 @@
               "$ref": "#/components/schemas/Picked"
             }
           },
+          "address": {
+            "nullable": true,
+            "description": "The address of the server, where assistants add /mcp. Empty when its admin has not said it",
+            "type": "string"
+          },
           "mcp_on": {
             "type": "boolean",
             "description": "Assistants can connect to /mcp on this server"
@@ -4230,6 +4235,7 @@
           "rights",
           "lists",
           "households",
+          "address",
           "mcp_on",
           "keys_on"
         ],

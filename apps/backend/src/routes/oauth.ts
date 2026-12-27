@@ -37,7 +37,7 @@ const openToAll = (reply: FastifyReply): FastifyReply =>
     .header('cache-control', 'no-store')
     .header('pragma', 'no-cache')
 
-export const registerOauthRoutes = (app: FastifyInstance, deps: Deps): void => {
+const oauthRoutes = (app: FastifyInstance, deps: Deps): void => {
   const { db, attempts } = deps
 
   app.addContentTypeParser<string>(
@@ -69,7 +69,7 @@ export const registerOauthRoutes = (app: FastifyInstance, deps: Deps): void => {
     if (attempts.add(`register ${networkOf(request.ip)}`, 60) > NEW_APPS_AN_HOUR) throw refused('too_many')
 
     const client = registerClient(deps, request.body)
-    if (client === undefined) return reply.code(400).send({ error: 'invalid_client_metadata' })
+    if ('error' in client) return reply.code(400).send(client)
 
     return reply.code(201).send({
       client_id: client.id,
@@ -113,5 +113,12 @@ export const registerOauthRoutes = (app: FastifyInstance, deps: Deps): void => {
     revokeToken(db, formOf(request.body).token ?? '')
 
     return openToAll(reply).send({})
+  })
+}
+
+export const registerOauthRoutes = (app: FastifyInstance, deps: Deps): void => {
+  void app.register((inner, _options, done) => {
+    oauthRoutes(inner, deps)
+    done()
   })
 }
