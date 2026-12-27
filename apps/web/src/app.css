@@ -260,7 +260,8 @@ footer {
     align-items: center;
     width: auto;
     height: auto;
-    padding: calc(8px + env(safe-area-inset-top)) 8px 8px 6px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 8px
+      calc(6px + env(safe-area-inset-left));
     overflow: visible;
   }
 
@@ -288,7 +289,8 @@ footer {
     inset: auto 0 0;
     flex-direction: row;
     gap: 0;
-    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    padding: 8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left));
     border-top: 1px solid var(--line);
     background: var(--tabs);
   }
@@ -326,7 +328,8 @@ footer {
   }
 
   .content {
-    padding: 24px 16px calc(104px + env(safe-area-inset-bottom));
+    padding: 24px calc(16px + env(safe-area-inset-right)) calc(104px + env(safe-area-inset-bottom))
+      calc(16px + env(safe-area-inset-left));
   }
 
   h1 {

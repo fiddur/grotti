@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyRequest } from 'fastify'
 
 import Fastify from 'fastify'
+import { BlockList, isIPv6 } from 'node:net'
 
 import type { Deps } from './deps.ts'
 
@@ -15,7 +16,24 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ')
 
-const PRIVATE_NETWORKS = ['loopback', 'linklocal', 'uniquelocal']
+const privateNetworks = () => {
+  const networks = new BlockList()
+  networks.addSubnet('10.0.0.0', 8)
+  networks.addSubnet('127.0.0.0', 8)
+  networks.addSubnet('172.16.0.0', 12)
+  networks.addSubnet('192.168.0.0', 16)
+  networks.addAddress('::1', 'ipv6')
+  networks.addSubnet('fc00::', 7, 'ipv6')
+
+  return networks
+}
+
+const isProxyInFront = () => {
+  const networks = privateNetworks()
+
+  return (address: string, hop: number) =>
+    hop === 0 && networks.check(address, isIPv6(address) ? 'ipv6' : 'ipv4')
+}
 
 const withoutQuery = (request: FastifyRequest) => ({
   method: request.method,
@@ -26,7 +44,7 @@ const withoutQuery = (request: FastifyRequest) => ({
 export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = {}) => {
   const app = Fastify({
     logger: logger && { serializers: { req: withoutQuery } },
-    trustProxy: PRIVATE_NETWORKS,
+    trustProxy: isProxyInFront(),
   })
 
   app.addHook('onRequest', (_request, reply, done) => {

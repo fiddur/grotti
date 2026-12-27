@@ -29,7 +29,10 @@ The image `main` and the files on that branch come with the first release. Until
 curl -fO https://raw.githubusercontent.com/fiddur/grotti/develop/docker-compose.yml
 echo GROTTI_TAG=develop > .env
 docker compose up -d --wait
+docker compose logs grotti | grep "Setup code"
 ```
+
+Remove `GROTTI_TAG` from `.env` when there is a release, to follow the releases instead.
 
 ## HTTPS with Apache on another machine
 
@@ -65,7 +68,8 @@ Grotti listens on all addresses of the Docker machine unless `.env` says otherwi
 network, such as `GROTTI_LISTEN=192.168.1.20:3000`. If Apache runs on the same machine, use
 `GROTTI_LISTEN=127.0.0.1:3000`.
 
-Docker opens the port past ufw. To let only the Apache machine in, here 192.168.1.10 on the network card `eth0`:
+Docker opens the port past ufw. To let only the Apache machine in, set `GROTTI_LISTEN` to an IPv4 address as
+above, since this rule does not cover IPv6. Here Apache is 192.168.1.10 and the network card is `eth0`:
 
 ```sh
 sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3000 --ctdir ORIGINAL ! -s 192.168.1.10 -j DROP
@@ -116,5 +120,5 @@ The backup belongs to root and only root can read it. It holds everything people
 
 ## A folder instead of a volume
 
-Change `data:/data` in `docker-compose.yml` to a folder such as `./data:/data`, and give it to the user that
-Grotti runs as: `mkdir data && sudo chown 1000:1000 data`.
+Change `data:/data` in `docker-compose.yml` to a folder such as `./data:/data`. Make the folder first, for the
+user that Grotti runs as: `sudo install -d -m 700 -o 1000 -g 1000 data`.

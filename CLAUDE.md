@@ -41,8 +41,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 ## Versions
 
 - The version in the root `package.json` is the only one, for the server, the web app and the Android app.
-- Raise it when people would notice the change, and always when phones need the new app. The release goes first
-  in `apps/backend/src/changelog.ts`, in Swedish and English, in plain words.
+- Every release to `main` raises it, which CI checks, since the image is published by version. It goes first in
+  `apps/backend/src/changelog.ts`, in Swedish and English, in plain words.
 - `oldestApp` in `apps/backend/src/version.ts` is the oldest Android app the server syncs with.
 
 ## Branches

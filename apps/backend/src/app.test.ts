@@ -55,12 +55,23 @@ describe('behind a proxy', () => {
   }
 
   it('sees the visitor and not the proxy', async () => {
-    expect(await addressOf('192.168.1.10', '203.0.113.7')).toBe('203.0.113.7')
+    for (const proxy of [
+      '192.168.1.10',
+      '10.0.0.2',
+      '172.18.0.1',
+      '127.0.0.1',
+      '::1',
+      'fd00::2',
+      '::ffff:10.0.0.2',
+    ]) {
+      expect([proxy, await addressOf(proxy, '203.0.113.7')]).toEqual([proxy, '203.0.113.7'])
+    }
   })
 
   it('does not believe an address that the visitor made up', async () => {
     expect(await addressOf('192.168.1.10', '198.51.100.1, 203.0.113.7')).toBe('203.0.113.7')
     expect(await addressOf('203.0.113.7', '198.51.100.1')).toBe('203.0.113.7')
+    expect(await addressOf('192.168.1.10', '198.51.100.1, 192.168.1.50')).toBe('192.168.1.50')
   })
 })
 

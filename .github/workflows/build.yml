@@ -29,6 +29,14 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: docker compose config -q
+      - name: A release has a version of its own
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          git fetch --depth 1 origin main
+          released=$({ git show FETCH_HEAD:package.json 2>/dev/null || true; } | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8') || '{}').version ?? ''")
+          version=$(node -p "require('./package.json').version")
+          echo "main has '$released', this release is '$version'"
+          test "$released" != "$version"
 
   image:
     needs: check
