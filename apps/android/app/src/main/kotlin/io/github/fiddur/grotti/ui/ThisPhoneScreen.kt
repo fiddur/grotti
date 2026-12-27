@@ -9,29 +9,43 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.SigningIn
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.sourcePageOf
+import io.github.fiddur.grotti.scope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class Whose(val name: String?, val waiting: Int)
 
 @Composable
 private fun Version(label: String, version: String, modifier: Modifier = Modifier) =
@@ -52,11 +66,32 @@ private fun UpdateButton(onUpdate: () -> Unit) =
     MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
 
 @Composable
-fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
+private fun AskToLeave(waiting: Int, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
+    onDismissRequest = onNo,
+    title = { Text(stringResource(R.string.leave_server_ask), style = Type.heading) },
+    text = { Text(pluralStringResource(R.plurals.leave_server_waiting, waiting, waiting), style = Type.body) },
+    confirmButton = { PlainButton(stringResource(R.string.leave_server_yes), onYes) },
+    dismissButton = { MainButton(stringResource(R.string.leave_server_no), onNo) },
+    shape = RoundedCornerShape(14.dp),
+    containerColor = colors.surface,
+    titleContentColor = colors.text,
+    textContentColor = colors.text,
+)
+
+@Composable
+fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     val links = LocalUriHandler.current
+    val changes by account.copy.changed.collectAsStateWithLifecycle()
+    val whose by produceState(Whose(null, 0), account, changes) {
+        value = withContext(Dispatchers.IO) { Whose(account.copy.person?.name, account.waiting.all().count { it.refused == null }) }
+    }
+    val signingIn by phone.signingIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
     var noBrowser by remember { mutableStateOf(false) }
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    val leave: () -> Unit = { context.scope.launch { phone.leaveServer() } }
     val open = { page: String ->
         try {
             links.openUri(page)
@@ -65,6 +100,16 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
         }
     }
 
+    if (isAsking) {
+        AskToLeave(
+            whose.waiting,
+            onYes = {
+                isAsking = false
+                leave()
+            },
+            onNo = { isAsking = false },
+        )
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -72,7 +117,8 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
         Column(Modifier.widthIn(max = 720.dp)) {
             PageHeader(
                 stringResource(R.string.this_phone),
-                stringResource(R.string.connected_to, hostIn(address)),
+                whose.name?.let { stringResource(R.string.signed_in_as, it, hostIn(address)) }
+                    ?: stringResource(R.string.connected_to, hostIn(address)),
                 onBack,
             )
             Column(
@@ -116,12 +162,21 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
                         color = colors.warningText,
                     )
                 }
+                if (signingIn == SigningIn.NOT_SAVED) Problem(stringResource(R.string.not_saved))
                 PlainButton(
                     stringResource(R.string.leave_server),
-                    onClick = phone::leaveServer,
+                    onClick = { if (whose.waiting == 0) leave() else isAsking = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(stringResource(R.string.leave_server_text), style = Type.small, color = colors.textSoft)
+                Text(
+                    if (whose.waiting == 0) {
+                        stringResource(R.string.leave_server_text)
+                    } else {
+                        pluralStringResource(R.plurals.leave_server_waiting, whose.waiting, whose.waiting)
+                    },
+                    style = Type.small,
+                    color = if (whose.waiting == 0) colors.textSoft else colors.warningText,
+                )
             }
         }
     }

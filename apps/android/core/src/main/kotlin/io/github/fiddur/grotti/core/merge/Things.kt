@@ -1,0 +1,249 @@
+package io.github.fiddur.grotti.core.merge
+
+import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Stock
+import io.github.fiddur.grotti.api.models.StockAdded
+import io.github.fiddur.grotti.api.models.StockLevel
+import io.github.fiddur.grotti.api.models.Thing
+import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.core.nameKey
+
+data class ThingDetails(
+    val name: NewValue<String>? = null,
+    val otherNames: NewValue<List<String>>? = null,
+    val note: NewValue<String>? = null,
+    val sectionId: NewValue<String?>? = null,
+    val usualPlaceId: NewValue<String?>? = null,
+    val skipsPantry: NewValue<Boolean>? = null,
+    val alwaysAtHome: NewValue<Boolean>? = null,
+    val gramsPerDl: NewValue<Double?>? = null,
+)
+
+sealed interface ThingDeed {
+    data class AddAgain(val id: String, val details: ThingDetails) : ThingDeed
+    data class WriteDetails(val details: ThingDetails) : ThingDeed
+    data class CountIt(val placeId: String?, val count: Count, val spot: String? = null) : ThingDeed
+    data class PutIn(
+        val placeId: String?,
+        val addedId: String,
+        val amount: Double?,
+        val unit: String?,
+        val spot: String? = null,
+    ) : ThingDeed
+    data class Move(
+        val fromPlaceId: String?,
+        val toPlaceId: String?,
+        val addedId: String,
+        val amount: Double?,
+        val unit: String?,
+    ) : ThingDeed
+    data class UseUp(val placeId: String?) : ThingDeed
+    data class KeepThere(val placeId: String?) : ThingDeed
+    data class AddComment(val commentId: String, val text: String) : ThingDeed
+    data class DeleteComment(val commentId: String) : ThingDeed
+    data object Keep : ThingDeed
+    data object Remove : ThingDeed
+    data object Restore : ThingDeed
+    data class RemovePlace(val placeId: String, val addedId: String) : ThingDeed
+}
+
+private fun Thing.asHeld() = Held(touches, removals, kept, removed)
+
+private fun Thing.held(change: Held.() -> Held): Thing {
+    val held = asHeld().change()
+
+    return copy(touches = held.touches, removals = held.removals, kept = held.kept, removed = held.removed)
+}
+
+private fun Thing.stockIn(placeId: String?): Stock = stock.find { it.placeId == placeId } ?: emptyStock(placeId)
+
+private fun Thing.with(changed: Stock): Thing {
+    val others = stock.filter { it.placeId != changed.placeId }
+
+    return copy(stock = (others + changed).sortedBy { it.placeId.orEmpty() })
+}
+
+private fun Thing.withLevels(): Thing =
+    copy(stock = stock.map { it.copy(usedUp = asHeld().usedUpIn(it.placeId)).withAmounts(gramsPerDl) })
+
+private fun Thing.touchedIn(made: Made, touch: Touch): Thing {
+    val touched = held { withTouch(made, touch) }
+    val over = removals.filter { it.did == Deed.USED_UP && it !in touched.removals }
+    if (over.isEmpty()) return touched
+
+    return touched.with(over.fold(touched.stockIn(touch.placeId), Stock::emptied))
+}
+
+private fun Thing.written(made: Made, details: ThingDetails): Thing {
+    val before = Fields(seq, written)
+    val at = written.toMutableMap()
+    fun <Value> last(field: String, new: NewValue<Value>?, current: Value): Value {
+        if (new == null || !before.mayWrite(made, field, new.value, current)) return current
+        at[field] = made.at
+
+        return new.value
+    }
+
+    return copy(
+        name = last("name", details.name, name),
+        otherNames = last("other_names", details.otherNames, otherNames),
+        note = last("note", details.note, note),
+        sectionId = last("section_id", details.sectionId, sectionId),
+        usualPlaceId = last("usual_place_id", details.usualPlaceId, usualPlaceId),
+        skipsPantry = last("skips_pantry", details.skipsPantry, skipsPantry),
+        alwaysAtHome = last("always_at_home", details.alwaysAtHome, alwaysAtHome),
+        gramsPerDl = last("grams_per_dl", details.gramsPerDl, gramsPerDl),
+    ).copy(written = at)
+}
+
+private fun Thing.withNames(names: List<String>): Thing {
+    val known = (otherNames + name).map(::nameKey).toSet()
+    val added = names.associateBy(::nameKey).filterKeys { it !in known }
+
+    return copy(otherNames = otherNames + added.values)
+}
+
+/** Fills in what nobody has written. */
+private fun Thing.addedAgain(made: Made, deed: ThingDeed.AddAgain): Thing {
+    val (id, details) = deed
+
+    return withNames(details.otherNames?.value.orEmpty()).copy(
+        alsoIds = if (this.id == id || id in alsoIds) alsoIds else (alsoIds + id).sorted(),
+        note = if ("note" in written) note else note.ifEmpty { details.note?.value.orEmpty() },
+        sectionId = if ("section_id" in written) sectionId else sectionId ?: details.sectionId?.value,
+        gramsPerDl = if ("grams_per_dl" in written) gramsPerDl else gramsPerDl ?: details.gramsPerDl?.value,
+    ).written(made, ThingDetails(skipsPantry = details.skipsPantry, alwaysAtHome = details.alwaysAtHome))
+}
+
+private fun Thing.withCount(made: Made, deed: ThingDeed.CountIt): Thing {
+    val (placeId, count, spot) = deed
+    val touch = touchOf(made, Deed.COUNTED, count.amount, count.unit, placeId = placeId)
+    val touched = touchedIn(made, touch)
+
+    return touched.with(touched.stockIn(placeId).counted(made, seq, count).withSpot(made, seq, spot))
+}
+
+private fun Thing.withPutIn(made: Made, deed: ThingDeed.PutIn): Thing {
+    val (placeId, addedId, amount, unit, spot) = deed
+    val touched = touchedIn(made, touchOf(made, Deed.PUT_AWAY, amount, unit, placeId = placeId))
+    val added = StockAdded(addedId, made.by, made.at, amount, unit)
+    val stocked = touched.with(touched.stockIn(placeId).withAdded(made, seq, added).withSpot(made, seq, spot))
+
+    return if (placeId == null) stocked else stocked.written(made, ThingDetails(usualPlaceId = NewValue(placeId)))
+}
+
+private fun Thing.withAllMoved(made: Made, deed: ThingDeed.Move): Thing {
+    val from = withLevels().stockIn(deed.fromPlaceId)
+    val to = stockIn(deed.toPlaceId)
+    val there = when (from.level) {
+        StockLevel.PLENTY -> to.counted(made, seq, Count(StockLevel.PLENTY))
+
+        StockLevel.SOME -> from.amounts.map { it.amount to it.unit }.ifEmpty { listOf(null to null) }
+            .foldIndexed(to) { at, stock, (amount, unit) ->
+                stock.withAdded(made, seq, StockAdded("${deed.addedId}-$at", made.by, made.at, amount, unit))
+            }
+
+        else -> to
+    }
+
+    return with(from.counted(made, seq, Count(StockLevel.OUT))).with(there)
+}
+
+private fun Thing.withStockMoved(made: Made, deed: ThingDeed.Move): Thing {
+    val amount = deed.amount ?: return withAllMoved(made, deed)
+    val out = StockAdded("${deed.addedId}-out", made.by, made.at, -amount, deed.unit)
+    val put = StockAdded("${deed.addedId}-in", made.by, made.at, amount, deed.unit)
+
+    return with(withLevels().stockIn(deed.fromPlaceId).withAdded(made, seq, out))
+        .with(stockIn(deed.toPlaceId).withAdded(made, seq, put))
+}
+
+private fun Thing.moved(made: Made, deed: ThingDeed.Move): Thing {
+    if (deed.fromPlaceId == deed.toPlaceId) return this
+
+    return listOf(deed.fromPlaceId, deed.toPlaceId)
+        .fold(this) { thing, placeId ->
+            thing.touchedIn(made, touchOf(made, Deed.MOVED, deed.amount, deed.unit, placeId = placeId))
+        }
+        .withStockMoved(made, deed)
+}
+
+private fun Thing.withoutPlace(made: Made, deed: ThingDeed.RemovePlace): Thing {
+    val (placeId, addedId) = deed
+    val isThere = stock.any { it.placeId == placeId }
+    val moved = if (isThere) withStockMoved(made, ThingDeed.Move(placeId, null, addedId, null, null)) else this
+
+    return moved.held { withoutPlace(placeId) }.copy(
+        stock = moved.stock.filter { it.placeId != placeId },
+        usualPlaceId = moved.usualPlaceId.takeIf { it != placeId },
+    )
+}
+
+private fun Thing.withoutComment(id: String): Thing {
+    val comment = comments.find { it.id == id } ?: return this
+
+    return copy(comments = comments - comment).held { withoutText(comment.seq) }
+}
+
+private fun Thing.changed(made: Made, deed: ThingDeed): Thing = when (deed) {
+    is ThingDeed.AddAgain -> addedAgain(made, deed).held { withTouch(made, touchOf(made, Deed.ADDED)) }
+
+    is ThingDeed.WriteDetails -> {
+        val touch = touchOf(made, Deed.DETAILS, text = deed.details.name?.value)
+        written(made, deed.details).held { withTouch(made, touch) }
+    }
+
+    is ThingDeed.CountIt -> withCount(made, deed)
+
+    is ThingDeed.PutIn -> withPutIn(made, deed)
+
+    is ThingDeed.Move -> moved(made, deed)
+
+    is ThingDeed.UseUp ->
+        with(stockIn(deed.placeId)).held { withRemoval(removalOf(made, Deed.USED_UP, deed.placeId)) }
+
+    is ThingDeed.KeepThere -> held { withPlaceKept(made, deed.placeId) }
+
+    is ThingDeed.AddComment ->
+        copy(comments = comments.with(made, deed.commentId, deed.text))
+            .held { withTouch(made, touchOf(made, Deed.COMMENTED, text = deed.text)) }
+
+    is ThingDeed.DeleteComment -> withoutComment(deed.commentId)
+
+    ThingDeed.Keep -> held { withKept(made) }
+
+    ThingDeed.Remove -> held { withRemoval(removalOf(made, Deed.REMOVED)) }
+
+    ThingDeed.Restore -> held { withTouch(made, touchOf(made, Deed.RESTORED)) }
+
+    is ThingDeed.RemovePlace -> withoutPlace(made, deed)
+}
+
+fun mergeThing(thing: Thing, made: Made, deed: ThingDeed): Thing {
+    val changed = thing.changed(made, deed)
+
+    return changed.held { withCounts { changed.stockIn(it).countedAt } }.withLevels().copy(seq = made.seq)
+}
+
+fun newThing(householdId: String, made: Made, id: String, name: String, details: ThingDetails = ThingDetails()) =
+    Thing(
+        id = id,
+        householdId = householdId,
+        seq = made.seq,
+        name = name,
+        otherNames = details.otherNames?.value.orEmpty(),
+        note = details.note?.value.orEmpty(),
+        sectionId = details.sectionId?.value,
+        usualPlaceId = details.usualPlaceId?.value,
+        skipsPantry = details.skipsPantry?.value ?: false,
+        alwaysAtHome = details.alwaysAtHome?.value ?: false,
+        gramsPerDl = details.gramsPerDl?.value,
+        stock = emptyList(),
+        comments = emptyList(),
+        kept = null,
+        removed = null,
+        alsoIds = emptyList(),
+        touches = listOf(touchOf(made, Deed.ADDED)),
+        removals = emptyList(),
+        written = emptyMap(),
+    )

@@ -10,6 +10,7 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -17,6 +18,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.regex.Pattern
 
 private const val APP = "io.github.fiddur.grotti.develop"
@@ -49,6 +52,17 @@ class UpdateTest {
     }
 
     private fun press(text: String) = find(By.text(text)).click()
+
+    private fun phoneLink(): String {
+        val asked = URL("$server/api/me/phone-link").openConnection() as HttpURLConnection
+        asked.requestMethod = "POST"
+        asked.doOutput = true
+        asked.setRequestProperty("content-type", "application/json")
+        asked.setRequestProperty("cookie", arguments.getString("cookie"))
+        asked.outputStream.use { it.write("{}".toByteArray()) }
+
+        return JSONObject(asked.inputStream.bufferedReader().readText()).getString("url")
+    }
 
     private fun open() {
         device.executeShellCommand("am start -W -n $APP/io.github.fiddur.grotti.MainActivity")
@@ -85,8 +99,9 @@ class UpdateTest {
         assertEquals(arguments.getString("oldVersion"), version())
 
         open()
-        find(By.clazz("android.widget.EditText")).text = server
-        press("Connect")
+        find(By.clazz("android.widget.EditText")).click()
+        find(By.clazz("android.widget.EditText")).text = phoneLink()
+        device.pressEnter()
         press("Update now")
         find(By.text("Update Grotti"))
         press("Download and install")
@@ -102,8 +117,10 @@ class UpdateTest {
         device.pressHome()
         open()
         find(By.text("Lists"))
-        assertNull(device.findObject(By.text("Connect")))
+        assertNull(device.findObject(By.text("Sign in")))
         assertNull(device.findObject(By.text("Update now")))
         shoot("update-done")
+        find(By.desc("This phone")).click()
+        find(By.textStartsWith("Elin Ek at "))
     }
 }
