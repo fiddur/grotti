@@ -75,7 +75,9 @@ phone without them.
   also tells the server which list is on the screen, and learns who else is there.
 - When the app is put away with something waiting, Android runs `SendJob` once there is a connection. If something that
   the person removed turns out to be kept, since someone else had changed it, they get a notification that leads to it.
-  The app asks whether they want that the first time something waits.
+  They also get one when a list they had changed is gone. The app asks whether they want that the first time something
+  waits.
+- What came of the sending is saved until the app has told it, so nothing is lost when Android closes the app.
 - A change that the server refuses is taken off the list again, and the app says what it was about. One that the server
   fails at five times, while others get through, counts as refused.
 - What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
