@@ -42,6 +42,9 @@ describe('where an app may send people back', () => {
     'ms-word:ofe|u|https://evil.example/a.docx',
     'ms-settings://x',
     'mailto:elin@example.org',
+    'mailto:/elin@example.org',
+    'tel://112',
+    'sms://112',
     'back',
     '',
   ])('%s is not', (address) => {

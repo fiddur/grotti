@@ -2,7 +2,7 @@ import type { AskingApp, ConnectAnswer, ConnectBack, ConnectDecision, Reach, Rig
 
 import { appRights, everyRightIn, hasRight, rights, usesHouseholds, usesLists } from '@grotti/shared'
 import { and, desc, eq, isNull, lt, ne, or } from 'drizzle-orm'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 
 import type { Database } from '../db/client.ts'
 import type { Deps } from '../deps.ts'
@@ -348,8 +348,22 @@ export interface Tokens {
   scope: string
 }
 
-const freshTokens = (now: Date, given: readonly Right[]) => {
-  const [access, refresh] = [mintToken(), mintToken()]
+const madeFrom = (key: Buffer, purpose: string, token: string) => {
+  const made = createHmac('sha256', key).update(`${purpose} after ${token}`).digest('base64url')
+
+  return { token: made, token_hash: digestOf(made) }
+}
+
+const tokensAfter = (key: Buffer, refresh_token: string) => ({
+  access: madeFrom(key, 'access', refresh_token),
+  refresh: madeFrom(key, 'refresh', refresh_token),
+})
+
+const freshTokens = (
+  now: Date,
+  given: readonly Right[],
+  { access, refresh } = { access: mintToken(), refresh: mintToken() },
+) => {
   const after = (time: number) => new Date(now.getTime() + time).toISOString()
   const tokens: Tokens = {
     access_token: access.token,
@@ -426,9 +440,10 @@ const endIfSpent = (db: Database, token_hash: string): null => {
   return spent === undefined ? null : endConnection(db, spent.connection_id)
 }
 
-const renew = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | null => {
+const renew = ({ db, now, key }: Pick<Deps, 'db' | 'now' | 'key'>, given: Fields): Tokens | null => {
   const at = now()
-  const token_hash = digestOf(given.refresh_token ?? '')
+  const refresh_token = given.refresh_token ?? ''
+  const token_hash = digestOf(refresh_token)
   const found = db
     .select()
     .from(connection)
@@ -439,15 +454,15 @@ const renew = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | n
   if (role === null || found.client_id !== given.client_id) return null
   if ((found.refresh_expires_at ?? '') <= at.toISOString()) return null
 
-  const is_earlier = found.refresh_hash !== token_hash
-  if (is_earlier && found.renewal_used) {
+  const { tokens, saved } = freshTokens(at, rightsOf(found, role), tokensAfter(key, refresh_token))
+  const is_again = found.refresh_hash !== token_hash
+  if (is_again && found.renewal_used) {
     const since = at.getTime() - Date.parse(found.renewed_at ?? '')
 
-    return since > HONEST_MISTAKE ? endConnection(db, found.id) : null
+    return since > HONEST_MISTAKE ? endConnection(db, found.id) : tokens
   }
 
-  const { tokens, saved } = freshTokens(at, rightsOf(found, role))
-  noteSpent(db, found, is_earlier ? found.refresh_hash : found.earlier_refresh_hash, at)
+  if (!is_again) noteSpent(db, found, found.earlier_refresh_hash, at)
   db.update(connection)
     .set({ ...saved, earlier_refresh_hash: token_hash })
     .where(eq(connection.id, found.id))
@@ -483,7 +498,7 @@ const connectPhone = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tok
 }
 
 export const giveTokens = (
-  deps: Pick<Deps, 'db' | 'now'>,
+  deps: Pick<Deps, 'db' | 'now' | 'key'>,
   address: string,
   given: Fields,
 ): Tokens | { error: string } => {

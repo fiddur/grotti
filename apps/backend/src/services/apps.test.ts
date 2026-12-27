@@ -54,6 +54,14 @@ describe('what a person can give to an app', () => {
     expect(appOptions(db, guest.viewer()).lists[0]?.household_name).toBeNull()
   })
 
+  it('comes with the address of the server, as assistants need it', () => {
+    const { db, runs } = ekbacken()
+    expect(appOptions(db, runs.viewer()).address).toBeNull()
+    saveSettings(db, { address: 'https://grotti.example.org/' })
+
+    expect(appOptions(db, runs.viewer()).address).toBe('https://grotti.example.org')
+  })
+
   it('is refused as if it were not there when they do not see it', () => {
     const { db, now, runs, member, guest, stranger, household_id, list_id } = ekbacken()
     const make = (person: Someone, reach: { list_ids?: string[]; household_ids?: string[] }) =>
@@ -94,6 +102,9 @@ describe('what a person can give to an app', () => {
 
     expect(key.viewer().rights).toEqual(['lists:read'])
     expect(connectedApps(db, admin.viewer())[0]?.rights).toEqual(['lists:read'])
+    updateConnectedApp(db, admin.viewer(), { app_id: key.id, every_list: true })
+    db.update(account).set({ role: 'admin' }).where(eq(account.id, admin.id)).run()
+    expect(key.viewer().rights).toEqual(['lists:read'])
   })
 })
 

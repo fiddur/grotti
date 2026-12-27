@@ -536,7 +536,7 @@
           "households"
         ],
         "summary": "The households that the person is in",
-        "description": "The households that the person is in. An app sees only those it may use.\n\nNeeds one of the rights lists:read, pantry:read, households:write.",
+        "description": "The households that the person is in. An app sees only those it may use.\n\nNeeds one of the rights pantry:read, households:write.",
         "responses": {
           "200": {
             "description": "Done",

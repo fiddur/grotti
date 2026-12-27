@@ -7,6 +7,7 @@ import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 
 import { connection, connectionHousehold, connectionList } from '../db/schema.ts'
+import { originOf } from '../gateway/address.ts'
 import { rightsOf } from '../gateway/viewer.ts'
 import { refused } from '../refusal.ts'
 import { mintToken, newId } from '../tokens.ts'
@@ -38,7 +39,7 @@ export const appOptions = (db: Database, viewer: Viewer): AppOptions => {
     rights: mayGive(viewer),
     lists: listChoices(db, viewer),
     households: householdChoices(db, viewer),
-    address,
+    address: address === null ? null : originOf(address),
     mcp_on,
     keys_on,
   }
@@ -192,7 +193,8 @@ export const updateConnectedApp = (
   if (found.kind === 'phone') throw refused('not_allowed', 'Grotti’s own app can do all that you can')
   mustBeGivable(db, viewer, given)
 
-  const { rights, every_list, every_household } = found
+  const { every_list, every_household } = found
+  const rights = rightsOf(found, viewer.account.role)
   const before = { rights, every_list, every_household, ...picksOf(db, app_id) }
   savePicks(db, viewer, app_id, reachAfter(given, before))
 

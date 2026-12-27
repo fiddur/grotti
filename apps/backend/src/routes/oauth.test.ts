@@ -447,15 +447,31 @@ describe('tokens', () => {
   })
 
   it('can be renewed again when the answer was lost', async () => {
-    const { app, olle } = start()
+    const { app, clock, olle } = start()
     const { client_id, refresh_token } = await connectApp(app, olle)
-    const lost = await renewWith(app, client_id, refresh_token)
+    await renewWith(app, client_id, refresh_token)
+    clock.time += 2 * DAY
     const second = await renewWith(app, client_id, refresh_token)
-    const third = await renewWith(app, client_id, second.refresh_token)
+    expect(await meWith(app, second.access_token)).toBe(200)
 
+    const third = await renewWith(app, client_id, second.refresh_token)
     expect(await meWith(app, third.access_token)).toBe(200)
-    expect((await renewWith(app, client_id, lost.refresh_token)).error).toBe('invalid_grant')
-    expect(await meWith(app, third.access_token)).toBe(401)
+  })
+
+  it('are the same for two that renew at the same time, so that neither is locked out', async () => {
+    const { app, clock, olle } = start()
+    const { client_id, refresh_token } = await connectApp(app, olle)
+    const one = await renewWith(app, client_id, refresh_token)
+    const other = await renewWith(app, client_id, refresh_token)
+    expect(other).toEqual(one)
+    expect(await meWith(app, one.access_token)).toBe(200)
+    clock.time += MINUTE / 2
+    expect(await renewWith(app, client_id, refresh_token)).toEqual(one)
+
+    clock.time += 60 * MINUTE
+    const later = await renewWith(app, client_id, one.refresh_token)
+    expect(await meWith(app, later.access_token)).toBe(200)
+    expect(await renewWith(app, client_id, other.refresh_token)).toEqual(later)
   })
 
   it('end the connection when a spent one comes back after several renewals', async () => {
@@ -488,9 +504,6 @@ describe('tokens', () => {
     const { app, clock, deps, olle } = start()
     const { client_id, refresh_token } = await connectApp(app, olle)
     const { access_token } = await renewWith(app, client_id, refresh_token)
-    expect(await meWith(app, access_token)).toBe(200)
-
-    expect((await renewWith(app, client_id, refresh_token)).error).toBe('invalid_grant')
     expect(await meWith(app, access_token)).toBe(200)
 
     clock.time += 2 * MINUTE

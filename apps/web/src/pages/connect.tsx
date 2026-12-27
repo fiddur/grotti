@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { cleanReach, ReachForm } from '../account/reach-form.tsx'
 import { api, statusOf } from '../api.ts'
 import logo from '../assets/logo-on-dark.svg'
+import { focusNow } from '../focus-now.ts'
 import { useTitle } from '../page.tsx'
 
 type Asked = Extract<ConnectAnswer, { state: 'ask' }>
@@ -37,7 +38,9 @@ const Sheet = ({
         )}
       </header>
       <main class="sheet">
-        <h1>{title}</h1>
+        <h1 tabIndex={-1} ref={focusNow}>
+          {title}
+        </h1>
         {children}
       </main>
       {under === undefined ? null : <p>{under}</p>}
@@ -113,7 +116,7 @@ const Asking = ({
       (failure) => {
         const status = statusOf(failure)
         if (status === 401) signIn(query)
-        else if (status === 403 || status === 404) outdated()
+        else if (status === 400 || status === 403 || status === 404) outdated()
         else setState('failed')
       },
     )

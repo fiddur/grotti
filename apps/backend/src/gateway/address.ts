@@ -4,11 +4,11 @@ import type { Deps } from '../deps.ts'
 
 import { settingsOf } from '../services/settings.ts'
 
-export const addressOf = ({ db }: Pick<Deps, 'db'>, request: FastifyRequest): string => {
-  const address = settingsOf(db).address ?? `${request.protocol}://${request.host}`
+export const originOf = (address: string): string =>
+  URL.canParse(address) ? new URL(address).origin : address
 
-  return URL.canParse(address) ? new URL(address).origin : address
-}
+export const addressOf = ({ db }: Pick<Deps, 'db'>, request: FastifyRequest): string =>
+  originOf(settingsOf(db).address ?? `${request.protocol}://${request.host}`)
 
 const isMcp = ({ url }: FastifyRequest): boolean => /^\/mcp(?:$|[?/])/.test(url)
 

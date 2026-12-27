@@ -54,8 +54,8 @@ Grotti is an OAuth 2.1 server for public clients: the authorization code flow wi
     -d '{"client_name": "Byggvir", "redirect_uris": ["https://byggvir.example.org/grotti/back"]}'
   ```
 
-Save the `client_id`, but be ready to register again: one that nobody has connected with can be forgotten, and the
-server then answers `invalid_client`.
+A registration that nobody has connected with can be forgotten, and the person then sees that the server does not
+know the app. So register again before you ask someone when nobody is connected.
 
 A redirect address is `https`, a scheme of the app's own such as `byggvir://back`, or `http` on `localhost` or
 `127.0.0.1`, where any port will do.
@@ -81,7 +81,7 @@ Ask only for what the app needs. The person sees each right, can switch it off, 
 households it is for. They come back to `redirect_uri` with `code`, or with `error=access_denied`, and with
 `state` and `iss`, the address of the server.
 
-**3. Get the tokens** within two minutes. The code works once.
+**3. Get the tokens** within two minutes. The code works once, and a second try with it ends the connection.
 
 ```sh
 curl https://grotti.example.org/oauth/token \
@@ -100,9 +100,9 @@ curl https://grotti.example.org/oauth/token \
 ```
 
 Each answer has a new `refresh_token`. Save it before you use the new access token. If the answer never reached
-you, the last refresh token still works. Once the new tokens have been used it does not, and a try with it more
-than a minute later, or with one that is older still, ends the connection, since someone else may have it. A
-connection that is not renewed for 90 days ends.
+you, renew again with the same refresh token. That gives the same new tokens, until a minute after they were made
+if they have been used. A later try with it ends the connection, since someone else may have it. A connection that
+is not renewed for 90 days ends.
 
 `invalid_grant` means that the token no longer works: ask the person again. To end the connection yourself, post either token as
 `token` to `/oauth/revoke`.
