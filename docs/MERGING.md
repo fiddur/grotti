@@ -37,7 +37,8 @@ same person can use several apps. `isSamePerson` tells.
   has chosen, or taken away, is not changed by adding.
 - **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
   something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
-  counted as bought is needed again.
+  counted as bought is needed again, and the purchase is forgotten. When it comes back because the app needs more,
+  what was bought still counts.
 
 ## Taking something away
 

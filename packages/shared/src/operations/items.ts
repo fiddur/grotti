@@ -37,7 +37,7 @@ export const items = area({
     method: 'GET',
     path: '/api/lists/{list_id}/suggestions',
     about:
-      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself. What is at home needs the right pantry:read too.',
+      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself, and an app with only some lists gets what was bought on those. What is at home needs the right pantry:read too.',
     needs: { all: ['lists:read'] },
     reads: true,
     input: z.object({

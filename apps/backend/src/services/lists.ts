@@ -30,7 +30,7 @@ import { sectionsOf } from './households.ts'
 import { itemsOn } from './items.ts'
 import { giveNotice } from './notices.ts'
 import { peopleOn } from './people.ts'
-import { changingSight, logList } from './sight.ts'
+import { changingSight, logList, tellListIsNew } from './sight.ts'
 import { summaryOf } from './summaries.ts'
 import { sectionOfThing, thingNamed } from './things.ts'
 
@@ -175,6 +175,7 @@ export const setListHousehold = (
       db.update(list).set(after).where(eq(list.id, list_id)).run()
       logList(db, list_id, doing)
     })
+    tellListIsNew(db, { list_id, accounts: everyoneOn(db, { ...before, ...after }) }, doing)
   }
 
   return getList(call, list_id)
@@ -271,6 +272,8 @@ const isTold = (db: Database, account_id: string, list_id: string, by: string): 
 const tellWhoDeleted = (call: SignedInCall, { id, name, deleted_by }: SeenList['list']): void => {
   const { db } = call.deps
   if (deleted_by === null || deleted_by === call.viewer.account.id) return
+  const theirs = deletedLists(db, { account: { id: deleted_by }, connection: null })
+  if (!theirs.some(({ list: found }) => found.id === id)) return
   const by = authorOf(db, call).id
   if (isTold(db, deleted_by, id, by)) return
   giveNotice(

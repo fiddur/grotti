@@ -76,13 +76,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `place_removed` for each thing in a place before the place is deleted.
 - `services/pantry.ts` reads the pantry, `stocking.ts` changes it and `put-away.ts` puts the shopping in it. Start
   from `thingSeen`, which knows every id a thing has. `findThing` and `findThingFor` in `writes.ts` tell which thing
-  something new belongs to. A pantry change that alters what is left to buy gives those
-  items a new seq by itself (`to-buy.ts`).
-- Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`, which tell each of them
-  what came and went. `services/following.test.ts` makes random changes and checks that everyone who follows them has
-  the same as someone who reads everything again.
-- Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
-  that their apps do not get it back by themselves.
+  something new belongs to. A pantry change that alters what is left to buy gives
+  those items a new seq by itself (`to-buy.ts`).
+- Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`. They tell each of them
+  what came and went, also about their notices, and take lost lists off what was picked for an app.
+  `services/following.test.ts` makes random changes and checks that everyone who follows them has the same as someone
+  who reads everything again.
 - A handler that changes a list or what is on it goes through `changingList`, which also answers for a list that has
   been deleted. An item that was bought or removed goes to `noteBought` or `settleNeeds` as it was before.
 - What is logged reaches everyone who sees the list or household it names, by itself. Log with `account_id` only

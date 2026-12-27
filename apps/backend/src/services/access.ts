@@ -99,7 +99,7 @@ export const forgetLostLists = (db: Database): void => {
   }
 }
 
-export const deletedLists = (db: Database, viewer: Viewer): SeenList[] =>
+export const deletedLists = (db: Database, viewer: Seeing): SeenList[] =>
   listsWhere(db, viewer).filter((found) => isDeleted(found) && found.can_manage)
 
 export const listSeenOrDeleted = (db: Database, viewer: Viewer, list_id: string): SeenList => {

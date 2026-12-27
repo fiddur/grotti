@@ -147,7 +147,7 @@ export const ChangeKindSchema = named('ChangeKind', 'What a change is about', z.
 
 export const ChangeSchema = named(
   'Change',
-  'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in, and a dismissed notice is empty',
+  'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in, and a notice is empty when it has been dismissed or is about something that the caller no longer sees',
   z.object({
     seq: SeqSchema,
     at: TimeSchema,
