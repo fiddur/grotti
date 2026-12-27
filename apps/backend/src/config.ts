@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { version } from './version.ts'
+import { packageVersion } from './version.ts'
 
 export interface Config {
   port: number
@@ -31,7 +31,7 @@ export const readConfig = (given: Env): Config => {
     data_dir: path.resolve(env.DATA_DIR ?? './data'),
     web_dist: path.resolve(env.WEB_DIST ?? path.join(root, 'apps', 'web', 'dist')),
     apk_file: path.resolve(env.APK_FILE ?? path.join(root, 'apk', 'grotti.apk')),
-    version: env.GROTTI_VERSION ?? version,
+    version: env.GROTTI_VERSION ?? packageVersion,
     build: env.BUILD_SHA ?? 'dev',
     source_url: env.SOURCE_URL ?? 'https://github.com/fiddur/grotti',
   }
