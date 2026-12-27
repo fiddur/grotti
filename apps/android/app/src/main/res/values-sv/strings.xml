@@ -5,7 +5,6 @@
     <string name="connecting">Letar efter servern…</string>
     <string name="household">Hushåll</string>
     <string name="leave_server">Koppla från servern</string>
-    <string name="leave_server_text">Sedan kan du ansluta till en annan.</string>
     <string name="lists">Listor</string>
     <string name="no_answer">Inget svar från %1$s. Kontrollera adressen och anslutningen.</string>
     <string name="no_browser">Det finns ingen webbläsare i telefonen att öppna sidan med.</string>
@@ -71,4 +70,12 @@
     <string name="sign_in_declined">Du sa nej i webbläsaren, så ingen är inloggad.</string>
     <string name="sign_in_used_up">Den inloggningen var redan använd eller för gammal. Försök en gång till.</string>
     <string name="other_server">Använd en annan server</string>
+    <string name="leave_server_text">Du loggas ut här. Sedan kan du ansluta till en annan.</string>
+    <string name="signed_in_as">%1$s på %2$s</string>
+    <string name="sign_in_again">Logga in igen</string>
+    <string name="sign_in_again_text">Servern har avslutat inloggningen i telefonen. Listorna finns kvar, och det du ändrar väntar tills du har loggat in.</string>
+    <plurals name="leave_server_waiting">
+        <item quantity="one">%d ändring har inte skickats och försvinner om du kopplar från.</item>
+        <item quantity="other">%d ändringar har inte skickats och försvinner om du kopplar från.</item>
+    </plurals>
 </resources>

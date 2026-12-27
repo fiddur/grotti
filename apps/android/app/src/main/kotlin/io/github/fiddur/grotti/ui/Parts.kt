@@ -22,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -91,5 +93,26 @@ fun PageHeader(title: String, below: String, onBack: () -> Unit) =
         Column(Modifier.weight(1f)) {
             Text(title, Modifier.semantics { heading() }, style = Type.title)
             Text(below, style = Type.small, color = colors.textSoft)
+        }
+    }
+
+/** Something to know or do, above the rest. */
+@Composable
+fun Notice(icon: ImageVector, title: String, text: String, buttons: @Composable () -> Unit) =
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(14.dp),
+        color = colors.chip,
+        contentColor = colors.text,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Drawing(icon, size = 24.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = Type.heading)
+                    Text(text)
+                }
+            }
+            buttons()
         }
     }

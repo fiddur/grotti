@@ -48,8 +48,11 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
 
-    LifecycleStartEffect(address) {
-        val asking = scope.launch { phone.askServer() }
+    LifecycleStartEffect(account, signIn) {
+        val asking = scope.launch {
+            launch { phone.askServer() }
+            launch { if (signIn == SignIn.YES) account.sync.catchUp() }
+        }
         onStopOrDispose { asking.cancel() }
     }
 
@@ -59,6 +62,8 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
             if (signIn != SignIn.NO) {
                 HomeScreen(
                     phone,
+                    account,
+                    address,
                     onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
                     onUpdate = update,
                 )
@@ -69,6 +74,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         composable<ThisPhone> {
             ThisPhoneScreen(
                 phone,
+                account,
                 address,
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onBack = dropUnlessResumed { navigation.popBackStack() },

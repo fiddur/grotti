@@ -11,12 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -37,7 +35,8 @@ class UpdateNoticeTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
-    private val future = MockWebServer()
+    @get:Rule(order = 2)
+    val future = MadeUpServer()
 
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
 
@@ -47,34 +46,18 @@ class UpdateNoticeTest {
     private fun press(id: Int) = rule.onNodeWithText(say(id)).performClick()
 
     private fun connect(oldestApp: String) {
-        future.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest) = when (request.target) {
-                "/api/version" -> json(
-                    """{"version":"9.9.0","build":"abc","oldest_app":"$oldestApp","source_url":"https://example.org",
-                       "android_app":{"size":12300000,"sha256":"${"a".repeat(64)}"}}""",
-                )
-
-                "/api/changelog" -> json(NEWS)
-
-                else -> MockResponse.Builder().code(404).build()
-            }
-
-            private fun json(body: String) =
-                MockResponse.Builder().addHeader("content-type", "application/json").body(body).build()
-        }
-        future.start()
-        rule.onNode(hasSetTextAction()).performTextReplacement("http://localhost:${future.port}")
-        press(R.string.connect)
+        val app = """{"size":12300000,"sha256":"${"a".repeat(64)}"}"""
+        future.answer("/api/version", future.version("9.9.0", oldestApp, app))
+        future.answer("/api/changelog", NEWS)
+        rule.onNode(hasSetTextAction()).performTextReplacement(future.phoneLink)
+        rule.onNodeWithText(say(R.string.sign_in)).performScrollTo().performClick()
     }
 
     @Before
-    fun startWithoutServer() = rule.runOnUiThread { rule.activity.phone.leaveServer() }
+    fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
 
     @After
-    fun leave() {
-        startWithoutServer()
-        future.close()
-    }
+    fun leave() = startWithoutServer()
 
     @Test
     fun tellsOfAnUpdateAndAsksForPermissionTheFirstTime() {

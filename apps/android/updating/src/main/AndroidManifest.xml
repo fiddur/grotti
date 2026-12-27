@@ -3,4 +3,8 @@
     <queries>
         <package android:name="io.github.fiddur.grotti.develop" />
     </queries>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -14,18 +14,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
@@ -34,7 +37,11 @@ import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.sourcePageOf
 import io.github.fiddur.grotti.scope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class Whose(val name: String?, val waiting: Int)
 
 @Composable
 private fun Version(label: String, version: String, modifier: Modifier = Modifier) =
@@ -55,9 +62,13 @@ private fun UpdateButton(onUpdate: () -> Unit) =
     MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
 
 @Composable
-fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
+fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
+    val changes by account.copy.changed.collectAsStateWithLifecycle()
+    val whose by produceState(Whose(null, 0), account, changes) {
+        value = withContext(Dispatchers.IO) { Whose(account.copy.me?.name, account.waiting.all().size) }
+    }
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
     var noBrowser by remember { mutableStateOf(false) }
@@ -76,7 +87,8 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
         Column(Modifier.widthIn(max = 720.dp)) {
             PageHeader(
                 stringResource(R.string.this_phone),
-                stringResource(R.string.connected_to, hostIn(address)),
+                whose.name?.let { stringResource(R.string.signed_in_as, it, hostIn(address)) }
+                    ?: stringResource(R.string.connected_to, hostIn(address)),
                 onBack,
             )
             Column(
@@ -125,7 +137,15 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
                     onClick = { context.scope.launch { phone.leaveServer() } },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(stringResource(R.string.leave_server_text), style = Type.small, color = colors.textSoft)
+                Text(
+                    if (whose.waiting == 0) {
+                        stringResource(R.string.leave_server_text)
+                    } else {
+                        pluralStringResource(R.plurals.leave_server_waiting, whose.waiting, whose.waiting)
+                    },
+                    style = Type.small,
+                    color = if (whose.waiting == 0) colors.textSoft else colors.warningText,
+                )
             }
         }
     }

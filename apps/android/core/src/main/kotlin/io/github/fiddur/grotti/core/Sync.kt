@@ -3,8 +3,10 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -30,7 +32,9 @@ class Sync(
     private val one = Mutex()
     private var isChecked = false
 
-    suspend fun catchUp(): Contact = one.withLock {
+    suspend fun catchUp(): Contact = withContext(Dispatchers.IO) { one.withLock { talk() } }
+
+    private suspend fun talk(): Contact =
         try {
             checkWhose()
             sendAll()
@@ -47,7 +51,6 @@ class Sync(
         } catch (failure: Exception) {
             contactAfter(failure)
         }
-    }
 
     private suspend fun checkWhose() {
         if (isChecked) return

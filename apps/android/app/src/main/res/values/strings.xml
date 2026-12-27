@@ -5,7 +5,6 @@
     <string name="connecting">Looking for the server…</string>
     <string name="household">Household</string>
     <string name="leave_server">Disconnect from the server</string>
-    <string name="leave_server_text">Then you can connect to another one.</string>
     <string name="lists">Lists</string>
     <string name="no_answer">No answer from %1$s. Check the address and the connection.</string>
     <string name="no_browser">There is no browser on this phone to open the page with.</string>
@@ -72,4 +71,12 @@
     <string name="sign_in_declined">You said no in the browser, so nobody is signed in.</string>
     <string name="sign_in_used_up">That sign-in had been used or was too old. Try once more.</string>
     <string name="other_server">Use another server</string>
+    <string name="leave_server_text">You are signed out here. Then you can connect to another one.</string>
+    <string name="signed_in_as">%1$s at %2$s</string>
+    <string name="sign_in_again">Sign in again</string>
+    <string name="sign_in_again_text">The server has ended the sign-in on this phone. Your lists are still here, and what you change waits until you have signed in.</string>
+    <plurals name="leave_server_waiting">
+        <item quantity="one">%d change has not been sent, and is lost if you disconnect.</item>
+        <item quantity="other">%d changes have not been sent, and are lost if you disconnect.</item>
+    </plurals>
 </resources>

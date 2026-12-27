@@ -5,6 +5,13 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.rules.ExternalResource
 import java.io.File
 
@@ -20,6 +27,16 @@ private fun shell(command: String): String =
     }
 
 val server: String = arguments.getString("server", "http://10.0.2.2:3000")
+
+/** What the QR code on Ellen's account page holds. Each one works once. */
+fun phoneLink(): String {
+    val asked = Request.Builder().url("$server/api/me/phone-link").post("{}".toRequestBody("application/json".toMediaType()))
+        .header("cookie", requireNotNull(arguments.getString("cookie")) { "Say whose cookie to use" })
+        .build()
+    val answer = OkHttpClient().newCall(asked).execute().use { it.body.string() }
+
+    return Json.parseToJsonElement(answer).jsonObject.getValue("url").jsonPrimitive.content
+}
 
 /** Sets the language and the light that the arguments `language` and `night` ask for, before the app opens. */
 class Look : ExternalResource() {

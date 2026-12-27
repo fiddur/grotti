@@ -41,30 +41,53 @@ private fun Context.openInBrowser(page: String): Boolean = try {
     false
 }
 
+private class SignInDoor(val open: () -> Unit, val problem: String?)
+
+/** Opens the sign-in page in the browser, and tells what went wrong the last time. */
+@Composable
+private fun signInDoor(phone: Phone, account: Account, address: String): SignInDoor {
+    val context = LocalContext.current
+    val result by phone.signingIn.collectAsStateWithLifecycle()
+    var hasBrowser by rememberSaveable { mutableStateOf(true) }
+
+    return SignInDoor(
+        open = {
+            phone.forgetSigningIn()
+            hasBrowser = context.openInBrowser(account.startSignIn())
+        },
+        problem = if (hasBrowser) problemWith(result, address) else stringResource(R.string.no_browser),
+    )
+}
+
+/** Above the lists, when the server has ended the sign-in. */
+@Composable
+fun SignInAgain(phone: Phone, account: Account, address: String) {
+    val door = signInDoor(phone, account, address)
+
+    Notice(Icons.lock, stringResource(R.string.sign_in_again), stringResource(R.string.sign_in_again_text)) {
+        door.problem?.let { Problem(it) }
+        MainButton(stringResource(R.string.sign_in), onClick = door.open, modifier = Modifier.fillMaxWidth())
+    }
+}
+
 @Composable
 fun SignInScreen(phone: Phone, account: Account, address: String, onUpdate: () -> Unit) {
     val context = LocalContext.current
-    val result by phone.signingIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
-    var opened by rememberSaveable { mutableStateOf(false) }
-    var hasBrowser by rememberSaveable { mutableStateOf(true) }
-    val open = {
-        opened = true
-        phone.forgetSigningIn()
-        hasBrowser = context.openInBrowser(account.startSignIn())
-    }
-    val problem = if (hasBrowser) problemWith(result, address) else stringResource(R.string.no_browser)
+    val door = signInDoor(phone, account, address)
+    var isFirst by rememberSaveable { mutableStateOf(phone.isNewServer) }
     val update = asked?.update
 
     LaunchedEffect(account) {
-        if (!opened && result == null && phone.isNewServer) open()
+        if (isFirst && door.problem == null && update !is Update.Needed) door.open()
+        isFirst = false
     }
 
     OutsidePage(stringResource(R.string.sign_in_headline)) {
         if (update is Update.Needed) UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
-        if (problem != null) Problem(problem)
+        door.problem?.let { Problem(it) }
         Text(stringResource(R.string.sign_in_text, hostIn(address)), color = colors.textSoft)
-        MainButton(stringResource(R.string.sign_in), onClick = open, modifier = Modifier.fillMaxWidth())
+        MainButton(stringResource(R.string.sign_in), onClick = door.open, modifier = Modifier.fillMaxWidth())
         PlainButton(
             stringResource(R.string.other_server),
             onClick = { context.scope.launch { phone.leaveServer() } },
