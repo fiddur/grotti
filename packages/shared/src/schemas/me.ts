@@ -86,6 +86,11 @@ export const SignInSchema = named(
     id: z.string(),
     kind: z.string().describe('passkey, google or oidc'),
     name: z.string().describe('The name of the passkey, or the email address or name at the other service'),
+    works: z
+      .boolean()
+      .describe(
+        'Whether it works now. A passkey stops working when the server moves to another address, and a service when it is turned off',
+      ),
     created_at: TimeSchema,
     last_used_at: TimeSchema.nullable(),
   }),

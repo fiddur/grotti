@@ -15,7 +15,7 @@ export const APP_VERSION_HEADER = 'grotti-app-version'
 
 const FROM_ELSEWHERE = ['cross-site', 'same-site']
 
-const cookieOf = (request: FastifyRequest, name: string): string | undefined =>
+export const cookieOf = (request: FastifyRequest, name: string): string | undefined =>
   request.headers.cookie
     ?.split(';')
     .map((part) => part.trim())
@@ -25,7 +25,7 @@ const cookieOf = (request: FastifyRequest, name: string): string | undefined =>
 const bearerOf = (request: FastifyRequest): string | undefined =>
   /^Bearer +(\S+)$/i.exec(request.headers.authorization ?? '')?.[1]
 
-const isFromElsewhere = ({ headers, host }: FastifyRequest): boolean => {
+export const isFromElsewhere = ({ headers, host }: FastifyRequest): boolean => {
   const site = headers['sec-fetch-site']
   if (site !== undefined) return FROM_ELSEWHERE.some((one) => one === site)
   if (headers.origin === undefined) return false

@@ -31,7 +31,7 @@ export const server = area({
     method: 'POST',
     path: '/api/server/users/{account_id}/pause',
     about:
-      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins.',
+      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -50,7 +50,7 @@ export const server = area({
     method: 'DELETE',
     path: '/api/server/users/{account_id}',
     about:
-      'Delete an account and the lists only that person sees. What they did on shared lists stays, with their name. Cannot be undone. For admins.',
+      'Delete an account, the lists only that person sees and the households only they are in. What they did on shared lists stays, with their name. A household that nobody runs any more is then run by the one who has been in it longest. Cannot be undone. For admins.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -69,11 +69,13 @@ export const server = area({
   send_test_email: {
     method: 'POST',
     path: '/api/server/test-email',
-    about: 'Send an email to the person who asks, to see that the settings work. For superadmins.',
+    about: 'Send an email, to see that the settings work. For superadmins.',
     needs,
     reads: false,
     asks_others: true,
-    input: z.object({}),
+    input: z.object({
+      to: z.email().max(200).optional().describe('Without it, the address of the person who asks'),
+    }),
     output: DoneSchema,
   },
   get_server_settings: {

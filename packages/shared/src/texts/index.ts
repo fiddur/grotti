@@ -1,12 +1,14 @@
 import type { Lang } from '../lang.ts'
 
+import { mails } from './mails.ts'
 import { navigation } from './navigation.ts'
+import { sections } from './sections.ts'
 import { setup } from './setup.ts'
 import { versions } from './versions.ts'
 
 const texts = {
-  sv: { ...navigation.sv, ...setup.sv, ...versions.sv },
-  en: { ...navigation.en, ...setup.en, ...versions.en },
+  sv: { ...mails.sv, ...navigation.sv, ...sections.sv, ...setup.sv, ...versions.sv },
+  en: { ...mails.en, ...navigation.en, ...sections.en, ...setup.en, ...versions.en },
 }
 
 export type TextKey = keyof (typeof texts)['en']

@@ -4,8 +4,12 @@ import { ServerSettingsSchema } from '@grotti/shared/schemas'
 import { eq, inArray } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
+import type { Deps } from '../deps.ts'
+import type { MailServer } from './mail.ts'
 
 import { setting } from '../db/schema.ts'
+import { refused } from '../refusal.ts'
+import { seal, unseal } from './secrets.ts'
 
 const SavedSchema = ServerSettingsSchema.omit({
   phones: true,
@@ -45,6 +49,8 @@ export const secretNames = ['google_client_secret', 'oidc_client_secret', 'email
 
 export type SecretName = (typeof secretNames)[number]
 
+const USUAL_MAIL_PORT = 587
+
 const names = Object.keys(defaults)
 
 export const settingsOf = (db: Database): Settings => {
@@ -68,3 +74,32 @@ export const saveSettings = (db: Database, changed: Partial<Settings>): void => 
 
 export const rawSetting = (db: Database, key: string): string | undefined =>
   db.select().from(setting).where(eq(setting.key, key)).get()?.value
+
+export const saveSecret = ({ db, key }: Pick<Deps, 'db' | 'key'>, name: SecretName, secret: string): void =>
+  putSetting(db, name, seal(key, name, secret))
+
+export const secretOf = ({ db, key }: Pick<Deps, 'db' | 'key'>, name: SecretName): string | undefined => {
+  const sealed = rawSetting(db, name)
+
+  return sealed === undefined ? undefined : unseal(key, name, sealed)
+}
+
+export const linkTo = (db: Database, path: string, token: string): string => {
+  const { address } = settingsOf(db)
+  if (address === null) throw refused('conflict', 'The server does not know its own address yet')
+
+  return `${address}${path}#${token}`
+}
+
+export const mailServerOf = (deps: Pick<Deps, 'db' | 'key'>): MailServer | undefined => {
+  const { email_on, email_server, email_port, email_user, email_sender } = settingsOf(deps.db)
+  if (!email_on || email_server === null || email_sender === null) return undefined
+
+  return {
+    host: email_server,
+    port: email_port ?? USUAL_MAIL_PORT,
+    user: email_user,
+    password: secretOf(deps, 'email_password') ?? null,
+    sender: email_sender,
+  }
+}

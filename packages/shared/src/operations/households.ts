@@ -78,7 +78,8 @@ export const households = area({
   leave_household: {
     method: 'POST',
     path: '/api/households/{household_id}/leave',
-    about: 'Leave a household. The person loses its lists and its pantry, and so do the apps they connected.',
+    about:
+      'Leave a household. The person loses its lists and its pantry, and so do the apps they connected. The only one who runs it has to choose someone else first. When the only person in it leaves, the household is deleted with its lists and pantry.',
     needs: { all: ['households:write'] },
     reads: false,
     input: z.object({ household_id: IdSchema }),

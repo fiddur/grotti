@@ -1,0 +1,253 @@
+import type { ProviderDoor } from '@grotti/shared'
+
+import { describe, expect, it } from 'vitest'
+
+import { buildApp } from '../app.ts'
+import { account, identity } from '../db/schema.ts'
+import { SESSION_COOKIE } from '../gateway/request.ts'
+import { saveSecret, saveSettings } from '../services/settings.ts'
+import { openBrowser } from '../testing/browser.ts'
+import { testDeps } from '../testing/harness.ts'
+import { makeHousehold, makePerson } from '../testing/people.ts'
+import { createSignInService } from '../testing/sign-in-service.ts'
+
+const HOME = 'http://localhost:3000'
+
+const services = {
+  google: { issuer: 'https://accounts.google.com', client: 'google-client' },
+  oidc: { issuer: 'https://id.example.org', client: 'own-client' },
+}
+
+const started = (key: 'google' | 'oidc' = 'oidc', takes?: Parameters<typeof createSignInService>[2]) => {
+  const service = createSignInService(services[key].issuer, services[key].client, takes)
+  const deps = testDeps({}, { fetch: service.fetching })
+  saveSettings(deps.db, {
+    address: HOME,
+    google_on: true,
+    google_client_id: services.google.client,
+    oidc_on: true,
+    oidc_name: 'Ekens id',
+    oidc_address: services.oidc.issuer,
+    oidc_client_id: services.oidc.client,
+  })
+  saveSecret(deps, 'google_client_secret', 'google-secret')
+  saveSecret(deps, 'oidc_client_secret', 'own-secret')
+  const app = buildApp(deps)
+  const elin = makePerson(deps, 'Elin Ek', 'superadmin')
+  const asElin = openBrowser(app)
+  asElin.cookies.set(SESSION_COOKIE, elin.token)
+
+  const go = async (door: ProviderDoor, browser = openBrowser(app)) => {
+    const { status, body } = await browser.post(`/api/auth/${key}/start`, door)
+    if (status !== 200) return { browser, status, location: undefined }
+    const answer = await browser.ask('GET', service.approve(body.url), undefined, {
+      'sec-fetch-site': 'cross-site',
+    })
+
+    return { browser, status: answer.status, location: answer.location }
+  }
+
+  const who = async (browser: ReturnType<typeof openBrowser>) =>
+    (await browser.ask('GET', '/api/me')).body.name
+
+  return { service, deps, app, elin, asElin, go, who }
+}
+
+describe('signing in with another service', () => {
+  it('works after adding it to the account', async () => {
+    const { service, asElin, go, who } = started()
+    service.knows({ sub: 'elin', email: 'elin@example.org', name: 'Elin' })
+
+    expect((await go({ for: 'sign_in', lang: 'sv' })).location).toBe('/sign-in?problem=not_linked')
+    expect((await go({ for: 'add', lang: 'sv' }, asElin)).location).toBe('/account')
+    expect((await asElin.ask('GET', '/api/me/sign-ins')).body.sign_ins).toMatchObject([
+      { kind: 'oidc', name: 'elin@example.org', works: true },
+    ])
+
+    const { browser, location } = await go({ for: 'sign_in', lang: 'sv', next: '/connect?client_id=1' })
+    expect(location).toBe('/connect?client_id=1')
+    expect(await who(browser)).toBe('Elin Ek')
+  })
+
+  it('asks as the standard says, with the secret only to the service', async () => {
+    const { service, asElin } = started()
+    const { body } = await asElin.post('/api/auth/oidc/start', { for: 'add', lang: 'sv' })
+    const url = new URL(body.url)
+
+    expect(url.href.startsWith('https://id.example.org/authorize?')).toBe(true)
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: 'own-client',
+      redirect_uri: `${HOME}/api/auth/oidc/callback`,
+      response_type: 'code',
+      code_challenge_method: 'S256',
+      scope: 'openid email profile',
+    })
+    expect(url.href).not.toContain('own-secret')
+
+    await asElin.ask('GET', service.approve(body.url))
+    const token = service.seen.find(({ path }) => path === '/token')
+    const [, basic = ''] = token?.authorization?.split(' ') ?? []
+    expect(decodeURIComponent(atob(basic))).toBe('own-client:own-secret')
+    expect(token?.body).toContain('code_verifier=')
+  })
+
+  it('gives the secret in the way that the service takes', async () => {
+    for (const takes of [
+      { takes: ['client_secret_post'] },
+      { takes: ['client_secret_basic', 'client_secret_post'], refuses: 'basic' as const },
+    ]) {
+      const { service, asElin, go } = started('oidc', takes)
+      expect((await go({ for: 'add', lang: 'sv' }, asElin)).location).toBe('/account')
+      expect(service.seen.filter(({ path }) => path === '/token').at(-1)).toMatchObject({
+        authorization: null,
+        body: expect.stringContaining('client_secret=own-secret'),
+      })
+    }
+  })
+
+  it('makes an account from an invitation', async () => {
+    const { service, deps, elin, asElin, go, who } = started('google')
+    const household_id = makeHousehold(deps, { runs: [elin] })
+    const invited = await asElin.post('/api/invites', { to: 'household', household_id })
+    const { token } = invited.body
+    service.knows({ sub: 'olle', email: 'olle@example.org', email_verified: true, name: 'Olle Ek' })
+
+    const { browser, location } = await go({ for: 'join', token, lang: 'en' })
+    expect(location).toBe(`/?household=${household_id}`)
+    expect((await browser.ask('GET', '/api/me')).body).toMatchObject({
+      name: 'Olle Ek',
+      email: 'olle@example.org',
+      lang: 'en',
+      role: 'user',
+    })
+    expect((await go({ for: 'join', token, lang: 'en' })).status).toBe(404)
+
+    expect(await who((await go({ for: 'sign_in', lang: 'sv' })).browser)).toBe('Olle Ek')
+  })
+
+  it('takes an invitation for someone who has an account already', async () => {
+    const { service, deps, elin, asElin, go } = started()
+    service.knows({ sub: 'elin', name: 'Elin' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+    const olle = makePerson(deps, 'Olle Ek')
+    const household_id = makeHousehold(deps, { name: 'Stugan', runs: [olle] })
+    const asOlle = openBrowser(buildApp(deps))
+    asOlle.cookies.set(SESSION_COOKIE, olle.token)
+    const { body } = await asOlle.post('/api/invites', { to: 'household', household_id })
+
+    const { location } = await go({ for: 'join', token: body.token, lang: 'sv' })
+    expect(location).toBe(`/?household=${household_id}`)
+    expect(deps.db.select().from(account).all()).toHaveLength(2)
+    expect((await asElin.ask('GET', `/api/households/${household_id}`)).body.members).toMatchObject([
+      { person: { id: olle.id } },
+      { person: { id: elin.id } },
+    ])
+  })
+
+  it('makes an account for anyone only when the server allows it', async () => {
+    const { service, deps, go, who } = started()
+    service.knows({ sub: 'nils' }, { sub: 'nils', name: 'Nils Berg', email: 'nils@example.org' })
+    expect((await go({ for: 'sign_up', lang: 'sv' })).status).toBe(403)
+
+    saveSettings(deps.db, { who_can_join: 'anyone' })
+    expect(await who((await go({ for: 'sign_up', lang: 'sv' })).browser)).toBe('Nils Berg')
+    expect(await who((await go({ for: 'sign_up', name: 'Somebody', lang: 'sv' })).browser)).toBe('Nils Berg')
+  })
+
+  it('never takes an account because the email address is the same', async () => {
+    const { service, deps, go } = started()
+    deps.db.update(account).set({ email: 'elin@example.org' }).run()
+    service.knows({ sub: 'someone-else', email: 'elin@example.org', email_verified: true })
+
+    expect((await go({ for: 'sign_in', lang: 'sv' })).location).toBe('/sign-in?problem=not_linked')
+  })
+
+  it('does not believe an address that the service has not checked', async () => {
+    const { service, deps, asElin, go } = started()
+    service.knows({ sub: 'elin', email: 'king@example.org', email_verified: false, name: 'Elin' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+
+    expect(deps.db.select().from(identity).all()).toMatchObject([{ email: null, name: 'Elin' }])
+  })
+
+  it('keeps one login for one account', async () => {
+    const { service, deps, app, asElin, go } = started()
+    service.knows({ sub: 'shared' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+    const asOlle = openBrowser(app)
+    asOlle.cookies.set(SESSION_COOKIE, makePerson(deps, 'Olle Ek').token)
+
+    expect((await go({ for: 'add', lang: 'sv' }, asOlle)).location).toBe('/account?problem=taken')
+  })
+
+  it('does not let a paused person in', async () => {
+    const { service, deps, asElin, go } = started()
+    service.knows({ sub: 'elin' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+    deps.db.update(account).set({ paused_at: '2026-12-27T12:00:00Z' }).run()
+
+    expect((await go({ for: 'sign_in', lang: 'sv' })).location).toBe('/sign-in?problem=paused')
+  })
+
+  it('fails when the answer is not meant for this server or this question', async () => {
+    const { service, asElin, go } = started()
+    service.knows({ sub: 'elin' })
+    for (const lie of [
+      { iss: 'https://evil.example' },
+      { aud: 'another-client' },
+      { nonce: 'another-question' },
+      { exp: 1 },
+    ]) {
+      service.lies(lie)
+      expect((await go({ for: 'add', lang: 'sv' }, asElin)).location).toBe('/account?problem=provider_failed')
+    }
+    service.lies({})
+    expect((await go({ for: 'add', lang: 'sv' }, asElin)).location).toBe('/account')
+  })
+
+  it('only works in the browser that asked, once', async () => {
+    const { service, app, asElin } = started()
+    service.knows({ sub: 'eve' })
+    const eve = openBrowser(app)
+    const { body } = await eve.post('/api/auth/oidc/start', { for: 'sign_in', lang: 'sv' })
+    const callback = service.approve(body.url)
+
+    expect((await openBrowser(app).ask('GET', callback)).location).toBe('/sign-in?problem=provider_failed')
+    expect((await asElin.ask('GET', '/api/me/sign-ins')).body.sign_ins).toEqual([])
+  })
+
+  it('adds nothing to an account that somebody else is signed in to', async () => {
+    const { service, deps, asElin } = started()
+    service.knows({ sub: 'elin' })
+    const { body } = await asElin.post('/api/auth/oidc/start', { for: 'add', lang: 'sv' })
+    asElin.cookies.set(SESSION_COOKIE, makePerson(deps, 'Olle Ek').token)
+
+    expect((await asElin.ask('GET', service.approve(body.url))).location).toBe(
+      '/sign-in?problem=not_signed_in',
+    )
+    expect(deps.db.select().from(identity).all()).toEqual([])
+  })
+
+  it('sends nobody to another site afterwards', async () => {
+    const { service, asElin, go } = started()
+    service.knows({ sub: 'elin' })
+    await go({ for: 'add', lang: 'sv' }, asElin)
+
+    expect((await go({ for: 'sign_in', lang: 'sv', next: '//evil.example/x' })).location).toBe('/')
+  })
+
+  it('is refused when it is turned off or does not answer', async () => {
+    const { deps, app } = started('google')
+    const start = async (key: string) =>
+      (await openBrowser(app).post(`/api/auth/${key}/start`, { for: 'sign_in', lang: 'sv' })).status
+
+    expect(await start('oidc')).toBe(502)
+    saveSettings(deps.db, { oidc_on: false })
+    expect(await start('oidc')).toBe(409)
+    expect(await start('google')).toBe(200)
+    expect((await openBrowser(app).ask('GET', '/api/auth/state')).body).toMatchObject({
+      google: true,
+      oidc: null,
+    })
+  })
+})

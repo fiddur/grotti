@@ -9,6 +9,7 @@ import { refusalIn, statusOf } from './refusal.ts'
 import { registerHealthRoute } from './routes/health.ts'
 import { registerMcpRoute } from './routes/mcp.ts'
 import { registerOperationRoutes } from './routes/operations.ts'
+import { registerSignInRoutes } from './routes/sign-in.ts'
 import { registerWebRoutes } from './routes/web.ts'
 
 const CONTENT_SECURITY_POLICY = [
@@ -87,6 +88,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   registerHealthRoute(app, deps)
   registerOperationRoutes(app, deps)
   registerMcpRoute(app, deps)
+  registerSignInRoutes(app, deps)
   registerWebRoutes(app, deps)
 
   return app

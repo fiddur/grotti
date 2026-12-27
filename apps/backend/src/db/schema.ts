@@ -55,6 +55,7 @@ export const passkey = sqliteTable(
       .notNull()
       .references(() => account.id, { onDelete: 'cascade' }),
     credential_id: text('credential_id').notNull().unique(),
+    rp_id: text('rp_id').notNull().default(''),
     public_key: text('public_key').notNull(),
     counter: integer('counter').notNull().default(0),
     transports: text('transports'),
@@ -84,6 +85,7 @@ export const identity = sqliteTable(
       .notNull()
       .references(() => account.id, { onDelete: 'cascade' }),
     email: text('email'),
+    name: text('name'),
     created_at: text('created_at').notNull(),
     last_used_at: text('last_used_at'),
   },

@@ -57,3 +57,6 @@ export const authorOf = (
       ? { ...givenBy(viewer), kind: 'person', name: viewer.account.name }
       : { ...givenBy(viewer), kind: 'outside_person', name: acting_for.name, outside_id: acting_for.id },
   )
+
+export const authorOfAccount = (db: Database, { id, name }: { id: string; name: string }): AuthorRow =>
+  save(db, { kind: 'person', name, account_id: id, app_key: null, through: null })

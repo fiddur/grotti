@@ -92,7 +92,7 @@ export const me = area({
   remove_sign_in: {
     method: 'DELETE',
     path: '/api/me/sign-ins/{sign_in_id}',
-    about: 'Remove a way to sign in. The last one cannot be removed.',
+    about: 'Remove a way to sign in. The last one that works cannot be removed.',
     needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ sign_in_id: IdSchema }),
