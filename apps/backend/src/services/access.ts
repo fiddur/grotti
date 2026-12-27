@@ -75,6 +75,13 @@ const isDeleted = ({ list: { deleted_at } }: SeenList): boolean => deleted_at !=
 export const listsSeen = (db: Database, viewer: Viewer): SeenList[] =>
   listsWhere(db, viewer).filter((found) => !isDeleted(found))
 
+export const listsSeenBy = (db: Database, account_id: string, only?: string): SeenList[] =>
+  listsWhere(
+    db,
+    { account: { id: account_id }, connection: null },
+    only === undefined ? undefined : eq(list.id, only),
+  ).filter((found) => !isDeleted(found))
+
 export const forgetLostLists = (db: Database): void => {
   const picks = db
     .select({ list_id: connectionList.list_id, id: connected.id, account_id: connected.account_id })

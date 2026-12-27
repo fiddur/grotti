@@ -12,8 +12,9 @@ docker compose up -d --wait
 docker compose logs grotti | grep "Setup code"
 ```
 
-The setup code is for the first account, which gets to run the server. It is the same each time the server
-starts.
+Open the server in a browser, at the address it will keep, and make the first account with the setup code. That
+account runs the server. The code is the same each time the server starts, and it is only logged and accepted
+until there is an account. Make the account soon after the server can be reached from the internet.
 
 `curl http://localhost:3000/api/health` answers `{"ok":true,"build":"<commit>"}` when the server works, and
 Docker checks the same address by itself.
@@ -79,12 +80,48 @@ sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3000 --
 The rule is gone after a restart of the machine unless you save it, for example with `iptables-persistent`.
 [Docker's guide](https://docs.docker.com/engine/network/firewall-iptables/) explains more.
 
+## Signing in
+
+There are no passwords. People sign in with a passkey, with Google or with a sign-in service of your own that
+speaks OpenID Connect. Passkeys always work. The other two are turned on in the browser, under Server and
+Settings. Register Grotti at the service as a web application with this redirect address, which the settings page
+also shows:
+
+| Service  | Redirect address                                      |
+| -------- | ----------------------------------------------------- |
+| Google   | `https://grotti.example.org/api/auth/google/callback` |
+| Your own | `https://grotti.example.org/api/auth/oidc/callback`   |
+
+Nobody gets an account by signing in with a service. They need an invitation, unless the settings let anyone join.
+
+### Someone is locked out
+
+The superadmin can make a link that lets someone in once: under Server and Users, choose the person. If it is the
+superadmin who is locked out, get a new setup code on the machine that runs Docker:
+
+```sh
+docker compose exec grotti node apps/backend/src/cli/setup-code.ts
+```
+
+Write it at `https://grotti.example.org/setup` within an hour. If there are several superadmins, add the name of
+the one it is for to the end of the command.
+
+### A new address
+
+Passkeys only work on the address they were made for. When you change the address in the settings, you get a link
+that lets you in once at the new one. Everyone else needs a link of that kind too, or Google or your own service.
+
+## Email
+
+Grotti only sends invitations by email, and only if you give it a mail server under Server and Settings. Without
+it, invitations are links and QR codes.
+
 ## The Android app
 
 From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
-page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that phones
-trust, such as one from Let's Encrypt. A certificate from an authority of your own does not
-work.
+page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones
+reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from
+Let's Encrypt. A certificate from an authority of your own does not work.
 
 The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
 
@@ -126,7 +163,8 @@ docker run --rm -v grotti_data:/data -v "$PWD":/backup alpine tar xzf /backup/gr
 docker compose start
 ```
 
-The backup belongs to root and only root can read it. It holds everything people have written, so keep it private.
+The backup belongs to root and only root can read it. It holds everything people have written, and also
+`grotti.key`, which opens the saved client secrets and the mail password. Keep it private.
 
 ## A folder instead of a volume
 

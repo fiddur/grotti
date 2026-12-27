@@ -32,7 +32,7 @@ const Choice = ({
   text?: string
   children: ComponentChildren
 }) => (
-  <label class={`choice ${look}`}>
+  <label class={`choice ${look === 'switch' ? 'toggle' : 'tick'}`}>
     <span class="grow">
       <strong>{children}</strong>
       {text === undefined ? null : <small>{text}</small>}
@@ -98,7 +98,7 @@ const Lists = ({ say, options, reach, change }: Given) => (
           </div>
         ))}
     {reach.every_list || reach.list_ids.length > 0 ? null : (
-      <p class="hint">{say(options.lists.length === 0 ? 'no_lists_yet' : 'pick_a_list')}</p>
+      <p class="warn">{say(options.lists.length === 0 ? 'no_lists_yet' : 'pick_a_list')}</p>
     )}
   </fieldset>
 )
@@ -129,7 +129,7 @@ const Households = ({ say, options, reach, change }: Given) => (
       </div>
     )}
     {reach.every_household || reach.household_ids.length > 0 ? null : (
-      <p class="hint">{say(options.households.length === 0 ? 'no_households_yet' : 'pick_a_household')}</p>
+      <p class="warn">{say(options.households.length === 0 ? 'no_households_yet' : 'pick_a_household')}</p>
     )}
   </fieldset>
 )

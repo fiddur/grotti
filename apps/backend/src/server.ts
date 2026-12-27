@@ -4,6 +4,7 @@ import { buildApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
+import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
 import { sendBySmtp } from './services/mail.ts'
 import { askPublic } from './services/outgoing.ts'
@@ -59,4 +60,4 @@ process.on('SIGINT', () => void stop())
 await app.listen({ port: config.port, host: '0.0.0.0' })
 
 if (android_app === null) app.log.info('This server carries no Android app')
-app.log.info(`Setup code: ${setupCode(handle.db)}`)
+if (!hasAccounts(handle.db)) app.log.info(`Setup code: ${setupCode(handle.db)}`)

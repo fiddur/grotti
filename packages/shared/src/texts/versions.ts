@@ -4,7 +4,6 @@ export const versions = area({
   sv: {
     whats_new: 'Nyheter',
     new_in: 'Nytt i',
-    changelog_failed: 'Det gick inte att hämta nyheterna. Försök igen om en stund.',
     get_app: 'Hämta Android-appen',
     app_title: 'Grotti för Android',
     app_from: 'Från {host}, i samma version som servern.',
@@ -27,7 +26,6 @@ export const versions = area({
   en: {
     whats_new: 'What’s new',
     new_in: 'New in',
-    changelog_failed: 'Could not get the news. Try again in a while.',
     get_app: 'Get the Android app',
     app_title: 'Grotti for Android',
     app_from: 'From {host}, the same version as this server.',
