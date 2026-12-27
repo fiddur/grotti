@@ -1,0 +1,180 @@
+# The API
+
+Everything Grotti's own apps do, another app can do too, over REST or MCP. Both offer the same functions with
+the same input, answers and rules. Your server describes the ones it has at `/api/openapi.json`, so that file is
+the reference. Here is how to get in and what to know first.
+
+The examples use `https://grotti.example.org`. Change it to your server.
+
+- [An API key](#an-api-key) for a script or a screen of your own
+- [Asking a person](#asking-a-person) for an app that others use
+- [An assistant](#an-assistant) over MCP
+- [What each right gives](#what-each-right-gives)
+- [Reading and writing](#reading-and-writing)
+- [Acting for people without an account](#acting-for-people-without-an-account)
+
+## An API key
+
+Open **Your account**, choose **New API key**, and pick what it may do and on which lists. The key is shown once.
+Send it with each request:
+
+```sh
+curl -H "Authorization: Bearer grotti_key_…" https://grotti.example.org/api/me
+```
+
+```json
+{
+  "id": "7ce9…",
+  "name": "Elin Ek",
+  "email": null,
+  "lang": "sv",
+  "role": null,
+  "app": "Kitchen screen",
+  "rights": ["lists:read"]
+}
+```
+
+A key works until it is removed.
+
+## Asking a person
+
+Grotti is an OAuth 2.1 server for public clients: the authorization code flow with PKCE, and no client secrets.
+`/.well-known/oauth-authorization-server` has all the addresses, and most OAuth libraries need nothing else.
+
+**1. Say who the app is**, in one of two ways:
+
+- Put a JSON document at an `https` address of your own and use that address as `client_id`. It needs
+  `client_id` (the same address), `client_name` and `redirect_uris`. Grotti reads it again now and then. The
+  address has to be reachable from the internet, without redirects.
+- Or register once for each server, and save the `client_id` in the answer:
+
+  ```sh
+  curl https://grotti.example.org/oauth/register -H "Content-Type: application/json" \
+    -d '{"client_name": "Byggvir", "redirect_uris": ["https://byggvir.example.org/grotti/back"]}'
+  ```
+
+A redirect address is `https`, a scheme of the app's own such as `byggvir://back`, or `http` on `localhost` or
+`127.0.0.1`, where any port will do.
+
+**2. Send the person** to `/oauth/authorize` with:
+
+| Field                   | What it is                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `response_type`         | `code`                                                                       |
+| `client_id`             | From step 1                                                                  |
+| `redirect_uri`          | One of the app's own                                                         |
+| `scope`                 | The [rights](#what-each-right-gives) that the app wants, with spaces between |
+| `state`                 | Something random that you recognize when the person comes back               |
+| `code_challenge`        | The SHA-256 of a random `code_verifier`, in base64url                        |
+| `code_challenge_method` | `S256`                                                                       |
+
+<p>
+  <img src="images/connect.png" alt="The page where someone lets Sage Burner use their Grotti" height="520">
+  <img src="images/connect-phone.png" alt="The same page for Byggvir, on a phone in dark mode" height="520">
+</p>
+
+Ask only for what the app needs. The person sees each right, can switch it off, and picks the lists and
+households it is for. They come back to `redirect_uri` with `code`, or with `error=access_denied`, and with
+`state` and `iss`, the address of the server.
+
+**3. Get the tokens** within two minutes. The code works once.
+
+```sh
+curl https://grotti.example.org/oauth/token \
+  -d grant_type=authorization_code -d client_id=app_… -d code=… \
+  -d code_verifier=… --data-urlencode redirect_uri=https://byggvir.example.org/grotti/back
+```
+
+The answer has `access_token`, `refresh_token`, `expires_in` and `scope`, the rights that the person gave. They
+may be fewer than you asked for, and can change later. `GET /api/me` always says which they are now.
+
+**4. Renew.** An access token lasts an hour. After that the API answers 401:
+
+```sh
+curl https://grotti.example.org/oauth/token \
+  -d grant_type=refresh_token -d client_id=app_… -d refresh_token=…
+```
+
+Each answer has a new `refresh_token`. Save it before you use the new access token. If the answer never reached
+you, the last refresh token still works. Once the new tokens have been used it does not, and a much later try
+with it ends the connection, since someone else may have it. A connection that is not renewed for 90 days ends.
+
+`invalid_grant` means that the connection is over: ask the person again. To end it yourself, post either token as
+`token` to `/oauth/revoke`.
+
+## An assistant
+
+Give the assistant the address `https://grotti.example.org/mcp`. It finds the rest by itself, and you approve it in the
+browser as in [Asking a person](#asking-a-person). In Claude Code:
+
+```sh
+claude mcp add --transport http grotti https://grotti.example.org/mcp
+```
+
+An API key works there too, for an assistant that cannot open a browser:
+
+```sh
+claude mcp add --transport http grotti https://grotti.example.org/mcp \
+  --header "Authorization: Bearer grotti_key_…"
+```
+
+The tools are the functions in `/api/openapi.json`, by the same names, except those that the assistant has no
+right to use. Whoever runs the server can switch MCP off.
+
+## What each right gives
+
+| Right              | What the app may do                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `lists:read`       | See lists, what is on them and the comments                                               |
+| `lists:add`        | Put things on lists                                                                       |
+| `lists:write`      | Everything with lists. Includes the two above                                             |
+| `pantry:read`      | See what is at home                                                                       |
+| `pantry:write`     | Change the pantry. Includes `pantry:read`                                                 |
+| `recipes:read`     | See recipes in the Byggvirs that the person has connected                                 |
+| `households:write` | Invite people, and what those who run a household do                                      |
+| `server:write`     | What an administrator of the server does. Only an administrator can give it               |
+| `people:act`       | [Say who did something](#acting-for-people-without-an-account) when it was not the person |
+
+An app only reaches the lists and households that were picked for it, and never more than the person does. When
+the person leaves a household, the app loses it too. A person's own account and connections are only for Grotti's own
+apps.
+
+## Reading and writing
+
+Fields for `GET` go in the address, and for the rest in a JSON body. An answer that is not 2xx has an `error`, and
+sometimes a `message` for whoever writes the app:
+
+| Status | `error`               | What it means                                                            |
+| ------ | --------------------- | ------------------------------------------------------------------------ |
+| 400    | `bad_request`         | The input is wrong                                                       |
+| 401    | `not_signed_in`       | The token is missing, too old or taken back                              |
+| 403    | `not_allowed`         | The person or the app may not do this                                    |
+| 404    | `not_found`           | It is not there, or the app may not know that it is                      |
+| 409    | `conflict`            | It does not fit with what is there now                                   |
+| 410    | `deleted`             | The list has been deleted                                                |
+| 429    | `too_many`            | Too many tries. Wait a while                                             |
+| 501    | `not_built`           | This version of Grotti cannot do it yet                                  |
+| 502    | `other_server_failed` | A server that Grotti asked, such as Byggvir, did not answer as it should |
+
+**Changes that can be sent again.** Functions that change lists and pantries take a `change`:
+
+```json
+{ "change": { "id": "a new UUID", "made_at": "2026-12-27T12:00:00Z", "seen": 1234 } }
+```
+
+If an answer is lost, send the same thing with the same `id`. It is done once, and you get the first answer.
+`made_at` is when the person did it, and `seen` the change number they had seen by then, so that a change kept
+while there was no connection does not undo what someone else did meanwhile. An app that sends changes at once
+can leave `change` out.
+
+## Acting for people without an account
+
+A site for a camp or a club can let its own users shop from a Grotti list, without accounts in Grotti. Someone
+with an account connects the site and gives it `people:act`. The site then says who does each thing:
+
+```json
+{ "acting_for": { "id": "the person's id on your site", "name": "Kim" } }
+```
+
+Grotti shows "Kim" together with the name of the app. Use the same `id` each time, so that Kim stays one person when
+the name changes. The app still reaches only what was picked for it.

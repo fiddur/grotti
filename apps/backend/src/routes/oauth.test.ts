@@ -213,7 +213,7 @@ describe('asking the person', () => {
   ])('sends them back when the app asks wrongly: %j', async (more, error) => {
     const { app, olle } = start()
     const query = asking(await register(app), more)
-    const url = `${BACK}?${new URLSearchParams({ error, state: 'a state', iss: 'http://localhost' })}`
+    const url = `${BACK}?${new URLSearchParams({ error, state: 'a state', iss: 'http://localhost' }).toString()}`
 
     expect(await read(app, olle, query)).toEqual({ state: 'back', url })
     expect((await decideOn(app, olle, query)).json()).toEqual({ url })
