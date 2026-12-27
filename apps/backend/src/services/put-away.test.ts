@@ -410,13 +410,13 @@ describe('which thing it becomes', () => {
   it('counts it again after a tick also when the clock of the phone is slow', async () => {
     const { db, elin, maja, list_id, ask, buy, putAway, stockOf, wait } = openShop()
     const item_id = buy('Mjölk')
-    const seen = lastSeq(db)
     wait(60)
     await putAway(elin, [{ item_id, amount: 1, unit: 'l' }])
-    const slow = (made_at: string) => ({ id: newId(), made_at, seen })
+    const seen = lastSeq(db)
     wait(5)
-    await ask(maja, 'tick_item', { list_id, item_id, change: slow(at(64)) })
-    await putAway(maja, [{ item_id, amount: 1, unit: 'l' }], slow(at(2)))
+    const slow = (minute: number, seq: number) => ({ id: newId(), made_at: at(minute), seen: seq })
+    const ticked = await ask(maja, 'tick_item', { list_id, item_id, change: slow(2, seen) })
+    await putAway(maja, [{ item_id, amount: 1, unit: 'l' }], slow(3, ticked.seen))
 
     expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['2 l'] }])
   })
