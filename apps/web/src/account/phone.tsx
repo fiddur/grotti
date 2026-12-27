@@ -27,6 +27,7 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
     return () => clearTimeout(timer)
   }, [link])
 
+  const server = state.address ?? location.origin
   const isShown = link !== undefined && !isOld
 
   return (
@@ -39,7 +40,7 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
           {link !== undefined && isOld ? <p role="status">{say('code_old')}</p> : null}
           {isShown ? null : (
             <div class="buttons">
-              {isAndroid ? <OpenApp say={say} /> : null}
+              {isAndroid ? <OpenApp say={say} server={server} /> : null}
               <Button icon="phone" busy={doing.busy} onClick={() => void doing.run(make)}>
                 {say(link === undefined ? 'show_code' : 'new_code')}
               </Button>
@@ -52,7 +53,7 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
         <Icon name="phone" />
         <span class="grow">
           <strong>{say('no_app_yet')}</strong>
-          <small>{say('open_on_phone', { address: `${state.address ?? location.origin}/app` })}</small>
+          <small>{say('open_on_phone', { address: `${server}/app` })}</small>
         </span>
         <a class="button plain" href="/app">
           {say('get_app')}

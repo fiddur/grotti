@@ -32,6 +32,10 @@ trap clean_up EXIT
 
 curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:3000/api/health
 
+what_failed() {
+  find "$1" -name 'TEST-*.xml' -exec grep --no-filename -B 1 -A 12 '<failure' {} + || true
+}
+
 run() {
   local look=$1 module=$2 result=0
   local outputs="$here/$module/build/outputs/connected_android_test_additional_output"
@@ -43,6 +47,7 @@ run() {
     mkdir -p "$root/shots"
     cp "$picture" "$root/shots/$(basename "$picture" .png)-android-$look.png"
   done
+  if [ "$result" != 0 ]; then what_failed "$here/$module/build/outputs/androidTest-results"; fi
   return "$result"
 }
 

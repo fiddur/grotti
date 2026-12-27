@@ -36,6 +36,8 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.ScanActivity
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.hostIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -58,6 +60,7 @@ private fun problemWith(result: Connecting?): String? = when (result) {
 
 /** Outlives a turned phone, so that an attempt goes on. */
 private class Attempt(private val phone: Phone) : ViewModel() {
+    private var running: Job? = null
     var looking by mutableStateOf(false)
         private set
     var result by mutableStateOf<Connecting?>(null)
@@ -67,12 +70,27 @@ private class Attempt(private val phone: Phone) : ViewModel() {
         result = null
     }
 
-    fun connectTo(address: String, isScanned: Boolean = false) {
-        if (looking || address.isBlank()) return
+    fun connectTo(address: String) {
+        if (!looking && address.isNotBlank()) look { phone.connectTo(address) }
+    }
+
+    fun connectByCode(scanned: String) {
+        if (!looking) look { phone.connectByCode(scanned) }
+    }
+
+    /** Instead of the address that someone may have written wrong, and still waits for. */
+    fun connectFromPage(address: String) {
+        running?.cancel()
+        look { phone.connectTo(address, isFromPage = true) }
+    }
+
+    private fun look(connect: suspend () -> Connecting) {
         looking = true
         result = null
-        viewModelScope.launch {
-            result = if (isScanned) phone.connectByCode(address) else phone.connectTo(address)
+        running = viewModelScope.launch {
+            val found = connect()
+            ensureActive()
+            result = found
             looking = false
         }
     }
@@ -89,13 +107,13 @@ fun ConnectScreen(phone: Phone) {
     LaunchedEffect(wanted) {
         wanted?.let {
             address = it
-            attempt.connectTo(it)
+            attempt.connectFromPage(it)
             phone.forgetWanted()
         }
     }
 
     val scan = rememberLauncherForActivityResult(ScanContract()) { scanned ->
-        scanned.contents?.let { attempt.connectTo(it, isScanned = true) }
+        scanned.contents?.let { attempt.connectByCode(it) }
     }
     val canScan = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     val prompt = stringResource(R.string.scan_prompt)

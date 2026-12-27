@@ -24,7 +24,8 @@ export const versions = area({
     app_failed: 'Det gick inte att fråga servern om appen. Försök igen om en stund.',
     app_scan_title: 'Skanna koden i appen',
     app_scan_text:
-      'Den här koden loggar in dig i Grottis app. Öppna appen och välj ”Skanna koden på webben”, i stället för att använda telefonens vanliga kamera. Du kan också öppna appen härifrån och logga in där.',
+      'Den här koden loggar in dig i Grottis app. Öppna appen och välj ”Skanna koden på webben”, i stället för att använda telefonens vanliga kamera.',
+    app_scan_open: 'Du kan också öppna appen härifrån och logga in där.',
     app_get_first: 'Hämta appen först',
     stay_in_browser: 'Stanna i webbläsaren',
   },
@@ -51,7 +52,8 @@ export const versions = area({
     app_failed: 'Could not ask the server about the app. Try again in a while.',
     app_scan_title: 'Scan the code in the app',
     app_scan_text:
-      'This code signs you in to Grotti’s app. Open the app and choose “Scan the code on the web”, instead of using the phone’s own camera. You can also open the app from here and sign in there.',
+      'This code signs you in to Grotti’s app. Open the app and choose “Scan the code on the web”, instead of using the phone’s own camera.',
+    app_scan_open: 'You can also open the app from here and sign in there.',
     app_get_first: 'Get the app first',
     stay_in_browser: 'Stay in the browser instead',
   },

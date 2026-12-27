@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti
 
 import android.content.Context.MODE_PRIVATE
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
@@ -38,6 +40,9 @@ class FirstLookTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @get:Rule(order = 9)
+    val picture = PictureOfFailure()
+
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
 
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
@@ -46,7 +51,7 @@ class FirstLookTest {
 
     private fun write(address: String) = rule.onNode(hasSetTextAction()).performTextReplacement(address)
 
-    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performClick()
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
     @Before
     fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }

@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -17,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
+import io.github.fiddur.grotti.Connecting
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.Updater
@@ -60,12 +64,27 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
 
     val wanted by phone.wanted.collectAsStateWithLifecycle()
 
+    var told by rememberSaveable { mutableStateOf<String?>(null) }
+    var silent by rememberSaveable(address) { mutableStateOf<String?>(null) }
+
     LaunchedEffect(wanted, signIn) {
+        val other = wanted
         when {
-            wanted == null -> Unit
-            wanted == address -> phone.forgetWanted()
-            signIn == SignIn.NO -> phone.leaveServer()
-            else -> navigation.navigate(ThisPhone) { launchSingleTop = true }
+            other == null -> told = null
+
+            other == address -> phone.forgetWanted()
+
+            signIn == SignIn.NO -> {
+                silent = null
+                val result = phone.connectTo(other, isFromPage = true)
+                phone.forgetWanted()
+                if (result is Connecting.Failed) silent = other
+            }
+
+            told != other -> {
+                told = other
+                navigation.navigate(ThisPhone) { launchSingleTop = true }
+            }
         }
     }
 
@@ -95,7 +114,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     onOpen = { navigation.navigate(OneList(it.id)) { launchSingleTop = true } },
                 )
             } else {
-                SignInScreen(phone, account, address, onUpdate = update)
+                SignInScreen(phone, account, address, silent, onUpdate = update)
             }
         }
         composable<ThisPhone> {

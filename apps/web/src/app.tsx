@@ -128,8 +128,10 @@ const Pages = ({ known, outer, refresh }: { known: Known; outer: Outer; refresh:
   const { url, path, query } = useLocation()
   const { state, mine } = known
 
-  if (path === '/app') return <AppPage say={outer.say} />
-  if (path === '/app/link') return <AppLinkPage say={outer.say} />
+  const server = state.address ?? location.origin
+
+  if (path === '/app') return <AppPage say={outer.say} server={server} />
+  if (path === '/app/link') return <AppLinkPage say={outer.say} server={server} />
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
   if (path === '/join') return <Join outer={outer} me={mine?.me} />

@@ -17,6 +17,8 @@ import io.github.fiddur.grotti.core.serverAddressIn
 import io.github.fiddur.grotti.core.serverToOpenIn
 import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -69,14 +71,16 @@ class Phone(
     suspend fun connectByCode(scanned: String): Connecting =
         if (isServerCode(scanned, plainHosts)) connectTo(scanned) else Connecting.NotACode
 
-    suspend fun connectTo(written: String): Connecting {
+    /** Someone who came by a button on a page has not chosen the server, so they see its name before they go to it. */
+    suspend fun connectTo(written: String, isFromPage: Boolean = false): Connecting {
         val link = phoneLinkIn(written, plainHosts)
         val address = link?.address ?: serverAddressIn(written, plainHosts) ?: return Connecting.NotAnAddress
         val asked = ask(address)
+        currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
         val account = accountOn(address)
         val signedIn = link?.let { account.signInWith(it) }
-        isNewServer = link == null
+        isNewServer = link == null && !isFromPage
         useServer(address, account, asked)
         lastSigningIn.value = signedIn
 
@@ -85,8 +89,8 @@ class Phone(
 
     /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
     suspend fun comeBack(link: String) {
-        val wanted = serverToOpenIn(link, plainHosts)
-        if (wanted == null) finishSignIn(link) else wantedServer.value = wanted
+        if (link.startsWith(Account.SIGNED_IN)) finishSignIn(link)
+        serverToOpenIn(link, plainHosts)?.let { wantedServer.value = it }
     }
 
     fun forgetWanted() {

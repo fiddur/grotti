@@ -18,7 +18,7 @@ const steps = [
 
 const megabytes = (bytes: number) => String(Math.max(1, Math.round(bytes / 1_000_000)))
 
-const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
+const Offer = ({ say, server, answer }: { say: Say; server: string; answer: Answer<VersionInfo> }) => {
   if (answer.state === 'waiting') return null
   if (answer.state === 'failed') return <Problem>{say('app_failed')}</Problem>
 
@@ -29,7 +29,7 @@ const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
     <>
       {isAndroid ? null : (
         <div class="scan">
-          <Qr text={`${location.origin}/app`} label={say('app_qr')} />
+          <Qr text={`${server}/app`} label={say('app_qr')} />
           <p class="soft">{say('app_qr_text')}</p>
         </div>
       )}
@@ -46,7 +46,9 @@ const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
             <div>
               <strong>{say(title)}</strong>
               <p>{say(text)}</p>
-              {title === 'app_connect' && isAndroid ? <OpenApp say={say} look="plain" /> : null}
+              {title === 'app_connect' && isAndroid ? (
+                <OpenApp say={say} server={server} look="plain" />
+              ) : null}
             </div>
           </li>
         ))}
@@ -85,21 +87,25 @@ const Alone = ({
   )
 }
 
-export const AppPage = ({ say }: { say: Say }) => {
+export const AppPage = ({ say, server }: { say: Say; server: string }) => {
   const { answer } = useAnswer(() => call('get_version', {}))
   const offered = answer.state === 'ready' && answer.value.android_app !== null
   const from = say('app_from', { host: location.host })
 
   return (
     <Alone title={say('app_title')} lead={offered ? from : null} say={say}>
-      <Offer say={say} answer={answer} />
+      <Offer say={say} server={server} answer={answer} />
     </Alone>
   )
 }
 
-export const AppLinkPage = ({ say }: { say: Say }) => (
-  <Alone title={say('app_scan_title')} lead={say('app_scan_text')} say={say}>
-    {isAndroid ? <OpenApp say={say} /> : null}
+export const AppLinkPage = ({ say, server }: { say: Say; server: string }) => (
+  <Alone
+    title={say('app_scan_title')}
+    lead={isAndroid ? `${say('app_scan_text')} ${say('app_scan_open')}` : say('app_scan_text')}
+    say={say}
+  >
+    {isAndroid ? <OpenApp say={say} server={server} /> : null}
     <a class={isAndroid ? 'button plain' : 'button main'} href="/app">
       {say('app_get_first')}
     </a>

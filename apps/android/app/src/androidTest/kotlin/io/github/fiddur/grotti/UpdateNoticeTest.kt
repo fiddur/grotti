@@ -35,6 +35,9 @@ class UpdateNoticeTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
 
+    @get:Rule(order = 9)
+    val picture = PictureOfFailure()
+
     @get:Rule(order = 2)
     val future = MadeUpServer()
 
