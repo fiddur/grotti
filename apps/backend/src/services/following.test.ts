@@ -1,4 +1,4 @@
-import type { Change, Item, ListSummary, Notice, Thing } from '@grotti/shared'
+import type { Change, Item, ListSummary, Notice, Section, Thing } from '@grotti/shared'
 
 import { eq } from 'drizzle-orm'
 import { expect, it } from 'vitest'
@@ -20,9 +20,10 @@ const randomFrom = (seed: number) => {
   }
 }
 
-const plainItem = ({ id, list_id, name, ticks, comments, kept, thing_id, to_buy }: Item) => ({
+const plainItem = ({ id, list_id, section_id, name, ticks, comments, kept, thing_id, to_buy }: Item) => ({
   id,
   list_id,
+  section_id,
   name,
   ticks,
   comments,
@@ -49,6 +50,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
   const things = new Map<string, Thing>()
   const households = new Set<string>()
   const notices = new Map<string, Notice>()
+  const sections = new Map<string, Section[]>()
   const at = { seen: 0 }
 
   const thingsIn = (household_id: string) =>
@@ -64,35 +66,44 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
 
   const forgetList = (id: string) => {
     lists.delete(id)
+    sections.delete(id)
     for (const one of items.values()) if (one.list_id === id) items.delete(one.id)
   }
 
+  const saveObject = ({ id, item, thing: found, list, household }: Change) => {
+    if (item?.removed === null) items.set(id, item)
+    else if (item !== null) items.delete(id)
+    if (found !== null) things.set(id, found)
+    if (list !== null) lists.set(id, list)
+    for (const one of household === null ? [] : lists.values()) {
+      if (one.household_id === id) sections.set(one.id, household?.sections ?? [])
+    }
+  }
+
+  const readAgain = async (id: string) => {
+    forgetList(id)
+    const read = await ask(who, 'get_list', { list_id: id })
+    lists.set(id, read.list)
+    sections.set(id, read.sections)
+    for (const one of read.items) items.set(one.id, one)
+  }
+
+  const forgetHousehold = (id: string) => {
+    households.delete(id)
+    for (const one of things.values()) if (one.household_id === id) things.delete(one.id)
+  }
+
   const save = async (change: Change) => {
-    const { kind, id } = change
-    if (change.item !== null) {
-      if (change.item.removed === null) items.set(id, change.item)
-      else items.delete(id)
-    }
-    if (change.thing !== null) things.set(id, change.thing)
-    if (change.list !== null) lists.set(id, change.list)
-    if (kind === 'notice') {
-      if (change.notice === null) notices.delete(id)
-      else notices.set(id, change.notice)
-    }
+    const { kind, id, notice } = change
+    saveObject(change)
+    if (kind === 'notice' && notice === null) notices.delete(id)
+    if (notice !== null) notices.set(id, notice)
     if (kind === 'list_gone') forgetList(id)
-    if (kind === 'list_added') {
-      forgetList(id)
-      const read = await ask(who, 'get_list', { list_id: id })
-      lists.set(id, read.list)
-      for (const one of read.items) items.set(one.id, one)
-    }
+    if (kind === 'list_added') await readAgain(id)
+    if (kind === 'household_gone') forgetHousehold(id)
     if (kind === 'household_added') {
       households.add(id)
       for (const one of thingsIn(id)) things.set(one.id, one)
-    }
-    if (kind === 'household_gone') {
-      households.delete(id)
-      for (const one of things.values()) if (one.household_id === id) things.delete(one.id)
     }
   }
 
@@ -109,6 +120,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
     for (const { id } of (await ask(who, 'list_lists', {})).lists) {
       const read = await ask(who, 'get_list', { list_id: id })
       lists.set(id, read.list)
+      sections.set(id, read.sections)
       at.seen = read.seen
     }
     for (const { id } of (await ask(who, 'list_households', {})).households) {
@@ -124,6 +136,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
 
     return {
       lists: sorted(found.map(plainList)),
+      sections: sorted(read.map((one) => ({ id: one.list.id, sections: one.sections }))),
       items: sorted(read.flatMap((one) => one.items.map(plainItem))),
       things: sorted(homes.flatMap(thingsIn)),
       households: homes.toSorted(),
@@ -133,6 +146,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
 
   const held = () => ({
     lists: sorted([...lists.values()].map(plainList)),
+    sections: sorted([...sections].map(([id, its]) => ({ id, sections: its }))),
     items: sorted([...items.values()].map(plainItem)),
     things: sorted(things.values()),
     households: [...households].toSorted(),
@@ -204,6 +218,19 @@ const play = async (seed: number) => {
   }
 
   const actions = [
+    async () => {
+      const home = pick([household_id, other])
+      const { sections: now } = await ask(elin, 'get_household', { household_id: home })
+      const sections = [...now.slice(random(2)), { name: pick(['Mejeri', 'Bröd', 'Frukt']) }]
+      await ask(elin, 'set_store_order', { household_id: home, sections })
+    },
+    async () => {
+      const list = await listNow()
+      const { sections } = await ask(elin, 'get_list', { list_id: list })
+      const item_id = await itemOn(list)
+      if (item_id === undefined || sections.length === 0) return
+      await ask(elin, 'update_item', { list_id: list, item_id, section_id: pick(sections).id })
+    },
     async () =>
       ask(pick([elin, maja]), 'add_items', { list_id, items: [{ name: pick(['Mjölk', 'Te', 'Ost']) }] }),
     async () => {
@@ -221,7 +248,7 @@ const play = async (seed: number) => {
         () => ask(who, 'clear_ticked', { list_id: list }),
       ])()
     },
-    async () => ask(elin, 'delete_list', { list_id }),
+    async () => ask(pick([elin, maja]), 'delete_list', { list_id }),
     async () => ask(elin, 'restore_list', { list_id }),
     async () => ask(elin, 'set_list_household', { list_id, household_id: pick([household_id, other, null]) }),
     async () => ask(elin, 'remove_guest', { list_id, account_id: nils.id }),

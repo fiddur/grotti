@@ -196,6 +196,25 @@ describe('a deleted list', () => {
     expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'list_gone'])
   })
 
+  it('tells only someone who could bring the list back', async () => {
+    const { ask, elin, maja, household_id } = openHouse()
+    const { list: party } = await ask(maja, 'create_list', { name: 'Fest', household_id })
+    await ask(maja, 'delete_list', { list_id: party.id })
+    const change = () => ({ id: crypto.randomUUID(), made_at: '2026-12-27T12:00:00Z', seen: 1 })
+    const add = () =>
+      ask(elin, 'add_items', { list_id: party.id, items: [{ name: 'Chips' }], change: change() })
+    await add()
+    expect((await ask(maja, 'list_notices', {})).notices).toHaveLength(1)
+    const { seen } = await ask(maja, 'get_changes', { after: 0 })
+    await ask(elin, 'remove_member', { household_id, account_id: maja.id })
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+    expect((await ask(maja, 'get_changes', { after: seen })).changes).toContainEqual(
+      expect.objectContaining({ kind: 'notice', notice: null }),
+    )
+    await add()
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+  })
+
   it('says nothing to someone who changed a list that they deleted themselves', async () => {
     const { ask, db, elin, list_id } = openHouse()
     const { seen } = await ask(elin, 'get_list', { list_id })

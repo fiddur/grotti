@@ -65,6 +65,7 @@ export const noteBought = (
         thing_id,
         name,
         name_key: nameKey(name),
+        item_id: item.id,
         at: call.made.at,
       })
       .run()

@@ -204,6 +204,17 @@ describe('what is told to whom', () => {
 })
 
 describe('a list that moves to another household', () => {
+  it('is read again by everyone who has it, since the sections are others', async () => {
+    const house = openHouse()
+    const { ask, deps, elin, nils, list_id } = house
+    const app = makeApp(deps, nils, { rights: ['lists:read'], lists: [list_id] })
+    for (const household_id of [makeHousehold(deps, { name: 'Stugan', runs: [elin] }), null]) {
+      const missedBy = [await following(house, nils), await following(house, app)]
+      await ask(elin, 'set_list_household', { list_id, household_id })
+      for (const missed of missedBy) expect(said(await missed())).toEqual([['list_added', list_id]])
+    }
+  })
+
   it('is told to those who live there, and comes before nothing that they read anyway', async () => {
     const house = openHouse()
     const { ask, deps, elin, maja, sten, list_id } = house
@@ -260,6 +271,24 @@ describe('a notice about something that is no longer seen', () => {
     for (const missed of missedBy) {
       expect((await missed()).find(({ kind }) => kind === 'notice')?.notice).toMatchObject({ name: 'Mjölk' })
     }
+  })
+
+  it('is taken back also when its list was deleted before the household was closed', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, household_id, list_id } = house
+    await ask(elin, 'delete_list', { list_id })
+    const stamp = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen: 0 }
+    await ask(maja, 'add_items', { list_id, items: [{ name: 'Te' }], change: stamp })
+    expect((await ask(elin, 'list_notices', {})).notices).toHaveLength(1)
+    await ask(maja, 'leave_household', { household_id })
+    const { seen } = await ask(elin, 'get_changes', { after: 0 })
+    await ask(elin, 'leave_household', { household_id, and_delete: true })
+    const { changes } = await ask(elin, 'get_changes', { after: seen })
+
+    expect(changes.map(({ kind, notice }) => [kind, notice])).toEqual([
+      ['household_gone', null],
+      ['notice', null],
+    ])
   })
 
   it('is taken back when the household is closed', async () => {

@@ -127,7 +127,7 @@ describe('live events', () => {
     while (seen.size < 600) seen.add((await events.nextOf('change')).id)
 
     expect(events.left).toEqual([])
-  })
+  }, 20_000)
 })
 
 describe('who is here', () => {

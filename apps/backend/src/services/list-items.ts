@@ -2,13 +2,13 @@ import type { Change, Item, ItemDeed, NewItem, Thing, ThingDeed, Written } from 
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { isSamePerson, nameKey } from '@grotti/shared'
-import { and, desc, eq, isNotNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Made, SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
-import { item, itemAlias, list, thing } from '../db/schema.ts'
+import { change, item, itemAlias, list, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { mustHave, pantrySeen } from './access.ts'
@@ -123,16 +123,16 @@ const takeOff = (
 ): Change => {
   const { db } = call.deps
   const [before] = readItems(db, itemIdsNamed(db, from.id, item_id), null)
-  const change = writeItem(db, call, from, { item_id, deed: { did } })
-  if (before !== undefined && before.removed === null && change.item?.removed) {
+  const written = writeItem(db, call, from, { item_id, deed: { did } })
+  if (before !== undefined && before.removed === null && written.item?.removed) {
     if (before.ticks.length > 0) noteBought(db, call, from, before, { settles_needs: true })
     else settleNeeds(db, call, before)
-    const [settled = null] = readItems(db, [change.id], call.viewer.account)
+    const [settled = null] = readItems(db, [written.id], call.viewer.account)
 
-    return { ...change, item: settled }
+    return { ...written, item: settled }
   }
 
-  return change
+  return written
 }
 
 export const removeItem = (call: SignedInCall, { list_id, item_id }: ReadInputOf<'remove_item'>): Written =>
@@ -211,23 +211,42 @@ export const changingEither = (
   return writtenOf([onThing(found.id)])
 }
 
-const thingChoice = (found: Thing, seen: Made['seen'], keep: boolean): ThingDeed | null => {
-  const inPlace = (place_id: string | null): ThingDeed => ({
-    did: keep ? 'kept_there' : 'used_up',
-    place_id,
-  })
-  const whole: ThingDeed = { did: keep ? 'kept' : 'removed' }
-  const removal = found.kept?.removal ?? found.removed
-  if (removal !== null) return removal.did === 'used_up' ? inPlace(removal.place_id) : whole
-  if (seen === 'everything') return null
+const isSettled = (
+  { kept, removed, seq }: Pick<Item | Thing, 'kept' | 'removed' | 'seq'>,
+  seen: Made['seen'],
+  keep: boolean,
+): boolean => kept === null && (removed === null || !keep) && (seen === 'everything' || seq <= seen)
 
-  const choice = found.touches.findLast(
-    ({ did, seq }) => seq > seen && (did === 'kept' || did === 'kept_there'),
-  )
-  if (choice !== undefined) return choice.did === 'kept' ? whole : inPlace(choice.place_id)
-  const emptied = found.stock.find(({ used_up }) => used_up !== null && used_up.seq > seen)
+const removalSeen = (db: Database, { id, also_ids }: Thing, seen: number) => {
+  const last = db
+    .select()
+    .from(change)
+    .where(
+      and(
+        eq(change.kind, 'thing'),
+        inArray(change.object_id, [id, ...also_ids]),
+        inArray(change.did, ['removed', 'used_up', 'kept', 'kept_there']),
+        lte(change.seq, seen),
+      ),
+    )
+    .orderBy(desc(change.seq))
+    .limit(1)
+    .get()
 
-  return emptied === undefined ? null : inPlace(emptied.place_id)
+  return last?.did === 'removed' || last?.did === 'used_up'
+    ? { did: last.did, place_id: last.place_id }
+    : null
+}
+
+const thingChoice = (db: Database, found: Thing, seen: Made['seen'], keep: boolean): ThingDeed | null => {
+  if (isSettled(found, seen, keep)) return null
+  const removal =
+    (seen === 'everything' ? null : removalSeen(db, found, seen)) ?? found.kept?.removal ?? found.removed
+  if (removal === null) return null
+
+  return removal.did === 'used_up'
+    ? { did: keep ? 'kept_there' : 'used_up', place_id: removal.place_id }
+    : { did: keep ? 'kept' : 'removed' }
 }
 
 const asItIs = (
@@ -251,7 +270,7 @@ const resolveThing = (call: SignedInCall, id: string, keep: boolean): Change => 
   const { db } = call.deps
   const [thingNow] = readThings(db, [id])
   if (thingNow === undefined) throw refused('not_found')
-  const deed = thingChoice(thingNow, call.made.seen, keep)
+  const deed = thingChoice(db, thingNow, call.made.seen, keep)
 
   return deed === null
     ? asItIs(call, 'thing', thingNow, { household_id: thingNow.household_id, thing: thingNow })
@@ -262,8 +281,7 @@ const resolveItem = (call: SignedInCall, from: SeenList['list'], item_id: string
   const { db } = call.deps
   const [itemNow] = readItems(db, itemIdsNamed(db, from.id, item_id), call.viewer.account)
   if (itemNow === undefined) throw refused('not_found')
-  const isSettled = itemNow.kept === null && (itemNow.removed === null || !keep)
-  if (isSettled && call.made.seen === 'everything') {
+  if (isSettled(itemNow, call.made.seen, keep)) {
     return asItIs(call, 'item', itemNow, { list_id: from.id, household_id: from.household_id, item: itemNow })
   }
 

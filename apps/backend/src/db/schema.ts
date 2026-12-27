@@ -592,9 +592,11 @@ export const bought = sqliteTable(
     thing_id: text('thing_id').references(() => thing.id, { onDelete: 'set null' }),
     name: text('name').notNull(),
     name_key: text('name_key').notNull(),
+    item_id: text('item_id').references(() => item.id, { onDelete: 'set null' }),
     at: text('at').notNull(),
   },
   (table) => [
+    index('bought_item_idx').on(table.item_id),
     index('bought_household_idx').on(table.household_id, table.name_key),
     index('bought_account_idx').on(table.account_id, table.name_key),
   ],
