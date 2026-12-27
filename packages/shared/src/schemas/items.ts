@@ -202,6 +202,11 @@ export const ThingSchema = named(
     comments: z.array(CommentSchema),
     kept: KeptSchema.nullable(),
     removed: RemovalSchema.nullable(),
+    also_ids: z
+      .array(z.string())
+      .describe(
+        'Ids of the same thing added by someone else at the same time, or added when it was there already. They work as ids for this one',
+      ),
     touches: z.array(TouchSchema),
     removals,
     written,

@@ -62,6 +62,12 @@ export const mayWrite = (
   return at === undefined || winsOver(made, { seq, at }, value, current)
 }
 
+export const hasId = (held: { id: string; also_ids: string[] }, id: string): boolean =>
+  held.id === id || held.also_ids.includes(id)
+
+export const isTakenByOther = ({ removed }: Pick<Held, 'removed'>, made: Made): boolean =>
+  removed !== null && !isSamePerson(removed.by, made.by) && !knows(made, removed)
+
 const inPlace: readonly Deed[] = ['counted', 'put_away', 'moved', 'kept_there']
 
 export const isInPlace = ({ did }: Touch): boolean => inPlace.includes(did)
