@@ -1,9 +1,15 @@
 import { expect, it } from 'vitest'
 
 import { readConfig } from './config.ts'
+import { version } from './version.ts'
 
 it('starts without any settings', () => {
   expect(readConfig({})).toMatchObject({ port: 3000, build: 'dev' })
+})
+
+it('has the version in package.json, unless the build was given one', () => {
+  expect(readConfig({ GROTTI_VERSION: '' }).version).toBe(version)
+  expect(readConfig({ GROTTI_VERSION: '0.1.57' }).version).toBe('0.1.57')
 })
 
 it('refuses a port that is not one', () => {

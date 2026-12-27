@@ -38,6 +38,13 @@ describe('versions', () => {
     expect(VersionInfoSchema.parse(answer.json()).android_app).toBeNull()
   })
 
+  it('says the version that its build was given, in every place that tells it', async () => {
+    const app = buildApp(testDeps({ GROTTI_VERSION: '0.1.57' }))
+
+    expect((await app.inject('/api/version')).json().version).toBe('0.1.57')
+    expect((await app.inject('/api/openapi.json')).json().info.version).toBe('0.1.57')
+  })
+
   it('answers get_changelog', async () => {
     const answer = await buildApp(testDeps()).inject('/api/changelog')
 

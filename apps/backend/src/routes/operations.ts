@@ -11,7 +11,6 @@ import { dispatch } from '../gateway/dispatch.ts'
 import { callOf, refuseOldApp } from '../gateway/request.ts'
 import { refused } from '../refusal.ts'
 import { noteHere } from '../services/accounts.ts'
-import { version } from '../version.ts'
 
 type Fields = Record<string, unknown>
 
@@ -52,7 +51,7 @@ export const inputReader = (name: OperationName) => {
 }
 
 export const registerOperationRoutes = (app: FastifyInstance, deps: Deps): void => {
-  const openapi = buildOpenApi(version, operationNames.filter(isBuilt))
+  const openapi = buildOpenApi(deps.config.version, operationNames.filter(isBuilt))
 
   app.get('/api/openapi.json', () => openapi)
 

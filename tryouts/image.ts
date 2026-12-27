@@ -12,7 +12,8 @@ if (image === undefined) throw new Error('Usage: pnpm tryout <image>')
 
 const shots = process.env.SHOTS ?? path.join(import.meta.dirname, '..', 'shots')
 const name = `grotti-tryout-${randomBytes(4).toString('hex')}`
-const expectedVersion: unknown = createRequire(import.meta.url)('../package.json').version
+const expectedVersion: unknown =
+  process.env.GROTTI_VERSION ?? createRequire(import.meta.url)('../package.json').version
 
 const docker = (...args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()

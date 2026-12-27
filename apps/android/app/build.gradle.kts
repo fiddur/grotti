@@ -7,7 +7,9 @@ plugins {
 }
 
 val packageJson = providers.fileContents(rootProject.layout.projectDirectory.file("../../package.json")).asText.get()
-val grottiVersion = providers.gradleProperty("grottiVersion").orNull
+val grottiVersion = providers.gradleProperty("grottiVersion")
+    .orElse(providers.environmentVariable("GROTTI_VERSION"))
+    .orNull
     ?: Regex(""""version":\s*"(\d+\.\d+\.\d+)"""").find(packageJson)!!.groupValues[1]
 val (major, minor, patch) = grottiVersion.split(".").map(String::toInt)
 
@@ -21,7 +23,7 @@ android {
         applicationId = "io.github.fiddur.grotti"
         minSdk = 26
         targetSdk = 36
-        versionCode = major * 10_000 + minor * 100 + patch
+        versionCode = major * 10_000_000 + minor * 100_000 + patch
         versionName = grottiVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "PLAIN_HOSTS", "\"\"")

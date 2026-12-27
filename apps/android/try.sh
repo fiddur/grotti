@@ -7,8 +7,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 data=$(mktemp -d)
-version=$(node -p "require('$root/package.json').version")
-older=0.0.9
+released=$(node -p "require('$root/package.json').version")
+export GROTTI_VERSION="${GROTTI_VERSION:-$released}"
+if [ "$GROTTI_VERSION" = "$released" ]; then older=0.0.9; else older=$released; fi
 
 export JAVA_HOME="${JAVA_HOME_21_X64:-${JAVA_HOME:-}}"
 
@@ -64,7 +65,7 @@ for look in "${@:-light}"; do
       adb shell cmd uimode night no || true
       run light updating -PgrottiVersion="$older" \
         -Pandroid.testInstrumentationRunnerArguments.oldVersion="$older" \
-        -Pandroid.testInstrumentationRunnerArguments.newVersion="$version"
+        -Pandroid.testInstrumentationRunnerArguments.newVersion="$GROTTI_VERSION"
       ;;
     *) echo "There is no look called $look" >&2 && exit 1 ;;
   esac

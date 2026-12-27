@@ -20,6 +20,10 @@ it('has a date and notes in both languages for each release', () => {
   for (const release of releases) expect(ReleaseSchema.safeParse(release).success).toBe(true)
 })
 
+it('asks for a newer app only with a new minor version, since the last number of a build of develop counts builds', () => {
+  expect(oldestApp).toMatch(/\.0$/)
+})
+
 it('does not ask for a newer app than the one it comes with', () => {
   expect(compare(oldestApp, version)).toBeLessThanOrEqual(0)
 })
