@@ -1,15 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 import fastifyStatic from '@fastify/static'
+import { isPage } from '@grotti/shared'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import type { Deps } from '../deps.ts'
 
-const NOT_PAGES = /^\/(api|assets|mcp|oauth|\.well-known)(\/|$)|\.[^/]+$/
-
 const wantsPage = (request: FastifyRequest): boolean =>
-  (request.method === 'GET' || request.method === 'HEAD') && !NOT_PAGES.test(request.url.split('?')[0] ?? '')
+  (request.method === 'GET' || request.method === 'HEAD') && isPage(request.url.split('?')[0] ?? '')
 
 export const registerWebRoutes = (app: FastifyInstance, { config, android_app }: Deps): void => {
   const built = existsSync(path.join(config.web_dist, 'index.html'))

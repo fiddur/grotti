@@ -34,6 +34,7 @@ export const Button = ({
     class={`button ${look}`}
     ref={focused ? focusNow : undefined}
     aria-label={label}
+    aria-busy={busy || undefined}
     aria-disabled={busy || off || undefined}
     onClick={(event) => {
       if (busy || off) event.preventDefault()

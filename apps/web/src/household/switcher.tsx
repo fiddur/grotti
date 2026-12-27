@@ -1,3 +1,4 @@
+import { useLocation } from 'preact-iso'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
@@ -59,6 +60,7 @@ export const SwitcherDialog = ({
 
 export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: AskedFor) => void }) => {
   const { say, household, households, choose } = here
+  const { path, route } = useLocation()
   const [isOpen, setOpen] = useState(false)
   const box = useClosing(isOpen, () => setOpen(false))
   const focusChosen = () => box.current?.querySelector('button')?.focus()
@@ -93,6 +95,7 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
               aria-current={one.id === household?.id ? 'true' : undefined}
               onClick={() => {
                 choose(one.id)
+                if (path.startsWith('/lists/')) route('/')
                 setOpen(false)
                 focusChosen()
               }}

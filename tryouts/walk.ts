@@ -1,8 +1,12 @@
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 
+import { ShoppingListSchema, ShoppingListsSchema } from '@grotti/shared/schemas'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
+
+import { goShopping } from './lists.ts'
+import { loadsNewVersion } from './new-version.ts'
 
 export const ok = (held: boolean, what: string) => {
   if (!held) throw new Error(`Tryout failed: ${what}`)
@@ -14,7 +18,6 @@ interface Server {
   shots: string
   setupCode: string
   newSetupCode: () => string
-  runSql: (sql: string) => void
   has_app: boolean
 }
 
@@ -36,10 +39,13 @@ type Look = (typeof looks)[number]
 
 const [wideLight, , phoneLight, phoneDark] = looks
 
+const NO_CONNECTION = 'ERR_INTERNET_DISCONNECTED'
+
 const watch = (context: BrowserContext, base: string) => {
   const problems: string[] = []
   context.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`${message.page()?.url()}: ${message.text()}`)
+    if (message.type() !== 'error' || message.text().includes(NO_CONNECTION)) return
+    problems.push(`${message.page()?.url()}: ${message.text()}`)
   })
   context.on('weberror', (failure) => problems.push(failure.error().message))
   context.on('request', (request) => {
@@ -166,7 +172,7 @@ const firstStart = async ({ shoot, open, openWithPasskeys }: Walking, { setupCod
   await shoot(page, 'first-household', wideLight)
   await write(page, 'Name of the household', 'Ekbacken')
   await press(page, 'Start a household')
-  await heading(page, 'Ekbacken')
+  await heading(page, 'What do you need to buy?')
   ok(true, 'the first person starts a household')
 
   return first
@@ -378,8 +384,69 @@ const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) 
   await context.close()
 }
 
+const settled = async (page: Page) => {
+  await page.locator('h1').filter({ visible: true }).or(page.locator('.panel h2')).first().waitFor()
+  await page.getByText(/^(Loading|Hämtar) …$/).waitFor({ state: 'detached' })
+  await page.waitForTimeout(400)
+}
+
+const onTheList = async (page: Page) => {
+  const { lists } = ShoppingListsSchema.parse(await answerOf(page, 'GET', '/api/lists'))
+  const food = lists.find(({ name }) => name === 'Food for the week')?.id ?? ''
+  const { items } = ShoppingListSchema.parse(await answerOf(page, 'GET', `/api/lists/${food}`))
+
+  return { food, item: items.find(({ name }) => name === 'dill')?.id ?? '' }
+}
+
+const lookAtList = async (
+  page: Page,
+  list_id: string,
+  lang: 'sv' | 'en',
+  shoot: (what: string) => Promise<void>,
+) => {
+  const isSwedish = lang === 'sv'
+  await page.goto(`/lists/${list_id}`)
+  await settled(page)
+  const field = page.getByLabel(isSwedish ? 'Lägg till på listan' : 'Add to the list', { exact: true })
+  await field.fill('3 dl mi')
+  await page.locator('.offers').waitFor()
+  await page.waitForTimeout(400)
+  await shoot('list-add')
+  await page.goto(`/lists/${list_id}`)
+  await press(page, isSwedish ? 'Mer om listan' : 'More about the list')
+  await shoot('list-menu')
+  await page
+    .getByRole('dialog')
+    .getByRole('button')
+    .filter({ hasText: isSwedish ? 'Namn och sortering' : 'Name and sorting' })
+    .click()
+  await shoot('list-settings')
+  await page.keyboard.press('Escape')
+  await press(page, isSwedish ? 'Mer om listan' : 'More about the list')
+  await page
+    .getByRole('dialog')
+    .getByRole('button')
+    .filter({ hasText: isSwedish ? 'Vem ser den' : 'Who sees it' })
+    .click()
+  await shoot('list-share')
+  await page.context().setOffline(true)
+  await page.goto(`/lists/${list_id}`)
+  await page.locator('.cut-off').waitFor()
+  await shoot('list-offline')
+  await page.context().setOffline(false)
+  await page.goto('/')
+  await settled(page)
+  await page
+    .getByRole('button', { name: isSwedish ? 'Ny lista' : 'New list' })
+    .filter({ visible: true })
+    .first()
+    .click()
+  await shoot('new-list')
+}
+
 const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation: string) => {
   const state = await owner.context().storageState()
+  const { food, item } = await onTheList(owner)
   const link = textIn(
     await answerOf(owner, 'POST', `/api/server/users/${await idOf(owner)}/sign-in-link`, {}),
     'url',
@@ -405,6 +472,9 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
     const { context, page, problems } = await open(look, state)
     for (const { what, url } of [
       { what: 'home', url: '/' },
+      { what: 'list', url: `/lists/${food}` },
+      { what: 'list-item', url: `/lists/${food}/${item}` },
+      { what: 'deleted-lists', url: '/lists/deleted' },
       { what: 'household', url: '/household' },
       { what: 'recipes-none', url: '/recipes' },
       { what: 'account', url: '/account' },
@@ -414,10 +484,10 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
       { what: 'not-found', url: '/nowhere' },
     ]) {
       await page.goto(url)
-      await page.waitForLoadState('networkidle')
-      await page.getByRole('heading', { level: 1 }).waitFor()
+      await settled(page)
       await shoot(page, what, look, { whole: true })
     }
+    await lookAtList(page, food, lang, (what) => shoot(page, what, look))
     await page.goto('/household')
     await page.locator('.switcher .chosen').click()
     await shoot(page, 'switcher', look)
@@ -452,7 +522,7 @@ export const walk = async (server: Server) => {
 
     const link = await inviteByLink(elin.page, steps.shoot)
     const olle = await join(steps, { link, name: 'Olle', look: phoneDark, what: 'join-household' })
-    await heading(olle.page, 'Ekbacken')
+    await heading(olle.page, 'What do you need to buy?')
     await olle.page.goto('/household')
     await olle.page.getByText('Olle (you)').waitFor()
     ok(true, 'a second person joins the household through a link')
@@ -462,10 +532,22 @@ export const walk = async (server: Server) => {
     )
     await steps.shoot(olle.page, 'household-member', phoneDark, { whole: true })
 
-    const list_id = '0199f000-0000-7000-8000-000000000001'
-    server.runSql(
-      `insert into list (id, seq, name, made_by, created_at) values ('${list_id}', 0, 'New Year’s dinner', '${await idOf(elin.page)}', '${new Date().toISOString()}')`,
+    await answerOf(olle.page, 'PATCH', '/api/me', { lang: 'en' })
+    await goShopping(
+      ok,
+      (page, what) => steps.shoot(page, `try-${what}`, page === elin.page ? wideLight : phoneDark),
+      elin.page,
+      olle.page,
     )
+    const other = await steps.open(wideLight, await elin.context.storageState())
+    await loadsNewVersion(ok, server.base, other.page)
+    await other.context.close()
+
+    const dinner = await answerOf(elin.page, 'POST', '/api/lists', {
+      name: 'New Year’s dinner',
+      household_id: null,
+    })
+    const list_id = textIn(dinner, 'list', 'id')
     const to_list = await answerOf(elin.page, 'POST', '/api/invites', { to: 'list', list_id })
     const sara = await join(steps, {
       link: textIn(to_list, 'url'),
@@ -473,7 +555,7 @@ export const walk = async (server: Server) => {
       look: phoneLight,
       what: 'join-list',
     })
-    await heading(sara.page, 'Vem handlar du med?')
+    await heading(sara.page, 'New Year’s dinner')
     ok(
       JSON.stringify(await answerOf(sara.page, 'GET', '/api/households')) === '{"households":[]}',
       'a third person joins one list, and no household',

@@ -1,0 +1,38 @@
+import type { Say } from '@grotti/shared'
+
+import { useState } from 'preact/hooks'
+
+import type { Live } from './copy/live.ts'
+
+import { ask } from './api.ts'
+import { unsentIn } from './copy/copy.ts'
+import { Confirm } from './dialog.tsx'
+
+export const useSignOut = ({ live, say, onOut }: { live: Live; say: Say; onOut: () => void }) => {
+  const [isAsking, setAsking] = useState(false)
+  const leave = async () => {
+    await live.leave(() => ask('POST', '/api/auth/sign-out', {}))
+    await live.clear()
+    onOut()
+  }
+  const signOut = async () => {
+    if (unsentIn(live.now().copy).length > 0) {
+      await live.catchUp()
+      if (unsentIn(live.now().copy).length > 0) return setAsking(true)
+    }
+
+    return leave()
+  }
+  const question = isAsking ? (
+    <Confirm
+      title={say('sign_out_unsent')}
+      text={say('sign_out_unsent_text')}
+      action={say('sign_out')}
+      say={say}
+      onClose={() => setAsking(false)}
+      act={leave}
+    />
+  ) : null
+
+  return { signOut, question }
+}

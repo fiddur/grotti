@@ -4,9 +4,10 @@ import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
-import { ask, call } from '../api.ts'
+import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
 import { Card, Page } from '../page.tsx'
+import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
 import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
@@ -58,12 +59,9 @@ const You = ({ here: { say, me, refresh } }: { here: Here }) => {
 }
 
 export const AccountPage = ({ here }: { here: Here }) => {
-  const { say, me, state } = here
+  const { say, me, state, live } = here
   const doing = useDoing(say)
-  const signOut = async () => {
-    await ask('POST', '/api/auth/sign-out', {})
-    location.assign('/sign-in')
-  }
+  const { signOut, question } = useSignOut({ live, say, onOut: () => location.assign('/sign-in') })
 
   return (
     <Page
@@ -76,6 +74,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
       }
     >
       {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
+      {question}
       <div class="columns">
         <div>
           {state.offers_android_app ? <PhoneCard here={here} /> : null}
