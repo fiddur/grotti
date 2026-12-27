@@ -13,9 +13,12 @@ import okio.blackholeSink
 import okio.buffer
 import okio.source
 import java.io.File
+import java.time.Duration
 
 class GrottiApp : Application() {
-    private val client by lazy { OkHttpClient() }
+    private val client by lazy { OkHttpClient.Builder().followSslRedirects(false).build() }
+
+    private val questions by lazy { client.newBuilder().callTimeout(Duration.ofSeconds(20)).build() }
 
     val phone by lazy {
         Phone(
@@ -24,7 +27,7 @@ class GrottiApp : Application() {
             installed = {
                 InstalledApp(BuildConfig.VERSION_NAME, if (BuildConfig.CHANGES_WITHIN_VERSION) ownHash else null)
             },
-            connect = { address -> Grotti(address, BuildConfig.VERSION_NAME, { null }, client) },
+            connect = { address -> Grotti(address, BuildConfig.VERSION_NAME, { null }, questions) },
         )
     }
 

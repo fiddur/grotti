@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -133,7 +134,7 @@ fun GrottiTheme(content: @Composable () -> Unit) {
         error = chosen.warningText,
     )
 
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = Typography(bodyLarge = Type.body, bodySmall = Type.tab)) {
         CompositionLocalProvider(
             LocalColors provides chosen,
             LocalContentColor provides chosen.text,

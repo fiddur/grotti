@@ -205,7 +205,14 @@ try {
   await until('the log has the request', () => logs().includes('/nowhere'))
   ok(!logs().includes('hush'), 'the log leaves out what comes after the question mark')
 
-  await lookAround(base, version.android_app !== null)
+  const hasApp = version.android_app !== null
+  const expectApp = process.env.EXPECT_APP
+  ok(
+    expectApp === undefined || String(hasApp) === expectApp,
+    `the server carries ${hasApp ? 'an' : 'no'} app`,
+  )
+
+  await lookAround(base, hasApp)
 
   docker('restart', name)
   await until('the container is healthy again after a restart', healthy)

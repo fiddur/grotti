@@ -1,11 +1,11 @@
-import type { Say } from '@grotti/shared'
+import type { Say, VersionInfo } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
 import { api } from '../api.ts'
 import logo from '../assets/logo-on-dark.svg'
 import { Icon } from '../icons.tsx'
 import { Page } from '../page.tsx'
-import { useAnswer } from '../use-answer.ts'
+import { type Answer, useAnswer } from '../use-answer.ts'
 
 const steps = [
   ['app_open_file', 'app_open_file_text'],
@@ -15,8 +15,7 @@ const steps = [
 
 const megabytes = (bytes: number) => String(Math.max(1, Math.round(bytes / 1_000_000)))
 
-const Offer = ({ say }: { say: Say }) => {
-  const answer = useAnswer(api.getVersion)
+const Offer = ({ say, answer }: { say: Say; answer: Answer<VersionInfo> }) => {
   if (answer.state === 'waiting') return null
   if (answer.state === 'failed') return <p role="alert">{say('app_failed')}</p>
 
@@ -55,16 +54,14 @@ const Alone = ({
   children,
 }: {
   title: string
-  lead: string
+  lead: string | null
   say: Say
   children: ComponentChildren
 }) => (
   <div class="alone">
     <header>
       <img src={logo} alt="Grotti" width="128" height="34" />
-      <Page title={title}>
-        <p>{lead}</p>
-      </Page>
+      <Page title={title}>{lead === null ? null : <p>{lead}</p>}</Page>
     </header>
     <main>
       {children}
@@ -75,11 +72,17 @@ const Alone = ({
   </div>
 )
 
-export const AppPage = ({ say }: { say: Say }) => (
-  <Alone title={say('app_title')} lead={say('app_from').replace('{host}', window.location.host)} say={say}>
-    <Offer say={say} />
-  </Alone>
-)
+export const AppPage = ({ say }: { say: Say }) => {
+  const answer = useAnswer(api.getVersion)
+  const offered = answer.state === 'ready' && answer.value.android_app !== null
+  const from = say('app_from').replace('{host}', window.location.host)
+
+  return (
+    <Alone title={say('app_title')} lead={offered ? from : null} say={say}>
+      <Offer say={say} answer={answer} />
+    </Alone>
+  )
+}
 
 export const AppLinkPage = ({ say }: { say: Say }) => (
   <Alone title={say('app_scan_title')} lead={say('app_scan_text')} say={say}>

@@ -1,14 +1,11 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.Grotti
-import io.github.fiddur.grotti.api.infrastructure.ClientException
-import io.github.fiddur.grotti.api.infrastructure.ServerException
 import io.github.fiddur.grotti.api.models.AndroidApp
 import io.github.fiddur.grotti.api.models.Changelog
 import io.github.fiddur.grotti.api.models.ReleaseNote
 import io.github.fiddur.grotti.api.models.VersionInfo
-import kotlinx.serialization.SerializationException
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 /** The app on this phone. [sha256] is only known for builds that change without a new version. */
 data class InstalledApp(val version: String, val sha256: String? = null)
@@ -48,12 +45,8 @@ fun newsSince(version: String, changelog: Changelog): List<ReleaseNote> =
 /** What is new on the server, or null when it does not tell. */
 suspend fun askNews(grotti: Grotti, version: String): List<ReleaseNote>? = try {
     newsSince(version, grotti.versions.getChangelog())
-} catch (_: IOException) {
-    null
-} catch (_: ServerException) {
-    null
-} catch (_: ClientException) {
-    null
-} catch (_: SerializationException) {
+} catch (stopped: CancellationException) {
+    throw stopped
+} catch (_: Exception) {
     null
 }

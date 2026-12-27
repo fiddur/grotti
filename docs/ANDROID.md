@@ -6,6 +6,8 @@ A native app in Kotlin and Compose, for Android 8 and later. It is in `apps/andr
   operation has it.
 - `core`: everything that needs no phone, such as reading an address. Plain Kotlin, with fast tests.
 - `app`: the screens, and what only Android can do.
+- `updating`: a test that updates an older build from the server. It runs outside of the app, because Android closes the
+  app when it updates.
 
 ## Build it
 
@@ -19,7 +21,7 @@ cd apps/android
 
 The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id
 `io.github.fiddur.grotti.develop`, and is signed with the test key `test.p12`, which is public. It can be installed
-beside the real app. It also takes `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
+beside the real app. It also takes `http://localhost:3000` and `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
 other address needs https.
 
 The version comes from the root `package.json`. Android's own build number is made from it: 10500 for 1.5.0.
@@ -30,12 +32,36 @@ With a phone or an emulator connected, from the root:
 
 ```sh
 pnpm install && pnpm build
-apps/android/try.sh light dark wide
+apps/android/try.sh light dark wide update
 ```
 
 It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
-`shots/`. On a real phone, first run `adb reverse tcp:3000 tcp:3000` and add
+`shots/`. With `update` it instead installs an older build and updates it from the server. Afterwards the phone switches between light and dark by itself. On a real phone, first run `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
 
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
 wide. They are saved with each run as `phone-26` and `phone-36`.
+
+## How it updates
+
+Each time the app opens it asks the server for its version. If the server carries a newer app, the app says so above the
+lists. If the server no longer syncs with the version on the phone, the app says that instead, and works as without a
+connection until it is updated.
+
+The app downloads `/app/grotti.apk` from its own server and throws it away unless it has the hash that the server told
+of. Android then installs it, and only if it has the same id and is signed with the same key as the app on the phone.
+The first time, people have to allow Grotti to install apps.
+
+A develop build is also offered another build of the same version, since `develop` changes without a new version.
+
+## The permanent key
+
+Phones only update an app with one signed by the same key. So there is one key, made once, and never replaced. It is not
+in the repository, and no release carries an app until it exists.
+
+1. On your own computer, with Java or Docker installed, run `apps/android/new-key.sh ~/grotti-key.p12`.
+2. Save the file and the password that it shows somewhere safe outside of GitHub.
+3. Do what it says about GitHub: an environment named `release` that only `main` can use, with two secrets and a variable.
+
+At the next release CI builds the app without the key, and signs it in a job of its own that nothing else runs in. It
+stops if the app was signed by another key than `ANDROID_SIGNER` names.

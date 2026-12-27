@@ -9,6 +9,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class FindServerTest {
     private val server = MockWebServer()
@@ -21,18 +22,17 @@ class FindServerTest {
     @AfterTest
     fun stop() = server.close()
 
-    private fun ask(status: Int, body: String) = runBlocking {
-        server.enqueue(MockResponse.Builder().code(status).body(body).build())
+    private fun ask(status: Int, body: String, type: String = "application/json") = runBlocking {
+        server.enqueue(MockResponse.Builder().code(status).body(body).addHeader("content-type", type).build())
         askVersion(Grotti(address, "0.3.0", { null }))
     }
 
+    private fun versionWith(source: String) =
+        """{"version":"0.4.0","build":"abc","oldest_app":"0.2.0","android_app":null,"source_url":"$source"}"""
+
     @Test
     fun `finds a server and its version`() {
-        val answer = ask(
-            200,
-            """{"version":"0.4.0","build":"abc","oldest_app":"0.2.0","android_app":null,
-               "source_url":"https://github.com/fiddur/grotti"}""",
-        )
+        val answer = ask(200, versionWith("https://github.com/fiddur/grotti"))
 
         assertEquals("0.4.0", assertIs<Answer.Found>(answer).version.version)
         assertEquals("/api/version", server.takeRequest().target)
@@ -40,12 +40,34 @@ class FindServerTest {
 
     @Test
     fun `tells another site from one that does not work`() {
+        assertEquals(Answer.NotGrotti, ask(200, "<html>Welcome</html>", "text/html; charset=utf-8"))
         assertEquals(Answer.NotGrotti, ask(200, "<html>Welcome</html>"))
+        assertEquals(Answer.NotGrotti, ask(200, ""))
+        assertEquals(Answer.NotGrotti, ask(200, "null"))
+        assertEquals(Answer.NotGrotti, ask(204, ""))
+        assertEquals(Answer.NotGrotti, ask(302, "Moved"))
+        assertEquals(Answer.NotGrotti, ask(200, versionWith("not a uri")))
         assertEquals(Answer.NotGrotti, ask(200, """{"hello":"world"}"""))
         assertEquals(Answer.NotGrotti, ask(404, "Not found"))
         assertEquals(Answer.NoAnswer, ask(502, "Bad gateway"))
         val closed = Grotti(address, "0.3.0", { null })
         server.close()
         assertEquals(Answer.NoAnswer, runBlocking { askVersion(closed) })
+    }
+
+    @Test
+    fun `tells when there is no safe connection`() {
+        val withoutHttps = Grotti(address.replace("http://", "https://"), "0.3.0", { null })
+
+        assertEquals(Answer.NotSafe, runBlocking { askVersion(withoutHttps) })
+    }
+
+    @Test
+    fun `only leads to pages with the source code`() {
+        fun pageIn(source: String) = sourcePageOf(assertIs<Answer.Found>(ask(200, versionWith(source))).version)
+
+        assertEquals("https://github.com/fiddur/grotti", pageIn("https://github.com/fiddur/grotti"))
+        assertNull(pageIn("tel:112"))
+        assertNull(pageIn(""))
     }
 }

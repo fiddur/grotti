@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -49,23 +50,23 @@ private fun Connected(phone: Phone, updater: Updater, address: String) {
     }
 
     NavHost(navigation, startDestination = Home) {
-        composable<Home> { 
+        composable<Home> {
             HomeScreen(
                 phone,
-                onThisPhone = { navigation.navigate(ThisPhone) },
-                onUpdate = { navigation.navigate(UpdateApp) },
+                onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
+                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
             )
         }
         composable<ThisPhone> {
             ThisPhoneScreen(
                 phone,
                 address,
-                onUpdate = { navigation.navigate(UpdateApp) },
-                onBack = { navigation.popBackStack() },
+                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
+                onBack = dropUnlessResumed { navigation.popBackStack() },
             )
         }
         composable<UpdateApp> {
-            UpdateScreen(phone, updater, address, onBack = { navigation.popBackStack() })
+            UpdateScreen(phone, updater, address, onBack = dropUnlessResumed { navigation.popBackStack() })
         }
     }
 }

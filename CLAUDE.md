@@ -103,7 +103,7 @@ docker build -t grotti:tried . && pnpm tryout grotti:tried
 ```
 
 When the Android app changed, in `apps/android`:
-`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop`.
+`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
 
 The tryout uses the installed Chrome, or the browser that `CHROMIUM` points at, and saves pictures in `shots/`.
 

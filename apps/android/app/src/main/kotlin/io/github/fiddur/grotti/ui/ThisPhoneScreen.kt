@@ -13,10 +13,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.BuildConfig
@@ -25,6 +31,7 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
+import io.github.fiddur.grotti.core.sourcePageOf
 
 @Composable
 private fun Version(label: String, version: String, modifier: Modifier = Modifier) =
@@ -45,6 +52,14 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
     val links = LocalUriHandler.current
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
+    var noBrowser by remember { mutableStateOf(false) }
+    val open = { page: String ->
+        try {
+            links.openUri(page)
+        } catch (_: IllegalArgumentException) {
+            noBrowser = true
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()),
@@ -71,14 +86,21 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
                 }
                 PlainButton(
                     stringResource(R.string.whats_new),
-                    onClick = { links.openUri("$address/changelog") },
+                    onClick = { open("$address/changelog") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (found != null) {
+                found?.let(::sourcePageOf)?.let { page ->
                     PlainButton(
                         stringResource(R.string.source_code),
-                        onClick = { links.openUri(found.sourceUrl.toString()) },
+                        onClick = { open(page) },
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (noBrowser) {
+                    Text(
+                        stringResource(R.string.no_browser),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = colors.warningText,
                     )
                 }
                 PlainButton(
