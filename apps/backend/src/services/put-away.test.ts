@@ -12,7 +12,7 @@ import { askingIn } from '../testing/ask.ts'
 import { seedEkbacken } from '../testing/ekbacken.ts'
 import { testDeps } from '../testing/harness.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
-import { makeApp, makeList } from '../testing/people.ts'
+import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
 import { newId } from '../tokens.ts'
 import { authorOf } from './authors.ts'
 import { lastSeq } from './changes.ts'
@@ -67,6 +67,8 @@ const openShop = () => {
 
   return {
     ...house,
+    callBy,
+    inList,
     buy,
     tick,
     add,
@@ -330,6 +332,71 @@ describe('putting away while others do the same', () => {
   })
 })
 
+describe('which thing it becomes', () => {
+  const rowOf = (db: House['db'], id: string) => db.select().from(item).where(eq(item.id, id)).get()
+
+  it('ties the item to the thing, also one that was made just now', async () => {
+    const { db, elin, buy, putAway } = openShop()
+    const item_id = buy('Mjölk')
+    expect(rowOf(db, item_id)?.thing_id).toBeNull()
+    const { changes } = await putAway(elin, [{ item_id, skip_pantry: true }])
+
+    expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'item'])
+    expect(rowOf(db, item_id)?.thing_id).toBe(changes[0]?.id)
+    expect(changes[1]?.item?.thing_id).toBe(changes[0]?.id)
+  })
+
+  it('ties the item to the thing whose name it was given', async () => {
+    const { db, elin, add, buy, inList, callBy, putAway } = openShop()
+    const item_id = buy('Mölk')
+    const { changes } = await add({ name: 'Mjölk' })
+    writeItem(db, callBy(elin), inList, { item_id, deed: { did: 'details', name: 'Mjölk' } })
+    await putAway(elin, [{ item_id }])
+
+    expect(rowOf(db, item_id)?.thing_id).toBe(changes[0]?.id)
+  })
+
+  it('is one for two items with names of the same thing, and not one of another household', async () => {
+    const { deps, sten, elin, ask, add, buy, putAway, stockOf } = openShop()
+    const other_id = makeHousehold(deps, { runs: [sten] })
+    await ask(sten, 'add_things', { household_id: other_id, things: [{ name: 'Ris' }] })
+    const items = [buy('Ris'), buy('Grötris')]
+    await add({ name: 'Grötris', other_names: ['Ris'] })
+    await putAway(
+      elin,
+      items.map((item_id) => ({ item_id, amount: 1, unit: 'kg' })),
+    )
+
+    expect(await stockOf('Grötris')).toEqual([{ in: null, level: 'some', amounts: ['2 kg'] }])
+    expect(await stockOf('Ris')).toBeUndefined()
+  })
+
+  it('refuses to put away again what the person knows is put away', async () => {
+    const { elin, buy, putAway, answerTo, list_id, stockOf } = openShop()
+    const item_id = buy('Mjölk')
+    const items = [{ item_id, amount: 1, unit: 'l' }]
+    await putAway(elin, items)
+
+    expect(await answerTo(elin, 'put_away', { list_id, items })).toBe('conflict')
+    expect(await stockOf('Mjölk')).toEqual([{ in: null, level: 'some', amounts: ['1 l'] }])
+  })
+
+  it('counts it once whichever comes first, unless it was ticked off between', async () => {
+    const { db, elin, maja, buy, tick, putAway, stockOf, wait } = openShop()
+    const [once, again] = [buy('Mjölk'), buy('Smör')]
+    const seen = lastSeq(db)
+    wait(10)
+    tick(maja, again, seen)
+    wait(10)
+    const items = [once, again].map((item_id) => ({ item_id, amount: 1, unit: 'kg' }))
+    await putAway(elin, items)
+    await putAway(maja, items, { id: newId(), made_at: at(5), seen })
+
+    expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['1 kg'] }])
+    expect(await stockOf('Smör')).toMatchObject([{ amounts: ['2 kg'] }])
+  })
+})
+
 describe('what another app needs', () => {
   const withNeed = () => {
     const shop = openShop()
@@ -363,6 +430,12 @@ describe('what another app needs', () => {
     { how: 'with an amount', put: { amount: 1, unit: 'kg' }, settled: [] },
     { how: 'without an amount', put: {}, settled: [{ amount: 500, unit: 'g' }] },
     { how: 'past the pantry', put: { skip_pantry: true }, settled: [{ amount: 500, unit: 'g' }] },
+    {
+      how: 'in a unit that does not convert',
+      put: { amount: 2, unit: 'burk' },
+      settled: [{ amount: 500, unit: 'g' }],
+    },
+    { how: 'with less than was needed', put: { amount: 200, unit: 'g' }, settled: [] },
   ])('is settled only when the pantry does not count it: put away $how', async ({ put, settled }) => {
     const { db, elin, item_id, putAway } = withNeed()
     await putAway(elin, [{ item_id, ...put }])
@@ -371,5 +444,46 @@ describe('what another app needs', () => {
     expect(db.select().from(needBought).all()).toHaveLength(settled.length)
     expect(readItems(db, [item_id], null)).toMatchObject([{ removed: { did: 'put_away' } }])
     expect(db.select().from(change).all().at(-1)).toMatchObject({ kind: 'item', did: 'put_away' })
+  })
+
+  it('is settled for what the pantry does not get when only a part goes there', async () => {
+    const { db, elin, item_id, putAway } = withNeed()
+    const { changes } = await putAway(elin, [
+      { item_id, amount: 200, unit: 'g' },
+      { item_id, skip_pantry: true },
+    ])
+
+    expect(db.select().from(needBought).all()).toMatchObject([{ amount: 300, unit: 'g' }])
+    expect(changes.at(-1)?.item).toMatchObject({ bought: [{ amount: 300 }], to_buy: [] })
+  })
+
+  it('is settled once, and not when it has been put away already', async () => {
+    const { db, elin, maja, item_id, putAway, wait } = withNeed()
+    const seen = lastSeq(db)
+    wait(5)
+    await putAway(elin, [{ item_id }])
+    await putAway(maja, [{ item_id }], { id: newId(), made_at: at(3), seen })
+
+    expect(db.select().from(needBought).all()).toHaveLength(1)
+    expect(db.select().from(bought).all()).toHaveLength(1)
+  })
+
+  it('is not settled when the item is kept, since somebody changed it', async () => {
+    const { db, elin, maja, list_id, household_id, deps, item_id, putAway, wait } = withNeed()
+    const seen = lastSeq(db)
+    wait(5)
+    const call = {
+      deps,
+      now: deps.now(),
+      viewer: maja.viewer(),
+      made: { at: at(5), seen: 'everything' as const },
+      acting_for: null,
+    }
+    const deed = { did: 'amount' as const, part_id: newId(), amount: 1, unit: 'kg' }
+    writeItem(db, call, { id: list_id, household_id }, { item_id, deed })
+    await putAway(elin, [{ item_id }], { id: newId(), made_at: at(4), seen })
+
+    expect(db.select().from(needBought).all()).toEqual([])
+    expect(db.select().from(bought).all()).toEqual([])
   })
 })

@@ -112,6 +112,10 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   })
 }
 
+export const linkToThing = (db: Database, item_id: string, thing_id: string): void => {
+  db.update(item).set({ thing_id }).where(eq(item.id, item_id)).run()
+}
+
 export const itemIdsNamed = (db: Database, list_id: string, item_id: string): string[] =>
   db
     .selectDistinct({ id: item.id })

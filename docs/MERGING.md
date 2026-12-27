@@ -51,7 +51,8 @@ Removing, clearing and putting away are the same here.
   away themselves, with another app, it becomes a new item.
 - What someone did later, with another app, goes before their own removal.
 - **Putting away** counts in the pantry even if the item is kept, since it has been bought. If somebody else has put
-  the same item away already, it is not counted again, unless someone ticked it off after that.
+  the same item away already, it is not counted again, unless someone ticked it off between the two times. It does
+  not matter which of them comes to the server first.
 - Keeping something that was cleared or put away also takes away its ticks, since more of it is wanted.
 
 ## The pantry
@@ -66,10 +67,14 @@ Removing, clearing and putting away are the same here.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back.
 - **Name, note and the other details:** each is by itself, and what was written last wins.
-- **The same thing added twice** becomes one thing. It is the same if any of its names is the same. The id that
-  was not used goes in `also_ids` and still works. Adding one that is there already adds the other names, and
-  fills in what nobody has written: note, section and density. Someone who knows that it was removed makes a new
-  thing.
+- **The same thing added twice** becomes one thing. It is the same if the name of one is any name of the other. Two
+  things that only have another name in common are not the same. The id that was not used goes in `also_ids` and
+  still works. Adding one that is there already adds its names, and fills in what nobody has written: note, section
+  and density. Someone who knows that it was removed makes a new thing.
+- **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
+- **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
+  is there without a place already, the amount is left out, since it may be the same one: what was in the place
+  went there.
 
 ## The same moment
 
@@ -89,10 +94,11 @@ server decides:
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one
   counts. The same goes for the note, section and density of a thing in the pantry.
-- Someone changes the names of a thing while somebody else adds one with a name it no longer has.
+- Someone changes the names of a thing while somebody else adds the same thing. It may become a thing of its own,
+  or one without the names that were added.
 - Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
 - Two people put the same item away with different amounts or places. The first one counts.
-- One person uses two apps, and one of them is offline.
+- One person uses two apps, and one of them is offline. What they put away with both is counted once.

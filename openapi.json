@@ -2072,7 +2072,7 @@
           "items"
         ],
         "summary": "Put bought things in the household’s pantry and take them off the list",
-        "description": "Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. What somebody else has put away already is not counted twice. Only for a list in a household, and not for its guests.\n\nNeeds the right lists:write and pantry:write.",
+        "description": "Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. An item that has been put away already is refused with conflict, but what an app made without a connection, while somebody else did the same, is just not counted twice. Only for a list in a household, and not for its guests.\n\nNeeds the right lists:write and pantry:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -2376,7 +2376,7 @@
           "pantry"
         ],
         "summary": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes",
-        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already, by any of its names, is not added again: it gets the new places and names, and the amounts count as counted now. always_at_home and new places are for those who run the household, and new places need the right households:write too.\n\nNeeds the right pantry:write.",
+        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already is not added again. It is the same if the name of one is any name of the other. It then gets the new places and names, the amounts count as counted now, and a note, a section or a density that it has is kept. Items on the household’s lists with one of the names belong to the thing from then on. At most 3000 amounts at a time. always_at_home and new places are for those who run the household, and new places need the right households:write too.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -4340,7 +4340,7 @@
           "amount",
           "unit"
         ],
-        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. When it is put in the pantry with an amount it goes, since it then counts as at home"
+        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. Nothing is noted here when it is put in the pantry with an amount that counts for what is needed, since it is then at home"
       },
       "Change": {
         "type": "object",

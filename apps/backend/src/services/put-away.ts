@@ -1,6 +1,8 @@
 import type { Change, Item, PutAway, Thing, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
+import { countsFor, isPutAwayAlready } from '@grotti/shared'
+
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
@@ -10,10 +12,9 @@ import { newId } from '../tokens.ts'
 import { householdsSeen } from './access.ts'
 import { noteBought } from './bought.ts'
 import { lastOfEach } from './changes.ts'
-import { itemIdsNamed, readItems } from './items.ts'
+import { itemIdsNamed, linkToThing, readItems } from './items.ts'
 import { changingList } from './lists.ts'
-import { readThings, thingNamed } from './things.ts'
-import { addThing, changeThing, writeItem } from './writes.ts'
+import { addThing, changeThing, findThingFor, writeItem } from './writes.ts'
 
 type ListAtHome = Pick<SeenList['list'], 'id' | 'made_by'> & { household_id: string }
 
@@ -27,28 +28,16 @@ const atHome = (db: Database, { viewer }: SignedInCall, { list }: SeenList): Lis
   return { id, household_id, made_by }
 }
 
-const isPutAwayAlready = ({ removals, ticks }: Item): boolean =>
-  removals.some(
-    ({ did, at }) => did === 'put_away' && !ticks.some((tick) => Date.parse(tick.at) > Date.parse(at)),
-  )
+type Kept = Pick<Thing, 'id' | 'skips_pantry' | 'grams_per_dl'>
 
-type Kept = Pick<Thing, 'id' | 'skips_pantry'>
-
-const thingFor = (
-  db: Database,
-  call: SignedInCall,
-  household_id: string,
-  { name, thing_id, section_id }: Item,
-): Kept => {
-  const [linked] = readThings(db, [thing_id ?? ''])
-  if (linked?.removed === null) return linked
-
-  const [named] = readThings(db, [thingNamed(db, household_id, name) ?? ''])
-  if (named !== undefined) return named
+const thingFor = (db: Database, call: SignedInCall, household_id: string, item: Item): Kept => {
+  const { name, section_id } = item
+  const known = findThingFor(db, call, household_id, item)
+  if (known !== undefined) return known
 
   const { id, thing } = addThing(db, call, household_id, { id: newId(), name, details: { section_id } })
 
-  return { id, skips_pantry: thing?.skips_pantry ?? false }
+  return { id, skips_pantry: thing?.skips_pantry ?? false, grams_per_dl: thing?.grams_per_dl ?? null }
 }
 
 const putInPantry = (
@@ -94,6 +83,13 @@ const byItem = (db: Database, call: SignedInCall, list_id: string, all: readonly
   )
 }
 
+const isCounted = ({ parts }: Item, { amount, unit }: PutAway, { grams_per_dl }: Kept): boolean =>
+  countsFor(
+    parts.filter(({ kind }) => kind === 'need'),
+    { amount: amount ?? null, unit: unit ?? null },
+    grams_per_dl,
+  )
+
 const putAwayItem = (
   db: Database,
   call: SignedInCall,
@@ -102,23 +98,30 @@ const putAwayItem = (
   wanted: readonly PutAway[],
 ): Change[] => {
   const takeOff = () => writeItem(db, call, list, { item_id: item.id, deed: { did: 'put_away' } })
-  if (isPutAwayAlready(item)) return [takeOff()]
+  if (isPutAwayAlready(item, call.made.at)) {
+    if (call.made.seen === 'everything' && item.removed !== null) {
+      throw refused('conflict', `${item.name} has been put away already. Count it in the pantry instead`)
+    }
 
-  const kept = wanted.filter(({ skip_pantry }) => skip_pantry !== true)
-  const thing = thingFor(db, call, list.household_id, item)
-  const put = putInPantry(db, call, thing, kept)
-  const taken = takeOff()
-  if (item.removed === null && taken.item?.removed) {
-    noteBought(
-      db,
-      call,
-      list,
-      { ...item, thing_id: thing.id },
-      { settles_needs: kept.length === 0 || kept.some(({ amount }) => amount === undefined) },
-    )
+    return [takeOff()]
   }
 
-  return [...put, taken]
+  const thing = thingFor(db, call, list.household_id, item)
+  linkToThing(db, item.id, thing.id)
+  const put = putInPantry(
+    db,
+    call,
+    thing,
+    wanted.filter(({ skip_pantry }) => skip_pantry !== true),
+  )
+  const taken = takeOff()
+  if (item.removed !== null || !taken.item?.removed) return [...put, taken]
+
+  const isInPantry = wanted.every((one) => one.skip_pantry !== true && isCounted(item, one, thing))
+  noteBought(db, call, list, { ...item, thing_id: thing.id }, { settles_needs: !isInPantry })
+  const [settled = null] = readItems(db, [item.id], call.viewer.account)
+
+  return [...put, { ...taken, item: settled }]
 }
 
 export const putAway = (

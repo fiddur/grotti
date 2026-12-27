@@ -200,7 +200,8 @@ make new places when the person runs the household and the app has `households:w
 
 Things that are there already are found by their names, so the same pantry can be sent again. The amounts are then
 counted anew in the places that are sent, and the other places stay as they are. If something is wrong with one
-thing, nothing is added.
+thing, nothing is added. One call takes at most 3000 amounts in all. A note, a section or a density that a thing has
+already is kept: change it with `update_thing`.
 
 ## Acting for people without an account
 

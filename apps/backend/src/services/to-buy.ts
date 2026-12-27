@@ -1,61 +1,78 @@
-import type { Item } from '@grotti/shared'
+import type { Item, Thing } from '@grotti/shared'
 
-import { and, eq, exists, isNull } from 'drizzle-orm'
+import { nameKey } from '@grotti/shared'
+import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Doing } from './sight.ts'
 
-import { item, itemPart, list } from '../db/schema.ts'
+import { item, list, thing } from '../db/schema.ts'
 import { logChange } from './changes.ts'
-import { readItems } from './items.ts'
+import { linkToThing, readItems } from './items.ts'
 
-const itemsNeeding = (db: Database, thing_id: string) =>
+const onLists = (db: Database) =>
   db
     .select({ id: item.id, list_id: item.list_id, household_id: list.household_id })
     .from(item)
     .innerJoin(list, eq(list.id, item.list_id))
-    .where(
-      and(
-        eq(item.thing_id, thing_id),
-        isNull(item.removed_at),
-        isNull(list.deleted_at),
-        exists(
-          db
-            .select()
-            .from(itemPart)
-            .where(and(eq(itemPart.item_id, item.id), eq(itemPart.kind, 'need'))),
-        ),
-      ),
-    )
+
+const isOnList = and(isNull(item.removed_at), isNull(list.deleted_at))
+
+const itemsOf = (db: Database, thing_id: string) =>
+  onLists(db)
+    .where(and(eq(item.thing_id, thing_id), isOnList))
     .all()
 
-const whatIsLeft = ({ to_buy, enough }: Item): string => JSON.stringify([to_buy, enough])
+const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) => {
+  const isLoose = or(
+    isNull(item.thing_id),
+    inArray(item.thing_id, db.select({ id: thing.id }).from(thing).where(isNotNull(thing.removed_at))),
+  )
+  const isNamed = inArray(item.name_key, [name, ...other_names].map(nameKey))
+
+  return onLists(db)
+    .where(and(eq(list.household_id, household_id), isNamed, isLoose, isOnList))
+    .all()
+}
+
+type OnList = ReturnType<typeof itemsOf>[number]
+
+const amountsOf = ({ total, to_buy, enough }: Item): string => JSON.stringify([total, to_buy, enough])
+
+const amountsOn = (db: Database, items: readonly OnList[]): Map<string, string> =>
+  items.length === 0
+    ? new Map()
+    : new Map(
+        readItems(
+          db,
+          items.map(({ id }) => id),
+          null,
+        ).map((one) => [one.id, amountsOf(one)]),
+      )
+
+const namesOf = ({ name, other_names, removed }: Thing): string =>
+  JSON.stringify(removed === null ? [name, ...other_names].map(nameKey) : null)
 
 export const changingToBuy = (
   db: Database,
   { at, by }: Doing,
-  thing_id: string,
-  change: () => void,
+  earlier: Thing | undefined,
+  saved: Thing,
+  save: () => void,
 ): void => {
-  const needing = itemsNeeding(db, thing_id)
-  if (needing.length === 0) {
-    change()
+  const known = itemsOf(db, saved.id)
+  const before = amountsOn(db, known)
+  save()
 
-    return
+  const isNewName = earlier === undefined || namesOf(earlier) !== namesOf(saved)
+  const linked = saved.removed === null && isNewName ? itemsWithout(db, saved) : []
+  for (const { id } of linked) {
+    linkToThing(db, id, saved.id)
   }
-  const leftIn = () =>
-    new Map(
-      readItems(
-        db,
-        needing.map(({ id }) => id),
-        null,
-      ).map((one) => [one.id, whatIsLeft(one)]),
-    )
-  const before = leftIn()
-  change()
-  const after = leftIn()
+  const after = amountsOn(db, known)
+  const changed = known.filter(({ id }) => before.get(id) !== after.get(id))
 
-  for (const { id, ...where } of needing.filter((one) => before.get(one.id) !== after.get(one.id))) {
+  for (const { id, ...where } of [...changed, ...linked]) {
     const seq = logChange(db, { at, made_at: at, by, kind: 'item', object_id: id, ...where })
     db.update(item).set({ seq }).where(eq(item.id, id)).run()
   }

@@ -1,4 +1,4 @@
-import type { Stock, Thing, Touch } from '../types.ts'
+import type { Item, Stock, Thing, Touch } from '../types.ts'
 import type { Made } from './held.ts'
 import type { Count } from './stock.ts'
 
@@ -134,13 +134,13 @@ const withNames = (thing: Thing, names: readonly string[]): string[] => {
   return [...thing.other_names, ...[...added].flatMap(([key, name]) => (known.has(key) ? [] : [name]))]
 }
 
-const addAgain = (thing: Thing, made: Made, { id, details }: AddedThing): Thing => {
-  const { other_names = [], note, section_id, grams_per_dl, skips_pantry, always_at_home } = details
+const addAgain = (thing: Thing, made: Made, { id, name, details }: AddedThing): Thing => {
+  const { note, section_id, grams_per_dl, skips_pantry, always_at_home } = details
   const isUnwritten = (field: keyof ThingDetails) => thing.written[field] === undefined
   const filled = {
     ...thing,
     also_ids: hasId(thing, id) ? thing.also_ids : [...thing.also_ids, id].toSorted(),
-    other_names: withNames(thing, other_names),
+    other_names: withNames(thing, [name, ...(details.other_names ?? [])]),
     note: isUnwritten('note') ? thing.note || (note ?? '') : thing.note,
     section_id: isUnwritten('section_id') ? (thing.section_id ?? section_id ?? null) : thing.section_id,
     grams_per_dl: isUnwritten('grams_per_dl')
@@ -305,19 +305,27 @@ export const newThing = (
   also_ids: [],
   touches: [touchOf(made, 'added')],
   removals: [],
-  written: {},
+  written: Object.fromEntries(
+    (['skips_pantry', 'always_at_home'] as const)
+      .filter((field) => details[field] !== undefined)
+      .map((field) => [field, made.at]),
+  ),
 })
+
+type NewNames = Pick<AddedThing, 'id' | 'name'> & { details?: Pick<ThingDetails, 'other_names'> }
 
 export const thingToAddTo = (
   things: readonly Thing[],
   made: Made,
-  { id, name }: Pick<AddedThing, 'id' | 'name'>,
+  { id, name, details }: NewNames,
 ): Thing | undefined => {
   const key = nameKey(name)
+  const others = new Set((details?.other_names ?? []).map(nameKey))
   const inOrder = things.toSorted((one, other) => (one.id < other.id ? -1 : 1))
   const same = [
     ...inOrder.filter((thing) => nameKey(thing.name) === key),
     ...inOrder.filter(({ other_names }) => other_names.some((other) => nameKey(other) === key)),
+    ...inOrder.filter((thing) => others.has(nameKey(thing.name))),
   ]
 
   return (
@@ -326,3 +334,11 @@ export const thingToAddTo = (
     same.find((thing) => isTakenByOther(thing, made))
   )
 }
+
+export const thingToPutIn = (
+  things: readonly Thing[],
+  made: Made,
+  { id, thing_id, name }: Pick<Item, 'id' | 'thing_id' | 'name'>,
+): Thing | undefined =>
+  things.find((thing) => thing.removed === null && thing_id !== null && hasId(thing, thing_id)) ??
+  thingToAddTo(things, made, { id, name })

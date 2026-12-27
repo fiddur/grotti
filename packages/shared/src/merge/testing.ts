@@ -118,6 +118,49 @@ export const ItemCasesSchema = casesOf(
   { items: z.record(z.string(), z.record(z.string(), z.unknown())) },
 )
 
+const some = {
+  things: z.record(
+    z.string(),
+    z.strictObject({
+      name: z.string(),
+      other_names: z.array(z.string()).optional(),
+      also_ids: z.array(z.string()).optional(),
+      removed: z.strictObject(made).optional(),
+    }),
+  ),
+  same: z.string().nullable(),
+}
+
+export const SameThingCasesSchema = z.strictObject({
+  people: z.record(z.string(), AuthorSchema),
+  adding: z.array(
+    z.strictObject({
+      about: z.string(),
+      ...made,
+      ...some,
+      added: z.strictObject({ id: z.string(), name: z.string(), other_names: z.array(z.string()) }),
+    }),
+  ),
+  putting_away: z.array(
+    z.strictObject({
+      about: z.string(),
+      ...made,
+      ...some,
+      item: z.strictObject({ id: z.string(), thing_id: z.string().nullable(), name: z.string() }),
+    }),
+  ),
+})
+
+export const PutAwayCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    removals: z.array(z.strictObject({ did: z.enum(['removed', 'cleared', 'put_away']), at: TimeSchema })),
+    ticks: z.array(TimeSchema),
+    at: TimeSchema,
+    already: z.boolean(),
+  }),
+)
+
 export const ThingCasesSchema = casesOf(z.strictObject({ ...made, deed: ThingDeedSchema }), {
   thing: z.record(z.string(), z.unknown()),
 })

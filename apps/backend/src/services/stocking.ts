@@ -1,22 +1,20 @@
 import type { Change, NewStock, NewThing, Stock, Thing, ThingDeed } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { nameKey } from '@grotti/shared'
+import { hasRight, nameKey } from '@grotti/shared'
 
-import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenHousehold } from './access.ts'
 import type { Doing } from './sight.ts'
 
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
-import { mustHave, pantrySeen } from './access.ts'
+import { pantrySeen } from './access.ts'
 import { lastOfEach } from './changes.ts'
-import { placesOf } from './households.ts'
+import { placesOf, sectionsOf } from './households.ts'
 import { thingSeen } from './pantry.ts'
 import { addPlace } from './places.ts'
-import { readThings, thingIdOf, thingIdsLike } from './things.ts'
-import { addThing, changeThing } from './writes.ts'
+import { addThing, changeThing, findThing } from './writes.ts'
 
 type AlwaysAtHome = Partial<Pick<Thing, 'always_at_home'>>
 
@@ -44,54 +42,71 @@ const countOf = ({ level, amount, unit }: Amount) =>
     ? { level, amount, unit: unit ?? null }
     : { level, amount: null, unit: null }
 
-type Where = { place_id: string } | { place_id: null; is_gone: boolean }
+interface Where {
+  place_id: string | null
+  is_gone: boolean
+}
 
-const findPlace = (call: SignedInCall, household_id: string, wanted: NewStock, doing: Doing): Where => {
+const wherePlaced = (place_id: string | null): Where => ({ place_id, is_gone: false })
+
+const placeNamed = (
+  call: SignedInCall,
+  { household: { id: household_id }, role }: SeenHousehold,
+  { name, room }: { name: string; room: string | undefined },
+  doing: Doing,
+): Where => {
   const { db } = call.deps
+  const isWanted = (place: { name: string; room: string }): boolean =>
+    nameKey(place.name) === nameKey(name) && (room === undefined || nameKey(place.room) === nameKey(room))
+  const [known, other] = placesOf(db, household_id).filter(isWanted)
+  if (known !== undefined && other !== undefined && known.room !== other.room) {
+    throw refused('bad_request', `There are several places named ${name}. Give the room too`)
+  }
+  if (known !== undefined) return wherePlaced(known.id)
+
+  if (role !== 'runs' || !hasRight(call.viewer.rights, 'households:write')) {
+    const who = 'Only those who run the household make new places, and an app needs households:write'
+    throw refused('not_allowed', `There is no place ${name}. ${who}`)
+  }
+  const made = addPlace(db, call.viewer, { household_id, name, room }, doing).places.find(isWanted)
+  if (made === undefined) throw refused('failed')
+
+  return wherePlaced(made.id)
+}
+
+const findPlace = (call: SignedInCall, seen: SeenHousehold, wanted: NewStock, doing: Doing): Where => {
   const { place_id, place: name, room } = wanted
   if (place_id !== undefined && name !== undefined) {
     throw refused('bad_request', 'Give either place_id or place, not both')
   }
-  const places = placesOf(db, household_id)
-  if (place_id !== undefined) {
-    if (places.some(({ id }) => id === place_id)) return { place_id }
-    if (call.made.seen === 'everything') throw refused('not_found', `There is no place ${place_id}`)
-
-    return { place_id: null, is_gone: true }
+  if (name !== undefined) return placeNamed(call, seen, { name, room }, doing)
+  if (place_id === undefined && room !== undefined) {
+    throw refused('bad_request', `Give the name of a place in ${room}`)
   }
-  if (name === undefined) return { place_id: null, is_gone: false }
+  if (place_id === undefined) return wherePlaced(null)
+  if (placesOf(call.deps.db, seen.household.id).some(({ id }) => id === place_id)) {
+    return wherePlaced(place_id)
+  }
+  if (call.made.seen === 'everything') throw refused('not_found', `There is no place ${place_id}`)
 
-  const isWanted = (place: { name: string; room: string }): boolean =>
-    nameKey(place.name) === nameKey(name) && (room === undefined || nameKey(place.room) === nameKey(room))
-  const known = places.find(isWanted)
-  if (known !== undefined) return { place_id: known.id }
-
-  mustHave(call.viewer, 'households:write')
-  const made = addPlace(db, call.viewer, { household_id, name, room }, doing).places.find(isWanted)
-  if (made === undefined) throw refused('failed')
-
-  return { place_id: made.id }
+  return { place_id: null, is_gone: true }
 }
 
-type Stocked = ThingDeed & { did: 'counted' | 'put_away' }
+const hasNoneWithoutPlace = (thing: Thing | undefined): boolean =>
+  thing === undefined || thing.stock.every(({ place_id }) => place_id !== null)
 
-const deedFor = (where: Where, wanted: NewStock): Stocked | null => {
-  const { place_id } = where
+const deedsFor = (before: Thing | undefined, { place_id, is_gone }: Where, wanted: NewStock): ThingDeed[] => {
   const { spot, level = 'some' } = wanted
   const counted = countOf({ ...wanted, level })
-  if (place_id !== null || !where.is_gone) return { did: 'counted', place_id, spot, ...counted }
-  if (level !== 'some') return null
+  if (!is_gone) return [{ did: 'counted', place_id, spot, ...counted }]
+  if (!hasNoneWithoutPlace(before)) return []
+  if (level === 'plenty') return [{ did: 'counted', place_id, ...counted }]
   const { amount, unit } = counted
 
-  return { did: 'put_away', place_id, added_id: newId(), amount, unit }
+  return level === 'some' ? [{ did: 'put_away', place_id, added_id: newId(), amount, unit }] : []
 }
 
-const knownThing = (db: Database, household_id: string, id: string, name: string): Thing | undefined => {
-  const alike = readThings(db, thingIdsLike(db, household_id, { id, name }))
-  const itself = thingIdOf(db, id)
-
-  return alike.find((one) => one.id === itself) ?? alike.find(({ removed }) => removed === null)
-}
+const MOST_AMOUNTS = 3000
 
 export const addThings = (
   call: SignedInCall,
@@ -100,24 +115,28 @@ export const addThings = (
 ): Change[] => {
   const { db } = call.deps
   const seen = pantrySeen(db, call.viewer, household_id, 'pantry:write')
+  if (things.flatMap(({ stock = [] }) => stock).length > MOST_AMOUNTS) {
+    throw refused('too_large', `Send at most ${MOST_AMOUNTS} amounts at a time`)
+  }
+  const sections = sectionsOf(db, household_id).map(({ id }) => id)
   const counted = new Set<string>()
 
   const addOne = ({ id = newId(), name, stock = [], always_at_home, ...details }: NewThing): Change => {
-    const before = knownThing(db, household_id, id, name)
-    const counts = stock.flatMap((wanted) => {
-      const deed = deedFor(findPlace(call, household_id, wanted, doing), wanted)
-
-      return deed === null ? [] : [deed]
-    })
+    const { section_id } = details
+    if (call.made.seen === 'everything' && section_id !== undefined && !sections.includes(section_id)) {
+      throw refused('not_found', `There is no section ${section_id} for ${name}`)
+    }
+    const before = findThing(db, call, household_id, { id, name, details })
+    const placed = stock.map((wanted) => ({ wanted, where: findPlace(call, seen, wanted, doing) }))
     const added = addThing(
       db,
       call,
       household_id,
       { id, name, details: { ...details, ...alwaysAtHome(seen, before, always_at_home) } },
-      counts,
+      placed.flatMap(({ wanted, where }) => deedsFor(before, where, wanted)),
     )
 
-    for (const { place_id } of counts.filter(({ did }) => did === 'counted')) {
+    for (const { place_id } of placed.map(({ where }) => where).filter(({ is_gone }) => !is_gone)) {
       const key = `${added.id} ${place_id ?? ''}`
       if (counted.has(key)) {
         throw refused('bad_request', `${name} is there twice in the same place. Add the amounts up first`)

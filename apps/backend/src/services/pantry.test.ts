@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { House } from '../testing/house.ts'
 
 import { author, change, item, place, thing } from '../db/schema.ts'
+import { refusalIn } from '../refusal.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
 import { newId } from '../tokens.ts'
@@ -336,7 +337,7 @@ describe('adding things', () => {
     expect(await whatIsWhere(house)).toEqual({})
   })
 
-  it('takes what a phone sends late, also to a place that is gone', async () => {
+  it('takes what a phone sends late to a place that is gone, but does not count it twice', async () => {
     const house = openHouse()
     const { deps, elin, maja, household_id, ask } = house
     const place_id = await placed(house, 'Skafferiet')
@@ -347,11 +348,126 @@ describe('adding things', () => {
       things: [
         { name: 'Ris', stock: [{ place_id, amount: 500, unit: 'g' }] },
         { name: 'Te', stock: [{ place_id, level: 'out' }] },
+        { name: 'Bulgur', stock: [{ place_id, amount: 2, unit: 'pkt' }] },
+        { name: 'Salt', stock: [{ place_id, level: 'plenty' }] },
+        { name: 'Mjöl', stock: [{ place_id, level: 'not_counted' }] },
       ],
       change: { id: newId(), made_at: deps.now().toISOString(), seen },
     })
 
-    expect(await whatIsWhere(house)).toEqual({ Ris: { nowhere: '1.5 kg' }, Te: {} })
+    expect(await whatIsWhere(house)).toEqual({
+      Bulgur: { nowhere: '2 pkt' },
+      Mjöl: {},
+      Ris: { nowhere: '1 kg' },
+      Salt: { nowhere: 'plenty' },
+      Te: {},
+    })
+  })
+
+  it('tells what is wrong, and with which thing', async () => {
+    const house = openHouse()
+    const { elin, maja, household_id, ask } = house
+    await placed(house, 'Hyllan', 'Köket')
+    await placed(house, 'Hyllan', 'Källaren')
+    const adding = (who: typeof elin, one: NewThing) =>
+      ask(who, 'add_things', { household_id, things: [one] }).then(() => null, refusalIn)
+
+    expect(await adding(elin, { name: 'Te', stock: [{ place: 'Hyllan' }] })).toMatchObject({
+      error: 'bad_request',
+      message: expect.stringContaining('several places named Hyllan'),
+    })
+    expect(await adding(elin, { name: 'Te', stock: [{ room: 'Köket' }] })).toMatchObject({
+      error: 'bad_request',
+      message: expect.stringContaining('Köket'),
+    })
+    expect(await adding(maja, { name: 'Te', stock: [{ place: 'Burken' }] })).toMatchObject({
+      error: 'not_allowed',
+      message: expect.stringContaining('no place Burken'),
+    })
+    expect(await adding(elin, { name: 'Te', stock: [{ place_id: 'gone' }] })).toMatchObject({
+      error: 'not_found',
+      message: expect.stringContaining('gone'),
+    })
+    expect(await adding(elin, { name: 'Te', section_id: 'gone' })).toMatchObject({
+      error: 'not_found',
+      message: expect.stringContaining('Te'),
+    })
+    expect(await whatIsWhere(house)).toEqual({})
+  })
+
+  it('takes a limited number of amounts at a time', async () => {
+    const house = openHouse()
+    const { elin, household_id, answerTo } = house
+    const stock = Array.from({ length: 50 }, () => ({ amount: 1 }))
+    const things = Array.from({ length: 61 }, (_, at) => ({ name: `Sak ${at}`, stock }))
+
+    expect(await answerTo(elin, 'add_things', { household_id, things })).toBe('too_large')
+  })
+
+  it('finds the same thing by its names, but not in another household', async () => {
+    const house = openHouse()
+    const { deps, elin, sten, ask, household_id } = house
+    const other_id = makeHousehold(deps, { runs: [sten] })
+    await ask(sten, 'add_things', { household_id: other_id, things: [{ name: 'Grötris', note: 'Stens' }] })
+    const { thing_id } = await rice(house)
+    const again = thingIn(await add(house, { name: 'Rundkornigt ris', other_names: ['grötris'] }))
+    const { things } = await ask(elin, 'get_pantry', { household_id })
+
+    expect(again).toMatchObject({ id: thing_id, note: '', other_names: ['Rundkornigt ris'] })
+    expect(things).toHaveLength(1)
+  })
+
+  it('lets a member send what is always at home again, by any of its names and ids', async () => {
+    const house = openHouse()
+    const { elin, maja, household_id, ask, answerTo } = house
+    const { id } = thingIn(await add(house, { name: 'Salt', always_at_home: true }))
+    const alias = newId()
+    await add(house, { id: alias, name: 'salt' })
+    const adding = (one: NewThing) =>
+      answerTo(maja, 'add_things', { household_id, things: [{ ...one, always_at_home: true }] })
+
+    expect(await adding({ name: 'Koksalt', other_names: ['Salt'] })).toBe('yes')
+    expect(await adding({ id: alias, name: 'Bordssalt' })).toBe('yes')
+    expect(await adding({ name: 'Peppar' })).toBe('not_allowed')
+    expect((await ask(elin, 'get_thing', { thing_id: alias })).thing).toMatchObject({
+      id,
+      always_at_home: true,
+      also_ids: expect.arrayContaining([alias]),
+    })
+    expect(await answerTo(maja, 'set_stock', { thing_id: alias, place_id: null, level: 'plenty' })).toBe(
+      'yes',
+    )
+  })
+
+  it('keeps a section that somebody has chosen, or taken away', async () => {
+    const house = openHouse()
+    const { elin, household_id, ask } = house
+    const { sections } = await ask(elin, 'set_store_order', {
+      household_id,
+      sections: [{ name: 'Torrt' }, { name: 'Kyl' }],
+    })
+    const [dry = '', cold = ''] = sections.map(({ id }) => id)
+    const { id: thing_id } = thingIn(await add(house, { name: 'Ris', section_id: dry }))
+    expect(thingIn(await add(house, { name: 'Ris', section_id: cold })).section_id).toBe(dry)
+    await ask(elin, 'update_thing', { thing_id, section_id: '' })
+
+    expect(thingIn(await add(house, { name: 'Ris', section_id: cold })).section_id).toBeNull()
+  })
+
+  it('tells who did it when an app acts for a person', async () => {
+    const house = openHouse()
+    const { deps, elin, household_id, ask } = house
+    const app = makeApp(deps, elin, { rights: ['pantry:write', 'people:act'], households: [household_id] })
+    const acting_for = { id: 'kim', name: 'Kim' }
+    const { changes } = await ask(app, 'add_things', {
+      household_id,
+      things: [{ name: 'Ris', stock: [{ amount: 1, unit: 'kg' }] }],
+      acting_for,
+    })
+    const added = only(changes)
+
+    expect(added.by).toMatchObject({ name: 'Kim', kind: 'outside_person' })
+    expect(added.thing?.stock).toMatchObject([{ counted_by: { name: 'Kim' } }])
   })
 })
 
@@ -494,6 +610,8 @@ describe('finding things', () => {
 
     expect(await found(house, ' RIS')).toEqual(['Basmati', 'Risnudlar', 'Vilda risgryn', 'Marisk', 'Salt'])
     expect(await found(house, 'burk 4')).toEqual(['Salt'])
+    await add(house, { name: 'Lingon', stock: [{ place: 'Frysen', room: 'Källaren' }] })
+    expect(await found(house, 'källaren')).toEqual(['Lingon'])
     expect(await found(house, 'saffran')).toEqual([])
   })
 })

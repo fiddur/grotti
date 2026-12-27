@@ -151,7 +151,7 @@ export const items = area({
     method: 'POST',
     path: '/api/lists/{list_id}/put-away',
     about:
-      'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. What somebody else has put away already is not counted twice. Only for a list in a household, and not for its guests.',
+      'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. An item that has been put away already is refused with conflict, but what an app made without a connection, while somebody else did the same, is just not counted twice. Only for a list in a household, and not for its guests.',
     needs: { all: ['lists:write', 'pantry:write'] },
     reads: false,
     input: z.object({ list_id: IdSchema, items: z.array(PutAwaySchema).min(1).max(1000), ...sent }),

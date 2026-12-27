@@ -1,0 +1,490 @@
+{
+  "people": {
+    "anna": {
+      "id": "anna",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": null
+    },
+    "olle": {
+      "id": "olle",
+      "name": "Olle",
+      "kind": "person",
+      "account_id": "olle",
+      "through": null
+    },
+    "maja": {
+      "id": "maja",
+      "name": "Maja",
+      "kind": "person",
+      "account_id": "maja",
+      "through": null
+    },
+    "anna_app": {
+      "id": "anna-app",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": "Claude"
+    },
+    "ada": {
+      "id": "ada",
+      "name": "Ada",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    },
+    "bo": {
+      "id": "bo",
+      "name": "Bo",
+      "kind": "outside_person",
+      "account_id": null,
+      "through": "Sage Burner"
+    }
+  },
+  "adding": [
+    {
+      "about": "the same name, however it is written",
+      "things": {
+        "rice": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": " RIS",
+        "other_names": []
+      },
+      "same": "rice"
+    },
+    {
+      "about": "another name of the thing",
+      "things": {
+        "rice": {
+          "name": "Grötris",
+          "other_names": ["Ris"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "rice"
+    },
+    {
+      "about": "the name of the thing is another name of what is added",
+      "things": {
+        "rice": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Grötris",
+        "other_names": ["ris"]
+      },
+      "same": "rice"
+    },
+    {
+      "about": "two things with another name in common are not the same",
+      "things": {
+        "rice": {
+          "name": "Grötris",
+          "other_names": ["Ris"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Jasminris",
+        "other_names": ["Ris"]
+      },
+      "same": null
+    },
+    {
+      "about": "nothing in common",
+      "things": {
+        "rice": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Te",
+        "other_names": []
+      },
+      "same": null
+    },
+    {
+      "about": "the name goes before another name",
+      "things": {
+        "a": {
+          "name": "Grötris",
+          "other_names": ["Ris"]
+        },
+        "b": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "b"
+    },
+    {
+      "about": "another name that it has goes before one that is added",
+      "things": {
+        "a": {
+          "name": "Grötris"
+        },
+        "b": {
+          "name": "Jasminris",
+          "other_names": ["Ris"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": ["Grötris"]
+      },
+      "same": "b"
+    },
+    {
+      "about": "the id goes before the name",
+      "things": {
+        "a": {
+          "name": "Ris"
+        },
+        "b": {
+          "name": "Te"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "b",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "b"
+    },
+    {
+      "about": "an id that it got when it was added again",
+      "things": {
+        "a": {
+          "name": "Ris"
+        },
+        "b": {
+          "name": "Te",
+          "also_ids": ["b-2"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "b-2",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "b"
+    },
+    {
+      "about": "the first id when two have the name",
+      "things": {
+        "b": {
+          "name": "Ris"
+        },
+        "a": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "a"
+    },
+    {
+      "about": "one that is known to be removed is not used again",
+      "things": {
+        "rice": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": null
+    },
+    {
+      "about": "one that somebody else has removed meanwhile",
+      "things": {
+        "rice": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        }
+      },
+      "seq": 6,
+      "seen": 3,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "rice"
+    },
+    {
+      "about": "one that they removed themselves",
+      "things": {
+        "rice": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        }
+      },
+      "seq": 6,
+      "seen": 3,
+      "by": "anna",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": null
+    },
+    {
+      "about": "one that is there goes before one that somebody else removed",
+      "things": {
+        "a": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        },
+        "b": {
+          "name": "Grötris",
+          "other_names": ["Ris"]
+        }
+      },
+      "seq": 6,
+      "seen": 3,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Ris",
+        "other_names": []
+      },
+      "same": "b"
+    }
+  ],
+  "putting_away": [
+    {
+      "about": "the thing of the item, whatever its name is",
+      "things": {
+        "a": {
+          "name": "Ris"
+        },
+        "b": {
+          "name": "Grötris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "b",
+        "name": "Ris"
+      },
+      "same": "b"
+    },
+    {
+      "about": "the thing of the item by an id that it got later",
+      "things": {
+        "a": {
+          "name": "Ris"
+        },
+        "b": {
+          "name": "Grötris",
+          "also_ids": ["b-2"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "b-2",
+        "name": "Ris"
+      },
+      "same": "b"
+    },
+    {
+      "about": "an item without a thing finds it by its name",
+      "things": {
+        "a": {
+          "name": "Te"
+        },
+        "b": {
+          "name": "Grötris",
+          "other_names": ["Ris"]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": null,
+        "name": "ris"
+      },
+      "same": "b"
+    },
+    {
+      "about": "another thing with the name when the thing has been removed",
+      "things": {
+        "a": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        },
+        "b": {
+          "name": "Ris"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "a",
+        "name": "Ris"
+      },
+      "same": "b"
+    },
+    {
+      "about": "a new thing when it is known to be removed",
+      "things": {
+        "a": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "a",
+        "name": "Ris"
+      },
+      "same": null
+    },
+    {
+      "about": "the old thing when somebody else removed it meanwhile",
+      "things": {
+        "a": {
+          "name": "Ris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        }
+      },
+      "seq": 6,
+      "seen": 3,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "a",
+        "name": "Ris"
+      },
+      "same": "a"
+    }
+  ]
+}

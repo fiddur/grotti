@@ -4,11 +4,21 @@ import type { Author, Item, Thing } from '../types.ts'
 import type { AtHomeForItem, ItemChange, ItemDeed, Made, ThingDeed } from './index.ts'
 
 import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
+import putAwayCases from '../../../../merge-cases/put-away.json' with { type: 'json' }
+import sameThingCases from '../../../../merge-cases/same-thing.json' with { type: 'json' }
 import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
 import { isSamePerson } from '../people.ts'
 import { ItemSchema, stockLevels, ThingSchema } from '../schemas/index.ts'
-import { mergeItem, mergeThing, newThing, withTotals } from './index.ts'
-import { ItemCasesSchema, ThingCasesSchema } from './testing.ts'
+import {
+  isPutAwayAlready,
+  mergeItem,
+  mergeThing,
+  newThing,
+  thingToAddTo,
+  thingToPutIn,
+  withTotals,
+} from './index.ts'
+import { ItemCasesSchema, PutAwayCasesSchema, SameThingCasesSchema, ThingCasesSchema } from './testing.ts'
 
 const LIST = 'list'
 const NOTHING_AT_HOME = { stock: [], grams_per_dl: null }
@@ -66,6 +76,62 @@ describe('the cases for things', () => {
 
     expect(ThingSchema.strict().parse(thing)).toEqual(thing)
     expect(thing).toMatchObject(expected)
+  })
+})
+
+describe('the cases for which thing is the same', () => {
+  const { people, adding, putting_away } = SameThingCasesSchema.parse(sameThingCases)
+  type MadeHere = Omit<Made, 'by'> & { by: string }
+  const madeBy = ({ seq, seen, by, at }: MadeHere): Made => ({ seq, seen, by: personOf(people, by), at })
+  const thingsIn = (things: (typeof adding)[number]['things']): Thing[] =>
+    Object.entries(things).map(([id, { name, other_names = [], also_ids = [], removed }]) => ({
+      ...newThing(
+        'household',
+        { ...madeBy({ seq: 1, seen: 0, by: 'anna', at: timeOf(0) }) },
+        { id, name, other_names },
+      ),
+      also_ids,
+      removed: removed === undefined ? null : { ...madeBy(removed), did: 'removed', place_id: null },
+    }))
+
+  it.each(adding)('adding: $about', ({ things, added: { id, name, other_names }, same, ...made }) => {
+    const found = thingToAddTo(thingsIn(things), madeBy(made), { id, name, details: { other_names } })
+
+    expect(found?.id ?? null).toBe(same)
+  })
+
+  it.each(putting_away)('putting away: $about', ({ things, item, same, ...made }) => {
+    expect(thingToPutIn(thingsIn(things), madeBy(made), item)?.id ?? null).toBe(same)
+  })
+})
+
+describe('the cases for what is put away already', () => {
+  const by = account('anna')
+  const [bought] = withItem(
+    [],
+    { seq: 1, seen: 0, by, at: timeOf(0) },
+    {
+      list_id: LIST,
+      deed: {
+        did: 'added',
+        id: 'milk',
+        name: 'Mjölk',
+        thing_id: null,
+        section_id: null,
+        part: { id: 'part', kind: 'added', amount: null, unit: null, label: null, url: null },
+      },
+    },
+  )
+  if (bought === undefined) throw new Error('There is no item')
+
+  it.each(PutAwayCasesSchema.parse(putAwayCases))('$about', ({ removals, ticks, at, already }) => {
+    const item: Item = {
+      ...bought,
+      removals: removals.map((one) => ({ ...one, seq: 2, seen: 1, by, place_id: null })),
+      ticks: ticks.map((tick) => ({ seq: 2, by, at: tick })),
+    }
+
+    expect(isPutAwayAlready(item, at)).toBe(already)
   })
 })
 
@@ -231,7 +297,7 @@ const thingDeed = (random: Random, id: string): ThingDeed => {
   const place_id = random.oneOf([null, 'shelf', 'freezer'])
   const spot = random.oneOf([undefined, 'R1', 'R2'])
   const deeds: [ThingDeed, ...ThingDeed[]] = [
-    { did: 'details', details: { name: random.oneOf(['Ris', 'Grötris']), note: id } },
+    { did: 'details', details: { name: random.oneOf(['Grötris', 'grötris ', ' GRÖTRIS']), note: id } },
     { did: 'details', details: { grams_per_dl: random.oneOf([null, 60, 90]) } },
     {
       did: 'added',

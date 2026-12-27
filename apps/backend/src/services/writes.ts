@@ -3,6 +3,7 @@ import type {
   AddedThing,
   Change,
   Comment,
+  Item,
   ItemWrite,
   Made,
   Thing,
@@ -10,7 +11,7 @@ import type {
   ThingDetails,
 } from '@grotti/shared'
 
-import { mergeItem, mergeThing, newThing, thingToAddTo } from '@grotti/shared'
+import { mergeItem, mergeThing, newThing, thingToAddTo, thingToPutIn } from '@grotti/shared'
 import { and, eq, gt, inArray, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -22,7 +23,7 @@ import type { PartExtras } from './items.ts'
 import { change, comment, item, itemAlias, itemPart, place, section, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { asAuthor, authorOf } from './authors.ts'
-import { logChange } from './changes.ts'
+import { lastSeq, logChange } from './changes.ts'
 import { itemIdsLike, itemIdsNamed, readItems, saveItem } from './items.ts'
 import { readThings, saveThing, thingIdOf, thingIdsLike } from './things.ts'
 import { changingToBuy } from './to-buy.ts'
@@ -313,7 +314,9 @@ const writeThing = (
   const made = startChange(db, call, by, about, logged)
   const merged = merge(made)
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
-  changingToBuy(db, { at: call.now.toISOString(), by: by.id }, merged.id, () => saveThing(db, merged))
+  const [earlier] = readThings(db, [merged.id])
+  const doing = { at: call.now.toISOString(), by: by.id }
+  changingToBuy(db, doing, earlier, merged, () => saveThing(db, merged))
   const [saved = null] = readThings(db, [merged.id])
 
   return { ...finishChange(call, made, { ...about, id: merged.id }), thing: saved }
@@ -322,6 +325,38 @@ const writeThing = (
 const checkThingId = (db: Database, household_id: string, id: string): void => {
   const [found] = readThings(db, [thingIdOf(db, id)])
   if (found !== undefined && found.household_id !== household_id) throw idIsTaken()
+}
+
+type NewNames = Parameters<typeof thingToAddTo>[2]
+
+const madeNext = (db: Database, call: SignedInCall): Made => {
+  const by = authorOf(db, call)
+  const seq = lastSeq(db) + 1
+  const seen = call.made.seen === 'everything' ? seq : call.made.seen
+
+  return { seq, seen, by: asAuthor(by), at: afterWhatWasSeen(db, call, by) }
+}
+
+export const findThing = (
+  db: Database,
+  call: SignedInCall,
+  household_id: string,
+  { id, name, details }: NewNames,
+): Thing | undefined => {
+  const ids = thingIdsLike(db, household_id, { id, name, other_names: details?.other_names })
+
+  return thingToAddTo(readThings(db, ids), madeNext(db, call), { id, name, details })
+}
+
+export const findThingFor = (
+  db: Database,
+  call: SignedInCall,
+  household_id: string,
+  { id, name, thing_id }: Pick<Item, 'id' | 'name' | 'thing_id'>,
+): Thing | undefined => {
+  const ids = thingIdsLike(db, household_id, { id: thing_id ?? id, name })
+
+  return thingToPutIn(readThings(db, ids), madeNext(db, call), { id, name, thing_id })
 }
 
 export const addThing = (
@@ -336,11 +371,9 @@ export const addThing = (
   const checked = withDetailsChecked(details, inHousehold)
   const deed: AddedThing = { did: 'added', id, name, details: checked }
   const counted = counts.map((one) => thingDeedChecked(one, inHousehold))
-  const alike = readThings(db, thingIdsLike(db, household_id, deed))
+  const known = findThing(db, call, household_id, deed)
 
   return writeThing(db, call, { id, household_id }, whatWasDone(deed), (made) => {
-    const known = thingToAddTo(alike, made, deed)
-
     const added =
       known === undefined
         ? newThing(household_id, made, { id, name, ...checked })

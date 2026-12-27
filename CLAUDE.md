@@ -72,7 +72,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   parts itself. `writes.ts` checks that places, sections and things belong to the household. Call it with
   `place_removed` for each thing in a place before the place is deleted.
 - `services/pantry.ts` reads the pantry, `stocking.ts` changes it and `put-away.ts` puts the shopping in it. Start
-  from `thingSeen`, which knows every id a thing has. A pantry change that alters what is left to buy gives those
+  from `thingSeen`, which knows every id a thing has. `findThing` and `findThingFor` in `writes.ts` tell which thing
+  something new belongs to. A pantry change that alters what is left to buy gives those
   items a new seq by itself (`to-buy.ts`).
 - Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
   that their apps do not get it back by themselves.
