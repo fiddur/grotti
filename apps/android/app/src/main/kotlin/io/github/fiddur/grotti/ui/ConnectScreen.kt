@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import io.github.fiddur.grotti.Connecting
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
@@ -59,6 +63,20 @@ private fun problemWith(result: Connecting?): String? = when (result) {
         if (result.answer == Answer.NotGrotti) R.string.not_grotti else R.string.no_answer,
         hostIn(result.address),
     )
+}
+
+/** The top of the screen is dark in both looks, so the clock above it has to be light. */
+@Composable
+private fun LightClock() {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+
+    DisposableEffect(window, view) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = before }
+    }
 }
 
 @Composable
@@ -79,6 +97,7 @@ fun ConnectScreen(phone: Phone) {
         }
     }
 
+    LightClock()
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
         Column(
             Modifier
