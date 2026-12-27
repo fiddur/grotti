@@ -1,0 +1,349 @@
+import type { Browser, BrowserContext, Page } from 'playwright-core'
+
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { chromium } from 'playwright-core'
+
+export const ok = (held: boolean, what: string) => {
+  if (!held) throw new Error(`Tryout failed: ${what}`)
+  console.info(`ok  ${what}`)
+}
+
+interface Server {
+  base: string
+  shots: string
+  setupCode: string
+  newSetupCode: () => string
+  runSql: (sql: string) => void
+}
+
+const wide = { width: 1280, height: 800 }
+
+const phone = { width: 390, height: 844 }
+
+const looks = [
+  { look: 'wide-light', locale: 'en-GB', colorScheme: 'light', viewport: wide },
+  { look: 'wide-dark', locale: 'sv-SE', colorScheme: 'dark', viewport: wide },
+  { look: 'phone-light', locale: 'sv-SE', colorScheme: 'light', viewport: phone },
+  { look: 'phone-dark', locale: 'en-GB', colorScheme: 'dark', viewport: phone },
+] as const
+
+type Look = (typeof looks)[number]
+
+const [wideLight, , phoneLight, phoneDark] = looks
+
+const watch = (context: BrowserContext, base: string) => {
+  const problems: string[] = []
+  context.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`${message.page()?.url()}: ${message.text()}`)
+  })
+  context.on('weberror', (failure) => problems.push(failure.error().message))
+  context.on('request', (request) => {
+    if (!request.url().startsWith(base)) problems.push(`Fetched from elsewhere: ${request.url()}`)
+  })
+
+  return problems
+}
+
+const heading = (page: Page, name: string | RegExp) =>
+  page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+
+const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click()
+
+const write = (page: Page, label: string, text: string) => page.getByLabel(label, { exact: true }).fill(text)
+
+const answerOf = async (page: Page, method: string, url: string, data?: object): Promise<unknown> => {
+  const answer = await page.request.fetch(url, { method, ...(data === undefined ? {} : { data }) })
+  if (!answer.ok()) throw new Error(`${method} ${url} answered ${answer.status()}: ${await answer.text()}`)
+
+  return answer.json()
+}
+
+const textIn = (value: unknown, ...keys: string[]): string => {
+  const found = keys.reduce<unknown>(
+    (inside, key) =>
+      typeof inside === 'object' && inside !== null
+        ? Object.entries(inside).find(([one]) => one === key)?.[1]
+        : null,
+    value,
+  )
+  if (typeof found !== 'string') throw new Error(`No ${keys.join('.')} in ${JSON.stringify(value)}`)
+
+  return found
+}
+
+const walking = (browser: Browser, { base, shots }: Server) => {
+  const shoot = async (
+    page: Page,
+    what: string,
+    { look, viewport }: Look,
+    options: { whole?: boolean } = {},
+  ) => {
+    await page.evaluate(() => document.fonts.ready)
+    const isWider = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    )
+    ok(!isWider, `${look}: ${what} fits the window`)
+    if (options.whole === true) {
+      const height = await page.evaluate(() => document.documentElement.scrollHeight)
+      await page.setViewportSize({ ...viewport, height })
+    }
+    await page.screenshot({ path: path.join(shots, `${what}-${look}.png`) })
+    if (options.whole === true) await page.setViewportSize(viewport)
+  }
+
+  const open = async (
+    { look: _, ...settings }: Look,
+    state?: Awaited<ReturnType<BrowserContext['storageState']>>,
+  ) => {
+    const context = await browser.newContext({
+      ...settings,
+      baseURL: base,
+      deviceScaleFactor: 2,
+      ...(state === undefined ? {} : { storageState: state }),
+    })
+    context.setDefaultTimeout(10_000)
+    const problems = watch(context, base)
+    const page = await context.newPage()
+
+    return { context, page, problems }
+  }
+
+  const openWithPasskeys = async (look: Look) => {
+    const opened = await open(look)
+    const devtools = await opened.context.newCDPSession(opened.page)
+    await devtools.send('WebAuthn.enable')
+    await devtools.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    })
+
+    return opened
+  }
+
+  return { shoot, open, openWithPasskeys }
+}
+
+type Walking = ReturnType<typeof walking>
+
+const firstStart = async ({ shoot, open, openWithPasskeys }: Walking, { setupCode }: Server) => {
+  for (const look of looks) {
+    const { context, page, problems } = await open(look)
+    await page.goto('/')
+    await heading(page, look.locale === 'sv-SE' ? /Kvarnen är igång/ : /The mill is running/)
+    const fonts = await page.evaluate(async () =>
+      [...(await document.fonts.ready)].filter((font) => font.status === 'loaded').map((font) => font.family),
+    )
+    ok(
+      ['Figtree', 'Gabarito'].every((font) => fonts.some((family) => family.includes(font))),
+      `${look.look}: both fonts are loaded`,
+    )
+    await shoot(page, 'setup', look, { whole: true })
+    ok(problems.length === 0, `${look.look}: no problems on the first page ${problems.join(' | ')}`)
+    await context.close()
+  }
+
+  const first = await openWithPasskeys(wideLight)
+  const { page } = first
+  await page.goto('/')
+  await write(page, 'Setup code', setupCode)
+  await write(page, 'Your name', 'Elin')
+  await press(page, 'Create a passkey and start')
+  await heading(page, 'Who do you shop with?')
+  ok(true, 'the setup code makes the first account')
+  await shoot(page, 'first-household', wideLight)
+  await write(page, 'Name of the household', 'Ekbacken')
+  await press(page, 'Start a household')
+  await heading(page, 'Ekbacken')
+  ok(true, 'the first person starts a household')
+
+  return first
+}
+
+const addPlaces = async (page: Page) => {
+  await page.getByRole('link', { name: 'Household', exact: true }).click()
+  await page.getByRole('heading', { name: 'Storage places' }).waitFor()
+  for (const [name, room] of [
+    ['Fridge', 'Kitchen'],
+    ['Larder', 'Kitchen'],
+    ['Freezer', 'Basement'],
+  ] as const) {
+    await press(page, 'Add place')
+    await page.getByRole('dialog').getByLabel('Name of the place', { exact: true }).fill(name)
+    await page.getByRole('dialog').getByLabel('Room', { exact: true }).fill(room)
+    await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('button', { name, exact: true }).waitFor()
+  }
+  await page.getByRole('button', { name: /^Move Larder/ }).press('ArrowUp')
+  await page.reload()
+  await page.getByRole('button', { name: 'Larder', exact: true }).waitFor()
+  const kept = await page.locator('button.row').allTextContents()
+  ok(kept.indexOf('Larder') < kept.indexOf('Fridge'), 'the order of the places is kept')
+}
+
+const inviteByLink = async (page: Page, shoot: Walking['shoot']) => {
+  await press(page, 'Invite to the household')
+  await press(page, 'Make a link')
+  const link = await page.getByLabel('Invitation link').inputValue()
+  await shoot(page, 'invite', wideLight)
+  await press(page, 'Close')
+
+  return link
+}
+
+const join = async (
+  { shoot, openWithPasskeys }: Walking,
+  { link, name, look, what }: { link: string; name: string; look: Look; what: string },
+) => {
+  const joined = await openWithPasskeys(look)
+  const { page } = joined
+  const isSwedish = look.locale === 'sv-SE'
+  await page.goto(link)
+  await write(page, isSwedish ? 'Ditt namn' : 'Your name', name)
+  await shoot(page, what, look, { whole: true })
+  await press(page, isSwedish ? 'Gå med med passkey' : 'Join with a passkey')
+
+  return joined
+}
+
+const signOutAndIn = async (page: Page) => {
+  await page.goto('/account')
+  await press(page, 'Sign out')
+  await heading(page, /^Sign in to/)
+  await page.goto('/household')
+  await heading(page, /^Sign in to/)
+  await press(page, 'Sign in with a passkey')
+  await heading(page, 'Ekbacken')
+  ok(page.url().endsWith('/household'), 'after signing in, you are on the page you wanted')
+}
+
+const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) => {
+  const { context, page, problems } = await openWithPasskeys(wideLight)
+  await page.goto('/setup')
+  await write(page, 'Setup code', newSetupCode())
+  await press(page, 'Sign in with the code')
+  await heading(page, 'Elin')
+  await press(page, 'Add a passkey here')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add a passkey here' }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  ok(
+    (await page.getByRole('button', { name: 'Remove', exact: true }).count()) === 2,
+    'a locked out superadmin gets in with a code from the container and adds a passkey',
+  )
+  ok(problems.length === 0, `no problems when getting in again ${problems.join(' | ')}`)
+  await context.close()
+}
+
+const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation: string) => {
+  const state = await owner.context().storageState()
+  const link = textIn(
+    await answerOf(owner, 'POST', `/api/server/users/${await idOf(owner)}/sign-in-link`, {}),
+    'url',
+  )
+  for (const look of looks) {
+    const lang = look.locale === 'sv-SE' ? 'sv' : 'en'
+    const stranger = await open(look)
+    for (const { what, url } of [
+      { what: 'sign-in', url: '/sign-in' },
+      { what: 'join-new', url: invitation },
+      { what: 'sign-in-link', url: link },
+    ]) {
+      await stranger.page.goto(url)
+      await stranger.page.getByRole('heading', { level: 1 }).waitFor()
+      await shoot(stranger.page, what, look, { whole: true })
+    }
+    ok(stranger.problems.length === 0, `${look.look}: signed out ${stranger.problems.join(' | ')}`)
+    await stranger.context.close()
+
+    await answerOf(owner, 'PATCH', '/api/me', { lang })
+    const { context, page, problems } = await open(look, state)
+    for (const { what, url } of [
+      { what: 'home', url: '/' },
+      { what: 'household', url: '/household' },
+      { what: 'account', url: '/account' },
+      { what: 'users', url: '/server' },
+      { what: 'settings', url: '/server/settings' },
+      { what: 'changelog', url: '/changelog' },
+      { what: 'not-found', url: '/nowhere' },
+    ]) {
+      await page.goto(url)
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      await shoot(page, what, look, { whole: true })
+    }
+    await page.goto('/household')
+    await page.locator('.switcher .chosen').click()
+    await shoot(page, 'switcher', look)
+    await page.goto('/server')
+    await page.locator('.users').getByRole('button', { name: 'Olle' }).click()
+    await shoot(page, 'user', look)
+    ok(problems.length === 0, `${look.look}: signed in ${problems.join(' | ')}`)
+    await context.close()
+  }
+  await answerOf(owner, 'PATCH', '/api/me', { lang: 'en' })
+}
+
+const idOf = async (page: Page) => textIn(await answerOf(page, 'GET', '/api/me'), 'id')
+
+export const walk = async (server: Server) => {
+  mkdirSync(server.shots, { recursive: true })
+  const browser = await chromium.launch(
+    process.env.CHROMIUM === undefined ? { channel: 'chrome' } : { executablePath: process.env.CHROMIUM },
+  )
+  const steps = walking(browser, server)
+
+  try {
+    const elin = await firstStart(steps, server)
+    await addPlaces(elin.page)
+
+    const link = await inviteByLink(elin.page, steps.shoot)
+    const olle = await join(steps, { link, name: 'Olle', look: phoneDark, what: 'join-household' })
+    await heading(olle.page, 'Ekbacken')
+    await olle.page.goto('/household')
+    await olle.page.getByText('Olle (you)').waitFor()
+    ok(true, 'a second person joins the household through a link')
+    ok(
+      (await olle.page.getByRole('button', { name: 'Add place' }).count()) === 0,
+      'a member sees the places but cannot change them',
+    )
+    await steps.shoot(olle.page, 'household-member', phoneDark, { whole: true })
+
+    const list_id = '0199f000-0000-7000-8000-000000000001'
+    server.runSql(
+      `insert into list (id, seq, name, made_by, created_at) values ('${list_id}', 0, 'New Year’s dinner', '${await idOf(elin.page)}', '${new Date().toISOString()}')`,
+    )
+    const to_list = await answerOf(elin.page, 'POST', '/api/invites', { to: 'list', list_id })
+    const sara = await join(steps, {
+      link: textIn(to_list, 'url'),
+      name: 'Sara',
+      look: phoneLight,
+      what: 'join-list',
+    })
+    await heading(sara.page, 'Vem handlar du med?')
+    ok(
+      JSON.stringify(await answerOf(sara.page, 'GET', '/api/households')) === '{"households":[]}',
+      'a third person joins one list, and no household',
+    )
+    ok(
+      (await sara.page.request.get(`/api/invites?list_id=${list_id}`)).status() === 200,
+      'the third person sees the list',
+    )
+
+    await signOutAndIn(elin.page)
+    await recover(steps, server)
+    const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
+    await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
+
+    for (const { problems } of [elin, olle, sara]) {
+      ok(problems.length === 0, `no problems along the way ${problems.join(' | ')}`)
+    }
+  } finally {
+    await browser.close()
+  }
+}

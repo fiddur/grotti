@@ -6,12 +6,12 @@
 Shopping lists that stay in step between everyone who shops, and a pantry that knows what is already at home.
 Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
 
-> **Being built.** The server starts and shows its first page. Accounts, lists and the pantry come next.
+> **Being built.** Accounts and households work. Lists and the pantry come next.
 > There is no release yet, so to look at it now, follow [Before the first release](docs/HOSTING.md#before-the-first-release).
 
 <p>
-  <img src="docs/images/first-page.png" alt="Grotti in a wide window, light" height="300">
-  <img src="docs/images/first-page-phone.png" alt="Grotti on a phone, dark" height="300">
+  <img src="docs/images/household.png" alt="A household with its people, storage places and store order" height="300">
+  <img src="docs/images/join-phone.png" alt="An invitation to a household, on a phone in dark mode" height="300">
 </p>
 
 ## Run it
@@ -22,6 +22,8 @@ docker compose up -d --wait
 docker compose logs grotti | grep "Setup code"
 ```
 
+Then open it in a browser and make the first account with the setup code.
+
 The server needs:
 
 - **Docker** with Compose, on a 64-bit x86 machine.
@@ -29,7 +31,7 @@ The server needs:
 - **HTTPS in front.** A reverse proxy handles the certificate and passes everything on to port 3000.
 
 There is no other database and nothing to configure in files. [Hosting](docs/HOSTING.md) has the Apache setup,
-updates and backup.
+ways to sign in, updates and backup.
 
 ## Work on it
 

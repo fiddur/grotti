@@ -1,0 +1,88 @@
+import type { Lang } from '@grotti/shared'
+
+import { useState } from 'preact/hooks'
+
+import type { Here } from '../here.ts'
+
+import { ask, call } from '../api.ts'
+import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
+import { Card, Page } from '../page.tsx'
+import { useDoing } from '../use.ts'
+import { PhoneCard } from './phone.tsx'
+import { Ways } from './ways.tsx'
+
+const languages: { value: Lang; label: string }[] = [
+  { value: 'en', label: 'English' },
+  { value: 'sv', label: 'Svenska' },
+]
+
+const You = ({ here: { say, me, refresh } }: { here: Here }) => {
+  const [name, setName] = useState(me.name)
+  const doing = useDoing(say)
+  const update = (change: { name?: string; lang?: Lang }) =>
+    void doing.run(async () => {
+      await call('update_me', change)
+      await refresh()
+    })
+
+  return (
+    <Card title={say('you')}>
+      <Form doing={doing} onSubmit={() => update({ name })}>
+        <TextField
+          label={say('name')}
+          hint={say('name_text')}
+          value={name}
+          onValue={setName}
+          required
+          autocomplete="name"
+        />
+        {name.trim() === me.name ? null : (
+          <div class="buttons">
+            <Button type="submit" busy={doing.busy}>
+              {say('save')}
+            </Button>
+          </div>
+        )}
+      </Form>
+      <Choice
+        label={say('language')}
+        value={me.lang}
+        options={languages}
+        busy={doing.busy}
+        onValue={(lang) => update({ lang })}
+      />
+    </Card>
+  )
+}
+
+export const AccountPage = ({ here }: { here: Here }) => {
+  const { say, me, state } = here
+  const doing = useDoing(say)
+  const signOut = async () => {
+    await ask('POST', '/api/auth/sign-out', {})
+    location.assign('/sign-in')
+  }
+
+  return (
+    <Page
+      title={me.name}
+      text={say('account_text')}
+      actions={
+        <Button icon="leave" busy={doing.busy} onClick={() => void doing.run(signOut)}>
+          {say('sign_out')}
+        </Button>
+      }
+    >
+      {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
+      <div class="columns">
+        <div>
+          {state.offers_android_app ? <PhoneCard here={here} /> : null}
+          <You here={here} />
+        </div>
+        <div>
+          <Ways here={here} />
+        </div>
+      </div>
+    </Page>
+  )
+}

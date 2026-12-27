@@ -55,6 +55,7 @@ export type Removal = Of<'RemovalSchema'>
 export type Section = Of<'SectionSchema'>
 export type ServerRole = Of<'ServerRoleSchema'>
 export type ServerSettings = Of<'ServerSettingsSchema'>
+export type WhoCanJoin = Of<'WhoCanJoinSchema'>
 export type ShoppingList = Of<'ShoppingListSchema'>
 export type Stock = Of<'StockSchema'>
 export type StockAdded = Of<'StockAddedSchema'>

@@ -15,12 +15,16 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   pass too. A new rule gets a case there.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
   operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
-  who sees and manages a list or a household.
+  who sees and manages a list or a household, and `services/sight.ts` logs what someone starts or stops seeing.
+- `apps/backend/src/routes/sign-in.ts`: what only the browser does, so not operations: signing in, first start,
+  adding a way to sign in, and saving secrets.
+- `apps/backend/src/testing/house.ts`: `whoMay` tries an operation as everyone in a household, a guest and a
+  stranger. Use it for every rule about who may do what.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/android/api`: the Kotlin client, made from `openapi.json` at build time.
 - `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
-- `tryouts/image.ts`: starts a built image on an empty volume and looks at it in a browser. CI runs it before
-  anything is published.
+- `tryouts/image.ts`: starts a built image on an empty volume. `tryouts/walk.ts` then goes through it in a browser
+  and takes pictures of every screen. CI runs it before anything is published.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
   <folder>` puts it in a new data folder and prints cookies to sign in with.
 - `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs.
@@ -65,6 +69,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 ## The apps
 
+- A page gets `here`: who is signed in, their households, the chosen one and `say`. `useAnswer` loads and
+  `useDoing` runs what a button does and shows what went wrong. Pages without the menu use `Outside`.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.

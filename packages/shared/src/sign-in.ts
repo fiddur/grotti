@@ -8,6 +8,8 @@ export interface SignInState {
   anyone_can_join: boolean
   google: boolean
   oidc: string | null
+  sends_email: boolean
+  offers_android_app: boolean
 }
 
 export const providerKeys = ['google', 'oidc'] as const

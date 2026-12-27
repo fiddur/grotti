@@ -29,7 +29,7 @@ import { finishAsking, startAsking } from '../services/provider-sign-in.ts'
 import { providerOf } from '../services/providers.ts'
 import { originIn, saveSecrets } from '../services/server-settings.ts'
 import { endSession } from '../services/sessions.ts'
-import { settingsOf } from '../services/settings.ts'
+import { mailServerOf, settingsOf } from '../services/settings.ts'
 import { isSetupCode } from '../services/setup.ts'
 import { digestOf, newId } from '../tokens.ts'
 
@@ -142,7 +142,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
 
   app.get('/api/auth/state', (request, reply): SignInState => {
     void reply.header('cache-control', 'no-store')
-    const { name, address, who_can_join, oidc_name } = settingsOf(db)
+    const { name, address, who_can_join, oidc_name, offers_android_app } = settingsOf(db)
 
     return {
       needs_setup: !hasAccounts(db),
@@ -152,6 +152,8 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
       anyone_can_join: who_can_join === 'anyone',
       google: providerOf(deps, 'google') !== undefined,
       oidc: providerOf(deps, 'oidc') === undefined ? null : oidc_name,
+      sends_email: mailServerOf(deps) !== undefined,
+      offers_android_app: offers_android_app && deps.android_app !== null,
     }
   })
 
