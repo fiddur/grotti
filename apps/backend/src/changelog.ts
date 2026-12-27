@@ -21,6 +21,10 @@ export const releases: Release[] = [
         sv: 'Assistenter och andra appar kan ansluta till Grotti, och du kan göra API-nycklar. Du väljer vad var och en får göra och på vilka listor',
         en: 'Assistants and other apps can connect to Grotti, and you can make API keys. You choose what each may do and on which lists',
       },
+      {
+        sv: 'Assistenter och andra appar kan läsa och ändra i hushållets skafferi: vad som finns, hur mycket och var. De kan lägga in ett helt skafferi på en gång',
+        en: 'Assistants and other apps can read and change the household’s pantry: what there is, how much and where. They can add a whole pantry at once',
+      },
     ],
   },
 ]

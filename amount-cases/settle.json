@@ -1,0 +1,394 @@
+[
+  {
+    "about": "all of it when nothing is at home",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": 500,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "without what is at home",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 200,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": 300,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "nothing when there is enough at home",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 1,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [[]]
+  },
+  {
+    "about": "nothing when there is plenty",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      },
+      {
+        "amount": null,
+        "unit": null,
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "plenty",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [[], []]
+  },
+  {
+    "about": "without what was bought before",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": [
+          {
+            "amount": 200,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": 300,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "what is at home goes to the first, and then to the next",
+    "needs": [
+      {
+        "amount": 300,
+        "unit": "g",
+        "bought": []
+      },
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 400,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [
+      [],
+      [
+        {
+          "amount": 400,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "what is over of one is passed on to the other",
+    "needs": [
+      {
+        "amount": 300,
+        "unit": "g",
+        "bought": []
+      },
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": [
+          {
+            "amount": 600,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": 200,
+          "unit": "g"
+        }
+      ],
+      []
+    ]
+  },
+  {
+    "about": "its own goes first, and home only covers the rest",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": [
+          {
+            "amount": 400,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 200,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [
+      [],
+      [
+        {
+          "amount": 400,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "one bought without an amount covers all",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": [
+          {
+            "amount": null,
+            "unit": null
+          }
+        ]
+      },
+      {
+        "amount": 1,
+        "unit": "l",
+        "bought": []
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [[], []]
+  },
+  {
+    "about": "a unit that does not convert covers nothing",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "pkt"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": 500,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "at home as volume, needed as weight",
+    "needs": [
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 5,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 60,
+    "left": [
+      [
+        {
+          "amount": 200,
+          "unit": "g"
+        }
+      ]
+    ]
+  },
+  {
+    "about": "needs without an amount, and nothing at home",
+    "needs": [
+      {
+        "amount": null,
+        "unit": null,
+        "bought": []
+      },
+      {
+        "amount": null,
+        "unit": null,
+        "bought": []
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [
+      [
+        {
+          "amount": null,
+          "unit": null
+        }
+      ],
+      [
+        {
+          "amount": null,
+          "unit": null
+        }
+      ]
+    ]
+  },
+  {
+    "about": "needs without an amount, with a known amount at home",
+    "needs": [
+      {
+        "amount": null,
+        "unit": null,
+        "bought": []
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "pkt"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "left": [[]]
+  },
+  {
+    "about": "one without an amount beside one with",
+    "needs": [
+      {
+        "amount": null,
+        "unit": null,
+        "bought": []
+      },
+      {
+        "amount": 500,
+        "unit": "g",
+        "bought": []
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "left": [
+      [],
+      [
+        {
+          "amount": 500,
+          "unit": "g"
+        }
+      ]
+    ]
+  }
+]

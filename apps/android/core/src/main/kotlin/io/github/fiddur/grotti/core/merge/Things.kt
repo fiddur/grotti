@@ -20,7 +20,7 @@ data class ThingDetails(
 )
 
 sealed interface ThingDeed {
-    data class AddAgain(val id: String, val details: ThingDetails) : ThingDeed
+    data class AddAgain(val id: String, val name: String, val details: ThingDetails) : ThingDeed
     data class WriteDetails(val details: ThingDetails) : ThingDeed
     data class CountIt(val placeId: String?, val count: Count, val spot: String? = null) : ThingDeed
     data class PutIn(
@@ -105,9 +105,9 @@ private fun Thing.withNames(names: List<String>): Thing {
 
 /** Fills in what nobody has written. */
 private fun Thing.addedAgain(made: Made, deed: ThingDeed.AddAgain): Thing {
-    val (id, details) = deed
+    val (id, name, details) = deed
 
-    return withNames(details.otherNames?.value.orEmpty()).copy(
+    return withNames(listOf(name) + details.otherNames?.value.orEmpty()).copy(
         alsoIds = if (this.id == id || id in alsoIds) alsoIds else (alsoIds + id).sorted(),
         note = if ("note" in written) note else note.ifEmpty { details.note?.value.orEmpty() },
         sectionId = if ("section_id" in written) sectionId else sectionId ?: details.sectionId?.value,
@@ -245,5 +245,8 @@ fun newThing(householdId: String, made: Made, id: String, name: String, details:
         alsoIds = emptyList(),
         touches = listOf(touchOf(made, Deed.ADDED)),
         removals = emptyList(),
-        written = emptyMap(),
+        written = buildMap {
+            if (details.skipsPantry != null) put("skips_pantry", made.at)
+            if (details.alwaysAtHome != null) put("always_at_home", made.at)
+        },
     )

@@ -29,3 +29,6 @@ export const writtenOf = (changes: Change[]): Written => ({
   changes,
   seen: Math.max(0, ...changes.map(({ seq }) => seq)),
 })
+
+export const lastOfEach = (changes: readonly Change[]): Change[] =>
+  [...new Map(changes.map((one) => [one.id, one])).values()].toSorted((one, other) => one.seq - other.seq)

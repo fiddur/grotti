@@ -3227,7 +3227,7 @@
       ],
       "thing": {
         "name": "Grötris",
-        "other_names": [],
+        "other_names": ["Ris"],
         "note": "Öppna inte den i källaren",
         "grams_per_dl": null,
         "skips_pantry": true
@@ -3271,6 +3271,48 @@
             }
           ]
         }
+      }
+    },
+    {
+      "about": "added again under another name, with the choices of the first left alone",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "added",
+            "id": "rice-2",
+            "name": "Rundkornigt ris",
+            "details": {
+              "other_names": ["grötris"],
+              "always_at_home": true
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "maja",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "added",
+            "id": "rice-3",
+            "name": "Grötris",
+            "details": {
+              "always_at_home": false,
+              "skips_pantry": true
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Grötris",
+        "other_names": ["Rundkornigt ris"],
+        "also_ids": ["rice-2", "rice-3"],
+        "always_at_home": true,
+        "skips_pantry": true
       }
     }
   ]

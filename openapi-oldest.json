@@ -2072,7 +2072,7 @@
           "items"
         ],
         "summary": "Put bought things in the household’s pantry and take them off the list",
-        "description": "Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Not for a list outside a household.\n\nNeeds the right lists:write and pantry:write.",
+        "description": "Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Give an item several times to split it between places. An item that is off the list because it was put away is refused with conflict, but when somebody else put it away while an app had no connection, it is just not counted twice. An item that was kept on the list counts as bought again. Only for a list in a household, and not for its guests.\n\nNeeds the right lists:write and pantry:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -2315,8 +2315,8 @@
         "tags": [
           "pantry"
         ],
-        "summary": "Find things in the pantry by name, other names or place",
-        "description": "Find things in the pantry by name, other names or place. Answers “where is it?”.\n\nNeeds the right pantry:read.",
+        "summary": "Find things in the pantry by name, other names, place, room or spot",
+        "description": "Find things in the pantry by name, other names, place, room or spot. Answers “where is it?”.\n\nNeeds the right pantry:read.",
         "parameters": [
           {
             "name": "household_id",
@@ -2376,7 +2376,7 @@
           "pantry"
         ],
         "summary": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes",
-        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already gets the new places and names. always_at_home is for those who run the household.\n\nNeeds the right pantry:write.",
+        "description": "Add things to the pantry, one or a whole pantry at once, each with places, amounts and notes. A thing that is there already is not added again. It is the same if the name of one is any name of the other. It then gets the new places and names, the amounts count as counted now, and a note, a section or a density that it has is kept. Items on the household’s lists with one of the names belong to the thing from then on. At most 3000 amounts and 200 new places at a time. always_at_home and new places are for those who run the household, and new places need the right households:write too.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -4340,7 +4340,7 @@
           "amount",
           "unit"
         ],
-        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. When it is put in the pantry with an amount it goes, since it then counts as at home"
+        "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. Nothing is noted here when it is put in the pantry with an amount that counts for what is needed, since it is then at home"
       },
       "Change": {
         "type": "object",
@@ -6164,13 +6164,13 @@
             "pattern": "^[\\w-]{1,60}$"
           },
           "place": {
-            "description": "The name of a place, instead of place_id. A new name makes a new place, for someone who runs the household",
+            "description": "The name of a place, instead of place_id. A new name makes a new place, for someone who runs the household. Leave out both for something without a place",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
           },
           "room": {
-            "description": "The room of a new place",
+            "description": "The room of the place, when several have the same name or it is new",
             "type": "string",
             "minLength": 1,
             "maxLength": 200
