@@ -74,7 +74,6 @@ private fun Account.open(id: String): OpenList {
 @Composable
 fun ListScreen(account: Account, listId: String, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
-    val contact by account.live.contact.collectAsStateWithLifecycle()
     val (shown, about, hasRead, measures) = found ?: return
     val scope = rememberCoroutineScope()
     var isFull by remember { mutableStateOf(false) }
@@ -97,7 +96,7 @@ fun ListScreen(account: Account, listId: String, onBack: () -> Unit) {
             if (isFull) Box(Modifier.padding(horizontal = 20.dp)) { Problem(stringResource(R.string.not_saved)) }
             when {
                 shown == null -> Said(stringResource(R.string.list_gone))
-                !hasRead -> Said(readingText(contact))
+                !hasRead -> Said(readingText(account))
                 shown.items.isEmpty() -> Said(stringResource(R.string.list_empty))
                 else -> Items(shown, showing, tick)
             }

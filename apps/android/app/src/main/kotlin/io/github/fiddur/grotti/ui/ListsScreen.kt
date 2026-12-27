@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Contact
@@ -54,7 +55,6 @@ private data class Overview(val groups: List<ListGroup>, val isComplete: Boolean
 @Composable
 fun ListsOverview(account: Account, onOpen: (ListSummary) -> Unit, modifier: Modifier = Modifier) {
     val found by account.here { Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id) }
-    val contact by account.live.contact.collectAsStateWithLifecycle()
     val (groups, isComplete, personId) = found ?: return
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -62,30 +62,35 @@ fun ListsOverview(account: Account, onOpen: (ListSummary) -> Unit, modifier: Mod
             Text(nameOf(group.whose), Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
             group.lists.forEach { ListCard(it, it.aboutFor(personId), onClick = { onOpen(it) }) }
         }
-        if (groups.isEmpty()) NoLists(isComplete, contact)
+        if (groups.isEmpty()) NoLists(isComplete, account)
     }
 }
 
 @Composable
-private fun NoLists(isComplete: Boolean, contact: Contact?) =
+private fun NoLists(isComplete: Boolean, account: Account) =
     Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (isComplete) {
             Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
             Text(stringResource(R.string.no_lists_text), color = colors.textSoft)
         } else {
-            Text(readingText(contact), color = colors.textSoft)
+            Text(readingText(account), color = colors.textSoft)
         }
     }
 
 @Composable
-fun readingText(contact: Contact?): String = stringResource(
-    when (contact) {
-        null, Contact.GOOD -> R.string.reading_lists
-        Contact.NO_CONNECTION, Contact.SERVER_TROUBLE -> R.string.reading_no_answer
-        Contact.SIGNED_OUT -> R.string.reading_signed_out
-        Contact.TOO_OLD -> R.string.update_needed
-    },
-)
+fun readingText(account: Account): String {
+    val signIn by account.signIn.collectAsStateWithLifecycle()
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+
+    return stringResource(
+        when (if (signIn == SignIn.ENDED) Contact.SIGNED_OUT else contact) {
+            null, Contact.GOOD -> R.string.reading_lists
+            Contact.NO_CONNECTION, Contact.SERVER_TROUBLE -> R.string.reading_no_answer
+            Contact.SIGNED_OUT -> R.string.reading_signed_out
+            Contact.TOO_OLD -> R.string.update_needed
+        },
+    )
+}
 
 @Composable
 private fun nameOf(whose: WhoseLists): String = when (whose) {
