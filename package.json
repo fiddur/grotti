@@ -19,6 +19,8 @@
     "test": "pnpm -r --if-present test",
     "check": "oxfmt --check . && pnpm -r --if-present check",
     "fix": "oxfmt . && oxlint -c .oxlintrc.json --fix",
+    "generate": "node apps/backend/src/cli/generate.ts",
+    "seed": "pnpm --filter grotti-tryouts seed",
     "tryout": "pnpm --filter grotti-tryouts image"
   },
   "devDependencies": {

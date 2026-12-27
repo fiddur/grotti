@@ -18,6 +18,7 @@ export const testDeps = (env: Record<string, string> = {}, overrides: Partial<De
     db: handle.db,
     config: readConfig({ DATA_DIR: tempDir(), ...env }),
     android_app: null,
+    now: () => new Date(),
     ...overrides,
   }
 }

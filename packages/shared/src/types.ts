@@ -1,8 +1,69 @@
 import type { z } from 'zod'
 
-import type { AndroidAppSchema, ChangelogSchema, ReleaseSchema, VersionInfoSchema } from './schemas/index.ts'
+import type * as schemas from './schemas/index.ts'
 
-export type AndroidApp = z.infer<typeof AndroidAppSchema>
-export type VersionInfo = z.infer<typeof VersionInfoSchema>
-export type Release = z.infer<typeof ReleaseSchema>
-export type Changelog = z.infer<typeof ChangelogSchema>
+type Schemas = typeof schemas
+
+type Of<Name extends keyof Schemas> = Schemas[Name] extends z.ZodType ? z.output<Schemas[Name]> : never
+
+export type AndroidApp = Of<'AndroidAppSchema'>
+export type Author = Of<'AuthorSchema'>
+export type Change = Of<'ChangeSchema'>
+export type ChangeKind = Change['kind']
+export type ChangeStamp = Of<'ChangeStampSchema'>
+export type Changelog = Of<'ChangelogSchema'>
+export type Changes = Of<'ChangesSchema'>
+export type Comment = Of<'CommentSchema'>
+export type Compared = Of<'ComparedSchema'>
+export type Comparison = Of<'ComparisonSchema'>
+export type ConnectedApp = Of<'ConnectedAppSchema'>
+export type Deed = Of<'DeedSchema'>
+export type Household = Of<'HouseholdSchema'>
+export type HouseholdRole = Of<'HouseholdRoleSchema'>
+export type HouseholdSummary = Of<'HouseholdSummarySchema'>
+export type IcaLink = Of<'IcaLinkSchema'>
+export type IcaStatus = Of<'IcaStatusSchema'>
+export type Ingredient = Of<'IngredientSchema'>
+export type Invite = Of<'InviteSchema'>
+export type InviteOffer = Of<'InviteOfferSchema'>
+export type InviteTarget = Of<'InviteTargetSchema'>
+export type Item = Of<'ItemSchema'>
+export type ItemPart = Of<'ItemPartSchema'>
+export type Kept = Of<'KeptSchema'>
+export type ListSort = Of<'ListSortSchema'>
+export type ListSummary = Of<'ListSummarySchema'>
+export type Me = Of<'MeSchema'>
+export type Measures = Of<'MeasuresSchema'>
+export type Member = Of<'MemberSchema'>
+export type NewItem = Of<'NewItemSchema'>
+export type NewStock = Of<'NewStockSchema'>
+export type NewThing = Of<'NewThingSchema'>
+export type Notice = Of<'NoticeSchema'>
+export type Pantry = Of<'PantrySchema'>
+export type Person = Of<'PersonSchema'>
+export type Place = Of<'PlaceSchema'>
+export type PutAway = Of<'PutAwaySchema'>
+export type Quantity = Of<'QuantitySchema'>
+export type Recipe = Of<'RecipeSchema'>
+export type RecipeSource = Of<'RecipeSourceSchema'>
+export type RecipeSummary = Of<'RecipeSummarySchema'>
+export type Refusal = Of<'RefusalSchema'>
+export type Release = Of<'ReleaseSchema'>
+export type Removal = Of<'RemovalSchema'>
+export type Section = Of<'SectionSchema'>
+export type ServerRole = Of<'ServerRoleSchema'>
+export type ServerSettings = Of<'ServerSettingsSchema'>
+export type ShoppingList = Of<'ShoppingListSchema'>
+export type Stock = Of<'StockSchema'>
+export type StockAdded = Of<'StockAddedSchema'>
+export type StockLevel = Of<'StockLevelSchema'>
+export type Suggestion = Of<'SuggestionSchema'>
+export type Thing = Of<'ThingSchema'>
+export type ThingDetail = Of<'ThingDetailSchema'>
+export type Tick = Of<'TickSchema'>
+export type Touch = Of<'TouchSchema'>
+export type User = Of<'UserSchema'>
+export type VersionInfo = Of<'VersionInfoSchema'>
+export type Written = Of<'WrittenSchema'>
+
+export type { InputOf, OperationName, Operations, OutputOf, ReadInputOf } from './operations/index.ts'

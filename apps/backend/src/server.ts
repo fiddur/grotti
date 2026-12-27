@@ -24,7 +24,7 @@ const handle = openDb()
 runMigrations(handle)
 
 const android_app = readAndroidApp(config.apk_file)
-const app = buildApp({ db: handle.db, config, android_app }, { logger: true })
+const app = buildApp({ db: handle.db, config, android_app, now: () => new Date() }, { logger: true })
 
 const PATIENCE = 3000
 

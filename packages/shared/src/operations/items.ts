@@ -1,0 +1,165 @@
+import { z } from 'zod'
+
+import { AmountSchema, change, IdSchema, NameSchema, UnitSchema } from '../schemas/common.ts'
+import { NewItemSchema } from '../schemas/items.ts'
+import { SuggestionsSchema, WrittenSchema } from '../schemas/lists.ts'
+import { named } from '../schemas/named.ts'
+import { PutAwaySchema } from '../schemas/pantry.ts'
+import { area } from './define.ts'
+
+const item = { list_id: IdSchema, item_id: IdSchema }
+
+const NeedSchema = named(
+  'Need',
+  'Something another app needs on a list',
+  z.object({
+    key: z
+      .string()
+      .min(1)
+      .max(200)
+      .describe('What the app calls this need. The same key next time is the same need'),
+    name: NameSchema,
+    thing_id: IdSchema.optional(),
+    amount: AmountSchema.optional(),
+    unit: UnitSchema.optional(),
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('What it is for, such as Hummus on Thursday'),
+  }),
+)
+
+export const items = area({
+  suggest_things: {
+    method: 'GET',
+    path: '/api/lists/{list_id}/suggestions',
+    about:
+      'Things to add to a list, from what is on it and what the household usually buys. A guest only gets suggestions from the list itself.',
+    needs: { all: ['lists:read'] },
+    reads: true,
+    input: z.object({
+      list_id: IdSchema,
+      q: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .describe('The start of a name. Without it, what is bought often'),
+    }),
+    output: SuggestionsSchema,
+  },
+  add_items: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items',
+    about:
+      'Put things on a list. A thing that is there already gets the amounts added up, and keeps each reason. Write the amount and the unit in their own fields: “2 dl vispgrädde” is name vispgrädde, amount 2, unit dl.',
+    needs: { all: ['lists:add'] },
+    reads: false,
+    input: z.object({ list_id: IdSchema, items: z.array(NewItemSchema).min(1).max(200), change }),
+    output: WrittenSchema,
+  },
+  update_item: {
+    method: 'PATCH',
+    path: '/api/lists/{list_id}/items/{item_id}',
+    about: 'Change the name of an item, or the section of the store it is in.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, name: NameSchema.optional(), section_id: IdSchema.optional(), change }),
+    output: WrittenSchema,
+  },
+  set_item_amount: {
+    method: 'PUT',
+    path: '/api/lists/{list_id}/items/{item_id}/amount',
+    about:
+      'Write the whole amount of an item. It replaces what was added up. The names of its recipes stay. null for amount: no amount.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, amount: AmountSchema.nullable(), unit: UnitSchema.nullable(), change }),
+    output: WrittenSchema,
+  },
+  tick_item: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/tick',
+    about: 'Tick off an item: it is in the cart.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, change }),
+    output: WrittenSchema,
+  },
+  untick_item: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/untick',
+    about: 'Put a ticked item back among what is left to buy.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, change }),
+    output: WrittenSchema,
+  },
+  remove_item: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/remove',
+    about:
+      'Take an item off a list. If somebody else changed, ticked or commented on it and the person had not seen that, it is kept with a mark, and the answer shows kept.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, change }),
+    output: WrittenSchema,
+  },
+  resolve_kept: {
+    method: 'POST',
+    path: '/api/kept',
+    about:
+      'Choose what happens to an item or a pantry thing that was removed but kept because somebody else changed it. Give item_id or thing_id. Anyone who sees it may choose.',
+    needs: { one_of: ['lists:write', 'pantry:write'] },
+    reads: false,
+    input: z.object({
+      item_id: IdSchema.optional(),
+      thing_id: IdSchema.optional(),
+      keep: z.boolean().describe('true: keep it. false: remove it'),
+      change,
+    }),
+    output: WrittenSchema,
+  },
+  clear_ticked: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/clear',
+    about: 'Take what is ticked off the list, without putting it in the pantry.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({
+      list_id: IdSchema,
+      item_ids: z
+        .array(IdSchema)
+        .max(1000)
+        .optional()
+        .describe(
+          'Only these, so that nothing is cleared that the person did not see. Without it, all that are ticked',
+        ),
+      change,
+    }),
+    output: WrittenSchema,
+  },
+  put_away: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/put-away',
+    about:
+      'Put bought things in the household’s pantry and take them off the list. Each thing remembers its place for the next time. Not for a list outside a household.',
+    needs: { all: ['lists:write', 'pantry:write'] },
+    reads: false,
+    input: z.object({ list_id: IdSchema, items: z.array(PutAwaySchema).min(1).max(1000), change }),
+    output: WrittenSchema,
+  },
+  replace_needs: {
+    method: 'PUT',
+    path: '/api/lists/{list_id}/needs',
+    about:
+      'For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ list_id: IdSchema, needs: z.array(NeedSchema).max(2000), change }),
+    output: WrittenSchema,
+  },
+})

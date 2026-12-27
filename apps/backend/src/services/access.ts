@@ -1,0 +1,101 @@
+import type { SQL } from 'drizzle-orm'
+
+import { and, eq, isNotNull, or } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
+
+import type { Database } from '../db/client.ts'
+import type { Viewer } from '../gateway/viewer.ts'
+
+import { household, list, listGuest, member } from '../db/schema.ts'
+import { refused } from '../refusal.ts'
+
+export interface SeenList {
+  list: typeof list.$inferSelect
+  as: 'maker' | 'member' | 'guest'
+  can_manage: boolean
+}
+
+export interface SeenHousehold {
+  household: typeof household.$inferSelect
+  role: 'runs' | 'member'
+}
+
+const mine = alias(member, 'mine')
+
+const makers = alias(member, 'makers')
+
+const asOf = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenList['as'] | null => {
+  if (is_maker) return 'maker'
+  if (is_member) return 'member'
+
+  return is_guest ? 'guest' : null
+}
+
+const listsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenList[] =>
+  db
+    .select({ list, role: mine.role, guest: listGuest.account_id, maker: makers.account_id })
+    .from(list)
+    .leftJoin(mine, and(eq(mine.household_id, list.household_id), eq(mine.account_id, account.id)))
+    .leftJoin(makers, and(eq(makers.household_id, list.household_id), eq(makers.account_id, list.made_by)))
+    .leftJoin(listGuest, and(eq(listGuest.list_id, list.id), eq(listGuest.account_id, account.id)))
+    .where(
+      and(
+        or(eq(list.made_by, account.id), isNotNull(mine.account_id), isNotNull(listGuest.account_id)),
+        only,
+      ),
+    )
+    .all()
+    .flatMap(({ list: found, role, guest, maker }) => {
+      const made = found.made_by === account.id && (found.household_id === null || role !== null)
+      const as = asOf(role !== null, guest !== null, made)
+      const picked = connection === null || connection.every_list || connection.lists.includes(found.id)
+      if (as === null || !picked) return []
+
+      return [{ list: found, as, can_manage: made || (role === 'runs' && maker === null) }]
+    })
+
+export const listsSeen = (db: Database, viewer: Viewer): SeenList[] => listsWhere(db, viewer)
+
+export const listSeen = (db: Database, viewer: Viewer, list_id: string): SeenList => {
+  const [found] = listsWhere(db, viewer, eq(list.id, list_id))
+  if (found === undefined || (found.list.deleted_at !== null && !found.can_manage)) throw refused('not_found')
+
+  return found
+}
+
+export const listManaged = (db: Database, viewer: Viewer, list_id: string): SeenList => {
+  const found = listSeen(db, viewer, list_id)
+  if (!found.can_manage) throw refused('not_allowed', 'Only for the one who made the list')
+
+  return found
+}
+
+const householdsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenHousehold[] =>
+  db
+    .select({ household, role: member.role })
+    .from(member)
+    .innerJoin(household, eq(household.id, member.household_id))
+    .where(and(eq(member.account_id, account.id), only))
+    .all()
+    .filter(
+      (found) =>
+        connection === null ||
+        connection.every_household ||
+        connection.households.includes(found.household.id),
+    )
+
+export const householdsSeen = (db: Database, viewer: Viewer): SeenHousehold[] => householdsWhere(db, viewer)
+
+export const householdSeen = (db: Database, viewer: Viewer, household_id: string): SeenHousehold => {
+  const [found] = householdsWhere(db, viewer, eq(household.id, household_id))
+  if (found === undefined) throw refused('not_found')
+
+  return found
+}
+
+export const householdRun = (db: Database, viewer: Viewer, household_id: string): SeenHousehold => {
+  const found = householdSeen(db, viewer, household_id)
+  if (found.role !== 'runs') throw refused('not_allowed', 'Only for those who run the household')
+
+  return found
+}

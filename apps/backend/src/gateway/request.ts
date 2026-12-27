@@ -1,0 +1,59 @@
+import type { FastifyRequest } from 'fastify'
+
+import type { Deps } from '../deps.ts'
+import type { Call } from './handler.ts'
+import type { Viewer } from './viewer.ts'
+
+import { refused } from '../refusal.ts'
+import { oldestApp } from '../version.ts'
+import { isOlder } from './versions.ts'
+import { viewerByAccessToken, viewerBySession } from './viewer.ts'
+
+export const SESSION_COOKIE = 'grotti_session'
+
+export const APP_VERSION_HEADER = 'grotti-app-version'
+
+const FROM_ELSEWHERE = ['cross-site', 'same-site']
+
+const cookieOf = (request: FastifyRequest, name: string): string | undefined =>
+  request.headers.cookie
+    ?.split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${name}=`))
+    ?.slice(name.length + 1)
+
+const bearerOf = (request: FastifyRequest): string | undefined =>
+  /^Bearer +(\S+)$/i.exec(request.headers.authorization ?? '')?.[1]
+
+const isFromElsewhere = (request: FastifyRequest): boolean =>
+  FROM_ELSEWHERE.some((site) => site === request.headers['sec-fetch-site'])
+
+const isRead = ({ method }: FastifyRequest): boolean => method === 'GET' || method === 'HEAD'
+
+export const appViewer = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null => {
+  const bearer = bearerOf(request)
+
+  return bearer === undefined ? null : viewerByAccessToken(deps.db, bearer, now)
+}
+
+const viewerOf = (deps: Deps, request: FastifyRequest, now: Date): Viewer | null => {
+  if (request.headers.authorization !== undefined) return appViewer(deps, request, now)
+
+  const token = cookieOf(request, SESSION_COOKIE)
+  if (token === undefined || (!isRead(request) && isFromElsewhere(request))) return null
+
+  return viewerBySession(deps.db, token, now)
+}
+
+export const callOf = (deps: Deps, request: FastifyRequest): Call => {
+  const now = deps.now()
+
+  return { deps, now, viewer: viewerOf(deps, request, now) }
+}
+
+export const refuseOldApp = (request: FastifyRequest): void => {
+  const version = request.headers[APP_VERSION_HEADER]
+  if (typeof version === 'string' && isOlder(version, oldestApp)) {
+    throw refused('app_too_old', `This server needs version ${oldestApp} of the app or newer`)
+  }
+}

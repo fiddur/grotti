@@ -1,13 +1,23 @@
-import type { Changelog, VersionInfo } from '@grotti/shared'
+import type { InputOf, OperationName, OutputOf } from '@grotti/shared'
 
-const read = async <Answer>(path: string): Promise<Answer> => {
-  const response = await fetch(path, { credentials: 'same-origin' })
-  if (!response.ok) throw new Error(`GET ${path} answered ${response.status}`)
+import { requestFor } from '@grotti/shared'
+
+export const call = async <Name extends OperationName>(
+  name: Name,
+  input: InputOf<Name>,
+): Promise<OutputOf<Name>> => {
+  const { method, url, body } = requestFor(name, input)
+  const response = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    ...(body === undefined ? {} : { body, headers: { 'content-type': 'application/json' } }),
+  })
+  if (!response.ok) throw new Error(`${name} answered ${response.status}`)
 
   return response.json()
 }
 
 export const api = {
-  getVersion: () => read<VersionInfo>('/api/version'),
-  getChangelog: () => read<Changelog>('/api/changelog'),
+  getVersion: () => call('get_version', {}),
+  getChangelog: () => call('get_changelog', {}),
 }

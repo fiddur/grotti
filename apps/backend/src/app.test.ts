@@ -119,7 +119,7 @@ describe('the web app', () => {
   it('does not answer a page for a missing file, an unknown operation or a write', async () => {
     const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
 
-    for (const url of ['/api/nothing', '/api', '/assets/gone', '/old.js', '/mcp', '/.well-known/x']) {
+    for (const url of ['/api/nothing', '/api', '/assets/gone', '/old.js', '/.well-known/x']) {
       const answer = await app.inject(url)
       expect([url, answer.statusCode, answer.json()]).toEqual([url, 404, { error: 'not_found' }])
     }

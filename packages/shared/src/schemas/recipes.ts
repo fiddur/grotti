@@ -1,0 +1,99 @@
+import { z } from 'zod'
+
+import { AmountSchema, NameSchema, NoteSchema, QuantitySchema, TimeSchema } from './common.ts'
+import { named } from './named.ts'
+
+export const RecipeSourceSchema = named(
+  'RecipeSource',
+  'A Byggvir that the person has connected',
+  z.object({
+    id: z.string(),
+    address: z.string(),
+    state: z.enum(['connected', 'sign_in_again']),
+    connected_at: TimeSchema,
+  }),
+)
+
+export const RecipeSourcesSchema = named(
+  'RecipeSources',
+  'The Byggvirs that the person has connected',
+  z.object({ sources: z.array(RecipeSourceSchema) }),
+)
+
+export const RecipeSummarySchema = named(
+  'RecipeSummary',
+  'A recipe, without what is in it',
+  z.object({
+    id: z.string(),
+    source_id: z.string(),
+    title: z.string(),
+    categories: z.array(z.string()),
+    is_private: z.boolean(),
+    url: z.string(),
+  }),
+)
+
+export const RecipesSchema = named(
+  'Recipes',
+  'Recipes from the connected Byggvirs',
+  z.object({ recipes: z.array(RecipeSummarySchema) }),
+)
+
+export const RecipeIngredientSchema = named(
+  'RecipeIngredient',
+  'One row of a recipe, for the servings it is written for',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    amount: z.number().nullable(),
+    amount_max: z.number().nullable(),
+    unit: z.string().nullable(),
+    note: z.string().nullable(),
+    grams_per_dl: z.number().nullable(),
+  }),
+)
+
+export const RecipeSchema = named(
+  'Recipe',
+  'A recipe and its ingredients',
+  z.object({
+    recipe: RecipeSummarySchema,
+    servings: z.number().nullable(),
+    servings_text: z.string().nullable(),
+    ingredients: z.array(RecipeIngredientSchema),
+  }),
+)
+
+export const IngredientSchema = named(
+  'Ingredient',
+  'An ingredient from any recipe site',
+  z.object({
+    name: NameSchema,
+    amount: AmountSchema.optional(),
+    amount_max: AmountSchema.optional().describe('The most the recipe asks for. Used instead of amount'),
+    unit: z.string().trim().min(1).max(40).optional(),
+    note: NoteSchema.optional(),
+    grams_per_dl: z.number().positive().max(3000).optional(),
+  }),
+)
+
+export const ComparedSchema = named(
+  'Compared',
+  'An ingredient compared with what is at home. enough: nothing to buy. short: some of it is missing. some: it is there, but nobody has said how much. missing: not at home. always: the household always has it',
+  z.object({
+    id: z.string().describe('The id of the recipe’s ingredient, or the number of the row that was sent'),
+    name: z.string(),
+    thing_id: z.string().nullable(),
+    needed: QuantitySchema.nullable(),
+    state: z.enum(['enough', 'short', 'some', 'missing', 'always']),
+    at_home: z.array(QuantitySchema),
+    places: z.array(z.string()),
+    to_buy: QuantitySchema.nullable().describe('What is short, or everything when it is missing'),
+  }),
+)
+
+export const ComparisonSchema = named(
+  'Comparison',
+  'What a recipe needs, compared with one household’s pantry',
+  z.object({ household_id: z.string(), ingredients: z.array(ComparedSchema) }),
+)
