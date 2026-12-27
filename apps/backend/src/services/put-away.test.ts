@@ -415,8 +415,8 @@ describe('which thing it becomes', () => {
     await putAway(elin, [{ item_id, amount: 1, unit: 'l' }])
     const slow = (made_at: string) => ({ id: newId(), made_at, seen })
     wait(5)
-    const ticked = await ask(maja, 'tick_item', { list_id, item_id, change: slow(at(64)) })
-    await putAway(maja, [{ item_id, amount: 1, unit: 'l' }], { ...slow(at(2)), seen: ticked.seen })
+    await ask(maja, 'tick_item', { list_id, item_id, change: slow(at(64)) })
+    await putAway(maja, [{ item_id, amount: 1, unit: 'l' }], slow(at(2)))
 
     expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['2 l'] }])
   })
