@@ -1,0 +1,182 @@
+import { z } from 'zod'
+
+import { AuthorSchema, PersonSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
+import { HouseholdSchema, SectionSchema } from './households.ts'
+import { DeedSchema, ItemSchema, KeptSchema, StockLevelSchema, ThingSchema } from './items.ts'
+import { named } from './named.ts'
+
+export const ListSortSchema = named(
+  'ListSort',
+  'store: by the order you walk through the store. added: in the order things were added',
+  z.enum(['store', 'name', 'added']),
+)
+
+export const SeenAsSchema = named(
+  'SeenAs',
+  'Why the caller sees a list',
+  z.enum(['maker', 'member', 'guest']),
+)
+
+export const LatestSchema = named(
+  'Latest',
+  'The last thing that happened on a list',
+  z.object({ by: AuthorSchema, at: TimeSchema, did: DeedSchema, name: z.string().nullable() }),
+)
+
+export const GuestSchema = named(
+  'Guest',
+  'Someone outside the household who sees a list',
+  z.object({ person: PersonSchema, joined_at: TimeSchema }),
+)
+
+export const FeedingAppSchema = named(
+  'FeedingApp',
+  'An app that keeps what it needs on a list up to date',
+  z.object({ name: z.string(), address: z.string().nullable(), last_sent_at: TimeSchema }),
+)
+
+const summary = {
+  id: z.string(),
+  seq: SeqSchema.describe('The number of its last change'),
+  name: z.string(),
+  sort: ListSortSchema,
+  household_id: z
+    .string()
+    .nullable()
+    .describe('Everyone in this household sees the list. Empty for “Only me”, and for guests'),
+  seen_as: SeenAsSchema,
+  can_manage: z.boolean().describe('May delete it and choose who sees it'),
+  made_by: PersonSchema.nullable(),
+  left: z.int().describe('How many things are left to buy: neither ticked off nor enough at home'),
+  ticked: z.int(),
+  people: z.array(PersonSchema).describe('Everyone who sees it, guests too'),
+  guests: z.array(GuestSchema),
+  fed_by: z.array(FeedingAppSchema).describe('The other apps that keep the list up to date'),
+  here: z.array(PersonSchema).describe('Who has it open now'),
+  ticking: PersonSchema.nullable().describe('Who is ticking things off right now'),
+  latest: LatestSchema.nullable(),
+  ica_name: z.string().nullable().describe('The ICA list it goes with'),
+  deleted_at: TimeSchema.nullable(),
+}
+
+export const ListSummarySchema = named(
+  'ListSummary',
+  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking and latest are null',
+  z.object(summary),
+)
+
+export const ShoppingListsSchema = named(
+  'ShoppingLists',
+  'The lists that the caller sees',
+  z.object({ lists: z.array(ListSummarySchema) }),
+)
+
+export const ShoppingListSchema = named(
+  'ShoppingList',
+  'A list and everything on it',
+  z.object({
+    list: ListSummarySchema,
+    sections: z.array(SectionSchema).describe('In the order you walk through the store'),
+    items: z.array(ItemSchema),
+    seen: SeqSchema.describe('The last change number that this answer includes'),
+  }),
+)
+
+export const SuggestionSchema = named(
+  'Suggestion',
+  'Something the person may want to add',
+  z.object({
+    name: z.string(),
+    thing_id: z.string().nullable(),
+    item_id: z.string().nullable().describe('The item, when it is on the list already'),
+    on_list: z.array(QuantitySchema),
+    bought_every_days: z.number().nullable().describe('How often the household buys it'),
+    level: StockLevelSchema.nullable().describe('How it is at home. Empty for guests'),
+    at_home: z.array(QuantitySchema).describe('What is at home. Empty for guests'),
+  }),
+)
+
+export const SuggestionsSchema = named(
+  'Suggestions',
+  'Best first',
+  z.object({ suggestions: z.array(SuggestionSchema) }),
+)
+
+export const NoticeKindSchema = named(
+  'NoticeKind',
+  'What a notice is about',
+  z.enum(['item_kept', 'thing_kept', 'deleted_list_changed', 'sign_in_link_made', 'app_stopped']),
+)
+
+export const NoticeSchema = named(
+  'Notice',
+  'Something the person should know',
+  z.object({
+    id: z.string(),
+    kind: NoticeKindSchema,
+    at: TimeSchema,
+    by: AuthorSchema.nullable(),
+    name: z.string().describe('What it is about: the item, the thing, the list or the app'),
+    list_id: z.string().nullable(),
+    household_id: z.string().nullable(),
+    item_id: z.string().nullable(),
+    thing_id: z.string().nullable(),
+    kept: KeptSchema.nullable(),
+  }),
+)
+
+export const NoticesSchema = named(
+  'Notices',
+  'What the person has not dismissed, newest first',
+  z.object({ notices: z.array(NoticeSchema) }),
+)
+
+export const changeKinds = [
+  'item',
+  'thing',
+  'list',
+  'list_added',
+  'list_gone',
+  'household',
+  'household_added',
+  'household_gone',
+  'notice',
+] as const
+
+export const ChangeKindSchema = named('ChangeKind', 'What a change is about', z.enum(changeKinds))
+
+export const ChangeSchema = named(
+  'Change',
+  'One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in',
+  z.object({
+    seq: SeqSchema,
+    at: TimeSchema,
+    by: AuthorSchema.nullable(),
+    kind: ChangeKindSchema,
+    id: z.string().describe('The id of the object'),
+    list_id: z.string().nullable(),
+    household_id: z.string().nullable(),
+    item: ItemSchema.nullable(),
+    thing: ThingSchema.nullable(),
+    list: ListSummarySchema.nullable(),
+    household: HouseholdSchema.nullable(),
+    notice: NoticeSchema.nullable(),
+  }),
+)
+
+export const ChangesSchema = named(
+  'Changes',
+  'What has changed',
+  z.object({
+    changes: z.array(ChangeSchema),
+    seen: SeqSchema.describe('Give this number as after next time'),
+    more: z.boolean().describe('There are more. Ask again at once'),
+    start_over: z.boolean().describe('The number was too old, so read every list and pantry again'),
+  }),
+)
+
+export const WrittenSchema = named(
+  'Written',
+  'What a change did, in the same form as in get_changes. Look at kept to see if a removal was held back. If the list was deleted before the change came, the answer has list_gone and nothing was done, and whoever deleted the list gets a notice. An app that may only add to lists gets no objects back',
+  z.object({ changes: z.array(ChangeSchema), seen: SeqSchema }),
+)

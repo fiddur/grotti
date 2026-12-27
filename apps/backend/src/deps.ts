@@ -7,4 +7,5 @@ export interface Deps {
   db: Database
   config: Config
   android_app: AndroidApp | null
+  now: () => Date
 }

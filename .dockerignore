@@ -18,3 +18,4 @@ apps/backend/data
 **/*.md
 docs
 tryouts
+apps/android

@@ -1,0 +1,97 @@
+import { z } from 'zod'
+
+import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
+import {
+  HouseholdRoleSchema,
+  HouseholdSchema,
+  HouseholdsSchema,
+  MeasuresSchema,
+} from '../schemas/households.ts'
+import { named } from '../schemas/named.ts'
+import { area } from './define.ts'
+
+const SectionInputSchema = named(
+  'SectionInput',
+  'A section of the store. Without an id it is a new one',
+  z.object({ id: IdSchema.optional(), name: NameSchema }),
+)
+
+export const households = area({
+  list_households: {
+    method: 'GET',
+    path: '/api/households',
+    about: 'The households that the person is in. An app sees only those it may use.',
+    needs: { one_of: ['lists:read', 'pantry:read', 'households:write'] },
+    reads: true,
+    input: z.object({}),
+    output: HouseholdsSchema,
+  },
+  create_household: {
+    method: 'POST',
+    path: '/api/households',
+    about: 'Start a household. The person then runs it. It gets the usual sections of a store.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({ name: NameSchema }),
+    output: HouseholdSchema,
+  },
+  get_household: {
+    method: 'GET',
+    path: '/api/households/{household_id}',
+    about: 'A household: its people, storage places and store order.',
+    needs: { one_of: ['pantry:read', 'households:write'] },
+    reads: true,
+    input: z.object({ household_id: IdSchema }),
+    output: HouseholdSchema,
+  },
+  update_household: {
+    method: 'PATCH',
+    path: '/api/households/{household_id}',
+    about: 'Change the name of a household, or how weights and volumes are shown. For those who run it.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({
+      household_id: IdSchema,
+      name: NameSchema.optional(),
+      measures: MeasuresSchema.optional(),
+    }),
+    output: HouseholdSchema,
+  },
+  set_member_role: {
+    method: 'PUT',
+    path: '/api/households/{household_id}/members/{account_id}/role',
+    about: 'Choose who runs the household. For those who run it. Someone always has to.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({ household_id: IdSchema, account_id: IdSchema, role: HouseholdRoleSchema }),
+    output: HouseholdSchema,
+  },
+  remove_member: {
+    method: 'DELETE',
+    path: '/api/households/{household_id}/members/{account_id}',
+    about: 'Remove someone from the household. They lose its lists and its pantry. For those who run it.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({ household_id: IdSchema, account_id: IdSchema }),
+    output: HouseholdSchema,
+  },
+  leave_household: {
+    method: 'POST',
+    path: '/api/households/{household_id}/leave',
+    about: 'Leave a household. The person loses its lists and its pantry, and so do the apps they connected.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({ household_id: IdSchema }),
+    output: DoneSchema,
+  },
+  set_store_order: {
+    method: 'PUT',
+    path: '/api/households/{household_id}/sections',
+    about:
+      'Set the sections of the store, in the order you walk through it. Send all of them: one that is left out is removed. For those who run the household.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({ household_id: IdSchema, sections: z.array(SectionInputSchema).max(100) }),
+    output: HouseholdSchema,
+  },
+})

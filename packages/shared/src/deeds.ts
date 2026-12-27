@@ -1,0 +1,17 @@
+export const deeds = [
+  'added',
+  'amount',
+  'details',
+  'ticked',
+  'unticked',
+  'commented',
+  'kept',
+  'removed',
+  'cleared',
+  'put_away',
+  'used_up',
+  'counted',
+  'moved',
+  'restored',
+  'needs',
+] as const

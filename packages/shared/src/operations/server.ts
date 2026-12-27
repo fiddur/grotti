@@ -1,0 +1,127 @@
+import { z } from 'zod'
+
+import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
+import { OneTimeLinkSchema, ServerRoleSchema } from '../schemas/me.ts'
+import { ServerSettingsSchema, UserSchema, UsersSchema, WhoCanJoinSchema } from '../schemas/server.ts'
+import { area } from './define.ts'
+
+const needs = { all: ['server:write'] } as const
+
+export const server = area({
+  list_users: {
+    method: 'GET',
+    path: '/api/server/users',
+    about:
+      'Everyone with an account on this server. For admins. What is on their lists is not shown. People who are invited are in list_invites.',
+    needs,
+    reads: true,
+    input: z.object({}),
+    output: UsersSchema,
+  },
+  set_user_role: {
+    method: 'PUT',
+    path: '/api/server/users/{account_id}/role',
+    about: 'Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.',
+    needs,
+    reads: false,
+    input: z.object({ account_id: IdSchema, role: ServerRoleSchema }),
+    output: UserSchema,
+  },
+  pause_user: {
+    method: 'POST',
+    path: '/api/server/users/{account_id}/pause',
+    about:
+      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins.',
+    needs,
+    reads: false,
+    input: z.object({ account_id: IdSchema }),
+    output: UserSchema,
+  },
+  resume_user: {
+    method: 'POST',
+    path: '/api/server/users/{account_id}/resume',
+    about: 'Let a paused person sign in again. For admins.',
+    needs,
+    reads: false,
+    input: z.object({ account_id: IdSchema }),
+    output: UserSchema,
+  },
+  remove_user: {
+    method: 'DELETE',
+    path: '/api/server/users/{account_id}',
+    about:
+      'Delete an account and the lists only that person sees. What they did on shared lists stays, with their name. Cannot be undone. For admins.',
+    needs,
+    reads: false,
+    input: z.object({ account_id: IdSchema }),
+    output: DoneSchema,
+  },
+  make_sign_in_link: {
+    method: 'POST',
+    path: '/api/server/users/{account_id}/sign-in-link',
+    about:
+      'Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.',
+    needs: { all: ['server:write', 'account:write'] },
+    reads: false,
+    input: z.object({ account_id: IdSchema }),
+    output: OneTimeLinkSchema,
+  },
+  send_test_email: {
+    method: 'POST',
+    path: '/api/server/test-email',
+    about: 'Send an email to the person who asks, to see that the settings work. For superadmins.',
+    needs,
+    reads: false,
+    asks_others: true,
+    input: z.object({}),
+    output: DoneSchema,
+  },
+  get_server_settings: {
+    method: 'GET',
+    path: '/api/server/settings',
+    about: 'The settings of the server, and which phones have an app that is too old. For superadmins.',
+    needs,
+    reads: true,
+    input: z.object({}),
+    output: ServerSettingsSchema,
+  },
+  update_server_settings: {
+    method: 'PATCH',
+    path: '/api/server/settings',
+    about:
+      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser. For superadmins.',
+    needs,
+    reads: false,
+    input: z.object({
+      name: NameSchema.optional(),
+      address: z
+        .url({ protocol: /^https?$/ })
+        .max(300)
+        .optional()
+        .describe(
+          'Passkeys only work on this address, so a new one means that everyone has to make a new passkey',
+        ),
+      who_can_join: WhoCanJoinSchema.optional(),
+      byggvir_on: z.boolean().optional(),
+      byggvir_any_address: z.boolean().optional(),
+      byggvir_addresses: z.array(z.url().max(300)).max(100).optional(),
+      ica_on: z.boolean().optional(),
+      google_on: z.boolean().optional(),
+      google_client_id: z.string().trim().max(300).optional(),
+      oidc_on: z.boolean().optional(),
+      oidc_name: z.string().trim().max(100).optional(),
+      oidc_address: z.url().max(300).optional(),
+      oidc_client_id: z.string().trim().max(300).optional(),
+      email_on: z.boolean().optional(),
+      email_server: z.string().trim().max(300).optional(),
+      email_port: z.int().min(1).max(65_535).optional(),
+      email_user: z.string().trim().max(300).optional(),
+      email_sender: z.string().trim().max(300).optional(),
+      mcp_on: z.boolean().optional(),
+      keys_on: z.boolean().optional(),
+      apps_on: z.boolean().optional(),
+      offers_android_app: z.boolean().optional(),
+    }),
+    output: ServerSettingsSchema,
+  },
+})

@@ -1,0 +1,6 @@
+response-property-enum-value-added warn
+request-property-enum-value-removed err
+request-property-pattern-changed err
+request-parameter-pattern-changed err
+request-property-removed err
+request-parameter-removed err

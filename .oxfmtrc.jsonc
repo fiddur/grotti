@@ -4,6 +4,7 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "all",
+  "ignorePatterns": ["openapi.json", "openapi-oldest.json", "packages/shared/src/generated"],
   "sortImports": {
     "groups": [
       "type-import",

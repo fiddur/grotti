@@ -1,0 +1,98 @@
+import { z } from 'zod'
+
+import { rights } from '../rights.ts'
+import { LangSchema, TimeSchema } from './common.ts'
+import { named } from './named.ts'
+
+export const RightSchema = named(
+  'Right',
+  'Something that an app may do. lists:write includes lists:read and lists:add, and pantry:write includes pantry:read. account:write is the person’s own account and connections, and only for Grotti’s own apps',
+  z.enum(rights),
+)
+
+export const AppKindSchema = named(
+  'AppKind',
+  'phone: Grotti’s own app. key: made by hand for a script',
+  z.enum(['app', 'assistant', 'phone', 'key']),
+)
+
+export const ServerRoleSchema = named(
+  'ServerRole',
+  'admin: may also invite, pause and remove users. superadmin: may also change settings and roles',
+  z.enum(['user', 'admin', 'superadmin']),
+)
+
+export const MeSchema = named(
+  'Me',
+  'The person that the caller acts for, and what the caller may do',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string().nullable().describe('Empty for an app without the right account:write'),
+    lang: LangSchema,
+    role: ServerRoleSchema.nullable().describe('Empty for an app without the right account:write'),
+    app: z.string().nullable().describe('The connected app that is asking, if it is one'),
+    rights: z.array(RightSchema),
+  }),
+)
+
+export const PickedSchema = named(
+  'Picked',
+  'A list or a household that an app may use',
+  z.object({ id: z.string(), name: z.string() }),
+)
+
+export const ConnectedAppSchema = named(
+  'ConnectedApp',
+  'An app, an assistant, a phone or an API key that acts for the person',
+  z.object({
+    id: z.string(),
+    kind: AppKindSchema,
+    name: z.string(),
+    address: z.string().nullable(),
+    rights: z.array(RightSchema),
+    every_list: z.boolean().describe('Not only the picked lists'),
+    every_household: z.boolean().describe('Not only the picked households'),
+    lists: z.array(PickedSchema),
+    households: z.array(PickedSchema).describe('The households whose pantry it may use'),
+    app_version: z.string().nullable(),
+    connected_at: TimeSchema,
+    last_used_at: TimeSchema.nullable(),
+  }),
+)
+
+export const ConnectedAppsSchema = named(
+  'ConnectedApps',
+  'Everything that acts for the person',
+  z.object({ apps: z.array(ConnectedAppSchema) }),
+)
+
+export const NewApiKeySchema = named(
+  'NewApiKey',
+  'An API key. The key itself is only shown now',
+  z.object({ app: ConnectedAppSchema, key: z.string() }),
+)
+
+export const OneTimeLinkSchema = named(
+  'OneTimeLink',
+  'A link that signs someone in once. It is only shown now',
+  z.object({ url: z.string(), expires_at: TimeSchema }),
+)
+
+export const SignInSchema = named(
+  'SignIn',
+  'A way to sign in',
+  z.object({
+    id: z.string(),
+    kind: z.string().describe('passkey, google or oidc'),
+    name: z.string().describe('The name of the passkey, or the email address or name at the other service'),
+    created_at: TimeSchema,
+    last_used_at: TimeSchema.nullable(),
+  }),
+)
+
+export const SignInsSchema = named(
+  'SignIns',
+  'The person’s ways to sign in',
+  z.object({ sign_ins: z.array(SignInSchema) }),
+)

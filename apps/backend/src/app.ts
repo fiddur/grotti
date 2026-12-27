@@ -5,7 +5,10 @@ import { BlockList, isIPv6 } from 'node:net'
 
 import type { Deps } from './deps.ts'
 
-import { registerVersionRoutes } from './routes/versions.ts'
+import { refusalIn, statusOf } from './refusal.ts'
+import { registerHealthRoute } from './routes/health.ts'
+import { registerMcpRoute } from './routes/mcp.ts'
+import { registerOperationRoutes } from './routes/operations.ts'
 import { registerWebRoutes } from './routes/web.ts'
 
 const CONTENT_SECURITY_POLICY = [
@@ -15,6 +18,8 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "frame-ancestors 'none'",
 ].join('; ')
+
+const BODY_LIMIT = 4 * 1024 * 1024
 
 const privateNetworks = () => {
   const networks = new BlockList()
@@ -45,6 +50,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   const app = Fastify({
     logger: logger && { serializers: { req: withoutQuery } },
     trustProxy: isProxyInFront(),
+    bodyLimit: BODY_LIMIT,
   })
 
   app.addHook('onRequest', (_request, reply, done) => {
@@ -55,8 +61,22 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
     done()
   })
 
+  const parseJson = app.getDefaultJsonParser('error', 'error')
+  app.addContentTypeParser<string>('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body === '') done(null, undefined)
+    else void parseJson(request, body, done)
+  })
+
   app.setErrorHandler<FastifyError>((failure, request, reply) => {
+    const refusal = refusalIn(failure)
+    if (refusal !== undefined) {
+      if (refusal.error === 'not_signed_in') void reply.header('www-authenticate', 'Bearer')
+
+      return reply.code(statusOf(refusal)).send(refusal)
+    }
+
     const status = failure.statusCode ?? 500
+    if (status === 413) return reply.code(status).send({ error: 'too_large' })
     if (status < 500) return reply.code(status).send({ error: 'bad_request' })
 
     request.log.error(failure)
@@ -64,7 +84,9 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
     return reply.code(500).send({ error: 'failed' })
   })
 
-  registerVersionRoutes(app, deps)
+  registerHealthRoute(app, deps)
+  registerOperationRoutes(app, deps)
+  registerMcpRoute(app, deps)
   registerWebRoutes(app, deps)
 
   return app

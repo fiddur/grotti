@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "image": "node image.ts",
+    "seed": "node seed.ts",
     "check": "tsc --noEmit && oxlint -c ../.oxlintrc.json --type-aware",
     "fix": "oxfmt . && oxlint -c ../.oxlintrc.json --fix"
   },
