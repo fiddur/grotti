@@ -44,7 +44,10 @@ export const stockHere = ({ stock }: Thing, { places }: ShownPantry): Stock[] =>
   return stock.filter(isAtHome).toSorted((one, other) => order(one) - order(other))
 }
 
-export const inTotal = ({ stock, grams_per_dl }: Thing): Pick<Stock, 'level' | 'amounts'> => {
+export const inTotal = ({
+  stock,
+  grams_per_dl,
+}: Pick<Thing, 'stock' | 'grams_per_dl'>): Pick<Stock, 'level' | 'amounts'> => {
   if (stock.some(({ level }) => level === 'plenty')) return { level: 'plenty', amounts: [] }
   const there = stock.filter(isAtHome)
   if (there.length === 0) return { level: stock.length === 0 ? 'not_counted' : 'out', amounts: [] }

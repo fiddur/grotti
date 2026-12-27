@@ -33,12 +33,15 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
-- `apps/web/src/copy`: the lists as kept in the browser (IndexedDB), and the queue of changes that have not been sent.
-  `copy.ts` is what is kept, `shown.ts` puts the queue on top of it with the shared merge rules, `sync.ts` sends and
-  reads, and `live.ts` decides when. `offline.test.ts` tries what two people do to the same thing without a connection.
+- `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
+  been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
+  rules, `sync.ts` sends and reads, and `live.ts` decides when. `offline.test.ts` and `pantry.test.ts` try what two
+  people do to the same thing without a connection.
+- `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
+  a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
-  of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page and the lists,
-  and when nobody is writing.
+  of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
+  lists and the pantry, and when nobody is writing.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.
@@ -110,9 +113,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
-- A change to a list or its items goes through `here.live.make`, which saves it in the queue, so it works without a
-  connection. Everything else uses `call`, then `await here.live.catchUp()`, and its buttons are `off` unless
-  `here.contact` is `good`. Lists, households and notices are read from `here.lists` and `here.copy`.
+- A change to a list, its items or a thing in the pantry goes through `here.live.make`, which saves it in the
+  queue, so it works without a connection. Everything else uses `call`, then `await here.live.catchUp()`, and its
+  buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from
+  `here.lists`, `here.pantries` and `here.copy`.
 - `seen` only comes from `get_changes`, never from the answer to a change.
 - Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.

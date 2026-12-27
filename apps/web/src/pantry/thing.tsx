@@ -25,6 +25,7 @@ interface InThing {
 }
 
 const DENSEST = 3000
+const MOST_NAMES = 30
 
 const namesIn = (text: string): string[] => [
   ...new Map(
@@ -58,6 +59,7 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
     if (isWeightWritten && (grams_per_dl === undefined || grams_per_dl > DENSEST)) {
       return setProblem(say('weight_wrong'))
     }
+    if (namesIn(now.other_names).length > MOST_NAMES) return setProblem(say('too_many_names'))
     const change = {
       ...(now.name.trim() === before.name ? {} : { name: now.name.trim() }),
       ...(now.other_names === before.other_names ? {} : { other_names: namesIn(now.other_names) }),

@@ -136,6 +136,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await olle.page.getByLabel('Amount of almond flour').fill('500 g')
   await olle.page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
   await olle.page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
+  await olle.page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   await olle.page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
 
   await connect(elin)
@@ -171,6 +172,7 @@ const lastTimesPlace = async (ok: Ok, { page }: Shopper) => {
   const soap = await page.getByLabel('Where dish soap goes').locator('option:checked').textContent()
   ok(milk === 'Fridge' && soap === 'Not in the pantry', 'the next time, each thing goes where it went last')
   await page.getByRole('button', { name: 'Just clear them' }).click()
+  await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
   await openPantry(page)
   await inPlace(page, 'Fridge', 'milk').getByText('2 l').waitFor()
