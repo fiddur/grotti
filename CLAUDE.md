@@ -88,6 +88,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
+- `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
+  `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in
+  `merge-cases/` or `amount-cases/`.
+- When the input of an operation that the apps keep waiting changes, the Android app gets a step in `inputSteps`, so that
+  what an older version left waiting can still be sent.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
 - A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more
