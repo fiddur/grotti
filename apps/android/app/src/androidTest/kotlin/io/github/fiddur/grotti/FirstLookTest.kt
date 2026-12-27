@@ -1,0 +1,81 @@
+package io.github.fiddur.grotti
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Runs against the server that the argument `server` names. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class FirstLookTest {
+    @get:Rule(order = 0)
+    val look = Look()
+
+    @get:Rule(order = 1)
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
+
+    private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    private fun waitFor(text: String) = rule.waitUntilExactlyOneExists(hasText(text), 20_000)
+
+    private fun write(address: String) = rule.onNode(hasSetTextAction()).performTextReplacement(address)
+
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performClick()
+
+    @Before
+    fun startWithoutServer() = rule.runOnUiThread { rule.activity.phone.leaveServer() }
+
+    @Test
+    fun connectsToTheServerAndLooksAround() {
+        rule.onNodeWithText(say(R.string.connect_headline)).assertExists()
+        shoot("connect")
+
+        write("min egen server")
+        press(R.string.connect)
+        waitFor(say(R.string.not_an_address))
+
+        write("localhost:9")
+        press(R.string.connect)
+        waitFor(say(R.string.no_answer, "localhost:9"))
+        shoot("connect-no-answer")
+
+        write(server)
+        press(R.string.connect)
+        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
+        shoot("lists")
+
+        rule.onNodeWithText(say(R.string.pantry)).performClick()
+        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.pantry)))
+
+        rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
+        rule.waitUntilNodeCount(hasText(BuildConfig.VERSION_NAME), 2, 20_000)
+        shoot("this-phone")
+
+        press(R.string.leave_server)
+        waitFor(say(R.string.connect_headline))
+    }
+
+    @Test
+    fun remembersTheServer() {
+        write(server)
+        press(R.string.connect)
+        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
+
+        rule.activityRule.scenario.recreate()
+        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)))
+    }
+}

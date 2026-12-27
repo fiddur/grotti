@@ -38,7 +38,7 @@ jobs:
           echo "main has '$released', this release is '$version'"
           test "$released" != "$version"
 
-  android-api:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,12 +59,66 @@ jobs:
               compare released.json
             fi
           fi
-      - name: Make the Kotlin client from openapi.json and test it
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Test, look for mistakes and build the app
         working-directory: apps/android
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-app
+          path: apps/android/app/build/outputs/apk/develop/app-develop.apk
+          if-no-files-found: error
+
+  phone:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, target: default, looks: light }
+          - { api: 36, target: google_apis, looks: light dark wide }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Let the emulator use the machine's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try the app on a phone, with a real server
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: apps/android/try.sh ${{ matrix.looks }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: phone-${{ matrix.api }}
+          path: |
+            shots
+            apps/android/app/build/reports/androidTests
+          if-no-files-found: ignore
 
   image:
-    needs: [check, android-api]
+    needs: [check, android, phone]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -84,6 +138,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Put the app in the image, except in a release until there is a key to sign it with
+        if: github.ref != 'refs/heads/main'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-app
+          path: apk
+      - if: github.ref != 'refs/heads/main'
+        run: mv apk/app-develop.apk apk/grotti.apk
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
