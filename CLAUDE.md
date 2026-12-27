@@ -10,6 +10,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/operations/<area>.ts`: every function of Grotti, defined once: its method, path, rights,
   input and answer. REST, the MCP tools, `openapi.json`, the web app's `call` and the Kotlin client are all made
   from it.
+- `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
+  someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
+  pass too. A new rule gets a case there.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
   operation, and `gateway/` lets the caller in, reads the input and answers. `services/access.ts` alone decides
   who sees and manages a list or a household.
