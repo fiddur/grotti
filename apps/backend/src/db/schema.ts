@@ -73,6 +73,7 @@ export const challenge = sqliteTable('challenge', {
   account_id: text('account_id').references(() => account.id, { onDelete: 'cascade' }),
   token_hash: text('token_hash'),
   name: text('name'),
+  kept: text('kept'),
   expires_at: text('expires_at').notNull(),
 })
 

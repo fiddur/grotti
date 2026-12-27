@@ -6,12 +6,21 @@ import atHomeCases from '../../../amount-cases/at-home.json' with { type: 'json'
 import needsToSettleCases from '../../../amount-cases/needs-to-settle.json' with { type: 'json' }
 import readQuantityCases from '../../../amount-cases/read-quantity.json' with { type: 'json' }
 import readCases from '../../../amount-cases/read.json' with { type: 'json' }
+import recipeRowCases from '../../../amount-cases/recipe-rows.json' with { type: 'json' }
 import settleCases from '../../../amount-cases/settle.json' with { type: 'json' }
 import showCases from '../../../amount-cases/show.json' with { type: 'json' }
 import takeAwayCases from '../../../amount-cases/take-away.json' with { type: 'json' }
 import toBuyCases from '../../../amount-cases/to-buy.json' with { type: 'json' }
 import unitCases from '../../../amount-cases/units.json' with { type: 'json' }
-import { addUp, compareWithHome, leftOfEachNeed, needsToSettle, takeAway, whatToBuy } from './amounts.ts'
+import {
+  addUp,
+  compareRowsWithHome,
+  compareWithHome,
+  leftOfEachNeed,
+  needsToSettle,
+  takeAway,
+  whatToBuy,
+} from './amounts.ts'
 import { EnoughSchema, ItemPartKindSchema, QuantitySchema, StockLevelSchema } from './schemas/index.ts'
 import { showQuantities, showQuantity } from './shown.ts'
 import { findUnit, units } from './units.ts'
@@ -77,6 +86,16 @@ const AtHomeCases = z.array(
     always_at_home: z.boolean(),
     state: EnoughSchema,
     to_buy: QuantitySchema.nullable(),
+  }),
+)
+const RecipeRowCases = z.array(
+  z.object({
+    about: z.string(),
+    rows: z.array(QuantitySchema.nullable()),
+    stock,
+    grams_per_dl: density,
+    always_at_home: z.boolean(),
+    found: z.array(z.object({ state: EnoughSchema, to_buy: QuantitySchema.nullable() })),
   }),
 )
 
@@ -172,6 +191,10 @@ describe('what to buy', () => {
 describe('a recipe compared with what is at home', () => {
   it.each(AtHomeCases.parse(atHomeCases))('$about', ({ about: _, state, to_buy, ...ingredient }) => {
     expect(compareWithHome(ingredient)).toEqual({ state, to_buy })
+  })
+
+  it.each(RecipeRowCases.parse(recipeRowCases))('$about', ({ rows, found, ...home }) => {
+    expect(compareRowsWithHome(rows, home)).toEqual(found)
   })
 })
 

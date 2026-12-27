@@ -1,0 +1,302 @@
+.recipes {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 11fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.recipes .one {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.recipes p.one {
+  padding-top: 38px;
+}
+
+.back {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.back .icon {
+  rotate: 90deg;
+}
+
+.finder {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 48px);
+}
+
+.found {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.found li + li {
+  border-top: 1px solid var(--line);
+}
+
+.found a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 10px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.found a:hover {
+  background: var(--hover);
+}
+
+.found a:focus-visible {
+  outline-offset: -3px;
+}
+
+.found a[aria-current] {
+  background: var(--highlight);
+}
+
+.found strong {
+  font-weight: 600;
+}
+
+.found a[aria-current] strong {
+  font-weight: 700;
+}
+
+.private {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+
+.private .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.recipe h2 {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+
+.recipe > header > .stepper {
+  flex: none;
+  flex-direction: row;
+  gap: 0;
+  align-items: center;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.stepper .round {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.stepper .round[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.stepper span {
+  min-width: 74px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ingredients {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredients[aria-busy='true'] .status {
+  opacity: 0.5;
+}
+
+.ingredients li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ingredients label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 8px 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.ingredients input {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 2.5px solid var(--control);
+  border-radius: 7px;
+  background: var(--surface);
+  appearance: none;
+  cursor: pointer;
+}
+
+.ingredients input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ingredients input:checked::before {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--on-accent);
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+}
+
+.ingredients .amount {
+  flex: none;
+  width: 84px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ingredients strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ingredients .status {
+  flex: 0 1 auto;
+  max-width: 45%;
+  font-size: 14px;
+  text-align: end;
+}
+
+.ingredients .status:not(.warn) {
+  color: var(--text-soft);
+}
+
+.add-to {
+  flex-flow: row wrap;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.add-to .field {
+  flex: 1 1 220px;
+}
+
+.add-to > .problem {
+  flex-basis: 100%;
+}
+
+.added {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.added .icon {
+  vertical-align: -4px;
+}
+
+.things {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.rows > .source {
+  flex-direction: column;
+  align-items: stretch;
+  padding-block: 12px;
+}
+
+.source .row {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+}
+
+@media (max-width: 1080px) {
+  .recipes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finder {
+    position: static;
+    max-height: none;
+  }
+
+  .recipes.chosen .finder,
+  .recipes:not(.chosen) .one {
+    display: none;
+  }
+
+  .back {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .ingredients li {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .ingredients li > .button {
+    margin: 0 0 12px 118px;
+  }
+
+  .ingredients label {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    row-gap: 0;
+  }
+
+  .ingredients .amount {
+    width: 68px;
+  }
+
+  .ingredients .status {
+    flex-basis: 100%;
+    max-width: none;
+    padding-inline-start: 118px;
+    text-align: start;
+  }
+}

@@ -33,6 +33,7 @@ export const Navigation = ({ here }: { here: Here }) => {
 
   const home: Place[] = [
     { path: '/', icon: 'lists', label: say('lists') },
+    { path: '/recipes', icon: 'recipes', label: say('recipes') },
     ...(household === undefined
       ? []
       : [{ path: '/household', icon: 'household' as const, label: say('household') }]),

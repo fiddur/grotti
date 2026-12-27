@@ -6,6 +6,7 @@ import type { Attempts } from './services/attempts.ts'
 import type { Live } from './services/live.ts'
 import type { SendMail } from './services/mail.ts'
 import type { AskOutside } from './services/outgoing.ts'
+import type { Renewals } from './services/renewals.ts'
 
 export interface Deps {
   db: Database
@@ -15,6 +16,7 @@ export interface Deps {
   key: Buffer
   attempts: Attempts
   live: Live
+  renewals: Renewals
   fetch: typeof fetch
   send_mail: SendMail
   ask_outside: AskOutside

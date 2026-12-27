@@ -21,7 +21,8 @@
     "fix": "oxfmt . && oxlint -c .oxlintrc.json --fix",
     "generate": "node apps/backend/src/cli/generate.ts",
     "seed": "pnpm --filter grotti-tryouts seed",
-    "tryout": "pnpm --filter grotti-tryouts image"
+    "tryout": "pnpm --filter grotti-tryouts image",
+    "tryout:byggvir": "pnpm --filter grotti-web build && pnpm --filter grotti-tryouts byggvir"
   },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.5",

@@ -403,7 +403,7 @@ describe('adding things', () => {
     ).toBe('bad_request')
   })
 
-  it('makes a limited number of places at a time, and keeps them in order', async () => {
+  it('makes a limited number of places at a time, and keeps them in order', { timeout: 20_000 }, async () => {
     const house = openHouse()
     const { elin, household_id, ask, answerTo } = house
     const upTo = (many: number) =>

@@ -311,3 +311,31 @@ export const compareWithHome = ({ needed, stock, grams_per_dl, always_at_home }:
 
   return isThere ? { state: 'some', to_buy: null } : missing(needed)
 }
+
+const isPartlyThere = ({ state }: HomeState): boolean => state === 'enough' || state === 'short'
+
+export const compareRowsWithHome = (
+  rows: readonly (Quantity | null)[],
+  { stock, grams_per_dl, always_at_home }: Omit<Wanted, 'needed'>,
+): HomeState[] => {
+  const others = stock.filter(({ level, amounts }) => level !== 'some' || amounts.length === 0)
+  const compare = (needed: Quantity | null, held: readonly AtHome[]) =>
+    compareWithHome({ needed, stock: held, grams_per_dl, always_at_home })
+
+  return rows.reduce<{ found: HomeState[]; left: Quantity[] }>(
+    ({ found, left }, needed) => {
+      const whole = compare(needed, stock)
+      if (needed === null || !isPartlyThere(whole)) return { found: [...found, whole], left }
+
+      const [to_buy] = addUp([needed], null)
+      const own = compare(needed, [...others, { level: left.length === 0 ? 'out' : 'some', amounts: left }])
+      const isUsedUp = !isPartlyThere(own) && to_buy !== undefined
+
+      return {
+        found: [...found, isUsedUp ? { state: 'short', to_buy } : own],
+        left: takeAway(left, [needed], grams_per_dl),
+      }
+    },
+    { found: [], left: countedAtHome(stock, grams_per_dl) },
+  ).found
+}

@@ -1,7 +1,8 @@
 import type { LookupFunction } from 'node:net'
 
 import { lookup } from 'node:dns'
-import { request } from 'node:https'
+import { request as askOpenly } from 'node:http'
+import { request as askSafely } from 'node:https'
 import { BlockList, isIP } from 'node:net'
 
 export interface OutsideAnswer {
@@ -9,7 +10,16 @@ export interface OutsideAnswer {
   body: string
 }
 
-export type AskOutside = (url: URL, options: { limit: number; patience: number }) => Promise<OutsideAnswer>
+export interface Asking {
+  limit: number
+  patience: number
+  method?: 'GET' | 'POST'
+  headers?: Record<string, string>
+  body?: string
+  is_trusted?: boolean
+}
+
+export type AskOutside = (url: URL, asking: Asking) => Promise<OutsideAnswer>
 
 const closed = () => {
   const networks = new BlockList()
@@ -68,22 +78,37 @@ const publicLookup: LookupFunction = (host, options, done) => {
   })
 }
 
-export const askPublic: AskOutside = (url, { limit, patience }) =>
+const mayAsk = ({ protocol, hostname }: URL): boolean => {
+  const host = hostname.replaceAll(/^\[|\]$/g, '')
+
+  return protocol === 'https:' && (isIP(host) === 0 || isPublicAddress(host))
+}
+
+export const askOutside: AskOutside = (
+  url,
+  { limit, patience, method = 'GET', headers = {}, body, is_trusted = false },
+) =>
   new Promise((resolve, reject) => {
-    const host = url.hostname.replaceAll(/^\[|\]$/g, '')
-    if (url.protocol !== 'https:' || (isIP(host) !== 0 && !isPublicAddress(host))) {
+    if (!is_trusted && !mayAsk(url)) {
       reject(new Error(`${url.host} is not a public address`))
 
       return
     }
 
-    const asked = request(
+    const ask = url.protocol === 'http:' ? askOpenly : askSafely
+    const asked = ask(
       url,
       {
-        lookup: publicLookup,
+        method,
+        ...(is_trusted ? {} : { lookup: publicLookup }),
         agent: false,
         signal: AbortSignal.timeout(patience),
-        headers: { accept: 'application/json', 'user-agent': 'Grotti' },
+        headers: {
+          accept: 'application/json',
+          'user-agent': 'Grotti',
+          ...(body === undefined ? {} : { 'content-length': String(Buffer.byteLength(body)) }),
+          ...headers,
+        },
       },
       (answer) => {
         const parts: Buffer[] = []
@@ -100,5 +125,5 @@ export const askPublic: AskOutside = (url, { limit, patience }) =>
       },
     )
     asked.on('error', reject)
-    asked.end()
+    asked.end(body)
   })

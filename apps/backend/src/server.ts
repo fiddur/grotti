@@ -8,8 +8,9 @@ import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
 import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
-import { askPublic } from './services/outgoing.ts'
+import { askOutside } from './services/outgoing.ts'
 import { prune } from './services/prune.ts'
+import { createRenewals } from './services/renewals.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
 import { readAndroidApp } from './services/versions.ts'
@@ -41,8 +42,9 @@ const app = buildApp(
     key: readKey(config.data_dir),
     attempts: createAttempts(now),
     live: createLive(),
+    renewals: createRenewals(),
     fetch,
-    ask_outside: askPublic,
+    ask_outside: askOutside,
     send_mail: sendBySmtp,
   },
   { logger: true },
