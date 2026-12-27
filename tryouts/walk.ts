@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 
 import { goShopping } from './lists.ts'
 import { loadsNewVersion } from './new-version.ts'
+import { lookAfterPantry } from './pantry.ts'
 
 export const ok = (held: boolean, what: string) => {
   if (!held) throw new Error(`Tryout failed: ${what}`)
@@ -395,7 +396,9 @@ const onTheList = async (page: Page) => {
   const food = lists.find(({ name }) => name === 'Food for the week')?.id ?? ''
   const { items } = ShoppingListSchema.parse(await answerOf(page, 'GET', `/api/lists/${food}`))
 
-  return { food, item: items.find(({ name }) => name === 'dill')?.id ?? '' }
+  const bought = lists.find(({ name }) => name === 'Sunday shopping')?.id ?? ''
+
+  return { food, bought, item: items.find(({ name }) => name === 'dill')?.id ?? '' }
 }
 
 const lookAtList = async (
@@ -444,9 +447,54 @@ const lookAtList = async (
   await shoot('new-list')
 }
 
+const lookAtEmptyPantry = async ({ shoot, open }: Walking, owner: Page) => {
+  const state = await owner.context().storageState()
+  for (const look of looks) {
+    await answerOf(owner, 'PATCH', '/api/me', { lang: look.locale === 'sv-SE' ? 'sv' : 'en' })
+    const { context, page } = await open(look, state)
+    await page.goto('/pantry')
+    await settled(page)
+    await shoot(page, 'pantry-empty', look, { whole: true })
+    await context.close()
+  }
+  await answerOf(owner, 'PATCH', '/api/me', { lang: 'en' })
+}
+
+const lookAtPantry = async (
+  page: Page,
+  list_id: string,
+  lang: 'sv' | 'en',
+  shoot: (what: string, options?: { whole?: boolean }) => Promise<void>,
+) => {
+  const isSwedish = lang === 'sv'
+  const see = async (what: string) => {
+    await settled(page)
+    await shoot(what, { whole: true })
+  }
+  await page.goto('/pantry')
+  await see('pantry')
+  await press(page, isSwedish ? 'Lägg till i skafferiet' : 'Add to pantry')
+  await shoot('pantry-add')
+  await page.keyboard.press('Escape')
+  await press(page, isSwedish ? 'Efter sak' : 'By thing')
+  await see('pantry-things')
+  await page.getByRole('link', { name: 'porridge rice', exact: true }).click()
+  await heading(page, 'porridge rice')
+  await see('thing')
+  await press(page, isSwedish ? 'Namn och mer' : 'Name and more')
+  await shoot('thing-details')
+  await page.goto('/pantry/count')
+  await see('count-which')
+  await page.getByRole('link', { name: /^Larder/ }).click()
+  await heading(page, 'Larder')
+  await see('count')
+  await page.goto(`/lists/${list_id}/put-away`)
+  await see('put-away')
+}
+
 const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation: string) => {
   const state = await owner.context().storageState()
-  const { food, item } = await onTheList(owner)
+  const { food, bought, item } = await onTheList(owner)
   const link = textIn(
     await answerOf(owner, 'POST', `/api/server/users/${await idOf(owner)}/sign-in-link`, {}),
     'url',
@@ -488,6 +536,7 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
       await shoot(page, what, look, { whole: true })
     }
     await lookAtList(page, food, lang, (what) => shoot(page, what, look))
+    await lookAtPantry(page, bought, lang, (what, options) => shoot(page, what, look, options))
     await page.goto('/household')
     await page.locator('.switcher .chosen').click()
     await shoot(page, 'switcher', look)
@@ -533,12 +582,11 @@ export const walk = async (server: Server) => {
     await steps.shoot(olle.page, 'household-member', phoneDark, { whole: true })
 
     await answerOf(olle.page, 'PATCH', '/api/me', { lang: 'en' })
-    await goShopping(
-      ok,
-      (page, what) => steps.shoot(page, `try-${what}`, page === elin.page ? wideLight : phoneDark),
-      elin.page,
-      olle.page,
-    )
+    const shootTry = (page: Page, what: string) =>
+      steps.shoot(page, `try-${what}`, page === elin.page ? wideLight : phoneDark)
+    await goShopping(ok, shootTry, elin.page, olle.page)
+    await lookAtEmptyPantry(steps, elin.page)
+    await lookAfterPantry(ok, shootTry, elin.page, olle.page)
     const other = await steps.open(wideLight, await elin.context.storageState())
     await loadsNewVersion(ok, server.base, other.page)
     await other.context.close()

@@ -15,6 +15,7 @@
   background: none;
   color: var(--text-soft);
   font: 600 16px/1.25 var(--body-font);
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -331,6 +332,14 @@ main > .kept-choice {
 }
 
 @media (max-width: 760px) {
+  .add.more-things label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
   .page-head .segmented {
     flex-basis: 100%;
   }
@@ -346,6 +355,18 @@ main > .kept-choice {
 
   .with-back > div:nth-child(2) {
     flex-basis: calc(100% - 50px);
+  }
+
+  .count-page > .with-back > div:nth-child(2) {
+    flex-basis: 0;
+  }
+
+  .with-back > .buttons {
+    gap: 6px;
+  }
+
+  .with-back > .buttons .button {
+    padding-inline: 12px;
   }
 
   .all-in-pantry thead {

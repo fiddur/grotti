@@ -29,15 +29,20 @@ const PlaceForm = ({
   move,
   onClose,
 }: InHousehold & { place: Place | undefined; move: Move; onClose: () => void }) => {
-  const [name, setName] = useState(place?.name ?? '')
-  const [room, setRoom] = useState(place?.room ?? '')
+  const [before] = useState({ name: place?.name ?? '', room: place?.room ?? '' })
+  const [name, setName] = useState(before.name)
+  const [room, setRoom] = useState(before.room)
   const [isRemoving, setRemoving] = useState(false)
   const doing = useDoing(say)
   const save = async () => {
     put(
       place === undefined
         ? await call('add_place', { household_id, name, room })
-        : await call('update_place', { place_id: place.id, name, room }),
+        : await call('update_place', {
+            place_id: place.id,
+            ...(name === before.name ? {} : { name }),
+            ...(room === before.room ? {} : { room }),
+          }),
     )
     onClose()
   }
@@ -137,19 +142,20 @@ export const Places = (all: InHousehold) => {
                   : undefined
               }
             >
-              {(place) =>
-                canChange ? (
-                  <button type="button" class="row" onClick={() => setChosen(place)}>
-                    <strong class="grow">{place.name}</strong>
-                    <small>{howMany(howManyIn(place.id), say)}</small>
-                  </button>
-                ) : (
-                  <span class="row">
-                    <strong class="grow">{place.name}</strong>
-                    <small>{howMany(howManyIn(place.id), say)}</small>
-                  </span>
-                )
-              }
+              {(place) => (
+                <>
+                  {canChange ? (
+                    <button type="button" class="row" onClick={() => setChosen(place)}>
+                      <strong>{place.name}</strong>
+                    </button>
+                  ) : (
+                    <span class="row">
+                      <strong>{place.name}</strong>
+                    </span>
+                  )}
+                  <small>{howMany(howManyIn(place.id), say)}</small>
+                </>
+              )}
             </Sortable>
           </section>
         ))

@@ -96,19 +96,31 @@ export const onListsOf = (here: Here, { household_id, things }: ShownPantry): Ma
   )
 }
 
+type HowLast = 'counted' | 'put_away' | 'used_up'
+
+const lastTexts = {
+  counted: { you: 'counted_by_you', other: 'counted_by' },
+  put_away: { you: 'put_away_by_you', other: 'put_away_by' },
+  used_up: { you: 'used_up_by_you', other: 'used_up_by' },
+} as const
+
 export const lastDoneTo = ({
   counted_by,
   counted_at,
   added,
-}: Stock): { by: Touch['by']; at: string; is_counted: boolean } | undefined => {
-  const last = added.at(-1)
+  used_up,
+}: Pick<Stock, 'counted_by' | 'counted_at' | 'added' | 'used_up'>):
+  | (Pick<Touch, 'by' | 'at'> & { how: HowLast })
+  | undefined => {
+  if (used_up !== null) return { by: used_up.by, at: used_up.at, how: 'used_up' }
+  const last = added.findLast(({ amount }) => amount === null || amount > 0)
   if (last !== undefined && (counted_at === null || Date.parse(last.at) >= Date.parse(counted_at))) {
-    return { by: last.by, at: last.at, is_counted: false }
+    return { by: last.by, at: last.at, how: 'put_away' }
   }
 
   return counted_by === null || counted_at === null
     ? undefined
-    : { by: counted_by, at: counted_at, is_counted: true }
+    : { by: counted_by, at: counted_at, how: 'counted' }
 }
 
 export const whoDid = (here: Here, stock: Stock): string => {
@@ -116,9 +128,9 @@ export const whoDid = (here: Here, stock: Stock): string => {
   const last = lastDoneTo(stock)
   if (last === undefined) return say('not_counted_yet')
   const when = momentOf(last.at, here)
-  if (isMe(here, last.by)) return say(last.is_counted ? 'counted_by_you' : 'put_away_by_you', { when })
+  const { you, other } = lastTexts[last.how]
 
-  return say(last.is_counted ? 'counted_by' : 'put_away_by', { who: last.by.name, when })
+  return isMe(here, last.by) ? say(you, { when }) : say(other, { who: last.by.name, when })
 }
 
 const plainDeeds: Partial<Record<Did['did'], TextKey>> = {
