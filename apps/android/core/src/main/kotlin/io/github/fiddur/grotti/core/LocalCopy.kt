@@ -15,11 +15,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import java.time.Duration
 
 private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD }
 
 private const val ME = "me"
 private const val SEEN = "seen"
+private const val CLOCK = "clock"
 private const val READING_BY = "reading_by"
 private const val READ_BY = "read_by"
 
@@ -52,6 +54,11 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     /** The reading of everything has started, and goes on with what is [unread]. */
     val isBeingRead: Boolean
         get() = fact(READING_BY) == app
+
+    /** How much this phone's clock differs from the server's. */
+    var clock: Duration
+        get() = fact(CLOCK)?.let(Duration::parse) ?: Duration.ZERO
+        set(value) = write { setFact(CLOCK, value.toString()) }
 
     val unread: List<String>
         get() = sql.read("select list_id from unread order by list_id") { it.text(0).orEmpty() }

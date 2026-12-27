@@ -4,8 +4,11 @@ import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.core.EventStream
+import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.PhoneLink
+import io.github.fiddur.grotti.core.ServerClock
 import io.github.fiddur.grotti.core.SignInAnswer
 import io.github.fiddur.grotti.core.SignInStarted
 import io.github.fiddur.grotti.core.Sql
@@ -73,9 +76,12 @@ class Account(
     private val desk = TokenDesk(client, address, Instant::now)
     private val keeper = TokenKeeper(SavedTokens(saved), desk, Instant::now, onSignedOut = ::lookAgain)
     val copy = LocalCopy(sql, BuildConfig.VERSION_NAME)
-    val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, Instant::now, { UUID.randomUUID().toString() })
-    val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, client.signedInWith(keeper))
+    private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
+    private val calls = client.signedInWith(keeper).newBuilder().addInterceptor(clock).build()
+    val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
+    val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
+    val live = Live(sync::catchUp, EventStream(calls, address)::listen)
     private val current = MutableStateFlow(signInNow())
     val signIn: StateFlow<SignIn> = current
 

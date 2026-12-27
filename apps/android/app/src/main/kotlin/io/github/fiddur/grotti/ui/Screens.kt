@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -17,6 +18,9 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.Updater
+import io.github.fiddur.grotti.scope
+import io.github.fiddur.grotti.sendLater
+import io.github.fiddur.grotti.whenConnected
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -47,13 +51,19 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LifecycleStartEffect(account, signIn) {
-        val asking = scope.launch {
+        val talking = scope.launch {
             launch { phone.askServer() }
-            launch { if (signIn == SignIn.YES) account.sync.catchUp() }
+            launch { if (signIn == SignIn.YES) account.live.stay() }
         }
-        onStopOrDispose { asking.cancel() }
+        val stopWaiting = context.whenConnected(account.live::knock)
+        onStopOrDispose {
+            stopWaiting()
+            talking.cancel()
+            context.scope.launch { context.sendLater(account) }
+        }
     }
 
     NavHost(navigation, startDestination = Home) {

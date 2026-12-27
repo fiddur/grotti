@@ -16,6 +16,7 @@ java {
 
 dependencies {
     api(project(":api"))
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.mockwebserver)
     testImplementation(libs.sqlite.jdbc)
