@@ -113,7 +113,7 @@ class Phone(
             return
         }
         useServer(null, null, null)
-        if (tokens != null) account.giveBack(tokens)
+        if (tokens != null) account?.giveBack(tokens)
     }
 
     private suspend fun ask(address: String): Asked {

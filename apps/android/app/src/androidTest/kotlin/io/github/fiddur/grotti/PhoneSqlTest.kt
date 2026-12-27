@@ -2,7 +2,6 @@ package io.github.fiddur.grotti
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.fiddur.grotti.api.models.Change
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.SeenAs
@@ -35,7 +34,7 @@ class PhoneSqlTest {
         val input = JsonObject(mapOf("item_id" to JsonPrimitive("milk")))
         PhoneSql(context, FILE).use { sql ->
             val copy = LocalCopy(sql, "0.1.0")
-            copy.take(emptyList<Change>(), upTo = 7)
+            copy.haveSeen(7)
             Waiting(sql, copy, "0.1.0", { Instant.EPOCH }, { "change-1" }).add("tick_item", input)
             assertThrows(IllegalStateException::class.java) {
                 sql.together {
