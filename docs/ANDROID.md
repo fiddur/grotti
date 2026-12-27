@@ -36,8 +36,13 @@ apps/android/try.sh light dark wide update
 ```
 
 It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
-`shots/`. With `update` it instead installs an older build and updates it from the server. Afterwards the phone switches between light and dark by itself. On a real phone, first run `adb reverse tcp:3000 tcp:3000` and add
+`shots/`. Afterwards the phone switches between light and dark by itself. On a real phone, first run
+`adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
+
+With `update` it instead installs an older build, signs in and ticks something while the server refuses the old app.
+Then it updates the app from the server, looks for the tick on the server, stops the server and checks that the lists
+are still there.
 
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
 wide. They are saved with each run as `phone-26` and `phone-36`.
