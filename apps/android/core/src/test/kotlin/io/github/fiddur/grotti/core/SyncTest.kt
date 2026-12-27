@@ -339,7 +339,9 @@ class SyncTest {
         runBlocking { sync.end {} }
 
         assertFalse(runBlocking { sync.startAs(me()) { error("Nothing may be saved") } })
+        assertEquals(Contact.SIGNED_OUT, catchUp())
         assertNull(copy.person)
+        assertEquals(emptyList(), copy.lists())
     }
 
     @Test

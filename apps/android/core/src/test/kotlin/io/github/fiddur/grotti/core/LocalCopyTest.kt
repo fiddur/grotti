@@ -253,4 +253,20 @@ class LocalCopyTest {
         assertTrue(copy.isBeingRead)
         assertFalse(LocalCopy(sql, "0.4.0").isBeingRead)
     }
+
+    @Test
+    fun `finds out that the server was restored also when a new version of the app reads everything`() {
+        read()
+        val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-1" })
+        waiting.add("tick_item", JsonObject(emptyMap()))
+
+        val updated = LocalCopy(sql, "0.4.0")
+        updated.startReading()
+        updated.take(listOf(list("week")), emptyList())
+        updated.take(listed("week", seen = 4, item("milk", 3)))
+        updated.haveReadAll()
+
+        assertEquals(4, updated.seen)
+        assertEquals(listOf(0L), waiting.all().map { it.stamp.seen })
+    }
 }

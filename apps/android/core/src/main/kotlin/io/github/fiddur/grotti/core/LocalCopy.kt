@@ -135,8 +135,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun take(read: ShoppingList) = write {
         val id = read.list.id
-        val last = fact(LAST_READ)?.toLong()
-        if (last != null && read.seen < last) startReading(read.seen)
+        if (!isComplete && read.seen < (fact(LAST_READ)?.toLong() ?: seen)) startReading(read.seen)
         saveList(read.list)
         save(Kind.SECTIONS, id, id, read.seen, json.encodeToString(ListSerializer(Section.serializer()), read.sections))
         val there = read.items.map { it.id }.toSet()
