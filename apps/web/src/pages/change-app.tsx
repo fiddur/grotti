@@ -2,12 +2,13 @@ import type { AppOptions, ConnectedApp, Reach, Say } from '@grotti/shared'
 
 import { everyRightIn } from '@grotti/shared'
 import { useLocation, useRoute } from 'preact-iso'
-import { useCallback, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 
 import { changesIn, ReachForm } from '../account/reach-form.tsx'
-import { call, statusOf } from '../api.ts'
+import { call, codeOf } from '../api.ts'
+import { Button, Problem } from '../form.tsx'
 import { Page } from '../page.tsx'
-import { useAnswer } from '../use-answer.ts'
+import { useAnswer } from '../use.ts'
 
 const idsOf = (picked: readonly { id: string }[]) => picked.map(({ id }) => id)
 
@@ -40,8 +41,8 @@ const Change = ({
     call('update_connected_app', { app_id: app.id, ...changesIn(before, reach) }).then(
       () => route('/account'),
       (failure) => {
-        const status = statusOf(failure)
-        if (status === 403 || status === 404) outdated()
+        const code = codeOf(failure)
+        if (code === 'not_allowed' || code === 'not_found') outdated()
         else setState('failed')
       },
     )
@@ -50,7 +51,7 @@ const Change = ({
   return (
     <Page title={app.name}>
       <form class="card" onSubmit={save}>
-        {is_outdated ? <p role="alert">{say('choices_changed')}</p> : null}
+        {is_outdated ? <Problem>{say('choices_changed')}</Problem> : null}
         <ReachForm
           asks={everyRightIn([...options.rights, ...app.rights])}
           title={say('it_may')}
@@ -59,12 +60,12 @@ const Change = ({
           reach={reach}
           change={(changed) => setReach({ ...reach, ...changed })}
         />
-        {state === 'failed' ? <p role="alert">{say('could_not_save')}</p> : null}
+        {state === 'failed' ? <Problem>{say('could_not_save')}</Problem> : null}
         <div class="buttons">
-          <button type="submit" class="main" disabled={state === 'waiting'}>
+          <Button look="main" type="submit" busy={state === 'waiting'}>
             {say('save')}
-          </button>
-          <a class="button" href="/account">
+          </Button>
+          <a class="button plain" href="/account">
             {say('cancel')}
           </a>
         </div>
@@ -76,16 +77,14 @@ const Change = ({
 export const ChangeAppPage = ({ say }: { say: Say }) => {
   const { id } = useRoute().params
   const [round, setRound] = useState(0)
-  const ask = useCallback(
-    () => Promise.all([call('list_connected_apps', {}), call('get_app_options', {})]),
-    [id, round],
+  const { answer, load } = useAnswer(() =>
+    Promise.all([call('list_connected_apps', {}), call('get_app_options', {})]),
   )
-  const answer = useAnswer(ask)
   if (answer.state === 'waiting') return null
   if (answer.state === 'failed') {
     return (
       <Page title={say('assistants_and_apps')}>
-        <p role="alert">{say('could_not_load')}</p>
+        <Problem>{say('load_failed')}</Problem>
       </Page>
     )
   }
@@ -103,12 +102,12 @@ export const ChangeAppPage = ({ say }: { say: Say }) => {
 
   return (
     <Change
-      key={app}
+      key={round}
       app={app}
       options={options}
       say={say}
       is_outdated={round > 0}
-      outdated={() => setRound(round + 1)}
+      outdated={() => void load().then(() => setRound(round + 1))}
     />
   )
 }

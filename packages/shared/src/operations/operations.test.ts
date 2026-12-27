@@ -272,6 +272,7 @@ describe('rights', () => {
         'make_phone_link',
         'make_sign_in_link',
         'remove_sign_in',
+        'set_user_role',
         'update_connected_app',
         'update_me',
       ].toSorted(),

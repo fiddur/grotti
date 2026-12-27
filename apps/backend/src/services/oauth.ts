@@ -474,15 +474,14 @@ const renew = ({ db, now, key }: Pick<Deps, 'db' | 'now' | 'key'>, given: Fields
 const connectPhone = ({ db, now }: Pick<Deps, 'db' | 'now'>, given: Fields): Tokens | null => {
   const at = now()
   if (given.client_id !== PHONE.id) return null
-  const account_id = spendLink(db, given.code ?? '', 'phone', at)
-  const role = account_id === null ? null : roleOf(db, account_id)
-  if (account_id === null || role === null) return null
+  const person = spendLink(db, given.code ?? '', 'phone', at)
+  if (person === undefined) return null
 
-  const { tokens, saved } = freshTokens(at, rightsOf({ rights: phoneRights, kind: 'phone' }, role))
+  const { tokens, saved } = freshTokens(at, rightsOf({ rights: phoneRights, kind: 'phone' }, person.role))
   db.insert(connection)
     .values({
       id: newId(),
-      account_id,
+      account_id: person.id,
       kind: 'phone',
       client_id: PHONE.id,
       name: phoneName(given.device_name),

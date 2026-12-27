@@ -1,4 +1,4 @@
-import { requestFor } from '@grotti/shared'
+import { requestFor, rights } from '@grotti/shared'
 import { isBuilt, operationNamed, operationNames, pathFields } from '@grotti/shared/operations'
 import { MeSchema } from '@grotti/shared/schemas'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -86,11 +86,11 @@ describe('REST', () => {
 
     expect(await write({ 'sec-fetch-site': 'cross-site' })).toBe(401)
     expect(await write({ 'sec-fetch-site': 'same-site' })).toBe(401)
-    expect(await write({ 'sec-fetch-site': 'same-origin' })).toBe(501)
+    expect(await write({ 'sec-fetch-site': 'same-origin' })).toBe(200)
     expect(await write({ origin: 'https://evil.example' })).toBe(401)
     expect(await write({ origin: 'null' })).toBe(401)
-    expect(await write({ origin: 'https://grotti.example.org' })).toBe(501)
-    expect(await write({})).toBe(501)
+    expect(await write({ origin: 'https://grotti.example.org' })).toBe(200)
+    expect(await write({})).toBe(200)
   })
 
   it('has a route for every operation, and says which are not built', async () => {
@@ -219,8 +219,11 @@ describe('MCP', () => {
 
   it('lists what is built, with its input', async () => {
     const deps = testDeps()
-    const app = makeApp(deps, makePerson(deps, 'Olle Ek'), { kind: 'phone', rights: ['account:write'] })
-    const { tools } = await (await connect(deps, bearer(app))).client.listTools()
+    const phone = makeApp(deps, makePerson(deps, 'Elin Ek', 'superadmin'), {
+      kind: 'phone',
+      rights: [...rights],
+    })
+    const { tools } = await (await connect(deps, bearer(phone))).client.listTools()
 
     expect(tools.map(({ name }) => name).toSorted()).toEqual(operationNames.filter(isBuilt).toSorted())
     expect(tools.find(({ name }) => name === 'get_me')).toMatchObject({

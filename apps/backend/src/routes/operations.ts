@@ -6,9 +6,11 @@ import { isBuilt, operationNamed, operationNames, pathFields } from '@grotti/sha
 
 import type { Deps } from '../deps.ts'
 
+import { keepSession } from '../gateway/cookies.ts'
 import { dispatch } from '../gateway/dispatch.ts'
 import { callOf, refuseOldApp } from '../gateway/request.ts'
 import { refused } from '../refusal.ts'
+import { noteHere } from '../services/accounts.ts'
 import { version } from '../version.ts'
 
 type Fields = Record<string, unknown>
@@ -65,7 +67,13 @@ export const registerOperationRoutes = (app: FastifyInstance, deps: Deps): void 
         if (needs !== 'nothing') refuseOldApp(request)
         void reply.header('cache-control', 'no-store')
 
-        return dispatch(callOf(deps, request), name, read(request))
+        const call = callOf(deps, request)
+        if (call.viewer !== null) {
+          noteHere(deps.db, call.viewer.account.id, call.now)
+          if (call.viewer.connection === null) keepSession(deps, request, reply, call.now)
+        }
+
+        return dispatch(call, name, read(request))
       },
     })
   }

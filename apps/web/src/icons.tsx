@@ -41,12 +41,6 @@ const drawings = {
     </>
   ),
   download: <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />,
-  home: (
-    <>
-      <path d="M4 11l8-7 8 7v9H4z" />
-      <path d="M10 20v-6h4v6" />
-    </>
-  ),
   lock: (
     <>
       <rect x="5" y="11" width="14" height="9" rx="1.5" />
@@ -61,25 +55,33 @@ const drawings = {
       <path d="M13 7.5h3a1.5 1.5 0 0 1 1.5 1.5V13M11 16.5H8A1.5 1.5 0 0 1 6.5 15V11" />
     </>
   ),
+  home: <path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  cross: <path d="M6 6l12 12M18 6L6 18" />,
+  link: (
+    <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />
+  ),
   key: (
     <>
-      <circle cx="8" cy="15.5" r="4.5" />
-      <path d="M11.3 12.2L20 3.5M16 7.5l3 3" />
+      <circle cx="8" cy="15.5" r="4" />
+      <path d="M11 12.5L20 3.5M16.5 7l3 3" />
     </>
   ),
   phone: (
     <>
-      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <rect x="7" y="2.5" width="10" height="19" rx="2" />
       <path d="M11 18h2" />
     </>
   ),
   copy: (
     <>
-      <rect x="8" y="8" width="12" height="12" rx="1.5" />
-      <path d="M16 8V4H4v12h4" />
+      <rect x="9" y="9" width="11" height="11" rx="1.5" />
+      <path d="M5 15H4V4h11v1" />
     </>
   ),
-  plus: <path d="M12 5v14M5 12h14" />,
+  grip: <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />,
+  leave: <path d="M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5" />,
   tick: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 } satisfies Record<string, ComponentChildren>
 

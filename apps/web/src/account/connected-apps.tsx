@@ -1,14 +1,14 @@
 import type { ConnectedApp, Lang, Say } from '@grotti/shared'
 
-import { useCallback, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
 import type { IconName } from '../icons.tsx'
 
-import { api, call } from '../api.ts'
-import { focusNow } from '../focus-now.ts'
+import { call } from '../api.ts'
+import { CopyField } from '../copy.tsx'
+import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
-import { useAnswer } from '../use-answer.ts'
-import { CopyField } from './copy-field.tsx'
+import { useAnswer } from '../use.ts'
 import { summaryOf } from './summary.ts'
 
 const icons: Record<ConnectedApp['kind'], IconName> = {
@@ -34,36 +34,31 @@ const Row = ({ app, lang, say, gone }: { app: ConnectedApp; lang: Lang; say: Say
         <small>
           {state === 'sure' || state === 'waiting' ? say('stops_at_once') : summaryOf(app, lang, say)}
         </small>
-        {state === 'failed' ? (
-          <small class="warning" role="alert">
-            {say('could_not_save')}
-          </small>
-        ) : null}
+        {state === 'failed' ? <Problem>{say('could_not_save')}</Problem> : null}
       </div>
       {state === 'sure' || state === 'waiting' ? (
         <div class="buttons">
-          <button type="button" class="danger" disabled={state === 'waiting'} onClick={remove}>
+          <Button look="danger" busy={state === 'waiting'} onClick={remove}>
             {end}
-          </button>
-          <button
-            type="button"
-            ref={focusNow}
-            disabled={state === 'waiting'}
-            onClick={() => setState('still')}
-          >
+          </Button>
+          <Button focused busy={state === 'waiting'} onClick={() => setState('still')}>
             {say('keep')}
-          </button>
+          </Button>
         </div>
       ) : (
         <div class="buttons">
           {app.kind === 'phone' ? null : (
-            <a class="button" href={`/account/apps/${app.id}`} aria-label={`${say('change')} ${app.name}`}>
+            <a
+              class="button plain"
+              href={`/account/apps/${app.id}`}
+              aria-label={`${say('change')} ${app.name}`}
+            >
               {say('change')}
             </a>
           )}
-          <button type="button" onClick={() => setState('sure')} aria-label={`${end} ${app.name}`}>
+          <Button onClick={() => setState('sure')} label={`${end} ${app.name}`}>
             {end}
-          </button>
+          </Button>
         </div>
       )}
     </li>
@@ -79,7 +74,7 @@ const Connected = ({
   answer: [
     Awaited<ReturnType<typeof call<'list_connected_apps'>>>,
     Awaited<ReturnType<typeof call<'get_app_options'>>>,
-    Awaited<ReturnType<typeof api.getVersion>>,
+    Awaited<ReturnType<typeof call<'get_version'>>>,
   ]
   lang: Lang
   say: Say
@@ -87,7 +82,7 @@ const Connected = ({
 }) => (
   <>
     {mcp_on ? (
-      <CopyField label={say('mcp_address')} value={`${address ?? location.origin}/mcp`} say={say} />
+      <CopyField label={say('mcp_address')} text={`${address ?? location.origin}/mcp`} say={say} />
     ) : null}
     {apps.length === 0 ? null : (
       <ul class="rows">
@@ -98,36 +93,33 @@ const Connected = ({
     )}
     <div class="buttons">
       {keys_on ? (
-        <a class="button" href="/account/apps/new">
+        <a class="button plain" href="/account/apps/new">
           <Icon name="plus" />
           {say('new_key')}
         </a>
       ) : null}
-      <a class="quiet" href={`${source_url}/blob/main/docs/API.md`}>
-        {say('api_reference')}
-      </a>
+      <a href={`${source_url}/blob/main/docs/API.md`}>{say('api_reference')}</a>
     </div>
   </>
 )
 
 export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
   const title = useRef<HTMLHeadingElement>(null)
-  const [round, setRound] = useState(0)
-  const ask = useCallback(
-    () => Promise.all([call('list_connected_apps', {}), call('get_app_options', {}), api.getVersion()]),
-    [round],
+  const { answer, load } = useAnswer(() =>
+    Promise.all([call('list_connected_apps', {}), call('get_app_options', {}), call('get_version', {})]),
   )
-  const answer = useAnswer(ask)
 
   return (
     <section class="card">
-      <div>
-        <h2 tabIndex={-1} ref={title}>
-          {say('assistants_and_apps')}
-        </h2>
-        <p class="soft">{say('assistants_and_apps_text')}</p>
-      </div>
-      {answer.state === 'failed' ? <p role="alert">{say('could_not_load')}</p> : null}
+      <header>
+        <div>
+          <h2 tabIndex={-1} ref={title}>
+            {say('assistants_and_apps')}
+          </h2>
+          <p class="soft">{say('assistants_and_apps_text')}</p>
+        </div>
+      </header>
+      {answer.state === 'failed' ? <Problem>{say('load_failed')}</Problem> : null}
       {answer.state === 'ready' ? (
         <Connected
           answer={answer.value}
@@ -135,7 +127,7 @@ export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
           say={say}
           gone={() => {
             title.current?.focus()
-            setRound(round + 1)
+            void load()
           }}
         />
       ) : null}

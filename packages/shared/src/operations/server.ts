@@ -7,6 +7,8 @@ import { area } from './define.ts'
 
 const needs = { all: ['server:write'] } as const
 
+const owns_account = { all: ['server:write', 'account:write'] } as const
+
 export const server = area({
   list_users: {
     method: 'GET',
@@ -22,7 +24,7 @@ export const server = area({
     method: 'PUT',
     path: '/api/server/users/{account_id}/role',
     about: 'Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.',
-    needs,
+    needs: owns_account,
     reads: false,
     input: z.object({ account_id: IdSchema, role: ServerRoleSchema }),
     output: UserSchema,
@@ -31,7 +33,7 @@ export const server = area({
     method: 'POST',
     path: '/api/server/users/{account_id}/pause',
     about:
-      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins.',
+      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -40,7 +42,7 @@ export const server = area({
   resume_user: {
     method: 'POST',
     path: '/api/server/users/{account_id}/resume',
-    about: 'Let a paused person sign in again. For admins.',
+    about: 'Let a paused person sign in again. For admins. Only a superadmin can do it for another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -50,7 +52,7 @@ export const server = area({
     method: 'DELETE',
     path: '/api/server/users/{account_id}',
     about:
-      'Delete an account and the lists only that person sees. What they did on shared lists stays, with their name. Cannot be undone. For admins.',
+      'Delete an account, the lists only that person sees and the households only they are in. What they did on shared lists stays, with their name. A household that nobody runs any more is then run by the one who has been in it longest. Cannot be undone. For admins. Only a superadmin can remove another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -61,7 +63,7 @@ export const server = area({
     path: '/api/server/users/{account_id}/sign-in-link',
     about:
       'Make a link that lets someone who is locked out in once, to add a new way to sign in. It lasts for 10 minutes, and they are told who made it. For superadmins.',
-    needs: { all: ['server:write', 'account:write'] },
+    needs: owns_account,
     reads: false,
     input: z.object({ account_id: IdSchema }),
     output: OneTimeLinkSchema,
@@ -69,11 +71,13 @@ export const server = area({
   send_test_email: {
     method: 'POST',
     path: '/api/server/test-email',
-    about: 'Send an email to the person who asks, to see that the settings work. For superadmins.',
+    about: 'Send an email, to see that the settings work. For superadmins.',
     needs,
     reads: false,
     asks_others: true,
-    input: z.object({}),
+    input: z.object({
+      to: z.email().max(200).optional().describe('Without it, the address of the person who asks'),
+    }),
     output: DoneSchema,
   },
   get_server_settings: {
@@ -89,7 +93,7 @@ export const server = area({
     method: 'PATCH',
     path: '/api/server/settings',
     about:
-      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser. For superadmins.',
+      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.',
     needs,
     reads: false,
     input: z.object({

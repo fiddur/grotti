@@ -362,8 +362,8 @@
         "tags": [
           "me"
         ],
-        "summary": "Remove a way to sign in",
-        "description": "Remove a way to sign in. The last one cannot be removed.\n\nNeeds the right account:write.",
+        "summary": "Remove a way to sign in, and sign the person out of other browsers",
+        "description": "Remove a way to sign in, and sign the person out of other browsers. The last one that works cannot be removed.\n\nNeeds the right account:write.",
         "parameters": [
           {
             "name": "sign_in_id",
@@ -816,7 +816,7 @@
           "households"
         ],
         "summary": "Leave a household",
-        "description": "Leave a household. The person loses its lists and its pantry, and so do the apps they connected.\n\nNeeds the right households:write.",
+        "description": "Leave a household. The person loses its lists and its pantry, and so do the apps they connected. The only one who runs it has to choose someone else first. When the only person in it leaves, the household is deleted with its lists and pantry, which has to be asked for with and_delete.\n\nNeeds the right households:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -828,6 +828,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaveHouseholdInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done",
@@ -912,7 +922,7 @@
           "invites"
         ],
         "summary": "Make a link that lets one person into the server, a household or a list",
-        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
+        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -952,7 +962,7 @@
           "invites"
         ],
         "summary": "Invitations that still work, to one household, to one list, or without either those to the server",
-        "description": "Invitations that still work, to one household, to one list, or without either those to the server. Links are not shown again. An app needs the same rights as in create_invite.\n\nNeeds the right households:write.",
+        "description": "Invitations that still work, to one household, to one list, or without either those to the server. For a list, those who cannot manage it see only the ones they made. Links are not shown again. An app needs the same rights as in create_invite.\n\nNeeds the right households:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -1090,7 +1100,7 @@
           "invites"
         ],
         "summary": "Join with an invitation, as the person who is signed in",
-        "description": "Join with an invitation, as the person who is signed in. The link then stops working.\n\nNeeds the right account:write.",
+        "description": "Join with an invitation, as the person who is signed in. The link then stops working, unless they were in already.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3563,7 +3573,7 @@
           "server"
         ],
         "summary": "Choose who is admin or superadmin",
-        "description": "Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.\n\nNeeds the right server:write.",
+        "description": "Choose who is admin or superadmin. For superadmins. There is always at least one superadmin.\n\nNeeds the right server:write and account:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3616,7 +3626,7 @@
           "server"
         ],
         "summary": "Sign someone out everywhere and stop them from signing in, without deleting anything",
-        "description": "Sign someone out everywhere and stop them from signing in, without deleting anything. For admins.\n\nNeeds the right server:write.",
+        "description": "Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3659,7 +3669,7 @@
           "server"
         ],
         "summary": "Let a paused person sign in again",
-        "description": "Let a paused person sign in again. For admins.\n\nNeeds the right server:write.",
+        "description": "Let a paused person sign in again. For admins. Only a superadmin can do it for another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3701,8 +3711,8 @@
         "tags": [
           "server"
         ],
-        "summary": "Delete an account and the lists only that person sees",
-        "description": "Delete an account and the lists only that person sees. What they did on shared lists stays, with their name. Cannot be undone. For admins.\n\nNeeds the right server:write.",
+        "summary": "Delete an account, the lists only that person sees and the households only they are in",
+        "description": "Delete an account, the lists only that person sees and the households only they are in. What they did on shared lists stays, with their name. A household that nobody runs any more is then run by the one who has been in it longest. Cannot be undone. For admins. Only a superadmin can remove another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -3787,8 +3797,18 @@
         "tags": [
           "server"
         ],
-        "summary": "Send an email to the person who asks, to see that the settings work",
-        "description": "Send an email to the person who asks, to see that the settings work. For superadmins.\n\nNeeds the right server:write.",
+        "summary": "Send an email, to see that the settings work",
+        "description": "Send an email, to see that the settings work. For superadmins.\n\nNeeds the right server:write.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTestEmailInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Done",
@@ -3850,7 +3870,7 @@
           "server"
         ],
         "summary": "Change the settings of the server",
-        "description": "Change the settings of the server. What is left out stays as it is. Secrets are set in the browser. For superadmins.\n\nNeeds the right server:write.",
+        "description": "Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.\n\nNeeds the right server:write.",
         "requestBody": {
           "required": false,
           "content": {
@@ -5669,6 +5689,15 @@
         ],
         "description": "The last thing that happened on a list"
       },
+      "LeaveHouseholdInput": {
+        "type": "object",
+        "properties": {
+          "and_delete": {
+            "description": "Needed when nobody else is in the household, since it is then deleted",
+            "type": "boolean"
+          }
+        }
+      },
       "LinkIcaListInput": {
         "type": "object",
         "properties": {
@@ -7010,6 +7039,18 @@
         ],
         "description": "Why the caller sees a list"
       },
+      "SendTestEmailInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "description": "Without it, the address of the person who asks",
+            "type": "string",
+            "maxLength": 200,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        }
+      },
       "ServerRole": {
         "type": "string",
         "enum": [
@@ -7356,6 +7397,10 @@
             "type": "string",
             "description": "The name of the passkey, or the email address or name at the other service"
           },
+          "works": {
+            "type": "boolean",
+            "description": "Whether it works now. A passkey stops working when the server moves to another address, and a service when it is turned off"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -7370,6 +7415,7 @@
           "id",
           "kind",
           "name",
+          "works",
           "created_at",
           "last_used_at"
         ],
