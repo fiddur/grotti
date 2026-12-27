@@ -153,6 +153,9 @@ The database is brought up to date when the server starts. Images are published 
 | `develop`               | The latest that is built, not yet a release                    |
 | `sha-<commit>`          | One build, by the whole commit hash that `/api/health` answers |
 
+A release has a version like `0.1.0`. In `develop` the last number is the number of the build, like `0.1.57`, which is
+run 57 under Actions on GitHub. When you are signed in, the version is at the bottom of each page.
+
 Choose one with `GROTTI_TAG` in `.env`. Going back to an older image does not undo changes to the database, so
 take a backup first.
 

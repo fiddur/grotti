@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Someone } from '../testing/people.ts'
 
 import { buildApp } from '../app.ts'
+import { readConfig } from '../config.ts'
 import { openEvents } from '../testing/events.ts'
 import { openHouse } from '../testing/house.ts'
 import { makeApp, makePerson } from '../testing/people.ts'
-import { version } from '../version.ts'
 
 const closing: (() => Promise<unknown>)[] = []
 
@@ -16,7 +16,7 @@ afterEach(async () => {
 })
 
 const serving = async () => {
-  const house = openHouse()
+  const house = openHouse({ config: readConfig({ GROTTI_VERSION: '0.1.57' }) })
   const app = buildApp(house.deps)
   const address = await app.listen({ port: 0, host: '127.0.0.1' })
   closing.push(() => app.close())
@@ -48,7 +48,7 @@ describe('live events', () => {
     expect(forElin.headers.get('content-type')).toContain('text/event-stream')
     expect(forElin.headers.get('cache-control')).toBe('no-store')
     expect(forElin.headers.get('content-security-policy')).toContain("default-src 'self'")
-    expect(await forElin.next()).toEqual({ kind: 'hello', id: 0, data: { version, seen: 0 } })
+    expect(await forElin.next()).toEqual({ kind: 'hello', id: 0, data: { version: '0.1.57', seen: 0 } })
 
     await add(elin, 'Mjölk')
     expect((await forNils.nextOf('change')).item?.name).toBe('Mjölk')

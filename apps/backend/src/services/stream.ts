@@ -5,7 +5,6 @@ import { hasRight } from '@grotti/shared'
 import type { Caller } from '../gateway/handler.ts'
 import type { Reading } from './summaries.ts'
 
-import { version } from '../version.ts'
 import { listsSeen } from './access.ts'
 import { noteHere } from './accounts.ts'
 import { lastSeq } from './changes.ts'
@@ -79,7 +78,7 @@ export const createStream = ({
     if (call === null) return
     const seen = told.seen ?? lastSeq(call.deps.db)
     told.seen = seen
-    send('hello', { version, seen }, seen)
+    send('hello', { version: call.deps.config.version, seen }, seen)
     look()
   }
 

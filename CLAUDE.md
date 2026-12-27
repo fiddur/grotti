@@ -117,10 +117,15 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 ## Versions
 
-- The version in the root `package.json` is the only one, for the server, the web app and the Android app.
+- The version in the root `package.json` is where the server, the web app and the Android app get theirs.
+- CI gives every build outside of `main` its own: the last number is replaced by the number of the run in GitHub
+  Actions, so run 57 of 0.1.0 is 0.1.57. It reaches Gradle, the image and the tryout as `GROTTI_VERSION`. Phones only
+  take a higher version, so never rename `build.yml`, which starts the numbers over.
 - Every release to `main` raises it, which CI checks, since the image is published by version. It goes first in
   `apps/backend/src/changelog.ts`, in Swedish and English, in plain words.
-- `oldestApp` in `apps/backend/src/version.ts` is the oldest Android app the server syncs with.
+- `oldestApp` in `apps/backend/src/version.ts` is the oldest Android app the server syncs with. Raising it, or adding
+  to `inputSteps` in the Android app, takes a new minor version in `package.json` and the changelog, since builds of
+  `develop` use the last number.
 
 ## Branches
 
