@@ -7,14 +7,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
+import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.Updater
+import io.github.fiddur.grotti.scope
+import io.github.fiddur.grotti.sendLater
+import io.github.fiddur.grotti.whenConnected
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -30,36 +36,55 @@ private object UpdateApp
 @Composable
 fun GrottiScreens(phone: Phone, updater: Updater) {
     val server by phone.server.collectAsStateWithLifecycle()
+    val account by phone.account.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().background(colors.page)) {
         when (val address = server) {
             null -> ConnectScreen(phone)
-            else -> Connected(phone, updater, address)
+            else -> account?.let { Connected(phone, it, updater, address) }
         }
     }
 }
 
 @Composable
-private fun Connected(phone: Phone, updater: Updater, address: String) {
+private fun Connected(phone: Phone, account: Account, updater: Updater, address: String) {
+    val signIn by account.signIn.collectAsStateWithLifecycle()
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    LifecycleStartEffect(address) {
-        val asking = scope.launch { phone.askServer() }
-        onStopOrDispose { asking.cancel() }
+    LifecycleStartEffect(account, signIn) {
+        val talking = scope.launch {
+            launch { phone.askServer() }
+            launch { if (signIn == SignIn.YES) account.live.stay() }
+        }
+        val stopWaiting = context.whenConnected(account.live::knock)
+        onStopOrDispose {
+            stopWaiting()
+            talking.cancel()
+            context.scope.launch { context.sendLater(account) }
+        }
     }
 
     NavHost(navigation, startDestination = Home) {
         composable<Home> {
-            HomeScreen(
-                phone,
-                onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
-                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
-            )
+            val update = dropUnlessResumed { navigation.navigate(UpdateApp) }
+            if (signIn != SignIn.NO) {
+                HomeScreen(
+                    phone,
+                    account,
+                    address,
+                    onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
+                    onUpdate = update,
+                )
+            } else {
+                SignInScreen(phone, account, address, onUpdate = update)
+            }
         }
         composable<ThisPhone> {
             ThisPhoneScreen(
                 phone,
+                account,
                 address,
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onBack = dropUnlessResumed { navigation.popBackStack() },

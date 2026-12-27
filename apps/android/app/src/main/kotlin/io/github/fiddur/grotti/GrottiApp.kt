@@ -2,6 +2,8 @@ package io.github.fiddur.grotti
 
 import android.app.Application
 import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.hashOf
@@ -25,16 +27,28 @@ class GrottiApp : Application() {
                 InstalledApp(BuildConfig.VERSION_NAME, if (BuildConfig.CHANGES_WITHIN_VERSION) ownHash else null)
             },
             connect = { address -> Grotti(address, BuildConfig.VERSION_NAME, { null }, questions) },
+            accountOn = { address -> Account(address, getSharedPreferences("account", MODE_PRIVATE), sql, questions, name) },
         )
     }
 
-    val updater by lazy { Updater(this, CoroutineScope(SupervisorJob() + Dispatchers.Main), client) }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    val updater by lazy { Updater(this, scope, client) }
+
+    private val sql by lazy { PhoneSql(this, "grotti.db") }
+
+    private val name by lazy {
+        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.ifBlank { null } ?: Build.MODEL
+    }
 
     private val ownHash by lazy { hashOf(File(applicationInfo.sourceDir)) }
 }
 
 val Context.phone: Phone
     get() = (applicationContext as GrottiApp).phone
+
+val Context.scope: CoroutineScope
+    get() = (applicationContext as GrottiApp).scope
 
 val Context.updater: Updater
     get() = (applicationContext as GrottiApp).updater

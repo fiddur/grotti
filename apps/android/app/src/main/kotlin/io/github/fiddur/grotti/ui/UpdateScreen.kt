@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,32 +57,13 @@ import io.github.fiddur.grotti.core.hostIn
 import kotlinx.coroutines.launch
 
 @Composable
-private fun Notice(title: String, text: String, buttons: @Composable () -> Unit) =
-    Surface(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(14.dp),
-        color = colors.chip,
-        contentColor = colors.text,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Drawing(Icons.download, size = 24.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = Type.heading)
-                    Text(text)
-                }
-            }
-            buttons()
-        }
-    }
-
-@Composable
 fun UpdateNotice(update: Update, notNow: String?, onUpdate: () -> Unit, onNotNow: (Update.Ready) -> Unit) =
     when (update) {
         Update.None -> Unit
 
         is Update.Ready -> if (update.app.sha256 != notNow) {
             Notice(
+                Icons.download,
                 stringResource(R.string.update_ready),
                 if (update.version == BuildConfig.VERSION_NAME) {
                     stringResource(R.string.update_ready_build, update.version)
@@ -103,6 +81,7 @@ fun UpdateNotice(update: Update, notNow: String?, onUpdate: () -> Unit, onNotNow
         }
 
         is Update.Needed -> Notice(
+            Icons.download,
             stringResource(R.string.update_needed),
             stringResource(R.string.update_needed_text),
         ) {

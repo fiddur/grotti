@@ -441,6 +441,20 @@ it('lets a phone with a slow clock change what its owner had seen', () => {
   expect(itemIn(rename(anna, 6, 'Aptus', slow, seen)).name).toBe('Aptus')
 })
 
+it('does not believe that someone has seen more than there is, after the server was restored from a backup', () => {
+  const { anna, olle, write } = setup()
+  const { seq } = write(anna, { deed: milk })
+  write(olle, { item_id: 'milk', deed: { did: 'commented', comment_id: 'comment-1', text: 'Laktosfri' } })
+
+  const late = write(
+    anna,
+    { item_id: 'milk', deed: { did: 'removed' } },
+    { made_at: NOW.toISOString(), seen: seq + 50 },
+  )
+
+  expect(itemIn(late)).toMatchObject({ removed: null, kept: { because: [{ did: 'commented' }] } })
+})
+
 it('keeps the order of what a phone with a slow clock sends', () => {
   const { db, list, household_id, anna, olle, callBy } = setup()
   const later = new Date(NOW.getTime() + 600_000)

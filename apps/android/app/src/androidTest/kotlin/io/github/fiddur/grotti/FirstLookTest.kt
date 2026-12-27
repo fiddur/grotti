@@ -13,7 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.fiddur.grotti.core.InstalledApp
+import io.github.fiddur.grotti.core.hostIn
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +42,7 @@ class FirstLookTest {
     private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performClick()
 
     @Before
-    fun startWithoutServer() = rule.runOnUiThread { rule.activity.phone.leaveServer() }
+    fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
 
     @Test
     fun connectsToTheServerAndLooksAround() {
@@ -49,16 +50,16 @@ class FirstLookTest {
         shoot("connect")
 
         write("min egen server")
-        press(R.string.connect)
+        press(R.string.sign_in)
         waitFor(say(R.string.not_an_address))
 
         write("localhost:9")
-        press(R.string.connect)
+        press(R.string.sign_in)
         waitFor(say(R.string.no_answer, "localhost:9"))
         shoot("connect-no-answer")
 
-        write(server)
-        press(R.string.connect)
+        write(phoneLink())
+        press(R.string.sign_in)
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
         shoot("lists")
 
@@ -67,6 +68,7 @@ class FirstLookTest {
 
         rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
         rule.waitUntilNodeCount(hasText(BuildConfig.VERSION_NAME), 2, 20_000)
+        waitFor(say(R.string.signed_in_as, "Elin Ek", hostIn(server)))
         shoot("this-phone")
 
         press(R.string.leave_server)
@@ -75,17 +77,12 @@ class FirstLookTest {
 
     @Test
     fun remembersTheServer() {
-        write(server)
-        press(R.string.connect)
+        write(phoneLink())
+        press(R.string.sign_in)
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)), 20_000)
 
-        val afterRestart = Phone(
-            saved = rule.activity.getSharedPreferences("phone", MODE_PRIVATE),
-            plainHosts = emptySet(),
-            installed = { InstalledApp(BuildConfig.VERSION_NAME) },
-            connect = { error(it) },
-        )
-        assertEquals(server, afterRestart.server.value)
+        val saved = rule.activity.getSharedPreferences("phone", MODE_PRIVATE)
+        assertEquals(server, saved.getString("server", null))
 
         rule.activityRule.scenario.recreate()
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.lists)))

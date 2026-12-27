@@ -1,0 +1,212 @@
+package io.github.fiddur.grotti.core.merge
+
+import io.github.fiddur.grotti.api.apiJson
+import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPart
+import io.github.fiddur.grotti.api.models.ItemPartKind
+import io.github.fiddur.grotti.api.models.StockLevel
+import io.github.fiddur.grotti.core.casesIn
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@Serializable
+private data class ChangeCase(
+    val seq: Long,
+    val seen: Long,
+    val by: String,
+    val at: String,
+    @SerialName("item_id") val itemId: String? = null,
+    val deed: JsonObject,
+)
+
+@Serializable
+private data class ItemCase(
+    val about: String,
+    @SerialName("sees_pantry") val seesPantry: Boolean = true,
+    val changes: List<ChangeCase>,
+    val items: Map<String, JsonObject>,
+)
+
+@Serializable
+private data class ItemCases(val people: Map<String, Author>, val cases: List<ItemCase>)
+
+@Serializable
+private data class ThingCase(val about: String, val changes: List<ChangeCase>, val thing: JsonObject)
+
+@Serializable
+private data class ThingCases(val people: Map<String, Author>, val cases: List<ThingCase>)
+
+private fun ChangeCase.made(people: Map<String, Author>) = Made(seq, seen, people.getValue(by), at)
+
+private inline fun <reified Value> JsonObject.read(field: String): Value =
+    apiJson.decodeFromJsonElement(getValue(field))
+
+private inline fun <reified Value> JsonObject.new(field: String): NewValue<Value>? =
+    if (field in this) NewValue(read(field)) else null
+
+private fun JsonObject.text(field: String): String = read(field)
+
+private fun JsonObject.maybe(field: String): String? = read(field)
+
+private fun JsonObject.amount(): Double? = read("amount")
+
+private fun addedIn(deed: JsonObject): AddedItem {
+    val part = deed.read<JsonObject>("part")
+    val kind = part.read<ItemPartKind>("kind")
+
+    return AddedItem(
+        deed.text("id"),
+        deed.text("name"),
+        deed.maybe("thing_id"),
+        deed.maybe("section_id"),
+        NewPart(part.text("id"), kind, part.amount(), part.maybe("unit"), part.maybe("label"), part.maybe("url")),
+    )
+}
+
+private fun itemDeedIn(deed: JsonObject): ItemDeed = when (val did = deed.text("did")) {
+    "amount" -> ItemDeed.WriteAmount(deed.text("part_id"), deed.amount(), deed.maybe("unit"))
+    "details" -> ItemDeed.WriteDetails(deed.new("name"), deed.new("section_id"))
+    "ticked" -> ItemDeed.Tick
+    "unticked" -> ItemDeed.Untick
+    "kept" -> ItemDeed.Keep
+    "removed" -> ItemDeed.Remove
+    "cleared" -> ItemDeed.Clear
+    "put_away" -> ItemDeed.PutAway
+    "commented" -> ItemDeed.AddComment(deed.text("comment_id"), deed.text("text"))
+    "comment_deleted" -> ItemDeed.DeleteComment(deed.text("comment_id"))
+    "needs" -> ItemDeed.ChangeNeeds(deed.read<List<ItemPart>>("parts"), deed.read("drops"))
+    else -> error("There is no $did")
+}
+
+private fun detailsIn(details: JsonObject) = ThingDetails(
+    name = details.new("name"),
+    note = details.new("note"),
+    usualPlaceId = details.new("usual_place_id"),
+    alwaysAtHome = details.new("always_at_home"),
+    gramsPerDl = details.new("grams_per_dl"),
+)
+
+private fun thingDeedIn(deed: JsonObject): ThingDeed {
+    fun place() = deed.maybe("place_id")
+    fun spot() = deed.new<String>("spot")?.value
+    fun unit() = deed.maybe("unit")
+
+    return when (val did = deed.text("did")) {
+        "details" -> ThingDeed.WriteDetails(detailsIn(deed.read("details")))
+
+        "counted" ->
+            ThingDeed.CountIt(place(), Count(deed.read<StockLevel>("level"), deed.amount(), unit()), spot())
+
+        "put_away" -> ThingDeed.PutIn(place(), deed.text("added_id"), deed.amount(), unit(), spot())
+
+        "moved" -> ThingDeed.Move(
+            deed.maybe("from_place_id"),
+            deed.maybe("to_place_id"),
+            deed.text("added_id"),
+            deed.amount(),
+            unit(),
+        )
+
+        "used_up" -> ThingDeed.UseUp(place())
+
+        "kept_there" -> ThingDeed.KeepThere(place())
+
+        "commented" -> ThingDeed.AddComment(deed.text("comment_id"), deed.text("text"))
+
+        "comment_deleted" -> ThingDeed.DeleteComment(deed.text("comment_id"))
+
+        "kept" -> ThingDeed.Keep
+
+        "removed" -> ThingDeed.Remove
+
+        "restored" -> ThingDeed.Restore
+
+        "place_removed" -> ThingDeed.RemovePlace(deed.text("place_id"), deed.text("added_id"))
+
+        else -> error("There is no $did")
+    }
+}
+
+private fun difference(expected: JsonElement, found: JsonElement?, where: String = ""): String? = when {
+    expected is JsonObject && found is JsonObject ->
+        expected.firstNotNullOfOrNull { (field, value) -> difference(value, found[field], "$where.$field") }
+
+    expected is JsonArray && found is JsonArray && expected.size == found.size ->
+        expected.indices.firstNotNullOfOrNull { difference(expected[it], found[it], "$where[$it]") }
+
+    expected is JsonPrimitive && found is JsonPrimitive && expected.isString == found.isString &&
+        expected.doubleOrNull != null && expected.doubleOrNull == found.doubleOrNull -> null
+
+    else -> if (expected == found) null else "$where should be $expected but is $found"
+}
+
+class MergeTest {
+    private val nothingAtHome = AtHomeForItem(emptyList(), null)
+
+    @Test
+    fun `items come out as in the cases`() {
+        val (people, cases) = casesIn<ItemCases>("merge-cases/items.json")
+        for (case in cases) {
+            val items = case.changes.fold(emptyList<Item>()) { items, change ->
+                val made = change.made(people)
+                val before = items.find { change.itemId != null && it.hasId(change.itemId) }
+                val merged = when {
+                    change.itemId == null -> addToItems(items, made, "list", addedIn(change.deed))
+                    before == null -> return@fold items
+                    else -> mergeItem(before, made, itemDeedIn(change.deed))
+                }
+
+                items.filter { it.id != merged.id } +
+                    merged.withTotals(if (case.seesPantry) nothingAtHome else null)
+            }
+
+            assertEquals(case.items.keys, items.map { it.id }.toSet(), case.about)
+            for (item in items) {
+                assertNull(difference(case.items.getValue(item.id), apiJson.encodeToJsonElement(item)), case.about)
+            }
+        }
+    }
+
+    @Test
+    fun `things come out as in the cases`() {
+        val (people, cases) = casesIn<ThingCases>("merge-cases/things.json")
+        val created = Made(1, 0, people.getValue("anna"), "2026-12-27T12:00:00.000Z")
+        for (case in cases) {
+            val thing = case.changes.fold(newThing("household", created, "rice", "Grötris")) { thing, change ->
+                mergeThing(thing, change.made(people), thingDeedIn(change.deed))
+            }
+
+            assertNull(difference(case.thing, apiJson.encodeToJsonElement(thing)), case.about)
+        }
+    }
+
+    @Test
+    fun `values are compared as the text that JSON makes of them`() {
+        val texts = mapOf<Any?, String>(
+            null to "null",
+            1.0 to "1",
+            0.25 to "0.25",
+            1200.0 to "1200",
+            0.0 to "0",
+            0.000001 to "0.000001",
+            0.00000012 to "1.2e-7",
+            0.00000002 to "2e-8",
+            true to "true",
+            "R1 \"å\"\n" to "\"R1 \\\"å\\\"\\n\"",
+            listOf(1.5, "dl", null) to "[1.5,\"dl\",null]",
+        )
+
+        for ((value, text) in texts) assertEquals(text, jsonText(value))
+    }
+}
