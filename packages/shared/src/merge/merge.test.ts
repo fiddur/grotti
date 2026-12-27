@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Author, Item, Thing } from '../types.ts'
-import type { ItemChange, ItemDeed, Made, ThingDeed } from './index.ts'
+import type { AtHomeForItem, ItemChange, ItemDeed, Made, ThingDeed } from './index.ts'
 
 import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
 import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
+import { isSamePerson } from '../people.ts'
 import { ItemSchema, stockLevels, ThingSchema } from '../schemas/index.ts'
 import { mergeItem, mergeThing, newThing, withTotals } from './index.ts'
 import { ItemCasesSchema, ThingCasesSchema } from './testing.ts'
@@ -21,23 +22,29 @@ const personOf = (people: Record<string, Author>, name: string): Author => {
   return found
 }
 
-const withItem = (items: readonly Item[], made: Made, change: ItemChange): Item[] => {
+const withItem = (
+  items: readonly Item[],
+  made: Made,
+  change: ItemChange,
+  home: AtHomeForItem | null = NOTHING_AT_HOME,
+): Item[] => {
   const merged = mergeItem(items, made, change)
   if (merged === null) return [...items]
 
-  return [...items.filter(({ id }) => id !== merged.id), withTotals(merged, NOTHING_AT_HOME)]
+  return [...items.filter(({ id }) => id !== merged.id), withTotals(merged, home)]
 }
 
 describe('the cases for items', () => {
   const { people, cases } = ItemCasesSchema.parse(itemCases)
 
-  it.each(cases)('$about', ({ changes, items: expected }) => {
+  it.each(cases)('$about', ({ sees_pantry, changes, items: expected }) => {
+    const home = sees_pantry === false ? null : NOTHING_AT_HOME
     const items = changes.reduce<Item[]>((all, { seq, seen, by, at, item_id, deed }) => {
       const made = { seq, seen, by: personOf(people, by), at }
 
       return deed.did === 'added'
-        ? withItem(all, made, { list_id: LIST, deed })
-        : withItem(all, made, { list_id: LIST, item_id: item_id ?? '', deed })
+        ? withItem(all, made, { list_id: LIST, deed }, home)
+        : withItem(all, made, { list_id: LIST, item_id: item_id ?? '', deed }, home)
     }, [])
 
     for (const item of items) expect(ItemSchema.strict().parse(item)).toEqual(item)
@@ -141,7 +148,7 @@ const itemDeed = (random: Random, id: string): ItemChange['deed'] => {
       section_id: null,
       part: {
         id: `part-${id}`,
-        kind: random.oneOf(['added', 'recipe']),
+        kind: random.oneOf(['added', 'recipe', 'need']),
         amount,
         unit,
         label: null,
@@ -152,6 +159,24 @@ const itemDeed = (random: Random, id: string): ItemChange['deed'] => {
     { did: 'details', name: random.oneOf(['Mjölk', 'mjölk ', ' MJÖLK']) },
     { did: 'details', section_id: random.oneOf([null, 'dairy', 'cold']) },
     { did: 'commented', comment_id: `comment-${id}`, text: id },
+    {
+      did: 'needs',
+      parts: [
+        {
+          id: `need-${id}`,
+          seq: 1,
+          kind: 'need',
+          by: account('ada', null, 'Sage Burner'),
+          at: timeOf(10),
+          amount,
+          unit,
+          label: id,
+          url: null,
+        },
+      ],
+      drops: [],
+    },
+    { did: 'needs', parts: [], drops: ['part-first'] },
     { did: random.oneOf(plain) },
     { did: 'removed' },
     { did: 'ticked' },
@@ -318,6 +343,8 @@ const viewOf = ({ copy, seen, waiting, changes }: Phone): Item[] =>
 
 const REMOVALS = ['removed', 'cleared', 'put_away']
 
+const onlyDropsNeeds = (deed: ItemChange['deed']): boolean => deed.did === 'needs' && deed.parts.length === 0
+
 const isAboutItem =
   ({ id, also_ids }: Item) =>
   ({ change }: Sent): boolean =>
@@ -328,7 +355,13 @@ describe('phones that are offline now and then', () => {
     const log: Sent[] = []
     let server: Item[] = []
     let minute = 0
-    const phones = people.map((by): Phone => ({ by, copy: [], seen: 0, waiting: [], changes: [] }))
+    const phones = [...people, account('anna-app', 'anna', 'Claude')].map((by): Phone => ({
+      by,
+      copy: [],
+      seen: 0,
+      waiting: [],
+      changes: [],
+    }))
 
     const send = (phone: Phone) => {
       phone.changes.forEach((change, at) => {
@@ -386,11 +419,11 @@ describe('phones that are offline now and then', () => {
       )
 
       for (const item of server.filter(({ removed }) => removed !== null)) {
-        const changes = log.filter(isAboutItem(item))
+        const changes = log.filter(isAboutItem(item)).filter(({ change }) => !onlyDropsNeeds(change.deed))
         const removals = changes.filter(({ change }) => REMOVALS.includes(change.deed.did))
         const wasKnown = removals.some(({ made: removal }) =>
           changes
-            .filter((one) => !removals.includes(one) && one.made.by.id !== removal.by.id)
+            .filter((one) => !removals.includes(one) && !isSamePerson(one.made.by, removal.by))
             .every(({ made }) => made.seq <= removal.seen),
         )
 

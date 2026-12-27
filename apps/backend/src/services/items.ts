@@ -107,7 +107,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
         touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
       },
-      { stock: known?.stock ?? [], grams_per_dl: known?.grams_per_dl ?? null },
+      { stock: known?.removed === null ? known.stock : [], grams_per_dl: known?.grams_per_dl ?? null },
     )
   })
 }
@@ -149,10 +149,11 @@ const saveParts = (db: Database, item_id: string, parts: readonly ItemPart[], ex
     .where(and(eq(itemPart.item_id, item_id), notInArray(itemPart.id, ids)))
     .run()
   for (const { by, ...part } of parts) {
-    const { seq, amount, unit } = part
+    const { seq, at, amount, unit, label, url } = part
+    const changed = { seq, at, amount, unit, label, ...(url === null ? {} : { url }), ...extras.get(part.id) }
     db.insert(itemPart)
       .values({ ...part, ...extras.get(part.id), item_id, by: by.id })
-      .onConflictDoUpdate({ target: itemPart.id, set: { seq, amount, unit } })
+      .onConflictDoUpdate({ target: itemPart.id, set: changed })
       .run()
   }
 }

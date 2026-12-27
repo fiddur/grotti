@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { Someone } from '../testing/people.ts'
 
-import { change, item, itemPart, needBought, needSet, thing } from '../db/schema.ts'
+import { change, item, itemPart, needBought, needSet, place, section, thing } from '../db/schema.ts'
 import { refusalIn } from '../refusal.ts'
 import { seedEkbacken } from '../testing/ekbacken.ts'
 import { testDeps } from '../testing/harness.ts'
@@ -189,6 +189,209 @@ describe('writing an item', () => {
       { total: [{ amount: 8, unit: 'kg' }], to_buy: [{ amount: 2, unit: 'kg' }], bought: [{ amount: 5 }] },
     ])
   })
+})
+
+describe('what goes in an item', () => {
+  const needOf = (id: string, by: Item['added_by'], label: string): Item['parts'][number] => ({
+    id,
+    seq: 1,
+    kind: 'need',
+    by,
+    at: NOW.toISOString(),
+    amount: 2,
+    unit: 'dl',
+    label,
+    url: null,
+  })
+  const withNeeds = () => {
+    const all = setup()
+    const { db, anna, list, callBy, write } = all
+    const set = {
+      id: 'set',
+      list_id: list.id,
+      app_key: 'app',
+      app_name: 'App',
+      replaced_at: NOW.toISOString(),
+    }
+    db.insert(needSet).values(set).run()
+    const { added_by } = itemIn(write(anna, { deed: milk }))
+    const extras = new Map([['need-1', { need_set_id: 'set', need_key: 'k' }]])
+    const needs = (list_item: string, part: Item['parts'][number]) =>
+      writeItem(
+        db,
+        callBy(anna),
+        list,
+        { item_id: list_item, deed: { did: 'needs', parts: [part], drops: [] } },
+        extras,
+      )
+
+    return { ...all, added_by, needs }
+  }
+
+  it('has the new name of what an app needs it for', () => {
+    const { added_by, needs } = withNeeds()
+    needs('milk', needOf('need-1', added_by, 'Hummus på torsdag'))
+    const { parts } = itemIn(needs('milk', needOf('need-1', added_by, 'Hummus på fredag')))
+
+    expect(parts.map(({ label }) => label)).toEqual(['Hummus på fredag', null])
+  })
+
+  it('is never a part of another item', () => {
+    const { db, anna, added_by, needs, write } = withNeeds()
+    write(anna, { deed: { ...milk, id: 'egg', name: 'Ägg', part: { ...milk.part, id: 'egg-part' } } })
+    needs('milk', needOf('need-1', added_by, 'Gröt'))
+    const before = readItems(db, ['milk'], null)
+
+    expect(refusalOf(() => needs('egg', needOf('need-1', added_by, 'Gröt')))).toBe('bad_request')
+    expect(refusalOf(() => needs('egg', needOf('part-1', added_by, 'Gröt')))).toBe('bad_request')
+    expect(refusalOf(() => needs('milk', needOf('part-1', added_by, 'Gröt')))).toBe('bad_request')
+    expect(readItems(db, ['milk'], null)).toEqual(before)
+  })
+
+  it('does not count what is on a thing that has been removed from the pantry', () => {
+    const { db, anna, household_id, added_by, needs, callBy, write, act } = withNeeds()
+    createThing(db, callBy(anna), household_id, { id: 'milk-thing', name: 'Mjölk' })
+    act(anna, 'milk-thing', { did: 'put_away', place_id: null, added_id: 'a', amount: 1, unit: 'dl' })
+    write(anna, { deed: { ...milk, id: 'm2', thing_id: 'milk-thing', part: { ...milk.part, id: 'p2' } } })
+    write(anna, { item_id: 'milk', deed: { did: 'needs', parts: [], drops: ['part-1', 'p2'] } })
+    needs('milk', needOf('need-1', added_by, 'Gröt'))
+    const toBuy = () => readItems(db, ['milk'], null).map(({ to_buy }) => to_buy)
+
+    expect(toBuy()).toEqual([[{ amount: 1, unit: 'dl' }]])
+    act(anna, 'milk-thing', { did: 'removed' })
+    expect(toBuy()).toEqual([[{ amount: 2, unit: 'dl' }]])
+  })
+})
+
+describe('places, sections and things that are not there', () => {
+  const late = { made_at: '2026-12-27T11:00:00.000Z', seen: 0 }
+  const withHouseholds = () => {
+    const all = setup()
+    const { deps, db, anna, olle, household_id, callBy } = all
+    const other_id = makeHousehold(deps, { runs: [olle] })
+    for (const [id, owner] of [
+      ['own', household_id],
+      ['other', other_id],
+    ] as const) {
+      db.insert(place)
+        .values({ id: `${id}-place`, household_id: owner, name: id, position: 0 })
+        .run()
+      db.insert(section)
+        .values({ id: `${id}-section`, household_id: owner, name: id, position: 0 })
+        .run()
+      createThing(db, callBy(anna), owner, { id: `${id}-thing`, name: id })
+    }
+
+    return all
+  }
+
+  it.each(['other', 'gone'])('are refused, or left out when a phone sends them late: %s', (whose) => {
+    const { db, anna, household_id, callBy, write, act } = withHouseholds()
+    const add = (id: string, more: Partial<AddedItem>): ItemWrite => ({
+      deed: { ...milk, id, name: id, part: { ...milk.part, id: `${id}-part` }, ...more },
+    })
+    const in_section = { section_id: `${whose}-section` }
+    const of_thing = { thing_id: `${whose}-thing` }
+    const put: ThingDeed = {
+      did: 'put_away',
+      place_id: `${whose}-place`,
+      added_id: 'a',
+      amount: 1,
+      unit: null,
+    }
+
+    write(anna, add('milk', {}))
+    expect(refusalOf(() => write(anna, add('a', in_section)))).toBe('not_found')
+    expect(refusalOf(() => write(anna, add('b', of_thing)))).toBe('not_found')
+    const renamed: ItemWrite = { item_id: 'milk', deed: { did: 'details', ...in_section } }
+    expect(refusalOf(() => write(anna, renamed))).toBe('not_found')
+    expect(refusalOf(() => act(anna, 'own-thing', { did: 'details', details: in_section }))).toBe('not_found')
+    expect(refusalOf(() => act(anna, 'own-thing', put))).toBe('not_found')
+    const create = () => createThing(db, callBy(anna), household_id, { id: 'new', name: 'x', ...in_section })
+    expect(refusalOf(create)).toBe('not_found')
+
+    expect(itemIn(write(anna, add('c', { ...in_section, ...of_thing }), late))).toMatchObject({
+      section_id: null,
+      thing_id: null,
+    })
+    expect(thingIn(act(anna, 'own-thing', put, late))).toMatchObject({
+      usual_place_id: null,
+      stock: [{ place_id: null, amounts: [{ amount: 1 }] }],
+    })
+  })
+
+  it('never lead to something else being used up or counted', () => {
+    const { anna, act } = withHouseholds()
+    const deeds: ThingDeed[] = [
+      { did: 'used_up', place_id: 'other-place' },
+      { did: 'kept_there', place_id: 'other-place' },
+      { did: 'counted', place_id: 'other-place', level: 'out', amount: null, unit: null },
+      {
+        did: 'moved',
+        from_place_id: 'other-place',
+        to_place_id: null,
+        added_id: 'm',
+        amount: null,
+        unit: null,
+      },
+      { did: 'place_removed', place_id: 'other-place', added_id: 'm' },
+    ]
+
+    for (const deed of deeds) expect(refusalOf(() => act(anna, 'own-thing', deed, late))).toBe('not_found')
+  })
+
+  it('are used when they belong to the household', () => {
+    const { anna, write, act } = withHouseholds()
+    const own = { section_id: 'own-section', thing_id: 'own-thing' }
+
+    expect(itemIn(write(anna, { deed: { ...milk, ...own } }))).toMatchObject(own)
+    const details = { section_id: 'own-section', usual_place_id: 'own-place' }
+    expect(thingIn(act(anna, 'own-thing', { did: 'details', details }))).toMatchObject(details)
+  })
+
+  it('lets go of a place that is taken away', () => {
+    const { db, anna, act } = withHouseholds()
+    const put = { did: 'put_away', place_id: 'own-place', added_id: 'a', amount: 1, unit: null } as const
+    act(anna, 'own-thing', put)
+    act(anna, 'own-thing', { did: 'place_removed', place_id: 'own-place', added_id: 'm' })
+    db.delete(place).where(eq(place.id, 'own-place')).run()
+
+    expect(readThings(db, ['own-thing'])).toMatchObject([
+      { usual_place_id: null, stock: [{ place_id: null, amounts: [{ amount: 1 }] }] },
+    ])
+  })
+})
+
+it('lets a phone with a slow clock change what its owner had seen', () => {
+  const { db, list, anna, olle, callBy } = setup()
+  const rename = (who: Someone, minute: number, name: string, made_at: string, seen: number) => {
+    const call = { ...callBy(who, { made_at, seen }), now: new Date(NOW.getTime() + minute * 60_000) }
+
+    return writeItem(db, call, list, { item_id: 'milk', deed: { did: 'details', name } })
+  }
+  const { seq: added } = writeItem(db, callBy(anna), list, { deed: milk })
+  const { seq: seen } = rename(olle, 5, 'Havremjölk', '2026-12-27T12:05:00.000Z', added)
+
+  const slow = '2026-12-27T12:04:00.000Z'
+  expect(itemIn(rename(anna, 6, 'Aptus', slow, added)).name).toBe('Havremjölk')
+  expect(itemIn(rename(anna, 6, 'Aptus', slow, seen)).name).toBe('Aptus')
+})
+
+it('forgets the text of a comment that is taken away, but not of another', () => {
+  const { db, anna, household_id, callBy, write, act } = setup()
+  createThing(db, callBy(anna), household_id, { id: 'rice', name: 'Ris' })
+  act(anna, 'rice', { did: 'commented', comment_id: 'on-rice', text: 'Hemligt ris' })
+  write(anna, { deed: milk })
+  write(anna, { item_id: 'milk', deed: { did: 'commented', comment_id: 'on-milk', text: 'Hemlig mjölk' } })
+  const everything = () => JSON.stringify([db.select().from(change).all(), readThings(db, ['rice'])])
+
+  write(anna, { item_id: 'milk', deed: { did: 'comment_deleted', comment_id: 'on-rice' } })
+  expect(everything()).toContain('Hemligt ris')
+  act(anna, 'rice', { did: 'comment_deleted', comment_id: 'on-rice' })
+  expect(everything()).not.toContain('Hemligt ris')
+  write(anna, { item_id: 'milk', deed: { did: 'comment_deleted', comment_id: 'on-milk' } })
+  expect(everything()).not.toContain('Hemlig')
+  expect(JSON.stringify(readItems(db, ['milk'], null))).not.toContain('Hemlig')
 })
 
 describe('writing a thing', () => {

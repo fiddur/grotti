@@ -1,7 +1,8 @@
-import type { Quantity, Removal, Stock } from '../types.ts'
+import type { Author, Quantity, Removal, Stock } from '../types.ts'
 import type { Made } from './held.ts'
 
 import { addUp } from '../amounts.ts'
+import { isSamePerson } from '../people.ts'
 import { compareTimes, winsOver } from './held.ts'
 
 export interface Count {
@@ -31,24 +32,21 @@ const quantityOf = ({ amount, unit }: { amount: number | null; unit: string | nu
   amount === null ? [] : [{ amount, unit }]
 
 const whatIsThere = (stock: Stock, grams_per_dl: number | null): Pick<Stock, 'level' | 'amounts'> => {
-  if (stock.used_up !== null) return { level: 'out', amounts: [] }
   if (stock.counted_level === 'plenty') return { level: 'plenty', amounts: [] }
 
   const counted =
     stock.counted_level === 'some' ? { amount: stock.counted_amount, unit: stock.counted_unit } : null
   const all = [...(counted === null ? [] : [counted]), ...stock.added]
-  const amounts = addUp(all.flatMap(quantityOf), grams_per_dl).filter(({ amount }) => amount > 0)
+  const amounts = all.reduce<Quantity[]>(
+    (there, one) => addUp([...there, ...quantityOf(one)], grams_per_dl).filter(({ amount }) => amount > 0),
+    [],
+  )
   const isThere = amounts.length > 0 || all.some(({ amount }) => amount === null)
 
   if (isThere) return { level: 'some', amounts }
 
   return { level: stock.counted_level === 'not_counted' ? 'not_counted' : 'out', amounts }
 }
-
-export const withAmounts = (stock: Stock, grams_per_dl: number | null): Stock => ({
-  ...stock,
-  ...whatIsThere(stock, grams_per_dl),
-})
 
 const countOf = (stock: Pick<Stock, `counted_${'level' | 'amount' | 'unit' | 'by'}`>): unknown[] => [
   stock.counted_level,
@@ -77,9 +75,12 @@ export const count = (stock: Stock, made: Made, seq: number, { level, amount, un
   }
 }
 
+const isCountedBy = ({ counted_by }: Stock, by: Author): boolean =>
+  counted_by !== null && isSamePerson(counted_by, by)
+
 export const putIn = (stock: Stock, made: Made, seq: number, added: Added): Stock => {
   const later = stock.counted_at === null ? 1 : compareTimes(made.at, stock.counted_at)
-  if (later < 0 || (later === 0 && seq > made.seen)) return stock
+  if (later < 0 || (later === 0 && seq > made.seen && !isCountedBy(stock, made.by))) return stock
 
   return {
     ...stock,
@@ -97,3 +98,10 @@ export const setSpot = (stock: Stock, made: Made, seq: number, spot: string | un
 
 export const emptied = (stock: Stock, removal: Removal): Stock =>
   count(stock, removal, Infinity, { level: 'out', amount: null, unit: null })
+
+export const withAmounts = (stock: Stock, grams_per_dl: number | null): Stock => {
+  const { used_up } = stock
+  const there = whatIsThere(used_up === null ? stock : emptied(stock, used_up), grams_per_dl)
+
+  return { ...stock, ...there, used_up: there.level === 'out' ? used_up : null }
+}

@@ -62,24 +62,50 @@ export const mayWrite = (
   return at === undefined || winsOver(made, { seq, at }, value, current)
 }
 
-const isSamePlace = (one: Touch, other: Touch): boolean =>
-  one.place_id === other.place_id && isSamePerson(one.by, other.by)
+const inPlace: readonly Deed[] = ['counted', 'put_away', 'moved', 'kept_there']
 
-const replaceTouch = (touches: readonly Touch[], touch: Touch): Touch[] =>
-  [...touches.filter((one) => !isSamePlace(one, touch)), touch].toSorted(
-    (one, other) => compareDone(one, other) || compareTexts(one.place_id ?? '', other.place_id ?? ''),
+export const isInPlace = ({ did }: Touch): boolean => inPlace.includes(did)
+
+const placeOf = (touch: Touch): string => (isInPlace(touch) ? `in ${touch.place_id ?? ''}` : '')
+
+const isFollowedBy = (one: Touch, other: Touch): boolean =>
+  one !== other &&
+  one.seq < other.seq &&
+  compareTimes(one.at, other.at) <= 0 &&
+  placeOf(one) === placeOf(other) &&
+  isSamePerson(one.by, other.by)
+
+const addTouch = (touches: readonly Touch[], touch: Touch): Touch[] =>
+  [...touches.filter((one) => isInPlace(one) || !isFollowedBy(one, touch)), touch].toSorted(
+    (one, other) =>
+      compareDone(one, other) ||
+      compareTexts(one.place_id ?? '', other.place_id ?? '') ||
+      one.seq - other.seq,
   )
 
 const isWhole = ({ did }: Removal): boolean => did !== 'used_up'
 
-const covers = (removal: Removal, { place_id }: Touch): boolean =>
-  isWhole(removal) || removal.place_id === place_id
+const covers = (removal: Removal, touch: Touch): boolean =>
+  isWhole(removal) || (isInPlace(touch) && removal.place_id === touch.place_id)
 
 const isSameScope = (one: Removal, other: Removal): boolean =>
   isWhole(one) === isWhole(other) && one.place_id === other.place_id
 
 const clashing = (touches: readonly Touch[], removal: Removal): Touch[] =>
-  touches.filter((touch) => !knows(removal, touch) && covers(removal, touch))
+  touches.filter(
+    (touch) =>
+      !knows(removal, touch) &&
+      covers(removal, touch) &&
+      (isWhole(removal) || compareTimes(touch.at, removal.at) <= 0),
+  )
+
+const lastOfEach = (touches: readonly Touch[]): Touch[] =>
+  touches.filter(
+    (touch, at) =>
+      !touches
+        .slice(at + 1)
+        .some((later) => placeOf(later) === placeOf(touch) && isSamePerson(later.by, touch.by)),
+  )
 
 const lastOf = (removals: readonly Removal[]): Removal | null => removals.toSorted(compareDone).at(-1) ?? null
 
@@ -137,30 +163,36 @@ const marked = <One extends Held>(held: One): One => {
   return {
     ...held,
     removed,
-    kept: removal === null ? null : { removal, because: clashing(held.touches, removal) },
+    kept: removal === null ? null : { removal, because: lastOfEach(clashing(held.touches, removal)) },
   }
 }
 
-const isRegret = (made: Made, removal: Removal): boolean => removal.seq > made.seen && knows(made, removal)
+const isSettledBy = (held: Removed, made: Made, removal: Removal): boolean => {
+  if (!knows(made, removal)) return false
+  if (removal.seq > made.seen) return isWhole(removal)
 
-export const withTouch = <One extends Held>(held: One, made: Made, touch: Touch): One => {
-  const isOver = (removal: Removal): boolean =>
-    covers(removal, touch) &&
-    (isRegret(made, removal) || (isUnhindered(held, removal) && knows(made, removal)))
-
-  return marked({
-    ...held,
-    touches: replaceTouch(held.touches, touch),
-    removals: held.removals.filter((removal) => !isOver(removal)),
-  })
+  return held.removals.some(
+    (other) => isSameScope(other, removal) && knows(made, other) && isUnhindered(held, other),
+  )
 }
 
-export const withRemoval = <One extends Held>(held: One, removal: Removal): One => {
-  const others = held.removals.filter(
-    (other) => !isSameScope(other, removal) || !isSamePerson(other.by, removal.by),
-  )
+export const withTouch = <One extends Held>(held: One, made: Made, touch: Touch): One =>
+  marked({
+    ...held,
+    touches: addTouch(held.touches, touch),
+    removals: held.removals.filter((removal) => !covers(removal, touch) || !isSettledBy(held, made, removal)),
+  })
 
-  return marked({ ...held, removals: [...others, removal].toSorted(compareDone) })
+const isRegretted = ({ touches }: Removed, removal: Removal): boolean =>
+  isWhole(removal) &&
+  touches.some(({ by, at }) => isSamePerson(by, removal.by) && compareTimes(at, removal.at) > 0)
+
+export const withRemoval = <One extends Held>(held: One, removal: Removal): One => {
+  if (isRegretted(held, removal)) return held
+
+  const unknown = held.removals.filter((other) => !isSameScope(other, removal) || other.seq > removal.seen)
+
+  return marked({ ...held, removals: [...unknown, removal].toSorted(compareDone) })
 }
 
 const withoutKnown = <One extends Held>(held: One, made: Made, isMeant: (removal: Removal) => boolean): One =>
@@ -174,7 +206,42 @@ export const withKept = <One extends Held>(held: One, made: Made): One =>
 
 export const withPlaceKept = <One extends Held>(held: One, made: Made, place_id: string | null): One =>
   withoutKnown(
-    withTouch(held, made, touchOf(made, 'kept', { place_id })),
+    withTouch(held, made, touchOf(made, 'kept_there', { place_id })),
     made,
     (removal) => !isWhole(removal) && removal.place_id === place_id,
   )
+
+export const withCounts = <One extends Held>(
+  held: One,
+  countedAt: (place_id: string | null) => string | null,
+): One => {
+  const isBeforeCount = ({ place_id, at }: { place_id: string | null; at: string }): boolean => {
+    const counted = countedAt(place_id)
+
+    return counted !== null && compareTimes(at, counted) < 0
+  }
+
+  return marked({
+    ...held,
+    touches: held.touches.filter(
+      (touch) =>
+        !isInPlace(touch) ||
+        !isBeforeCount(touch) ||
+        !held.touches.some((other) => isFollowedBy(touch, other)),
+    ),
+    removals: held.removals.filter((removal) => isWhole(removal) || !isBeforeCount(removal)),
+  })
+}
+
+export const withoutPlace = <One extends Held>(held: One, place_id: string): One =>
+  marked({
+    ...held,
+    touches: held.touches.filter((touch) => touch.place_id !== place_id),
+    removals: held.removals.filter((removal) => removal.place_id !== place_id),
+  })
+
+export const withoutText = <One extends Held>(held: One, seq: number): One =>
+  marked({
+    ...held,
+    touches: held.touches.map((touch) => (touch.seq === seq ? { ...touch, text: null } : touch)),
+  })

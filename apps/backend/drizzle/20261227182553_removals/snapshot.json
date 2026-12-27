@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "34c98573-4a6a-4be6-829f-e66ceaf5e84e",
+  "id": "554c57d7-5684-46fd-b6bd-b2b7ef49c9d3",
   "prevIds": ["ea0050c5-bf1e-480c-b0db-3e9783893681"],
   "ddl": [
     {
@@ -4552,22 +4552,28 @@
     {
       "columns": [
         {
-          "value": "coalesce(\"item_id\", \"thing_id\")",
-          "isExpression": true
-        },
-        {
-          "value": "by",
+          "value": "item_id",
           "isExpression": false
-        },
-        {
-          "value": "coalesce(\"place_id\", '')",
-          "isExpression": true
         }
       ],
-      "isUnique": true,
+      "isUnique": false,
       "where": null,
       "origin": "manual",
-      "name": "touch_idx",
+      "name": "touch_item_idx",
+      "entityType": "indexes",
+      "table": "touch"
+    },
+    {
+      "columns": [
+        {
+          "value": "thing_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "touch_thing_idx",
       "entityType": "indexes",
       "table": "touch"
     },

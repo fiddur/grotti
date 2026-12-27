@@ -7,12 +7,14 @@ import {
   removalOf,
   touchOf,
   usedUpIn,
+  withCounts,
   withKept,
+  withoutPlace,
   withPlaceKept,
   withRemoval,
   withTouch,
 } from './held.ts'
-import { withComment } from './items.ts'
+import { withComment, withoutComment } from './items.ts'
 import { count, emptied, emptyStock, putIn, setSpot, withAmounts } from './stock.ts'
 
 type Place = string | null
@@ -54,6 +56,7 @@ export type ThingDeed =
   | { did: 'commented'; comment_id: string; text: string }
   | { did: 'comment_deleted'; comment_id: string }
   | { did: 'kept' | 'removed' | 'restored' }
+  | { did: 'place_removed'; place_id: string; added_id: string }
 
 const stockIn = (thing: Thing, place_id: Place): Stock =>
   thing.stock.find((stock) => stock.place_id === place_id) ?? emptyStock(place_id)
@@ -74,11 +77,13 @@ export const withLevels = (thing: Thing): Thing => ({
   ),
 })
 
+const withStockCounts = (thing: Thing): Thing =>
+  withCounts(thing, (place_id) => stockIn(thing, place_id).counted_at)
+
 const touchPlace = (thing: Thing, made: Made, touch: Touch): Thing => {
   const touched = withTouch(thing, made, touch)
   const over = thing.removals.filter(
-    (removal) =>
-      removal.did === 'used_up' && removal.place_id === touch.place_id && !touched.removals.includes(removal),
+    (removal) => removal.did === 'used_up' && !touched.removals.includes(removal),
   )
   if (over.length === 0) return touched
 
@@ -150,7 +155,7 @@ const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thi
     thing,
   )
   const { by, at } = made
-  const from = withAmounts(stockIn(touched, from_place_id), thing.grams_per_dl)
+  const from = stockIn(withLevels(touched), from_place_id)
   const to = stockIn(touched, to_place_id)
   const [left, there] =
     amount === null
@@ -161,6 +166,26 @@ const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thi
         ]
 
   return withStock(withStock(touched, left), there)
+}
+
+const removePlace = (thing: Thing, made: Made, deed: ThingDeed & { did: 'place_removed' }): Thing => {
+  const { place_id, added_id } = deed
+  const moved = thing.stock.some((stock) => stock.place_id === place_id)
+    ? move(thing, made, {
+        did: 'moved',
+        from_place_id: place_id,
+        to_place_id: null,
+        added_id,
+        amount: null,
+        unit: null,
+      })
+    : thing
+
+  return {
+    ...withoutPlace(moved, place_id),
+    stock: moved.stock.filter((stock) => stock.place_id !== place_id),
+    usual_place_id: moved.usual_place_id === place_id ? null : moved.usual_place_id,
+  }
 }
 
 const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
@@ -194,7 +219,7 @@ const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
         touchOf(made, 'commented', { text: deed.text }),
       )
     case 'comment_deleted':
-      return { ...thing, comments: thing.comments.filter(({ id }) => id !== deed.comment_id) }
+      return withoutComment(thing, deed.comment_id)
     case 'kept':
       return withKept(thing, made)
     case 'kept_there':
@@ -203,11 +228,13 @@ const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
       return withTouch(thing, made, touchOf(made, 'restored'))
     case 'removed':
       return withRemoval(thing, removalOf(made, 'removed'))
+    case 'place_removed':
+      return removePlace(thing, made, deed)
   }
 }
 
 export const mergeThing = (thing: Thing, made: Made, deed: ThingDeed): Thing => ({
-  ...withLevels(change(thing, made, deed)),
+  ...withLevels(withStockCounts(change(thing, made, deed))),
   seq: made.seq,
 })
 

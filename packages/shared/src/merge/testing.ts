@@ -16,7 +16,7 @@ const AddedSchema = z.strictObject({
   section_id: z.string().nullable(),
   part: z.strictObject({
     id: z.string(),
-    kind: z.enum(['added', 'recipe']),
+    kind: z.enum(['added', 'recipe', 'need']),
     ...amount,
     label: z.string().nullable(),
     url: z.string().nullable(),
@@ -47,6 +47,7 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
       name: z.string().optional(),
       note: z.string().optional(),
       always_at_home: z.boolean().optional(),
+      usual_place_id: z.string().nullable().optional(),
       grams_per_dl: z.number().nullable().optional(),
     }),
   }),
@@ -75,6 +76,7 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
   commented,
   commentDeleted,
   z.strictObject({ did: z.enum(['kept', 'removed', 'restored']) }),
+  z.strictObject({ did: z.literal('place_removed'), place_id: z.string(), added_id: z.string() }),
 ])
 
 const made = { seq: z.int(), seen: z.int(), by: z.string(), at: TimeSchema }
@@ -85,7 +87,14 @@ const casesOf = <Change extends z.ZodType, Expected extends z.ZodRawShape>(
 ) =>
   z.strictObject({
     people: z.record(z.string(), AuthorSchema),
-    cases: z.array(z.strictObject({ about: z.string(), changes: z.array(change), ...expected })),
+    cases: z.array(
+      z.strictObject({
+        about: z.string(),
+        sees_pantry: z.boolean().optional(),
+        changes: z.array(change),
+        ...expected,
+      }),
+    ),
   })
 
 export const ItemCasesSchema = casesOf(

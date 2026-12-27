@@ -1,9 +1,10 @@
 import type { AtHome, Density } from '../amounts.ts'
 import type { Comment, Item, ItemPart } from '../types.ts'
-import type { Made } from './held.ts'
+import type { Held, Made } from './held.ts'
 
 import { addUp, whatToBuy } from '../amounts.ts'
 import { nameKey } from '../names.ts'
+import { isSamePerson } from '../people.ts'
 import {
   compareTimes,
   inOrder,
@@ -13,6 +14,7 @@ import {
   touchOf,
   winsOver,
   withKept,
+  withoutText,
   withRemoval,
   withTouch,
 } from './held.ts'
@@ -23,7 +25,7 @@ export interface AddedItem {
   name: string
   thing_id: string | null
   section_id: string | null
-  part: Pick<ItemPart, 'id' | 'amount' | 'unit' | 'label' | 'url'> & { kind: 'added' | 'recipe' }
+  part: Pick<ItemPart, 'id' | 'amount' | 'unit' | 'label' | 'url'> & { kind: 'added' | 'recipe' | 'need' }
 }
 
 export type ItemDeed =
@@ -46,9 +48,10 @@ const withoutKnownTicks = (item: Item, made: Made): Item => ({
 const tick = (item: Item, made: Made): Item => ({
   ...item,
   ticks: inOrder(
-    [...item.ticks.filter(({ by }) => by.id !== made.by.id), { seq: made.seq, by: made.by, at: made.at }].map(
-      (one) => ({ ...one, id: one.by.id }),
-    ),
+    [
+      ...item.ticks.filter(({ by }) => !isSamePerson(by, made.by)),
+      { seq: made.seq, by: made.by, at: made.at },
+    ].map((one) => ({ ...one, id: one.by.id })),
   ).map(({ id: _, ...one }) => one),
 })
 
@@ -72,7 +75,9 @@ const setAmount = (item: Item, made: Made, { part_id, amount, unit }: ItemDeed &
       part.kind === 'recipe' && knows(made, part) ? { ...part, amount: null, unit: null } : part,
     )
   const earlier = item.parts.find(isTotal)
-  const isLast = earlier === undefined || winsOver(made, earlier, part_id, earlier.id)
+  const isLast =
+    earlier === undefined ||
+    winsOver(made, earlier, [amount, unit, part_id], [earlier.amount, earlier.unit, earlier.id])
 
   return { ...item, parts: inOrder([...others, isLast ? total : earlier]) }
 }
@@ -97,6 +102,14 @@ export const withComment = (
     ...comments.filter(({ id }) => id !== comment_id),
     { id: comment_id, seq: made.seq, by: made.by, at: made.at, text },
   ])
+
+export const withoutComment = <One extends Held & { comments: Comment[] }>(held: One, id: string): One => {
+  const comment = held.comments.find((one) => one.id === id)
+
+  return comment === undefined
+    ? held
+    : withoutText({ ...held, comments: held.comments.filter((one) => one !== comment) }, comment.seq)
+}
 
 const keep = (item: Item, made: Made): Item => {
   const wasBought = item.removals.some(
@@ -126,12 +139,15 @@ const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
         touchOf(made, 'commented', { text: deed.text }),
       )
     case 'comment_deleted':
-      return { ...item, comments: item.comments.filter(({ id }) => id !== deed.comment_id) }
+      return withoutComment(item, deed.comment_id)
     case 'needs': {
       const gone = new Set([...deed.drops, ...deed.parts.map(({ id }) => id)])
-      const parts = inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...deed.parts])
+      const changed = {
+        ...item,
+        parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...deed.parts]),
+      }
 
-      return withTouch({ ...item, parts }, made, touchOf(made, 'needs'))
+      return deed.parts.length === 0 ? changed : withTouch(changed, made, touchOf(made, 'needs'))
     }
     case 'kept':
       return keep(item, made)
@@ -176,7 +192,7 @@ const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedIt
     ...withoutKnownTicks(item, made),
     parts,
     thing_id: item.thing_id ?? thing_id,
-    section_id: item.section_id ?? section_id,
+    section_id: item.written['section_id'] === undefined ? (item.section_id ?? section_id) : item.section_id,
     added_by: isFirst ? made.by : item.added_by,
     added_at: isFirst ? made.at : item.added_at,
     also_ids: hasId(item, id) ? item.also_ids : [...item.also_ids, id].toSorted(),
@@ -191,18 +207,24 @@ const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedIt
 
 const hasId = (item: Item, id: string): boolean => item.id === id || item.also_ids.includes(id)
 
-const isSameThing = (item: Item, { name, thing_id }: AddedItem): boolean =>
-  item.thing_id !== null && thing_id !== null
-    ? item.thing_id === thing_id
-    : nameKey(item.name) === nameKey(name)
+const isSameThing = (item: Item, { thing_id }: AddedItem): boolean =>
+  thing_id !== null && item.thing_id === thing_id
+
+const hasSameName = (item: Item, { name, thing_id }: AddedItem): boolean =>
+  (item.thing_id === null || thing_id === null) && nameKey(item.name) === nameKey(name)
 
 const itemToAddTo = (items: readonly Item[], made: Made, deed: AddedItem): Item | undefined => {
-  const same = items.filter((item) => isSameThing(item, deed))
+  const same = [
+    ...items.filter((item) => isSameThing(item, deed)),
+    ...items.filter((item) => hasSameName(item, deed)),
+  ]
+  const isTakenByOther = ({ removed }: Item): boolean =>
+    removed !== null && !isSamePerson(removed.by, made.by) && !knows(made, removed)
 
   return (
     items.find((item) => hasId(item, deed.id)) ??
     same.find(({ removed }) => removed === null) ??
-    same.find(({ removed }) => removed !== null && !knows(made, removed))
+    same.find(isTakenByOther)
   )
 }
 
@@ -212,8 +234,8 @@ export interface AtHomeForItem {
 }
 
 export const withTotals = (item: Item, home: AtHomeForItem | null): Item => {
-  const hasNeeds = item.parts.some(({ kind }) => kind === 'need')
-  if (home === null && hasNeeds) {
+  const isNeeded = item.parts.some(({ kind }) => kind === 'need') && !item.parts.some(isTotal)
+  if (home === null && isNeeded) {
     const known = item.parts.flatMap(({ amount, unit }) => (amount === null ? [] : [{ amount, unit }]))
 
     return { ...item, total: addUp(known, null) }

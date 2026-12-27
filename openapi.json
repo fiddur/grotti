@@ -4837,6 +4837,7 @@
           "unticked",
           "commented",
           "kept",
+          "kept_there",
           "removed",
           "cleared",
           "put_away",
@@ -7327,7 +7328,7 @@
           },
           "used_up": {
             "nullable": true,
-            "description": "Who used it up here. The count stays until somebody who knows it counts again or puts something in",
+            "description": "Who used it up here, when nothing has been counted or put in since. The count and what was added before it stay as they were, in case someone chooses to keep it",
             "allOf": [
               {
                 "$ref": "#/components/schemas/Removal"
@@ -7389,7 +7390,7 @@
           "amount",
           "unit"
         ],
-        "description": "What was put in, or taken out when the amount is negative, after the last count"
+        "description": "What was put in, or taken out when the amount is negative, after the last count. More than there is cannot be taken out"
       },
       "StockLevel": {
         "type": "string",
@@ -7730,7 +7731,7 @@
           },
           "place_id": {
             "nullable": true,
-            "description": "Where, when it was counted, moved or used up in one place",
+            "description": "Where, when it was counted, put in, moved or kept in one place. Empty also when that was without a place",
             "type": "string"
           }
         },
@@ -7744,7 +7745,7 @@
           "text",
           "place_id"
         ],
-        "description": "The last thing one person did to an item or a thing, and in the pantry in each place. A move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did"
+        "description": "The last thing one person did to an item or a thing. In the pantry also everything since the last count in each place, where a move is one in both places. Grotti uses it to notice when a removal clashes with what somebody else did"
       },
       "UntickItemInput": {
         "type": "object",

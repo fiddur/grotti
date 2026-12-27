@@ -522,11 +522,8 @@ export const touch = sqliteTable(
     place_id: text('place_id'),
   },
   (table) => [
-    uniqueIndex('touch_idx').on(
-      sql`coalesce(${table.item_id}, ${table.thing_id})`,
-      table.by,
-      sql`coalesce(${table.place_id}, '')`,
-    ),
+    index('touch_item_idx').on(table.item_id),
+    index('touch_thing_idx').on(table.thing_id),
     check('touch_target_check', sql`(${table.item_id} is null) <> (${table.thing_id} is null)`),
   ],
 )

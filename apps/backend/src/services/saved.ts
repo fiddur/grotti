@@ -46,7 +46,7 @@ export const touchesOn = (db: Database, on: 'item_id' | 'thing_id', ids: readonl
     .select()
     .from(touch)
     .where(inArray(touch[on], [...ids]))
-    .orderBy(touch.at, touch.by, touch.place_id)
+    .orderBy(touch.at, touch.by, touch.place_id, touch.seq)
     .all()
 
 export const commentsOn = (db: Database, on: 'item_id' | 'thing_id', ids: readonly string[]): CommentRow[] =>

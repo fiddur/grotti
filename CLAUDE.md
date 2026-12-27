@@ -58,7 +58,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   on a thing, is checked by the handler with `mustHave` or `pantrySeen`.
 - Items and things are only written through `services/writes.ts`, which merges, saves and logs in one go, and are
   read with `readItems` and `readThings`. A handler checks first that the caller may do it, and makes the ids of
-  parts itself.
+  parts itself. `writes.ts` checks that places, sections and things belong to the household. Call it with
+  `place_removed` for each thing in a place before the place is deleted.
 - Whatever takes a list away from someone (leaving, removing, choosing who sees it) calls `forgetLostLists`, so
   that their apps do not get it back by themselves.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
