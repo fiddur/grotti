@@ -38,7 +38,7 @@ const Sheet = ({
         )}
       </header>
       <main class="sheet">
-        <h1 tabIndex={-1} ref={focusNow}>
+        <h1 key={title} tabIndex={-1} ref={focusNow}>
           {title}
         </h1>
         {children}
