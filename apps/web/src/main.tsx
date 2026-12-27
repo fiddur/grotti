@@ -11,6 +11,7 @@ import { api } from './api.ts'
 import './app.css'
 import { Navigation } from './navigation.tsx'
 import { Page } from './page.tsx'
+import { AppLinkPage, AppPage } from './pages/app.tsx'
 import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
 import { ConnectPage } from './pages/connect.tsx'
@@ -29,6 +30,7 @@ const About = ({ say }: { say: Say }) => {
     <footer>
       <span>Grotti {answer.value.version}</span>
       <a href="/changelog">{say('whats_new')}</a>
+      {answer.value.android_app === null ? null : <a href="/app">{say('get_app')}</a>}
       <a href={answer.value.source_url}>{say('source')}</a>
     </footer>
   )
@@ -65,8 +67,14 @@ const Inside = ({ lang, say }: { lang: Lang; say: Say }) => (
   </>
 )
 
-const Pages = ({ lang, say }: { lang: Lang; say: Say }) =>
-  useLocation().path === '/connect' ? <ConnectPage say={say} /> : <Inside lang={lang} say={say} />
+const Pages = ({ lang, say }: { lang: Lang; say: Say }) => {
+  const { path } = useLocation()
+  if (path === '/app') return <AppPage say={say} />
+  if (path === '/app/link') return <AppLinkPage say={say} />
+  if (path === '/connect') return <ConnectPage say={say} />
+
+  return <Inside lang={lang} say={say} />
+}
 
 const App = ({ lang, say }: { lang: Lang; say: Say }) => (
   <LocationProvider>

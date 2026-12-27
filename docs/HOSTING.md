@@ -79,6 +79,15 @@ sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3000 --
 The rule is gone after a restart of the machine unless you save it, for example with `iptables-persistent`.
 [Docker's guide](https://docs.docker.com/engine/network/firewall-iptables/) explains more.
 
+## The Android app
+
+From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
+page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that phones
+trust, such as one from Let's Encrypt. A certificate from an authority of your own does not
+work.
+
+The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
+
 ## Update
 
 ```sh
