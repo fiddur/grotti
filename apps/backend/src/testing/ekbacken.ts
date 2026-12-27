@@ -91,7 +91,7 @@ export interface Ekbacken {
   invitation: string
 }
 
-export const seedEkbacken = (deps: Deps): Ekbacken => {
+export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
   const { db } = deps
   const now = deps.now().getTime()
   const ago = (time: number) => new Date(now - time).toISOString()

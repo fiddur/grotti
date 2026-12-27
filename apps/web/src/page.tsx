@@ -2,10 +2,14 @@ import type { ComponentChildren } from 'preact'
 
 import { useEffect } from 'preact/hooks'
 
-export const Page = ({ title, children }: { title: string; children: ComponentChildren }) => {
+export const useTitle = (title: string): void => {
   useEffect(() => {
     document.title = `${title} · Grotti`
   }, [title])
+}
+
+export const Page = ({ title, children }: { title: string; children: ComponentChildren }) => {
+  useTitle(title)
 
   return (
     <>
