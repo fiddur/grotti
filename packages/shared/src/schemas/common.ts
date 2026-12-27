@@ -72,7 +72,9 @@ export const ChangeStampSchema = named(
     made_at: TimeSchema.describe(
       'When the person did it, by the server’s clock. An app whose clock differs corrects it with the Date header of an answer. A time in the future counts as now',
     ),
-    seen: SeqSchema.describe('The last change number the person had seen when they did it'),
+    seen: SeqSchema.describe(
+      'The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change',
+    ),
   }),
 )
 

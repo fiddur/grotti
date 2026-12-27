@@ -364,6 +364,62 @@ describe('adding things', () => {
     })
   })
 
+  it('keeps a late amount for a place where nothing was left', async () => {
+    const house = openHouse()
+    const { deps, elin, maja, household_id, ask } = house
+    const place_id = await placed(house, 'Skafferiet')
+    const { seen } = await add(house, { name: 'Ris', stock: [{ place_id, level: 'out' }] })
+    await ask(elin, 'remove_place', { place_id })
+    await ask(maja, 'add_things', {
+      household_id,
+      things: [{ name: 'Ris', section_id: 'gone', stock: [{ place_id, amount: 500, unit: 'g' }] }],
+      change: { id: newId(), made_at: deps.now().toISOString(), seen },
+    })
+
+    expect(await whatIsWhere(house)).toEqual({ Ris: { nowhere: '500 g' } })
+  })
+
+  it('takes the place without a room when no room is given, and the first of two in the same room', async () => {
+    const house = openHouse()
+    const { elin, household_id, ask, db } = house
+    await ask(elin, 'add_place', { household_id, name: 'Frysen' })
+    const freezer_id = db.select().from(place).get()?.id
+    await placed(house, 'Frysen', 'Källaren')
+    await ask(elin, 'add_place', { household_id, name: 'Lådan', room: 'Köket' })
+    await ask(elin, 'add_place', { household_id, name: 'Lådan', room: 'köket' })
+    const { stock } = thingIn(
+      await add(house, { name: 'Ris', stock: [{ place: 'Frysen' }, { place: 'Lådan' }] }),
+    )
+
+    expect(stock).toHaveLength(2)
+    expect(stock.map(({ place_id }) => place_id)).toContain(freezer_id)
+    expect(db.select().from(place).all()).toHaveLength(4)
+    await placed(house, 'Lådan', 'Vinden')
+    expect(
+      await house.answerTo(elin, 'add_things', {
+        household_id,
+        things: [{ name: 'Te', stock: [{ place: 'Lådan' }] }],
+      }),
+    ).toBe('bad_request')
+  })
+
+  it('makes a limited number of places at a time, and keeps them in order', async () => {
+    const house = openHouse()
+    const { elin, household_id, ask, answerTo } = house
+    const upTo = (many: number) =>
+      Array.from({ length: many }, (_, at) => ({
+        name: `Sak ${at}`,
+        stock: [{ place: `Hylla ${at}`, room: `Rum ${at % 3}` }],
+      }))
+
+    expect(await answerTo(elin, 'add_things', { household_id, things: upTo(201) })).toBe('too_large')
+    expect(await answerTo(elin, 'add_things', { household_id, things: upTo(200) })).toBe('yes')
+    const { places } = await ask(elin, 'get_household', { household_id })
+    expect(places).toHaveLength(200)
+    expect([...new Set(places.map(({ room }) => room))]).toEqual(['Rum 0', 'Rum 1', 'Rum 2'])
+    expect(places.map(({ room }) => room)).toEqual(places.map(({ room }) => room).toSorted())
+  })
+
   it('tells what is wrong, and with which thing', async () => {
     const house = openHouse()
     const { elin, maja, household_id, ask } = house

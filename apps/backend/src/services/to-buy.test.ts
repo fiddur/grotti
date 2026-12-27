@@ -84,9 +84,10 @@ describe('items that have no thing', () => {
 
     expect(
       ['rice', 'porridge', 'tea', 'personal', 'next-door', 'on-deleted'].map((id) => one(id).thing_id),
-    ).toEqual(['thing', 'thing', null, null, null, null])
+    ).toEqual(['thing', 'thing', null, null, null, 'thing'])
     expect(one('rice').seq).toBeGreaterThan(before)
     expect(one('tea').seq).toBeLessThanOrEqual(before)
+    expect(one('on-deleted').seq).toBeLessThanOrEqual(before)
     expect(
       db
         .select()
@@ -111,6 +112,39 @@ describe('items that have no thing', () => {
     act('thing', { did: 'removed' })
     add('new', 'Ris')
     expect(one('rice').thing_id).toBe('new')
+  })
+
+  it('get another with their name when theirs is removed', () => {
+    const { put, add, act, one, seqs } = setup()
+    put('rice', 'Ris')
+    add('first', 'Ris')
+    add('second', 'Grötris')
+    act('second', { did: 'details', details: { other_names: ['Ris'] } })
+    act('second', { did: 'counted', place_id: null, level: 'some', amount: 1, unit: 'kg' })
+    const [before = 0] = seqs('rice')
+    act('first', { did: 'removed' })
+
+    expect(one('rice')).toMatchObject({ thing_id: 'second' })
+    expect(one('rice').seq).toBeGreaterThan(before)
+  })
+
+  it('get one also while they are off the list, so that they have it when they come back', () => {
+    const { deps, db, call, groceries, put, add, act, one, seqs } = setup()
+    put('rice', 'Ris', { kind: 'need', amount: 500, unit: 'g' })
+    writeItem(db, call, groceries, { item_id: 'rice', deed: { did: 'removed' } })
+    put('tea', 'Te', { kind: 'need', amount: 1, unit: 'pkt' })
+    db.update(list).set({ deleted_at: deps.now().toISOString() }).where(eq(list.id, groceries.id)).run()
+    const before = seqs('rice', 'tea')
+    add('rice-thing', 'Ris')
+    add('tea-thing', 'Te')
+    act('rice-thing', { did: 'counted', place_id: null, level: 'some', amount: 1, unit: 'kg' })
+    act('tea-thing', { did: 'counted', place_id: null, level: 'plenty', amount: null, unit: null })
+    expect(seqs('rice', 'tea')).toEqual(before)
+    db.update(list).set({ deleted_at: null }).where(eq(list.id, groceries.id)).run()
+    writeItem(db, call, groceries, { item_id: 'rice', deed: { did: 'kept' } })
+
+    expect(one('rice')).toMatchObject({ thing_id: 'rice-thing', removed: null, to_buy: [] })
+    expect(one('tea')).toMatchObject({ thing_id: 'tea-thing', to_buy: [] })
   })
 
   it('keep the thing they have when another gets their name', () => {
@@ -159,6 +193,16 @@ describe('what is left to buy', () => {
     expect(one('flour-item').seq).toBe(lastSeq(db))
   })
 
+  it('gives a new number when a need without an amount is there', () => {
+    const { db, put, add, act, one } = setup()
+    put('flour-item', 'Mjöl', { kind: 'need', amount: null, unit: null })
+    add('flour', 'Mjöl')
+    expect(one('flour-item').enough).toBe(false)
+    act('flour', { ...some, amount: 1, unit: 'kg' })
+
+    expect(one('flour-item')).toMatchObject({ enough: true, seq: lastSeq(db) })
+  })
+
   it('leaves items alone that are off the list', () => {
     const { db, call, groceries, put, add, act, seqs } = setup()
     put('flour-item', 'Mjöl', { kind: 'need', amount: 500, unit: 'g' })
@@ -184,5 +228,20 @@ describe('settling what other apps need', () => {
     expect(db.select().from(needBought).all()).toMatchObject([{ need_key: 'cake', amount: 400, unit: 'g' }])
     expect(db.select().from(needBought).all()).toHaveLength(1)
     expect(one('flour-item').to_buy).toEqual([])
+  })
+
+  it('uses the density, and not what a removed thing had', () => {
+    const { db, call, add, act, one, put } = setup()
+    put('flour-item', 'Mjöl', { id: 'bread', kind: 'need', amount: 500, unit: 'g' })
+    add('flour', 'Mjöl')
+    act('flour', { did: 'details', details: { grams_per_dl: 60 } })
+    act('flour', { did: 'counted', place_id: null, level: 'some', amount: 5, unit: 'dl' })
+    settleNeeds(db, call, one('flour-item'))
+    expect(db.select().from(needBought).all()).toMatchObject([{ amount: 200, item_id: 'flour-item' }])
+
+    db.delete(needBought).run()
+    act('flour', { did: 'removed' })
+    settleNeeds(db, call, one('flour-item'))
+    expect(db.select().from(needBought).all()).toMatchObject([{ amount: 500 }])
   })
 })

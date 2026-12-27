@@ -2,8 +2,10 @@
   {
     "about": "nobody has put it away",
     "removals": [],
+    "off_the_list": false,
     "ticks": ["2026-12-27T12:05:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": false
   },
   {
@@ -11,11 +13,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": true
   },
   {
@@ -23,11 +28,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:12:00.000Z"
+        "at": "2026-12-27T12:12:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": true
   },
   {
@@ -35,11 +43,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z", "2026-12-27T12:09:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": false
   },
   {
@@ -47,11 +58,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:12:00.000Z"
+        "at": "2026-12-27T12:12:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z", "2026-12-27T12:11:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": false
   },
   {
@@ -59,11 +73,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z", "2026-12-27T12:15:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": true
   },
   {
@@ -71,11 +88,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:12:00.000Z"
+        "at": "2026-12-27T12:12:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:09:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": true
   },
   {
@@ -83,11 +103,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:08:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": true
   },
   {
@@ -95,11 +118,14 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:10:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": false
   },
   {
@@ -107,15 +133,19 @@
     "removals": [
       {
         "did": "cleared",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
       },
       {
         "did": "removed",
-        "at": "2026-12-27T12:09:00.000Z"
+        "at": "2026-12-27T12:09:00.000Z",
+        "seq": 5
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:05:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
     "already": false
   },
   {
@@ -123,15 +153,64 @@
     "removals": [
       {
         "did": "put_away",
-        "at": "2026-12-27T12:06:00.000Z"
+        "at": "2026-12-27T12:06:00.000Z",
+        "seq": 4
       },
       {
         "did": "put_away",
-        "at": "2026-12-27T12:08:00.000Z"
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 5
       }
     ],
+    "off_the_list": true,
     "ticks": ["2026-12-27T12:07:00.000Z"],
     "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
+    "already": true
+  },
+  {
+    "about": "kept, and the person did not know that it had been put away",
+    "removals": [
+      {
+        "did": "put_away",
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
+      }
+    ],
+    "off_the_list": false,
+    "ticks": ["2026-12-27T12:05:00.000Z"],
+    "at": "2026-12-27T12:10:00.000Z",
+    "seen": 3,
+    "already": true
+  },
+  {
+    "about": "kept, and put away again by someone who knew, so it was bought again",
+    "removals": [
+      {
+        "did": "put_away",
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
+      }
+    ],
+    "off_the_list": false,
+    "ticks": ["2026-12-27T12:05:00.000Z"],
+    "at": "2026-12-27T12:10:00.000Z",
+    "seen": 4,
+    "already": false
+  },
+  {
+    "about": "off the list, whatever the person knew",
+    "removals": [
+      {
+        "did": "put_away",
+        "at": "2026-12-27T12:08:00.000Z",
+        "seq": 4
+      }
+    ],
+    "off_the_list": true,
+    "ticks": ["2026-12-27T12:05:00.000Z"],
+    "at": "2026-12-27T12:10:00.000Z",
+    "seen": 4,
     "already": true
   }
 ]

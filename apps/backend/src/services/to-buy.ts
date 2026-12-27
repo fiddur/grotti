@@ -1,7 +1,7 @@
 import type { Item, Thing } from '@grotti/shared'
 
 import { nameKey } from '@grotti/shared'
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Doing } from './sight.ts'
@@ -9,29 +9,33 @@ import type { Doing } from './sight.ts'
 import { item, list, thing } from '../db/schema.ts'
 import { logChange } from './changes.ts'
 import { linkToThing, readItems } from './items.ts'
+import { thingNamed } from './things.ts'
 
 const onLists = (db: Database) =>
   db
-    .select({ id: item.id, list_id: item.list_id, household_id: list.household_id })
+    .select({
+      id: item.id,
+      name: item.name,
+      list_id: item.list_id,
+      household_id: list.household_id,
+      is_shown: sql`${item.removed_at} is null and ${list.deleted_at} is null`.mapWith(Boolean),
+    })
     .from(item)
     .innerJoin(list, eq(list.id, item.list_id))
 
-const isOnList = and(isNull(item.removed_at), isNull(list.deleted_at))
-
-const itemsOf = (db: Database, thing_id: string) =>
-  onLists(db)
-    .where(and(eq(item.thing_id, thing_id), isOnList))
-    .all()
-
-const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) => {
-  const isLoose = or(
+const isLoose = (db: Database) =>
+  or(
     isNull(item.thing_id),
     inArray(item.thing_id, db.select({ id: thing.id }).from(thing).where(isNotNull(thing.removed_at))),
   )
+
+const itemsOf = (db: Database, thing_id: string) => onLists(db).where(eq(item.thing_id, thing_id)).all()
+
+const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) => {
   const isNamed = inArray(item.name_key, [name, ...other_names].map(nameKey))
 
   return onLists(db)
-    .where(and(eq(list.household_id, household_id), isNamed, isLoose, isOnList))
+    .where(and(eq(list.household_id, household_id), isNamed, isLoose(db)))
     .all()
 }
 
@@ -50,30 +54,34 @@ const amountsOn = (db: Database, items: readonly OnList[]): Map<string, string> 
         ).map((one) => [one.id, amountsOf(one)]),
       )
 
-const namesOf = ({ name, other_names, removed }: Thing): string =>
-  JSON.stringify(removed === null ? [name, ...other_names].map(nameKey) : null)
+const newThingsFor = (db: Database, saved: Thing, known: readonly OnList[]) =>
+  saved.removed === null
+    ? itemsWithout(db, saved).map((one) => ({ one, thing_id: saved.id }))
+    : known.flatMap((one) => {
+        const thing_id = thingNamed(db, saved.household_id, one.name)
 
-export const changingToBuy = (
-  db: Database,
-  { at, by }: Doing,
-  earlier: Thing | undefined,
-  saved: Thing,
-  save: () => void,
-): void => {
+        return thing_id === null ? [] : [{ one, thing_id }]
+      })
+
+export const changingToBuy = (db: Database, { at, by }: Doing, saved: Thing, save: () => void): void => {
   const known = itemsOf(db, saved.id)
-  const before = amountsOn(db, known)
+  const shown = known.filter(({ is_shown }) => is_shown)
+  const before = amountsOn(db, shown)
   save()
 
-  const isNewName = earlier === undefined || namesOf(earlier) !== namesOf(saved)
-  const linked = saved.removed === null && isNewName ? itemsWithout(db, saved) : []
-  for (const { id } of linked) {
-    linkToThing(db, id, saved.id)
-  }
-  const after = amountsOn(db, known)
-  const changed = known.filter(({ id }) => before.get(id) !== after.get(id))
+  const moved = newThingsFor(db, saved, known)
+  for (const { one, thing_id } of moved) linkToThing(db, one.id, thing_id)
+  const after = amountsOn(db, shown)
+  const changed = new Map(
+    [
+      ...shown.filter(({ id }) => before.get(id) !== after.get(id)),
+      ...moved.flatMap(({ one }) => (one.is_shown ? [one] : [])),
+    ].map((one) => [one.id, one]),
+  )
 
-  for (const { id, ...where } of [...changed, ...linked]) {
-    const seq = logChange(db, { at, made_at: at, by, kind: 'item', object_id: id, ...where })
+  for (const { id, list_id, household_id } of changed.values()) {
+    const about = { kind: 'item' as const, object_id: id, list_id, household_id }
+    const seq = logChange(db, { at, made_at: at, by, ...about })
     db.update(item).set({ seq }).where(eq(item.id, id)).run()
   }
 }

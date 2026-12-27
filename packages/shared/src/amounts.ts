@@ -234,7 +234,7 @@ export const leftOfEachNeed = (
   ).left
 }
 
-export const countsFor = (
+const countsFor = (
   needs: readonly Purchase[],
   { amount, unit }: Purchase,
   grams_per_dl: Density,
@@ -247,6 +247,16 @@ export const countsFor = (
     needed.length === 0 ||
     cover(needed, [{ amount, unit }], grams_per_dl).some(({ have }) => have > 0)
   )
+}
+
+export const needsToSettle = (
+  needs: readonly Purchase[],
+  put: readonly Purchase[],
+  grams_per_dl: Density,
+): boolean[] => {
+  const isAllCounted = put.every((one) => countsFor(needs, one, grams_per_dl))
+
+  return needs.map((need) => !isAllCounted || !put.some((one) => countsFor([need], one, grams_per_dl)))
 }
 
 export const whatToBuy = (item: OnTheList): ToBuy => {

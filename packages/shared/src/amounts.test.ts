@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import addCases from '../../../amount-cases/add.json' with { type: 'json' }
 import atHomeCases from '../../../amount-cases/at-home.json' with { type: 'json' }
-import countsForCases from '../../../amount-cases/counts-for.json' with { type: 'json' }
+import needsToSettleCases from '../../../amount-cases/needs-to-settle.json' with { type: 'json' }
 import readQuantityCases from '../../../amount-cases/read-quantity.json' with { type: 'json' }
 import readCases from '../../../amount-cases/read.json' with { type: 'json' }
 import settleCases from '../../../amount-cases/settle.json' with { type: 'json' }
@@ -11,7 +11,7 @@ import showCases from '../../../amount-cases/show.json' with { type: 'json' }
 import takeAwayCases from '../../../amount-cases/take-away.json' with { type: 'json' }
 import toBuyCases from '../../../amount-cases/to-buy.json' with { type: 'json' }
 import unitCases from '../../../amount-cases/units.json' with { type: 'json' }
-import { addUp, compareWithHome, countsFor, leftOfEachNeed, takeAway, whatToBuy } from './amounts.ts'
+import { addUp, compareWithHome, leftOfEachNeed, needsToSettle, takeAway, whatToBuy } from './amounts.ts'
 import { EnoughSchema, ItemPartKindSchema, QuantitySchema, StockLevelSchema } from './schemas/index.ts'
 import { showQuantities, showQuantity } from './shown.ts'
 import { findUnit, units } from './units.ts'
@@ -59,13 +59,13 @@ const SettleCases = z.array(
     left: z.array(z.array(z.object(maybe))),
   }),
 )
-const CountsForCases = z.array(
+const NeedsToSettleCases = z.array(
   z.object({
     about: z.string(),
     needs: z.array(z.object(maybe)),
-    put: z.object(maybe),
+    put: z.array(z.object(maybe)),
     grams_per_dl: density,
-    counts: z.boolean(),
+    settle: z.array(z.boolean()),
   }),
 )
 const AtHomeCases = z.array(
@@ -217,8 +217,8 @@ describe('what to note as bought when needs are settled', () => {
   )
 })
 
-describe('whether what is put in the pantry counts for what is needed', () => {
-  it.each(CountsForCases.parse(countsForCases))('$about', ({ needs, put, grams_per_dl, counts }) => {
-    expect(countsFor(needs, put, grams_per_dl)).toBe(counts)
+describe('which needs to settle when the pantry cannot count what was put away for them', () => {
+  it.each(NeedsToSettleCases.parse(needsToSettleCases))('$about', ({ needs, put, grams_per_dl, settle }) => {
+    expect(needsToSettle(needs, put, grams_per_dl)).toEqual(settle)
   })
 })

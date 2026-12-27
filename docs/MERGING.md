@@ -29,12 +29,15 @@ same person can use several apps. `isSamePerson` tells.
   the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
+- **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
+  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
 - **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item. Needing less does not, so it brings nothing back.
+  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
+  counted as bought is needed again.
 
 ## Taking something away
 
@@ -51,8 +54,9 @@ Removing, clearing and putting away are the same here.
   away themselves, with another app, it becomes a new item.
 - What someone did later, with another app, goes before their own removal.
 - **Putting away** counts in the pantry even if the item is kept, since it has been bought. If somebody else has put
-  the same item away already, it is not counted again, unless someone ticked it off between the two times. It does
-  not matter which of them comes to the server first.
+  the same item away already, and the person did not know it, it is not counted again, unless someone ticked it off
+  between the two times. It does not matter which of them comes to the server first. If the item is kept and
+  somebody who knows it puts it away again, it has been bought again.
 - Keeping something that was cleared or put away also takes away its ticks, since more of it is wanted.
 
 ## The pantry
@@ -101,4 +105,6 @@ server decides:
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
 - Two people put the same item away with different amounts or places. The first one counts.
+- Someone clears an item that another app needs while somebody else puts it away. If it is cleared first, it counts
+  both as bought and as at home.
 - One person uses two apps, and one of them is offline. What they put away with both is counted once.

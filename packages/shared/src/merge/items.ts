@@ -269,9 +269,12 @@ export const mergeItem = (
   return item === undefined ? null : { ...changeItem(item, made, deed), seq: made.seq }
 }
 
-export const isPutAwayAlready = ({ removals, ticks }: Item, at: string): boolean =>
+export const isPutAwayAlready = (
+  { removals, removed, ticks }: Item,
+  { at, seen }: Pick<Made, 'at' | 'seen'>,
+): boolean =>
   removals
-    .filter(({ did }) => did === 'put_away')
+    .filter(({ did, seq }) => did === 'put_away' && (removed !== null || seq > seen))
     .some((removal) => {
       const [first = at, last = at] = [removal.at, at].toSorted(compareTimes)
 

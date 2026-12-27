@@ -134,6 +134,13 @@ export const thingNamed = (db: Database, household_id: string, name: string): st
   return (found.find(({ name_key }) => name_key === nameKey(name)) ?? found.at(0))?.id ?? null
 }
 
+export const sectionOfThing = (db: Database, household_id: string, id: string): string | null =>
+  db
+    .select({ section_id: thing.section_id })
+    .from(thing)
+    .where(and(eq(thing.id, thingIdOf(db, id)), eq(thing.household_id, household_id)))
+    .get()?.section_id ?? null
+
 const saveNames = (db: Database, { id, other_names }: Thing): void => {
   db.delete(thingName).where(eq(thingName.thing_id, id)).run()
   const names = new Map(other_names.map((name) => [nameKey(name), name]))

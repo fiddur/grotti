@@ -18,21 +18,19 @@ export const pantry = {
     getThing(deps.db, viewer, thing_id),
   ),
   add_things: handle(operations.add_things, (call, input) =>
-    writtenOf(call.deps.db, addThings(call, input, doingOf(call))),
+    writtenOf(addThings(call, input, doingOf(call))),
   ),
-  update_thing: handle(operations.update_thing, (call, input) =>
-    writtenOf(call.deps.db, updateThing(call, input)),
-  ),
+  update_thing: handle(operations.update_thing, (call, input) => writtenOf(updateThing(call, input))),
   remove_thing: handle(operations.remove_thing, (call, { thing_id }) =>
-    writtenOf(call.deps.db, doToThing(call, thing_id, { did: 'removed' })),
+    writtenOf(doToThing(call, thing_id, { did: 'removed' })),
   ),
   restore_thing: handle(operations.restore_thing, (call, { thing_id }) =>
-    writtenOf(call.deps.db, doToThing(call, thing_id, { did: 'restored' })),
+    writtenOf(doToThing(call, thing_id, { did: 'restored' })),
   ),
-  set_stock: handle(operations.set_stock, (call, input) => writtenOf(call.deps.db, setStock(call, input))),
-  move_stock: handle(operations.move_stock, (call, input) => writtenOf(call.deps.db, moveStock(call, input))),
+  set_stock: handle(operations.set_stock, (call, input) => writtenOf(setStock(call, input))),
+  move_stock: handle(operations.move_stock, (call, input) => writtenOf(moveStock(call, input))),
   use_up: handle(operations.use_up, (call, { thing_id, place_id }) =>
-    writtenOf(call.deps.db, doToThing(call, thing_id, { did: 'used_up', place_id })),
+    writtenOf(doToThing(call, thing_id, { did: 'used_up', place_id })),
   ),
   put_away: handle(operations.put_away, (call, input) => putAway(call, input)),
 }

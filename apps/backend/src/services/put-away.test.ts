@@ -381,6 +381,59 @@ describe('which thing it becomes', () => {
     expect(await stockOf('Mjölk')).toEqual([{ in: null, level: 'some', amounts: ['1 l'] }])
   })
 
+  it('goes to the thing of the item also when the thing has got another name', async () => {
+    const { ask, elin, add, buy, putAway, stockOf } = openShop()
+    const { changes } = await add({ name: 'Ris' })
+    const item_id = buy('Ris')
+    await ask(elin, 'update_thing', { thing_id: changes[0]?.id ?? '', name: 'Grötris' })
+    await putAway(elin, [{ item_id, amount: 1, unit: 'kg' }])
+
+    expect(await stockOf('Grötris')).toMatchObject([{ amounts: ['1 kg'] }])
+    expect(await stockOf('Ris')).toBeUndefined()
+  })
+
+  it('counts it again when it was kept, and somebody who knows that puts it away', async () => {
+    const { db, elin, maja, ask, buy, putAway, stockOf, wait } = openShop()
+    const item_id = buy('Mjölk')
+    const seen = lastSeq(db)
+    wait(5)
+    await ask(maja, 'add_comment', { item_id, text: 'Två!' })
+    await putAway(elin, [{ item_id, amount: 1, unit: 'l' }], { id: newId(), made_at: at(3), seen })
+    expect(rowOf(db, item_id)?.removed_at).toBeNull()
+    wait(60)
+    await putAway(maja, [{ item_id, amount: 2, unit: 'l' }])
+
+    expect(rowOf(db, item_id)?.removed_at).not.toBeNull()
+    expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['3 l'] }])
+  })
+
+  it('counts it again after a tick also when the clock of the phone is slow', async () => {
+    const { db, elin, maja, list_id, ask, buy, putAway, stockOf, wait } = openShop()
+    const item_id = buy('Mjölk')
+    const seen = lastSeq(db)
+    wait(60)
+    await putAway(elin, [{ item_id, amount: 1, unit: 'l' }])
+    const slow = (made_at: string) => ({ id: newId(), made_at, seen })
+    wait(5)
+    const ticked = await ask(maja, 'tick_item', { list_id, item_id, change: slow(at(64)) })
+    await putAway(maja, [{ item_id, amount: 1, unit: 'l' }], { ...slow(at(2)), seen: ticked.seen })
+
+    expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['2 l'] }])
+  })
+
+  it('puts away also when the list has been deleted meanwhile', async () => {
+    const { db, elin, maja, list_id, ask, answerTo, buy, putAway, stockOf } = openShop()
+    const item_id = buy('Mjölk')
+    const seen = lastSeq(db)
+    await ask(elin, 'delete_list', { list_id })
+    const items = [{ item_id, amount: 1, unit: 'l' }]
+    expect(await answerTo(maja, 'put_away', { list_id, items })).toBe('deleted')
+    const { changes } = await putAway(maja, items, { id: newId(), made_at: at(0), seen })
+
+    expect(await stockOf('Mjölk')).toMatchObject([{ amounts: ['1 l'] }])
+    expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'item', 'list_gone'])
+  })
+
   it('counts it once whichever comes first, unless it was ticked off between', async () => {
     const { db, elin, maja, buy, tick, putAway, stockOf, wait } = openShop()
     const [once, again] = [buy('Mjölk'), buy('Smör')]
@@ -485,5 +538,40 @@ describe('what another app needs', () => {
 
     expect(db.select().from(needBought).all()).toEqual([])
     expect(db.select().from(bought).all()).toEqual([])
+  })
+
+  it('is settled when a kept item is put away again past the pantry', async () => {
+    const { db, elin, maja, ask, item_id, putAway, wait } = withNeed()
+    const seen = lastSeq(db)
+    wait(5)
+    await ask(maja, 'add_comment', { item_id, text: 'Hej' })
+    await putAway(elin, [{ item_id, skip_pantry: true }], { id: newId(), made_at: at(3), seen })
+    expect(db.select().from(needBought).all()).toEqual([])
+    await putAway(elin, [{ item_id, skip_pantry: true }])
+
+    expect(db.select().from(needBought).all()).toMatchObject([{ amount: 500, item_id }])
+    expect(db.select().from(bought).all()).toHaveLength(1)
+  })
+
+  it('is settled when the first skipped the pantry and the second takes it off without knowing', async () => {
+    const { db, elin, maja, ask, item_id, putAway, stockOf, wait } = withNeed()
+    const seen = lastSeq(db)
+    wait(5)
+    const { seen: later } = await ask(maja, 'add_comment', { item_id, text: 'Hej' })
+    await putAway(elin, [{ item_id, skip_pantry: true }], { id: newId(), made_at: at(3), seen })
+    const late = { id: newId(), made_at: at(5), seen: later }
+    await putAway(maja, [{ item_id, amount: 500, unit: 'g' }], late)
+
+    expect(readItems(db, [item_id], null)).toMatchObject([{ removed: { did: 'put_away' }, to_buy: [] }])
+    expect(await stockOf('Kikärtor')).toEqual([])
+    expect(db.select().from(needBought).all()).toMatchObject([{ amount: 500 }])
+  })
+
+  it('uses the density to tell if the pantry counts it', async () => {
+    const { db, elin, add, item_id, putAway } = withNeed()
+    await add({ name: 'Kikärtor', grams_per_dl: 80 })
+    await putAway(elin, [{ item_id, amount: 2, unit: 'dl' }])
+
+    expect(db.select().from(needBought).all()).toEqual([])
   })
 })

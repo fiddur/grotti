@@ -339,6 +339,10 @@ export const thingToPutIn = (
   things: readonly Thing[],
   made: Made,
   { id, thing_id, name }: Pick<Item, 'id' | 'thing_id' | 'name'>,
-): Thing | undefined =>
-  things.find((thing) => thing.removed === null && thing_id !== null && hasId(thing, thing_id)) ??
-  thingToAddTo(things, made, { id, name })
+): Thing | undefined => {
+  const own = things.find((thing) => thing_id !== null && hasId(thing, thing_id))
+
+  return own !== undefined && (own.removed === null || isTakenByOther(own, made))
+    ? own
+    : thingToAddTo(things, made, { id, name })
+}

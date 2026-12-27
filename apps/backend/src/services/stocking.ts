@@ -58,11 +58,13 @@ const placeNamed = (
   const { db } = call.deps
   const isWanted = (place: { name: string; room: string }): boolean =>
     nameKey(place.name) === nameKey(name) && (room === undefined || nameKey(place.room) === nameKey(room))
-  const [known, other] = placesOf(db, household_id).filter(isWanted)
-  if (known !== undefined && other !== undefined && known.room !== other.room) {
+  const found = placesOf(db, household_id).filter(isWanted)
+  const rooms = new Set(found.map((one) => nameKey(one.room)))
+  const known = rooms.size > 1 ? found.find((one) => one.room === '') : found.at(0)
+  if (known !== undefined) return wherePlaced(known.id)
+  if (rooms.size > 1) {
     throw refused('bad_request', `There are several places named ${name}. Give the room too`)
   }
-  if (known !== undefined) return wherePlaced(known.id)
 
   if (role !== 'runs' || !hasRight(call.viewer.rights, 'households:write')) {
     const who = 'Only those who run the household make new places, and an app needs households:write'
@@ -93,7 +95,8 @@ const findPlace = (call: SignedInCall, seen: SeenHousehold, wanted: NewStock, do
 }
 
 const hasNoneWithoutPlace = (thing: Thing | undefined): boolean =>
-  thing === undefined || thing.stock.every(({ place_id }) => place_id !== null)
+  thing === undefined ||
+  thing.stock.every(({ place_id, level }) => place_id !== null || level === 'out' || level === 'not_counted')
 
 const deedsFor = (before: Thing | undefined, { place_id, is_gone }: Where, wanted: NewStock): ThingDeed[] => {
   const { spot, level = 'some' } = wanted
@@ -107,6 +110,7 @@ const deedsFor = (before: Thing | undefined, { place_id, is_gone }: Where, wante
 }
 
 const MOST_AMOUNTS = 3000
+const MOST_NEW_PLACES = 200
 
 export const addThings = (
   call: SignedInCall,
@@ -118,6 +122,7 @@ export const addThings = (
   if (things.flatMap(({ stock = [] }) => stock).length > MOST_AMOUNTS) {
     throw refused('too_large', `Send at most ${MOST_AMOUNTS} amounts at a time`)
   }
+  const places = placesOf(db, household_id).length
   const sections = sectionsOf(db, household_id).map(({ id }) => id)
   const counted = new Set<string>()
 
@@ -128,6 +133,9 @@ export const addThings = (
     }
     const before = findThing(db, call, household_id, { id, name, details })
     const placed = stock.map((wanted) => ({ wanted, where: findPlace(call, seen, wanted, doing) }))
+    if (placesOf(db, household_id).length > places + MOST_NEW_PLACES) {
+      throw refused('too_large', `Make at most ${MOST_NEW_PLACES} new places at a time`)
+    }
     const added = addThing(
       db,
       call,

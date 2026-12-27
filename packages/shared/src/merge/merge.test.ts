@@ -124,15 +124,20 @@ describe('the cases for what is put away already', () => {
   )
   if (bought === undefined) throw new Error('There is no item')
 
-  it.each(PutAwayCasesSchema.parse(putAwayCases))('$about', ({ removals, ticks, at, already }) => {
-    const item: Item = {
-      ...bought,
-      removals: removals.map((one) => ({ ...one, seq: 2, seen: 1, by, place_id: null })),
-      ticks: ticks.map((tick) => ({ seq: 2, by, at: tick })),
-    }
+  it.each(PutAwayCasesSchema.parse(putAwayCases))(
+    '$about',
+    ({ removals, ticks, at, seen, off_the_list, already }) => {
+      const all = removals.map((one) => ({ ...one, seen: 1, by, place_id: null }))
+      const item: Item = {
+        ...bought,
+        removals: all,
+        removed: off_the_list ? (all.at(-1) ?? null) : null,
+        ticks: ticks.map((tick) => ({ seq: 2, by, at: tick })),
+      }
 
-    expect(isPutAwayAlready(item, at)).toBe(already)
-  })
+      expect(isPutAwayAlready(item, { at, seen })).toBe(already)
+    },
+  )
 })
 
 const TIME_LIMIT = 30_000

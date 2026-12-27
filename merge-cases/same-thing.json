@@ -485,6 +485,33 @@
         "name": "Ris"
       },
       "same": "a"
+    },
+    {
+      "about": "the old thing under its new name when somebody else removed it meanwhile",
+      "things": {
+        "a": {
+          "name": "Grötris",
+          "removed": {
+            "seq": 4,
+            "seen": 3,
+            "by": "anna",
+            "at": "2026-12-27T12:10:00.000Z"
+          }
+        },
+        "b": {
+          "name": "Ris"
+        }
+      },
+      "seen": 3,
+      "seq": 6,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "item": {
+        "id": "item",
+        "thing_id": "a",
+        "name": "Ris"
+      },
+      "same": "a"
     }
   ]
 }

@@ -5,6 +5,8 @@ import type { Handler } from '../gateway/handler.ts'
 import { apps } from './apps.ts'
 import { households } from './households.ts'
 import { invites } from './invites.ts'
+import { items } from './items.ts'
+import { lists } from './lists.ts'
 import { me } from './me.ts'
 import { pantry } from './pantry.ts'
 import { server } from './server.ts'
@@ -16,6 +18,8 @@ export const handlers: Record<Exclude<OperationName, NotBuilt>, Handler> = {
   ...households,
   ...invites,
   ...pantry,
+  ...lists,
+  ...items,
   ...server,
   ...versions,
 }

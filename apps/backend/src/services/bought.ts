@@ -14,7 +14,12 @@ import { readThings } from './things.ts'
 
 type ListRow = Pick<SeenList['list'], 'id' | 'household_id' | 'made_by'>
 
-export const settleNeeds = (db: Database, call: SignedInCall, { id, thing_id }: Item): void => {
+export const settleNeeds = (
+  db: Database,
+  call: SignedInCall,
+  { id, thing_id }: Item,
+  isSettled: (part_id: string) => boolean = () => true,
+): void => {
   const by = authorOf(db, call).id
   const { at } = call.made
   const needs = db
@@ -36,11 +41,11 @@ export const settleNeeds = (db: Database, call: SignedInCall, { id, thing_id }: 
     { stock: home?.removed === null ? home.stock : [], grams_per_dl: home?.grams_per_dl ?? null },
   )
 
-  for (const [place, { need_set_id, need_key }] of needs.entries()) {
-    if (need_set_id === null || need_key === null) continue
+  for (const [place, { id: part_id, need_set_id, need_key }] of needs.entries()) {
+    if (need_set_id === null || need_key === null || !isSettled(part_id)) continue
     for (const one of left[place] ?? []) {
       db.insert(needBought)
-        .values({ id: newId(), need_set_id, need_key, by, at, ...one })
+        .values({ id: newId(), need_set_id, need_key, item_id: id, by, at, ...one })
         .run()
     }
   }

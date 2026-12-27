@@ -154,9 +154,13 @@ export const SameThingCasesSchema = z.strictObject({
 export const PutAwayCasesSchema = z.array(
   z.strictObject({
     about: z.string(),
-    removals: z.array(z.strictObject({ did: z.enum(['removed', 'cleared', 'put_away']), at: TimeSchema })),
+    removals: z.array(
+      z.strictObject({ did: z.enum(['removed', 'cleared', 'put_away']), at: TimeSchema, seq: z.int() }),
+    ),
     ticks: z.array(TimeSchema),
     at: TimeSchema,
+    seen: z.int(),
+    off_the_list: z.boolean(),
     already: z.boolean(),
   }),
 )

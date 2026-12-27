@@ -119,7 +119,7 @@ describe('REST', () => {
       payload: '',
     })
 
-    expect(answer.json().error).toBe('not_built')
+    expect(answer.json().error).toBe('not_found')
   })
 
   it('says nothing about why the server failed', async () => {
