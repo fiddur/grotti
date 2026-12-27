@@ -7,7 +7,10 @@ interface Row {
     fun number(column: Int): Long
 }
 
-/** The little that the local copy needs of a SQLite database. Values are texts, whole numbers and null. */
+/**
+ * The little that the local copy needs of a SQLite database. Values are texts, whole numbers and null. Android 8 has
+ * SQLite 3.18, so there is no `on conflict do update` and nothing else that is newer than that.
+ */
 interface Sql {
     fun run(statement: String, vararg values: Any?)
 

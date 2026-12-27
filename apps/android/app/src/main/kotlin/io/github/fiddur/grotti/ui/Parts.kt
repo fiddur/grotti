@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +31,13 @@ import io.github.fiddur.grotti.R
 private val buttonShape = RoundedCornerShape(10.dp)
 
 @Composable
-fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+fun MainButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) =
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 54.dp),
@@ -43,14 +50,16 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             disabledContentColor = colors.textSoft,
         ),
     ) {
+        if (icon != null) Drawing(icon, Modifier.padding(end = 8.dp))
         Text(text, style = Type.button, textAlign = TextAlign.Center)
     }
 
 @Composable
-fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) =
+fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 50.dp),
+        enabled = enabled,
         shape = buttonShape,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
         border = BorderStroke(1.5.dp, colors.line),

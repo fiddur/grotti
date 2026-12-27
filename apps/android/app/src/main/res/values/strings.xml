@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Back</string>
-    <string name="connect">Connect</string>
     <string name="connect_headline">Lists for everyone at home</string>
-    <string name="connect_text">Grotti runs on a server of your own. Its address is the one you use in the browser.</string>
     <string name="connecting">Looking for the server…</string>
     <string name="household">Household</string>
     <string name="leave_server">Disconnect from the server</string>
@@ -19,7 +17,6 @@
     <string name="on_your_server">On your server</string>
     <string name="pantry">Pantry</string>
     <string name="recipes">Recipes</string>
-    <string name="server_address">Your server’s address</string>
     <string name="server_address_example" translatable="false">https://grotti.example.org</string>
     <string name="server_no_answer">The server does not answer right now.</string>
     <string name="source_code">Source code</string>
@@ -64,4 +61,15 @@
     <string name="allow_signed_text">Android checks that the update is signed by the same maker as the app you have.</string>
     <string name="allow_button">Open the setting</string>
     <string name="news_language">en</string>
+    <string name="server_address">Or write your server’s address</string>
+    <string name="scan">Scan the code on the web</string>
+    <string name="scan_text">Open Grotti in a browser, go to your account and point the phone at the code. You are signed in straight away.</string>
+    <string name="scan_prompt">Point the phone at the code on your account page</string>
+    <string name="not_a_code">That code is not from a Grotti. It is on your account page in the browser.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_headline">Sign in, in the phone’s browser</string>
+    <string name="sign_in_text">%1$s opens in the browser. When you have signed in there, you are sent back to the app.</string>
+    <string name="sign_in_declined">You said no in the browser, so nobody is signed in.</string>
+    <string name="sign_in_used_up">That sign-in had been used or was too old. Try once more.</string>
+    <string name="other_server">Use another server</string>
 </resources>

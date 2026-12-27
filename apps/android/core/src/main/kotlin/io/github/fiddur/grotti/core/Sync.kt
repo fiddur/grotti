@@ -40,6 +40,8 @@ class Sync(
             Contact.GOOD
         } catch (stopped: CancellationException) {
             throw stopped
+        } catch (_: SignedOut) {
+            Contact.SIGNED_OUT
         } catch (_: IOException) {
             Contact.NO_CONNECTION
         } catch (failure: Exception) {

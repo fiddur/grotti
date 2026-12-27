@@ -13,7 +13,9 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
+import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.Updater
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -30,17 +32,19 @@ private object UpdateApp
 @Composable
 fun GrottiScreens(phone: Phone, updater: Updater) {
     val server by phone.server.collectAsStateWithLifecycle()
+    val account by phone.account.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().background(colors.page)) {
         when (val address = server) {
             null -> ConnectScreen(phone)
-            else -> Connected(phone, updater, address)
+            else -> account?.let { Connected(phone, it, updater, address) }
         }
     }
 }
 
 @Composable
-private fun Connected(phone: Phone, updater: Updater, address: String) {
+private fun Connected(phone: Phone, account: Account, updater: Updater, address: String) {
+    val signIn by account.signIn.collectAsStateWithLifecycle()
     val navigation = rememberNavController()
     val scope = rememberCoroutineScope()
 
@@ -51,11 +55,16 @@ private fun Connected(phone: Phone, updater: Updater, address: String) {
 
     NavHost(navigation, startDestination = Home) {
         composable<Home> {
-            HomeScreen(
-                phone,
-                onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
-                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
-            )
+            val update = dropUnlessResumed { navigation.navigate(UpdateApp) }
+            if (signIn != SignIn.NO) {
+                HomeScreen(
+                    phone,
+                    onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
+                    onUpdate = update,
+                )
+            } else {
+                SignInScreen(phone, account, address, onUpdate = update)
+            }
         }
         composable<ThisPhone> {
             ThisPhoneScreen(

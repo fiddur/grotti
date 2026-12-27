@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,6 +33,8 @@ import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.sourcePageOf
+import io.github.fiddur.grotti.scope
+import kotlinx.coroutines.launch
 
 @Composable
 private fun Version(label: String, version: String, modifier: Modifier = Modifier) =
@@ -53,6 +56,7 @@ private fun UpdateButton(onUpdate: () -> Unit) =
 
 @Composable
 fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     val links = LocalUriHandler.current
     val asked by phone.asked.collectAsStateWithLifecycle()
     val found = (asked?.answer as? Answer.Found)?.version
@@ -118,7 +122,7 @@ fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack:
                 }
                 PlainButton(
                     stringResource(R.string.leave_server),
-                    onClick = phone::leaveServer,
+                    onClick = { context.scope.launch { phone.leaveServer() } },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(stringResource(R.string.leave_server_text), style = Type.small, color = colors.textSoft)

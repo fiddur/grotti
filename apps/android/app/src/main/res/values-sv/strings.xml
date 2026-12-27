@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Tillbaka</string>
-    <string name="connect">Anslut</string>
     <string name="connect_headline">Listor för alla hemma</string>
-    <string name="connect_text">Grotti finns på en egen server. Adressen är den du använder i webbläsaren.</string>
     <string name="connecting">Letar efter servern…</string>
     <string name="household">Hushåll</string>
     <string name="leave_server">Koppla från servern</string>
@@ -19,7 +17,6 @@
     <string name="on_your_server">På servern</string>
     <string name="pantry">Skafferi</string>
     <string name="recipes">Recept</string>
-    <string name="server_address">Din servers adress</string>
     <string name="server_no_answer">Servern svarar inte just nu.</string>
     <string name="source_code">Källkod</string>
     <string name="this_phone">Den här telefonen</string>
@@ -63,4 +60,15 @@
     <string name="allow_signed_text">Android kontrollerar att uppdateringen är signerad av samma avsändare som appen du har.</string>
     <string name="allow_button">Öppna inställningen</string>
     <string name="news_language">sv</string>
+    <string name="server_address">Eller skriv din servers adress</string>
+    <string name="scan">Skanna koden på webben</string>
+    <string name="scan_text">Öppna Grotti i en webbläsare, gå till ditt konto och rikta telefonen mot koden. Du loggas in direkt.</string>
+    <string name="scan_prompt">Rikta telefonen mot koden på din kontosida</string>
+    <string name="not_a_code">Den koden kommer inte från en Grotti. Den finns på din kontosida i webbläsaren.</string>
+    <string name="sign_in">Logga in</string>
+    <string name="sign_in_headline">Logga in i telefonens webbläsare</string>
+    <string name="sign_in_text">%1$s öppnas i webbläsaren. När du har loggat in där skickas du tillbaka till appen.</string>
+    <string name="sign_in_declined">Du sa nej i webbläsaren, så ingen är inloggad.</string>
+    <string name="sign_in_used_up">Den inloggningen var redan använd eller för gammal. Försök en gång till.</string>
+    <string name="other_server">Använd en annan server</string>
 </resources>

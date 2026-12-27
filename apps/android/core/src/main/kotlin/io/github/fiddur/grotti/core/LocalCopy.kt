@@ -164,15 +164,17 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     private fun save(kind: Kind, id: String, list_id: String?, seq: Long, body: String) = sql.run(
         """
-        insert into held (kind, id, list_id, seq, body) values (?, ?, ?, ?, ?)
-        on conflict (kind, id) do update set list_id = excluded.list_id, seq = excluded.seq, body = excluded.body
-        where excluded.seq >= held.seq
+        insert or replace into held (kind, id, list_id, seq, body)
+        select ?, ?, ?, ?, ? where not exists (select 1 from held where kind = ? and id = ? and seq > ?)
         """,
         kind.name,
         id,
         list_id,
         seq,
         body,
+        kind.name,
+        id,
+        seq,
     )
 
     private fun markUnread(list_id: String) = sql.run("insert or ignore into unread (list_id) values (?)", list_id)

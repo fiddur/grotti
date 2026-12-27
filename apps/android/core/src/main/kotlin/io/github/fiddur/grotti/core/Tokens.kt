@@ -115,6 +115,9 @@ class TokenKeeper(
 ) {
     private val one = Mutex()
 
+    val isSignedIn: Boolean
+        get() = shelf.read() != null
+
     /** A token that works, or null when there is none to get right now. */
     suspend fun access(): String? = one.withLock {
         val tokens = shelf.read() ?: return null
@@ -125,6 +128,15 @@ class TokenKeeper(
     suspend fun accessAfter(refused: String): String? = one.withLock {
         val tokens = shelf.read() ?: return null
         if (tokens.access == refused) renew(tokens) else tokens.access
+    }
+
+    /** Takes the tokens of a new sign-in. */
+    suspend fun signedIn(tokens: Tokens) = one.withLock { shelf.save(tokens) }
+
+    /** Forgets the tokens, also when the server cannot be told. */
+    suspend fun signOut() {
+        val tokens = one.withLock { shelf.read().also { shelf.save(null) } } ?: return
+        desk.giveBack(tokens)
     }
 
     private suspend fun renew(tokens: Tokens): String? = when (val answer = desk.renewed(tokens)) {
