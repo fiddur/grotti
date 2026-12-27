@@ -17,19 +17,25 @@ interface Sum {
 }
 
 const PIECES = 'st'
+const ROUNDED_AWAY = 0.01
+const foreign = ['tsp', 'tbsp', 'floz', 'cup', 'oz', 'lb']
 
 export const tidy = (amount: number): number => Number(amount.toFixed(6)) + 0
 
 const sumOf = (amounts: readonly number[]): number =>
   amounts.toSorted((one, other) => one - other).reduce((sum, amount) => sum + amount, 0)
 
-const largest = (found: readonly Unit[]): Unit | undefined =>
-  units
-    .filter((unit) => found.includes(unit))
+const largest = (found: readonly Unit[]): Unit | undefined => {
+  const metric = found.filter(({ id }) => !foreign.includes(id))
+  const among = metric.length === 0 ? found : metric
+
+  return units
+    .filter((unit) => among.includes(unit))
     .reduce<Unit | undefined>(
       (best, unit) => (best === undefined || unit.grams_or_ml > best.grams_or_ml ? unit : best),
       undefined,
     )
+}
 
 interface Measured {
   unit: Unit
@@ -63,7 +69,7 @@ const sumMeasures = (measured: readonly Measured[], grams_per_dl: Density): Sum[
   }
 
   const grams = (some: readonly Measured[]) => sumOf(some.map((one) => inGrams(one, grams_per_dl)))
-  const as = grams(volumes) > grams(weights) ? 'volume' : 'weight'
+  const as = tidy(grams(volumes)) > tidy(grams(weights)) ? 'volume' : 'weight'
   const unit = largest((as === 'volume' ? volumes : weights).map((one) => one.unit))
   if (unit === undefined) return []
 
@@ -77,27 +83,38 @@ const sumMeasures = (measured: readonly Measured[], grams_per_dl: Density): Sum[
   ]
 }
 
-const sums = (quantities: readonly Quantity[], grams_per_dl: Density): Sum[] => {
+const spellingOf = (texts: readonly string[]): string | null => {
+  const [text] = texts.map((one) => one.trim()).toSorted((one, other) => (one < other ? -1 : 1))
+
+  return text === undefined ? null : (findUnit(text)?.id ?? text)
+}
+
+const sums = (quantities: readonly Quantity[], density: Density): Sum[] => {
   const known = quantities.map(({ amount, unit }) => ({
     amount,
-    key: unitKey(unit),
+    key: unitKey(unit) ?? PIECES,
+    text: unitKey(unit) === null ? null : unit,
     unit: unit === null ? undefined : findUnit(unit),
   }))
   const measured = known.flatMap(({ amount, unit }) =>
     unit === undefined || unit.kind === 'count' ? [] : [{ amount, unit }],
   )
   const counted = known.filter(({ unit }) => unit === undefined || unit.kind === 'count')
-  const keys = [...new Set(counted.map(({ key }) => key ?? PIECES))].toSorted((one, other) =>
+  const keys = [...new Set(counted.map(({ key }) => key))].toSorted((one, other) =>
     one === PIECES ? -1 : other === PIECES ? 1 : one < other ? -1 : 1,
   )
 
   return [
-    ...sumMeasures(measured, grams_per_dl),
+    ...sumMeasures(measured, density !== null && density > 0 ? density : null),
     ...keys.map((key) => {
-      const same = counted.filter((one) => (one.key ?? PIECES) === key)
-      const unit = same.some((one) => one.key !== null) ? key : null
+      const same = counted.filter((one) => one.key === key)
 
-      return { key, amount: sumOf(same.map(({ amount }) => amount)), unit, size: 1 }
+      return {
+        key,
+        amount: sumOf(same.map(({ amount }) => amount)),
+        unit: spellingOf(same.flatMap(({ text }) => text ?? [])),
+        size: 1,
+      }
     }),
   ]
 }
@@ -110,7 +127,7 @@ export const addUp = (quantities: readonly Quantity[], grams_per_dl: Density): Q
 
 const inUnitOf = (goal: Sum, other: Sum, grams_per_dl: Density): number => {
   if (goal.key === other.key) return (other.amount * other.size) / goal.size
-  if (grams_per_dl === null) return 0
+  if (grams_per_dl === null || grams_per_dl <= 0) return 0
   if (goal.key === 'weight' && other.key === 'volume') {
     return (other.amount * other.size * grams_per_dl) / 100 / goal.size
   }
@@ -123,33 +140,40 @@ const inUnitOf = (goal: Sum, other: Sum, grams_per_dl: Density): number => {
 interface Covered {
   need: Sum
   have: number
+  left: number
 }
 
 const cover = (needed: readonly Quantity[], there: readonly Quantity[], grams_per_dl: Density): Covered[] => {
   const found = sums(there, grams_per_dl)
 
-  return sums(needed, grams_per_dl).map((need) => ({
-    need,
-    have: Math.max(0, sumOf(found.map((other) => inUnitOf(need, other, grams_per_dl)))),
-  }))
+  return sums(needed, grams_per_dl).map((need) => {
+    const have = Math.max(0, sumOf(found.map((other) => inUnitOf(need, other, grams_per_dl))))
+    const left = need.amount - have
+
+    return { need, have, left: left <= need.amount * ROUNDED_AWAY ? 0 : left }
+  })
 }
+
+const leftOf = (covered: readonly Covered[]): Quantity[] =>
+  asQuantities(covered.map(({ need, left }) => ({ ...need, amount: left }))).filter(
+    ({ amount }) => amount > 0,
+  )
 
 export const takeAway = (
   needed: readonly Quantity[],
   there: readonly Quantity[],
   grams_per_dl: Density,
-): Quantity[] =>
-  asQuantities(
-    cover(needed, there, grams_per_dl).map(({ need, have }) => ({ ...need, amount: need.amount - have })),
-  ).filter(({ amount }) => amount > 0)
+): Quantity[] => leftOf(cover(needed, there, grams_per_dl))
 
 const quantityOf = ({ amount, unit }: Purchase): Quantity[] => (amount === null ? [] : [{ amount, unit }])
 
+const isSome = ({ amount }: Quantity): boolean => amount > 0
+
 const countedAtHome = (stock: readonly AtHome[], grams_per_dl: Density): Quantity[] =>
-  addUp(
-    stock.filter(({ level }) => level === 'some').flatMap(({ amounts }) => amounts),
-    grams_per_dl,
-  ).filter(({ amount }) => amount > 0)
+  stock
+    .filter(({ level }) => level === 'some')
+    .flatMap(({ amounts }) => sums(amounts, grams_per_dl))
+    .filter(isSome)
 
 const isPlenty = (stock: readonly AtHome[]): boolean => stock.some(({ level }) => level === 'plenty')
 
@@ -170,7 +194,7 @@ const leftOfNeeds = ({ bought, stock, grams_per_dl }: OnTheList, needs: readonly
   const nothing = { quantities: [], covered: true }
   if (isPlenty(stock) || bought.some(({ amount }) => amount === null)) return nothing
 
-  const there = [...bought.flatMap(quantityOf), ...countedAtHome(stock, grams_per_dl)]
+  const there = [...bought.flatMap(quantityOf).filter(isSome), ...countedAtHome(stock, grams_per_dl)]
   const needed = needs.flatMap(quantityOf)
   if (needed.length === 0) return { quantities: [], covered: there.length > 0 }
 
@@ -204,16 +228,22 @@ export interface Wanted {
   always_at_home: boolean
 }
 
+const missing = (needed: Quantity | null): HomeState => {
+  const [to_buy = null] = needed === null ? [] : addUp([needed], null)
+
+  return { state: 'missing', to_buy }
+}
+
 export const compareWithHome = ({ needed, stock, grams_per_dl, always_at_home }: Wanted): HomeState => {
   if (always_at_home) return { state: 'always', to_buy: null }
-  if (isPlenty(stock)) return { state: 'enough', to_buy: null }
+  if (isPlenty(stock) || needed?.amount === 0) return { state: 'enough', to_buy: null }
 
   const counted = countedAtHome(stock, grams_per_dl)
   if (needed === null && counted.length > 0) return { state: 'enough', to_buy: null }
 
-  const [covered] = needed === null ? [] : cover([needed], counted, grams_per_dl)
-  if (needed !== null && covered !== undefined && covered.have > 0) {
-    const [short] = takeAway([needed], counted, grams_per_dl)
+  const covered = needed === null ? [] : cover([needed], counted, grams_per_dl)
+  if (covered.some(({ have }) => have > 0)) {
+    const [short] = leftOf(covered)
 
     return short === undefined ? { state: 'enough', to_buy: null } : { state: 'short', to_buy: short }
   }
@@ -221,5 +251,5 @@ export const compareWithHome = ({ needed, stock, grams_per_dl, always_at_home }:
   const isThere =
     counted.length > 0 || stock.some(({ level, amounts }) => level === 'some' && amounts.length === 0)
 
-  return isThere ? { state: 'some', to_buy: null } : { state: 'missing', to_buy: needed }
+  return isThere ? { state: 'some', to_buy: null } : missing(needed)
 }

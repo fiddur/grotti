@@ -1,0 +1,450 @@
+[
+  {
+    "id": "krm",
+    "kind": "volume",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "krm",
+      "en": "ml"
+    },
+    "many": {
+      "sv": "krm",
+      "en": "ml"
+    },
+    "also": ["kryddmått"]
+  },
+  {
+    "id": "tsk",
+    "kind": "volume",
+    "grams_or_ml": 5,
+    "one": {
+      "sv": "tsk",
+      "en": "tsp"
+    },
+    "many": {
+      "sv": "tsk",
+      "en": "tsp"
+    },
+    "also": ["tesked", "teskedar"]
+  },
+  {
+    "id": "msk",
+    "kind": "volume",
+    "grams_or_ml": 15,
+    "one": {
+      "sv": "msk",
+      "en": "tbsp"
+    },
+    "many": {
+      "sv": "msk",
+      "en": "tbsp"
+    },
+    "also": ["matsked", "matskedar"]
+  },
+  {
+    "id": "ml",
+    "kind": "volume",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "ml",
+      "en": "ml"
+    },
+    "many": {
+      "sv": "ml",
+      "en": "ml"
+    },
+    "also": ["milliliter", "millilitre", "milliliters", "millilitres"]
+  },
+  {
+    "id": "cl",
+    "kind": "volume",
+    "grams_or_ml": 10,
+    "one": {
+      "sv": "cl",
+      "en": "cl"
+    },
+    "many": {
+      "sv": "cl",
+      "en": "cl"
+    },
+    "also": ["centiliter", "centilitre", "centiliters", "centilitres"]
+  },
+  {
+    "id": "dl",
+    "kind": "volume",
+    "grams_or_ml": 100,
+    "one": {
+      "sv": "dl",
+      "en": "dl"
+    },
+    "many": {
+      "sv": "dl",
+      "en": "dl"
+    },
+    "also": ["deciliter", "decilitre", "deciliters", "decilitres"]
+  },
+  {
+    "id": "l",
+    "kind": "volume",
+    "grams_or_ml": 1000,
+    "one": {
+      "sv": "l",
+      "en": "l"
+    },
+    "many": {
+      "sv": "l",
+      "en": "l"
+    },
+    "also": ["liter", "litre", "liters", "litres"]
+  },
+  {
+    "id": "tsp",
+    "kind": "volume",
+    "grams_or_ml": 5,
+    "one": {
+      "sv": "tsp",
+      "en": "tsp"
+    },
+    "many": {
+      "sv": "tsp",
+      "en": "tsp"
+    },
+    "also": ["teaspoon", "teaspoons"]
+  },
+  {
+    "id": "tbsp",
+    "kind": "volume",
+    "grams_or_ml": 15,
+    "one": {
+      "sv": "tbsp",
+      "en": "tbsp"
+    },
+    "many": {
+      "sv": "tbsp",
+      "en": "tbsp"
+    },
+    "also": ["tbs", "tablespoon", "tablespoons"]
+  },
+  {
+    "id": "floz",
+    "kind": "volume",
+    "grams_or_ml": 29.57,
+    "one": {
+      "sv": "fl oz",
+      "en": "fl oz"
+    },
+    "many": {
+      "sv": "fl oz",
+      "en": "fl oz"
+    },
+    "also": ["fluid ounce", "fluid ounces"]
+  },
+  {
+    "id": "cup",
+    "kind": "volume",
+    "grams_or_ml": 236.6,
+    "one": {
+      "sv": "cup",
+      "en": "cup"
+    },
+    "many": {
+      "sv": "cup",
+      "en": "cup"
+    },
+    "also": ["cups"]
+  },
+  {
+    "id": "g",
+    "kind": "weight",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "g",
+      "en": "g"
+    },
+    "many": {
+      "sv": "g",
+      "en": "g"
+    },
+    "also": ["gram", "grams", "gr"]
+  },
+  {
+    "id": "oz",
+    "kind": "weight",
+    "grams_or_ml": 28.35,
+    "one": {
+      "sv": "oz",
+      "en": "oz"
+    },
+    "many": {
+      "sv": "oz",
+      "en": "oz"
+    },
+    "also": ["ounce", "ounces"]
+  },
+  {
+    "id": "hg",
+    "kind": "weight",
+    "grams_or_ml": 100,
+    "one": {
+      "sv": "hg",
+      "en": "hg"
+    },
+    "many": {
+      "sv": "hg",
+      "en": "hg"
+    },
+    "also": ["hekto"]
+  },
+  {
+    "id": "lb",
+    "kind": "weight",
+    "grams_or_ml": 453.6,
+    "one": {
+      "sv": "lb",
+      "en": "lb"
+    },
+    "many": {
+      "sv": "lb",
+      "en": "lb"
+    },
+    "also": ["lbs", "pound", "pounds"]
+  },
+  {
+    "id": "kg",
+    "kind": "weight",
+    "grams_or_ml": 1000,
+    "one": {
+      "sv": "kg",
+      "en": "kg"
+    },
+    "many": {
+      "sv": "kg",
+      "en": "kg"
+    },
+    "also": ["kilo", "kilos", "kilogram", "kilograms"]
+  },
+  {
+    "id": "st",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "st",
+      "en": "pc"
+    },
+    "many": {
+      "sv": "st",
+      "en": "pcs"
+    },
+    "also": ["styck", "stycken", "piece", "pieces"]
+  },
+  {
+    "id": "pkt",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "pkt",
+      "en": "packet"
+    },
+    "many": {
+      "sv": "pkt",
+      "en": "packets"
+    },
+    "also": ["paket", "pack", "packs", "förp", "frp", "förpackning", "förpackningar"]
+  },
+  {
+    "id": "burk",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "burk",
+      "en": "can"
+    },
+    "many": {
+      "sv": "burkar",
+      "en": "cans"
+    },
+    "also": ["tin", "tins"]
+  },
+  {
+    "id": "flaska",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "flaska",
+      "en": "bottle"
+    },
+    "many": {
+      "sv": "flaskor",
+      "en": "bottles"
+    },
+    "also": []
+  },
+  {
+    "id": "påse",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "påse",
+      "en": "bag"
+    },
+    "many": {
+      "sv": "påsar",
+      "en": "bags"
+    },
+    "also": []
+  },
+  {
+    "id": "ask",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "ask",
+      "en": "box"
+    },
+    "many": {
+      "sv": "askar",
+      "en": "boxes"
+    },
+    "also": []
+  },
+  {
+    "id": "tub",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "tub",
+      "en": "tube"
+    },
+    "many": {
+      "sv": "tuber",
+      "en": "tubes"
+    },
+    "also": []
+  },
+  {
+    "id": "rulle",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "rulle",
+      "en": "roll"
+    },
+    "many": {
+      "sv": "rullar",
+      "en": "rolls"
+    },
+    "also": []
+  },
+  {
+    "id": "kruka",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "kruka",
+      "en": "pot"
+    },
+    "many": {
+      "sv": "krukor",
+      "en": "pots"
+    },
+    "also": []
+  },
+  {
+    "id": "par",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "par",
+      "en": "pair"
+    },
+    "many": {
+      "sv": "par",
+      "en": "pairs"
+    },
+    "also": []
+  },
+  {
+    "id": "knippe",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "knippe",
+      "en": "bunch"
+    },
+    "many": {
+      "sv": "knippen",
+      "en": "bunches"
+    },
+    "also": ["knippa", "knippor"]
+  },
+  {
+    "id": "klyfta",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "klyfta",
+      "en": "clove"
+    },
+    "many": {
+      "sv": "klyftor",
+      "en": "cloves"
+    },
+    "also": []
+  },
+  {
+    "id": "skiva",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "skiva",
+      "en": "slice"
+    },
+    "many": {
+      "sv": "skivor",
+      "en": "slices"
+    },
+    "also": []
+  },
+  {
+    "id": "nypa",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "nypa",
+      "en": "pinch"
+    },
+    "many": {
+      "sv": "nypor",
+      "en": "pinches"
+    },
+    "also": []
+  },
+  {
+    "id": "sats",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "sats",
+      "en": "batch"
+    },
+    "many": {
+      "sv": "satser",
+      "en": "batches"
+    },
+    "also": []
+  },
+  {
+    "id": "portion",
+    "kind": "count",
+    "grams_or_ml": 1,
+    "one": {
+      "sv": "portion",
+      "en": "serving"
+    },
+    "many": {
+      "sv": "portioner",
+      "en": "servings"
+    },
+    "also": []
+  }
+]

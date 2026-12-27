@@ -282,5 +282,139 @@
     "always_at_home": false,
     "state": "missing",
     "to_buy": null
+  },
+  {
+    "about": "by weight at home, by volume in the recipe",
+    "needed": {
+      "amount": 5,
+      "unit": "dl"
+    },
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 120,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 60,
+    "always_at_home": false,
+    "state": "short",
+    "to_buy": {
+      "amount": 3,
+      "unit": "dl"
+    }
+  },
+  {
+    "about": "enough, after rounding",
+    "needed": {
+      "amount": 714.285714,
+      "unit": "g"
+    },
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 714,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "state": "enough",
+    "to_buy": null
+  },
+  {
+    "about": "none needed",
+    "needed": {
+      "amount": 0,
+      "unit": "g"
+    },
+    "stock": [],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "state": "enough",
+    "to_buy": null
+  },
+  {
+    "about": "missing, with the unit by another name",
+    "needed": {
+      "amount": 2,
+      "unit": "Paket"
+    },
+    "stock": [],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "state": "missing",
+    "to_buy": {
+      "amount": 2,
+      "unit": "pkt"
+    }
+  },
+  {
+    "about": "some in one place and an amount in another",
+    "needed": {
+      "amount": 5,
+      "unit": "dl"
+    },
+    "stock": [
+      {
+        "level": "some",
+        "amounts": []
+      },
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "state": "short",
+    "to_buy": {
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "about": "a minus in one place takes nothing from another",
+    "needed": {
+      "amount": 3,
+      "unit": "dl"
+    },
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": -2,
+            "unit": "dl"
+          }
+        ]
+      },
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "always_at_home": false,
+    "state": "enough",
+    "to_buy": null
   }
 ]

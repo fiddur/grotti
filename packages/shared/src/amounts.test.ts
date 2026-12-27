@@ -3,9 +3,12 @@ import { z } from 'zod'
 
 import addCases from '../../../amount-cases/add.json' with { type: 'json' }
 import atHomeCases from '../../../amount-cases/at-home.json' with { type: 'json' }
+import readQuantityCases from '../../../amount-cases/read-quantity.json' with { type: 'json' }
 import readCases from '../../../amount-cases/read.json' with { type: 'json' }
 import showCases from '../../../amount-cases/show.json' with { type: 'json' }
+import takeAwayCases from '../../../amount-cases/take-away.json' with { type: 'json' }
 import toBuyCases from '../../../amount-cases/to-buy.json' with { type: 'json' }
+import unitCases from '../../../amount-cases/units.json' with { type: 'json' }
 import { addUp, compareWithHome, takeAway, whatToBuy } from './amounts.ts'
 import { EnoughSchema, ItemPartKindSchema, QuantitySchema, StockLevelSchema } from './schemas/index.ts'
 import { showQuantities, showQuantity } from './shown.ts'
@@ -22,6 +25,15 @@ const AddCases = z.array(
     quantities: z.array(QuantitySchema),
     grams_per_dl: density,
     sum: z.array(QuantitySchema),
+  }),
+)
+const TakeAwayCases = z.array(
+  z.object({
+    about: z.string(),
+    needed: z.array(QuantitySchema),
+    there: z.array(QuantitySchema),
+    grams_per_dl: density,
+    left: z.array(QuantitySchema),
   }),
 )
 const ToBuyCases = z.array(
@@ -48,13 +60,27 @@ const AtHomeCases = z.array(
   }),
 )
 
+const random = (seed: number) => {
+  let state = seed
+
+  return () => {
+    state = (state * 48_271) % 2_147_483_647
+    return state / 2_147_483_647
+  }
+}
+
+const next = random(7)
 const shuffled = <One>(all: readonly One[]): One[] =>
   all
-    .map((one) => ({ one, place: Math.random() }))
+    .map((one) => ({ one, place: next() }))
     .toSorted((a, b) => a.place - b.place)
     .map(({ one }) => one)
 
 describe('units', () => {
+  it('are the ones in the cases', () => {
+    expect(units).toEqual(unitCases)
+  })
+
   it('has each name only once', () => {
     const names = units.flatMap(({ id, one, many, also }) => [
       ...new Set([id, one.sv, many.sv, ...also].map((name) => name.toLowerCase())),
@@ -70,15 +96,8 @@ describe('reading what someone wrote', () => {
     expect(readItem(text)).toEqual(item)
   })
 
-  it.each([
-    ['300 g', { amount: 300, unit: 'g' }],
-    ['1,5', { amount: 1.5, unit: null }],
-    ['2 paket', { amount: 2, unit: 'pkt' }],
-    ['2 back', { amount: 2, unit: 'back' }],
-    ['lite', undefined],
-    ['', undefined],
-  ])('reads “%s” as an amount', (text, quantity) => {
-    expect(readQuantity(text)).toEqual(quantity)
+  it.each(readQuantityCases)('reads “$text” as an amount', ({ text, quantity }) => {
+    expect(readQuantity(text) ?? null).toEqual(quantity)
   })
 
   it('knows when there is no number', () => {
@@ -107,17 +126,20 @@ describe('adding up', () => {
     }
   })
 
-  it('takes away what is there', () => {
-    const needed = [
-      { amount: 1, unit: 'l' },
-      { amount: 2, unit: 'pkt' },
-    ]
+  it('gives the same in any order when decimals do not add up evenly', () => {
+    const quantities = [0.2, 1.1, 1.1, 0.7].map((amount) => ({ amount, unit: 'dl' }))
 
-    expect(takeAway(needed, [{ amount: 7, unit: 'dl' }], null)).toEqual([
-      { amount: 0.3, unit: 'l' },
-      { amount: 2, unit: 'pkt' },
-    ])
-    expect(takeAway(needed, needed, null)).toEqual([])
+    for (let time = 0; time < 50; time += 1) {
+      expect(addUp(shuffled([...quantities, { amount: 155, unit: 'g' }]), 50)).toEqual([
+        { amount: 310, unit: 'g' },
+      ])
+    }
+  })
+})
+
+describe('taking away', () => {
+  it.each(TakeAwayCases.parse(takeAwayCases))('$about', ({ needed, there, grams_per_dl, left }) => {
+    expect(takeAway(needed, there, grams_per_dl)).toEqual(left)
   })
 })
 

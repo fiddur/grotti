@@ -376,5 +376,817 @@
       "sv": "2 back",
       "en": "2 back"
     }
+  },
+  {
+    "quantity": {
+      "amount": -0.5,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "-½ dl",
+      "en": "-½ dl"
+    },
+    "metric": {
+      "sv": "-50 ml",
+      "en": "-50 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": -1.5,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "-1½",
+      "en": "-1½"
+    },
+    "metric": {
+      "sv": "-1½",
+      "en": "-1½"
+    }
+  },
+  {
+    "quantity": {
+      "amount": -1,
+      "unit": "burk"
+    },
+    "kitchen": {
+      "sv": "-1 burk",
+      "en": "-1 can"
+    },
+    "metric": {
+      "sv": "-1 burk",
+      "en": "-1 can"
+    }
+  },
+  {
+    "quantity": {
+      "amount": -0.3,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "-300 g",
+      "en": "-300 g"
+    },
+    "metric": {
+      "sv": "-300 g",
+      "en": "-300 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 7,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "7 msk",
+      "en": "7 tbsp"
+    },
+    "metric": {
+      "sv": "105 ml",
+      "en": "105 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 7,
+      "unit": "krm"
+    },
+    "kitchen": {
+      "sv": "7 krm",
+      "en": "7 ml"
+    },
+    "metric": {
+      "sv": "7 ml",
+      "en": "7 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.34,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "0,34 dl",
+      "en": "0.34 dl"
+    },
+    "metric": {
+      "sv": "34 ml",
+      "en": "34 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.12,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "0,12 dl",
+      "en": "0.12 dl"
+    },
+    "metric": {
+      "sv": "12 ml",
+      "en": "12 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.3333333333333333,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "⅓ dl",
+      "en": "⅓ dl"
+    },
+    "metric": {
+      "sv": "33,3 ml",
+      "en": "33.3 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.6666666666666666,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "⅔ dl",
+      "en": "⅔ dl"
+    },
+    "metric": {
+      "sv": "66,7 ml",
+      "en": "66.7 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.75,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "¾ dl",
+      "en": "¾ dl"
+    },
+    "metric": {
+      "sv": "75 ml",
+      "en": "75 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.125,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "⅛ dl",
+      "en": "⅛ dl"
+    },
+    "metric": {
+      "sv": "12,5 ml",
+      "en": "12.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.125,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "1⅛ msk",
+      "en": "1⅛ tbsp"
+    },
+    "metric": {
+      "sv": "16,9 ml",
+      "en": "16.9 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 9,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "9 dl",
+      "en": "9 dl"
+    },
+    "metric": {
+      "sv": "900 ml",
+      "en": "900 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 10,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "1 l",
+      "en": "1 l"
+    },
+    "metric": {
+      "sv": "1 l",
+      "en": "1 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 9.997,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "1 l",
+      "en": "1 l"
+    },
+    "metric": {
+      "sv": "1 l",
+      "en": "1 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 6.5,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "6½ msk",
+      "en": "6½ tbsp"
+    },
+    "metric": {
+      "sv": "97,5 ml",
+      "en": "97.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 20,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "3 dl",
+      "en": "3 dl"
+    },
+    "metric": {
+      "sv": "300 ml",
+      "en": "300 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 6.5,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "6½ tsk",
+      "en": "6½ tsp"
+    },
+    "metric": {
+      "sv": "32,5 ml",
+      "en": "32.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 6,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "6 tsk",
+      "en": "6 tsp"
+    },
+    "metric": {
+      "sv": "30 ml",
+      "en": "30 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 9,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "3 msk",
+      "en": "3 tbsp"
+    },
+    "metric": {
+      "sv": "45 ml",
+      "en": "45 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "½ tsk",
+      "en": "½ tsp"
+    },
+    "metric": {
+      "sv": "2,5 ml",
+      "en": "2.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.4,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "2 krm",
+      "en": "2 ml"
+    },
+    "metric": {
+      "sv": "2 ml",
+      "en": "2 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 6,
+      "unit": "krm"
+    },
+    "kitchen": {
+      "sv": "6 krm",
+      "en": "6 ml"
+    },
+    "metric": {
+      "sv": "6 ml",
+      "en": "6 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 10,
+      "unit": "krm"
+    },
+    "kitchen": {
+      "sv": "2 tsk",
+      "en": "2 tsp"
+    },
+    "metric": {
+      "sv": "10 ml",
+      "en": "10 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "krm"
+    },
+    "kitchen": {
+      "sv": "½ krm",
+      "en": "½ ml"
+    },
+    "metric": {
+      "sv": "0,5 ml",
+      "en": "0.5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 99,
+      "unit": "cl"
+    },
+    "kitchen": {
+      "sv": "99 cl",
+      "en": "99 cl"
+    },
+    "metric": {
+      "sv": "990 ml",
+      "en": "990 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 100,
+      "unit": "cl"
+    },
+    "kitchen": {
+      "sv": "1 l",
+      "en": "1 l"
+    },
+    "metric": {
+      "sv": "1 l",
+      "en": "1 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "cl"
+    },
+    "kitchen": {
+      "sv": "1 tsk",
+      "en": "1 tsp"
+    },
+    "metric": {
+      "sv": "5 ml",
+      "en": "5 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 999,
+      "unit": "ml"
+    },
+    "kitchen": {
+      "sv": "999 ml",
+      "en": "999 ml"
+    },
+    "metric": {
+      "sv": "999 ml",
+      "en": "999 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1000,
+      "unit": "ml"
+    },
+    "kitchen": {
+      "sv": "1 l",
+      "en": "1 l"
+    },
+    "metric": {
+      "sv": "1 l",
+      "en": "1 l"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 30,
+      "unit": "ml"
+    },
+    "kitchen": {
+      "sv": "30 ml",
+      "en": "30 ml"
+    },
+    "metric": {
+      "sv": "30 ml",
+      "en": "30 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 9,
+      "unit": "hg"
+    },
+    "kitchen": {
+      "sv": "9 hg",
+      "en": "9 hg"
+    },
+    "metric": {
+      "sv": "900 g",
+      "en": "900 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 10,
+      "unit": "hg"
+    },
+    "kitchen": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    },
+    "metric": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "hg"
+    },
+    "kitchen": {
+      "sv": "50 g",
+      "en": "50 g"
+    },
+    "metric": {
+      "sv": "50 g",
+      "en": "50 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 999,
+      "unit": "g"
+    },
+    "kitchen": {
+      "sv": "999 g",
+      "en": "999 g"
+    },
+    "metric": {
+      "sv": "999 g",
+      "en": "999 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 999.6,
+      "unit": "g"
+    },
+    "kitchen": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    },
+    "metric": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1005,
+      "unit": "g"
+    },
+    "kitchen": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    },
+    "metric": {
+      "sv": "1 kg",
+      "en": "1 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 10.45,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "10,4 kg",
+      "en": "10.4 kg"
+    },
+    "metric": {
+      "sv": "10,4 kg",
+      "en": "10.4 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 12.34,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "12,3 kg",
+      "en": "12.3 kg"
+    },
+    "metric": {
+      "sv": "12,3 kg",
+      "en": "12.3 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 123.6,
+      "unit": "kg"
+    },
+    "kitchen": {
+      "sv": "124 kg",
+      "en": "124 kg"
+    },
+    "metric": {
+      "sv": "124 kg",
+      "en": "124 kg"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.5,
+      "unit": "l"
+    },
+    "kitchen": {
+      "sv": "5 dl",
+      "en": "5 dl"
+    },
+    "metric": {
+      "sv": "500 ml",
+      "en": "500 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.05,
+      "unit": "l"
+    },
+    "kitchen": {
+      "sv": "½ dl",
+      "en": "½ dl"
+    },
+    "metric": {
+      "sv": "50 ml",
+      "en": "50 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 2,
+      "unit": "tsp"
+    },
+    "kitchen": {
+      "sv": "2 tsp",
+      "en": "2 tsp"
+    },
+    "metric": {
+      "sv": "10 ml",
+      "en": "10 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    "kitchen": {
+      "sv": "2 tbsp",
+      "en": "2 tbsp"
+    },
+    "metric": {
+      "sv": "30 ml",
+      "en": "30 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 3,
+      "unit": "floz"
+    },
+    "kitchen": {
+      "sv": "3 fl oz",
+      "en": "3 fl oz"
+    },
+    "metric": {
+      "sv": "88,7 ml",
+      "en": "88.7 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 10,
+      "unit": "oz"
+    },
+    "kitchen": {
+      "sv": "10 oz",
+      "en": "10 oz"
+    },
+    "metric": {
+      "sv": "284 g",
+      "en": "284 g"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.000002,
+      "unit": "burk"
+    },
+    "kitchen": {
+      "sv": "1 burk",
+      "en": "1 can"
+    },
+    "metric": {
+      "sv": "1 burk",
+      "en": "1 can"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 1.5,
+      "unit": "burk"
+    },
+    "kitchen": {
+      "sv": "1½ burkar",
+      "en": "1½ cans"
+    },
+    "metric": {
+      "sv": "1½ burkar",
+      "en": "1½ cans"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.333333,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "⅓",
+      "en": "⅓"
+    },
+    "metric": {
+      "sv": "⅓",
+      "en": "⅓"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 17.25,
+      "unit": null
+    },
+    "kitchen": {
+      "sv": "17¼",
+      "en": "17¼"
+    },
+    "metric": {
+      "sv": "17¼",
+      "en": "17¼"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0,
+      "unit": "dl"
+    },
+    "kitchen": {
+      "sv": "0 dl",
+      "en": "0 dl"
+    },
+    "metric": {
+      "sv": "0 dl",
+      "en": "0 dl"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0,
+      "unit": "st"
+    },
+    "kitchen": {
+      "sv": "0 st",
+      "en": "0 pcs"
+    },
+    "metric": {
+      "sv": "0 st",
+      "en": "0 pcs"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 28,
+      "unit": "burk"
+    },
+    "kitchen": {
+      "sv": "28 burkar",
+      "en": "28 cans"
+    },
+    "metric": {
+      "sv": "28 burkar",
+      "en": "28 cans"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 2,
+      "unit": "par"
+    },
+    "kitchen": {
+      "sv": "2 par",
+      "en": "2 pairs"
+    },
+    "metric": {
+      "sv": "2 par",
+      "en": "2 pairs"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 8,
+      "unit": "msk"
+    },
+    "kitchen": {
+      "sv": "1,2 dl",
+      "en": "1.2 dl"
+    },
+    "metric": {
+      "sv": "120 ml",
+      "en": "120 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 0.6,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "0,6 tsk",
+      "en": "0.6 tsp"
+    },
+    "metric": {
+      "sv": "3 ml",
+      "en": "3 ml"
+    }
+  },
+  {
+    "quantity": {
+      "amount": 8,
+      "unit": "tsk"
+    },
+    "kitchen": {
+      "sv": "2⅔ msk",
+      "en": "2⅔ tbsp"
+    },
+    "metric": {
+      "sv": "40 ml",
+      "en": "40 ml"
+    }
   }
 ]

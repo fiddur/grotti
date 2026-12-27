@@ -2,6 +2,7 @@ import type { Lang } from './lang.ts'
 import type { Measures, Quantity } from './types.ts'
 import type { Unit } from './units.ts'
 
+import { tidy } from './amounts.ts'
 import { findUnit, unitLabel } from './units.ts'
 
 export interface Showing {
@@ -15,7 +16,7 @@ interface Range {
   below: number
 }
 
-const kitchenRanges: readonly Range[] = [
+const ranges: readonly Range[] = [
   { id: 'kg', from: 1, below: Infinity },
   { id: 'hg', from: 1, below: 10 },
   { id: 'g', from: 0, below: 1000 },
@@ -57,11 +58,18 @@ const asFraction = (amount: number): string | undefined => {
   return whole === 0 ? part : `${whole}${part}`
 }
 
-const fits = (amount: number, id: string): boolean => {
-  const range = kitchenRanges.find((one) => one.id === id)
+const rounded = (amount: number): number => Number(amount.toFixed(amount >= 100 ? 0 : amount >= 10 ? 1 : 2))
 
-  return range === undefined || (amount >= range.from - CLOSE && amount < range.below - CLOSE)
+const fits = (amount: number, id: string): boolean => {
+  const range = ranges.find((one) => one.id === id)
+
+  return range === undefined || (rounded(amount) >= range.from && rounded(amount) < range.below)
 }
+
+const isEasy = ({ amount, unit }: Quantity): boolean =>
+  !inFractions.has(unit) ||
+  asFraction(amount) !== undefined ||
+  (unit === 'dl' && Number.isInteger(tidy(amount * 10)))
 
 const inGoodUnit = (amount: number, unit: Unit, measures: Measures): Quantity => {
   const own = { amount, unit: unit.id }
@@ -72,32 +80,38 @@ const inGoodUnit = (amount: number, unit: Unit, measures: Measures): Quantity =>
     fits(amount, unit.id) || (inFractions.has(unit.id) && amount < 1 && asFraction(amount) !== undefined)
   if (isWell && (measures === 'kitchen' || choices.includes(unit.id))) return own
 
-  const size = amount * unit.grams_or_ml
+  const better = choices
+    .flatMap((id) => findUnit(id) ?? [])
+    .map((choice) => ({ amount: (amount * unit.grams_or_ml) / choice.grams_or_ml, unit: choice.id }))
+    .find((choice) => fits(choice.amount, choice.unit))
 
-  return (
-    choices
-      .flatMap((id) => findUnit(id) ?? [])
-      .map((choice) => ({ amount: size / choice.grams_or_ml, unit: choice.id }))
-      .find((choice) => fits(choice.amount, choice.unit)) ?? own
-  )
+  return better !== undefined && isEasy(better) ? better : own
 }
 
 const asDecimal = (amount: number, lang: Lang): string => {
-  const digits = amount >= 100 ? 0 : amount >= 10 ? 1 : 2
-  const text = String(Number(amount.toFixed(digits)))
+  const text = String(rounded(amount))
 
   return lang === 'sv' ? text.replace('.', ',') : text
 }
 
-export const showNumber = (amount: number, unit: string | null, lang: Lang): string =>
-  (isDecimal(unit === null ? undefined : findUnit(unit)) ? undefined : asFraction(amount)) ??
-  asDecimal(amount, lang)
-
-export const showQuantity = ({ amount, unit }: Quantity, { lang, measures }: Showing): string => {
+export const showNumber = (amount: number, unit: string | null, lang: Lang): string => {
   const known = unit === null ? undefined : findUnit(unit)
-  const good = known === undefined ? { amount, unit } : inGoodUnit(amount, known, measures)
+  const size = Math.abs(amount)
+  const text = (isDecimal(known) ? undefined : asFraction(size)) ?? asDecimal(size, lang)
 
-  return [showNumber(good.amount, good.unit, lang), unitLabel(good.unit, good.amount, lang)]
+  return amount < 0 && text !== '0' ? `-${text}` : text
+}
+
+export const showQuantity = (quantity: Quantity, { lang, measures }: Showing): string => {
+  const size = Math.abs(quantity.amount)
+  const known = quantity.unit === null ? undefined : findUnit(quantity.unit)
+  const { amount, unit } =
+    known === undefined ? { ...quantity, amount: size } : inGoodUnit(size, known, measures)
+
+  return [
+    showNumber(quantity.amount < 0 ? -amount : amount, unit, lang),
+    unitLabel(unit, rounded(amount), lang),
+  ]
     .filter((part) => part !== '')
     .join(' ')
 }

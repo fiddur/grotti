@@ -270,5 +270,301 @@
       "amount": null,
       "unit": null
     }
+  },
+  {
+    "text": "3-2 äpplen",
+    "item": {
+      "name": "äpplen",
+      "amount": 3,
+      "unit": null
+    }
+  },
+  {
+    "text": "2-1/2 dl mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 2.5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "1-1/2 cups flour",
+    "item": {
+      "name": "flour",
+      "amount": 1.5,
+      "unit": "cup"
+    }
+  },
+  {
+    "text": "1/2-1 tsk salt",
+    "item": {
+      "name": "salt",
+      "amount": 1,
+      "unit": "tsk"
+    }
+  },
+  {
+    "text": "1 – 2 dl olja",
+    "item": {
+      "name": "olja",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "1 to 2 onions",
+    "item": {
+      "name": "onions",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 till 3 äpplen",
+    "item": {
+      "name": "äpplen",
+      "amount": 3,
+      "unit": null
+    }
+  },
+  {
+    "text": "cirka 2 dl grädde",
+    "item": {
+      "name": "grädde",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "about 2 cups milk",
+    "item": {
+      "name": "milk",
+      "amount": 2,
+      "unit": "cup"
+    }
+  },
+  {
+    "text": "Ca 5 äpplen",
+    "item": {
+      "name": "äpplen",
+      "amount": 5,
+      "unit": null
+    }
+  },
+  {
+    "text": "1 ½ dl mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 1.5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "¼ dl olja",
+    "item": {
+      "name": "olja",
+      "amount": 0.25,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "¾ dl olja",
+    "item": {
+      "name": "olja",
+      "amount": 0.75,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "2⅛ dl olja",
+    "item": {
+      "name": "olja",
+      "amount": 2.125,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "1 000 g mjöl",
+    "item": {
+      "name": "mjöl",
+      "amount": 1000,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "1 000 000 g mjöl",
+    "item": {
+      "name": "mjöl",
+      "amount": 1000000,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "1 000 001 g mjöl",
+    "item": {
+      "name": "1 000 001 g mjöl",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "1,000 kg mjöl",
+    "item": {
+      "name": "mjöl",
+      "amount": 1,
+      "unit": "kg"
+    }
+  },
+  {
+    "text": "2 dl mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 2,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "1 000 g mjöl",
+    "item": {
+      "name": "mjöl",
+      "amount": 1000,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "3 × mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 3,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 X mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 cans of tomatoes",
+    "item": {
+      "name": "tomatoes",
+      "amount": 2,
+      "unit": "burk"
+    }
+  },
+  {
+    "text": "500 g of flour",
+    "item": {
+      "name": "flour",
+      "amount": 500,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "2 officepärmar",
+    "item": {
+      "name": "officepärmar",
+      "amount": 2,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 påsar chips",
+    "item": {
+      "name": "chips",
+      "amount": 2,
+      "unit": "påse"
+    }
+  },
+  {
+    "text": "2 fl. oz. rum",
+    "item": {
+      "name": "rum",
+      "amount": 2,
+      "unit": "floz"
+    }
+  },
+  {
+    "text": "24/12 skinka",
+    "item": {
+      "name": "24/12 skinka",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "50/50 juice",
+    "item": {
+      "name": "50/50 juice",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "1 port wine",
+    "item": {
+      "name": "port wine",
+      "amount": 1,
+      "unit": null
+    }
+  },
+  {
+    "text": "1 jar honey",
+    "item": {
+      "name": "jar honey",
+      "amount": 1,
+      "unit": null
+    }
+  },
+  {
+    "text": "6-pack öl",
+    "item": {
+      "name": "6-pack öl",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "0 mjölk",
+    "item": {
+      "name": "mjölk",
+      "amount": 0,
+      "unit": null
+    }
+  },
+  {
+    "text": "0x10 mjölk",
+    "item": {
+      "name": "0x10 mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "1d mjölk",
+    "item": {
+      "name": "1d mjölk",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "1/50 skinka",
+    "item": {
+      "name": "1/50 skinka",
+      "amount": null,
+      "unit": null
+    }
+  },
+  {
+    "text": "2 påskliljor",
+    "item": {
+      "name": "påskliljor",
+      "amount": 2,
+      "unit": null
+    }
   }
 ]

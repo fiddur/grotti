@@ -42,18 +42,23 @@ export const units: readonly Unit[] = [
   measure('cl', 'volume', 10, 'cl', 'cl', ['centiliter', 'centilitre', 'centiliters', 'centilitres']),
   measure('dl', 'volume', 100, 'dl', 'dl', ['deciliter', 'decilitre', 'deciliters', 'decilitres']),
   measure('l', 'volume', 1000, 'l', 'l', ['liter', 'litre', 'liters', 'litres']),
-  measure('tsp', 'volume', 4.93, 'tsp', 'tsp', ['teaspoon', 'teaspoons']),
-  measure('tbsp', 'volume', 14.79, 'tbsp', 'tbsp', ['tbs', 'tablespoon', 'tablespoons']),
+  measure('tsp', 'volume', 5, 'tsp', 'tsp', ['teaspoon', 'teaspoons']),
+  measure('tbsp', 'volume', 15, 'tbsp', 'tbsp', ['tbs', 'tablespoon', 'tablespoons']),
   measure('floz', 'volume', 29.57, 'fl oz', 'fl oz', ['fluid ounce', 'fluid ounces']),
   measure('cup', 'volume', 236.6, 'cup', 'cup', ['cups']),
   measure('g', 'weight', 1, 'g', 'g', ['gram', 'grams', 'gr']),
   measure('oz', 'weight', 28.35, 'oz', 'oz', ['ounce', 'ounces']),
   measure('hg', 'weight', 100, 'hg', 'hg', ['hekto']),
   measure('lb', 'weight', 453.6, 'lb', 'lb', ['lbs', 'pound', 'pounds']),
-  measure('kg', 'weight', 1000, 'kg', 'kg', ['kilo', 'kilogram', 'kilograms']),
+  measure('kg', 'weight', 1000, 'kg', 'kg', ['kilo', 'kilos', 'kilogram', 'kilograms']),
   count('st', ['st', 'st'], ['pc', 'pcs'], ['styck', 'stycken', 'piece', 'pieces']),
-  count('pkt', ['pkt', 'pkt'], ['packet', 'packets'], ['paket', 'förp', 'förpackning', 'förpackningar']),
-  count('burk', ['burk', 'burkar'], ['can', 'cans'], ['tin', 'tins', 'jar', 'jars']),
+  count(
+    'pkt',
+    ['pkt', 'pkt'],
+    ['packet', 'packets'],
+    ['paket', 'pack', 'packs', 'förp', 'frp', 'förpackning', 'förpackningar'],
+  ),
+  count('burk', ['burk', 'burkar'], ['can', 'cans'], ['tin', 'tins']),
   count('flaska', ['flaska', 'flaskor'], ['bottle', 'bottles']),
   count('påse', ['påse', 'påsar'], ['bag', 'bags']),
   count('ask', ['ask', 'askar'], ['box', 'boxes']),
@@ -66,10 +71,11 @@ export const units: readonly Unit[] = [
   count('skiva', ['skiva', 'skivor'], ['slice', 'slices']),
   count('nypa', ['nypa', 'nypor'], ['pinch', 'pinches']),
   count('sats', ['sats', 'satser'], ['batch', 'batches']),
-  count('portion', ['portion', 'portioner'], ['serving', 'servings'], ['port']),
+  count('portion', ['portion', 'portioner'], ['serving', 'servings']),
 ]
 
-const plain = (text: string): string => text.trim().toLowerCase().replace(/\.$/, '').replaceAll(/\s+/g, ' ')
+const plain = (text: string): string =>
+  text.normalize('NFC').replaceAll('.', '').trim().toLowerCase().replaceAll(/\s+/g, ' ')
 
 const namesOf = ({ id, one, many, also }: Unit): string[] => [
   id,
@@ -91,5 +97,5 @@ export const unitLabel = (text: string | null, amount: number, lang: Lang): stri
   const unit = findUnit(text)
   if (unit === undefined) return text
 
-  return amount > 0 && amount <= 1 ? unit.one[lang] : unit.many[lang]
+  return amount !== 0 && Math.abs(amount) <= 1 ? unit.one[lang] : unit.many[lang]
 }

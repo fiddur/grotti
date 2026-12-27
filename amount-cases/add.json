@@ -154,7 +154,7 @@
     "sum": [
       {
         "amount": 3,
-        "unit": "back"
+        "unit": "Back"
       }
     ],
     "grams_per_dl": null
@@ -316,5 +316,289 @@
     "quantities": [],
     "sum": [],
     "grams_per_dl": null
+  },
+  {
+    "about": "what someone wrote is left as it is",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 2,
+        "unit": "Stor back"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 2,
+        "unit": "Stor back"
+      }
+    ]
+  },
+  {
+    "about": "as weight when there is as much of both, whatever the decimals",
+    "grams_per_dl": 50,
+    "quantities": [
+      {
+        "amount": 0.1,
+        "unit": "dl"
+      },
+      {
+        "amount": 1.1,
+        "unit": "dl"
+      },
+      {
+        "amount": 60,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 120,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "the same with more decimals",
+    "grams_per_dl": 50,
+    "quantities": [
+      {
+        "amount": 0.2,
+        "unit": "dl"
+      },
+      {
+        "amount": 1.1,
+        "unit": "dl"
+      },
+      {
+        "amount": 1.1,
+        "unit": "dl"
+      },
+      {
+        "amount": 120,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 240,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "metric units go before others",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "cup"
+      },
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 7.366,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "also for weights",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "lb"
+      },
+      {
+        "amount": 400,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 853.6,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "others among themselves",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "cup"
+      },
+      {
+        "amount": 2,
+        "unit": "tbsp"
+      },
+      {
+        "amount": 1,
+        "unit": "tsp"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.147929,
+        "unit": "cup"
+      }
+    ]
+  },
+  {
+    "about": "ounces and pounds",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 8,
+        "unit": "oz"
+      },
+      {
+        "amount": 1,
+        "unit": "lb"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.5,
+        "unit": "lb"
+      }
+    ]
+  },
+  {
+    "about": "fluid ounces and cups",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 8,
+        "unit": "floz"
+      },
+      {
+        "amount": 1,
+        "unit": "cup"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.999831,
+        "unit": "cup"
+      }
+    ]
+  },
+  {
+    "about": "English and Swedish spoons are the same",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "tsp"
+      },
+      {
+        "amount": 1,
+        "unit": "tsk"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 2,
+        "unit": "tsk"
+      }
+    ]
+  },
+  {
+    "about": "a weight of nothing per decilitre is not known",
+    "grams_per_dl": 0,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "dl"
+      },
+      {
+        "amount": 100,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 100,
+        "unit": "g"
+      },
+      {
+        "amount": 1,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "taken out",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      },
+      {
+        "amount": -1,
+        "unit": "dl"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 2,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "millilitres, centilitres and spoons",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 1,
+        "unit": "krm"
+      },
+      {
+        "amount": 1,
+        "unit": "ml"
+      },
+      {
+        "amount": 1,
+        "unit": "cl"
+      },
+      {
+        "amount": 1,
+        "unit": "msk"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 1.8,
+        "unit": "msk"
+      }
+    ]
+  },
+  {
+    "about": "hectograms",
+    "grams_per_dl": null,
+    "quantities": [
+      {
+        "amount": 5,
+        "unit": "hg"
+      },
+      {
+        "amount": 50,
+        "unit": "g"
+      }
+    ],
+    "sum": [
+      {
+        "amount": 5.5,
+        "unit": "hg"
+      }
+    ]
   }
 ]
