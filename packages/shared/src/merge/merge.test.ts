@@ -233,6 +233,12 @@ const thingDeed = (random: Random, id: string): ThingDeed => {
   const deeds: [ThingDeed, ...ThingDeed[]] = [
     { did: 'details', details: { name: random.oneOf(['Ris', 'Grötris']), note: id } },
     { did: 'details', details: { grams_per_dl: random.oneOf([null, 60, 90]) } },
+    {
+      did: 'added',
+      id: `thing-${id}`,
+      name: 'Ris',
+      details: { other_names: ['Rundkornigt ris'], skips_pantry: random.oneOf([true, false]) },
+    },
     { did: 'counted', place_id, level: random.oneOf(stockLevels), amount, unit, spot },
     { did: 'put_away', place_id, added_id: `added-${id}`, amount, unit, spot },
     {

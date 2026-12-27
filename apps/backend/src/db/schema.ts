@@ -384,6 +384,17 @@ export const thingName = sqliteTable(
   ],
 )
 
+export const thingAlias = sqliteTable(
+  'thing_alias',
+  {
+    id: text('id').primaryKey(),
+    thing_id: text('thing_id')
+      .notNull()
+      .references(() => thing.id, { onDelete: 'cascade' }),
+  },
+  (table) => [index('thing_alias_idx').on(table.thing_id)],
+)
+
 export const stock = sqliteTable(
   'stock',
   {

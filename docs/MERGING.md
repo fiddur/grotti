@@ -64,6 +64,10 @@ Removing, clearing and putting away are the same here.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back.
 - **Name, note and the other details:** each is by itself, and what was written last wins.
+- **The same thing added twice** becomes one thing. It is the same if any of its names is the same. The id that
+  was not used goes in `also_ids` and still works. Adding one that is there already adds the other names, and
+  fills in what nobody has written: note, section and density. Someone who knows that it was removed makes a new
+  thing.
 
 ## The same moment
 
@@ -82,7 +86,8 @@ server decides:
 - Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one
-  counts.
+  counts. The same goes for the note, section and density of a thing in the pantry.
+- Someone changes the names of a thing while somebody else adds one with a name it no longer has.
 - Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there

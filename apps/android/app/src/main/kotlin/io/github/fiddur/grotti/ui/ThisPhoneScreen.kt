@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,10 +24,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.core.Answer
+import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.sourcePageOf
 
@@ -40,8 +41,21 @@ private fun Version(label: String, version: String, modifier: Modifier = Modifie
     }
 
 @Composable
-fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
+fun Versions(onServer: String?) =
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Version(stringResource(R.string.on_this_phone), BuildConfig.VERSION_NAME, Modifier.weight(1f))
+        Version(stringResource(R.string.on_your_server), onServer ?: "–", Modifier.weight(1f))
+    }
+
+@Composable
+private fun UpdateButton(onUpdate: () -> Unit) =
+    MainButton(stringResource(R.string.update_app), onUpdate, Modifier.fillMaxWidth())
+
+@Composable
+fun ThisPhoneScreen(phone: Phone, address: String, onUpdate: () -> Unit, onBack: () -> Unit) {
     val links = LocalUriHandler.current
+    val asked by phone.asked.collectAsStateWithLifecycle()
+    val found = (asked?.answer as? Answer.Found)?.version
     var noBrowser by remember { mutableStateOf(false) }
     val open = { page: String ->
         try {
@@ -50,8 +64,6 @@ fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
             noBrowser = true
         }
     }
-    val answer by produceState<Answer?>(null, address) { value = phone.askServer(address) }
-    val found = (answer as? Answer.Found)?.version
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()),
@@ -68,12 +80,21 @@ fun ThisPhoneScreen(phone: Phone, address: String, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Card {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Version(stringResource(R.string.on_this_phone), BuildConfig.VERSION_NAME, Modifier.weight(1f))
-                        Version(stringResource(R.string.on_your_server), found?.version ?: "–", Modifier.weight(1f))
-                    }
-                    if (answer != null && found == null) {
+                    Versions(found?.version)
+                    if (asked != null && found == null) {
                         Text(stringResource(R.string.server_no_answer), color = colors.textSoft)
+                    }
+                    when (val update = asked?.update) {
+                        is Update.Ready -> UpdateButton(onUpdate)
+
+                        is Update.Needed ->
+                            if (update.app == null) {
+                                Text(stringResource(R.string.update_missing), color = colors.warningText)
+                            } else {
+                                UpdateButton(onUpdate)
+                            }
+
+                        null, Update.None -> Unit
                     }
                 }
                 PlainButton(

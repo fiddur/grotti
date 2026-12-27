@@ -7705,6 +7705,13 @@
               }
             ]
           },
+          "also_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of the same thing added by someone else at the same time, or added when it was there already. They work as ids for this one"
+          },
           "touches": {
             "type": "array",
             "items": {
@@ -7743,6 +7750,7 @@
           "comments",
           "kept",
           "removed",
+          "also_ids",
           "touches",
           "removals",
           "written"

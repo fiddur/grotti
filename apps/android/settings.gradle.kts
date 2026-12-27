@@ -28,4 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "grotti-android"
 
-include(":api", ":app", ":core")
+include(":api", ":app", ":core", ":updating")

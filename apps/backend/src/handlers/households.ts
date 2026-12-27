@@ -46,6 +46,6 @@ export const households = {
     updatePlace(call.deps.db, call.viewer, input, doingOf(call)),
   ),
   remove_place: handle(operations.remove_place, (call, { place_id }) =>
-    removePlace(call.deps.db, call.viewer, place_id, doingOf(call)),
+    removePlace(call.deps.db, call, place_id, doingOf(call)),
   ),
 }
