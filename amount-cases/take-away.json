@@ -1,0 +1,191 @@
+[
+  {
+    "about": "in the unit of what is needed",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 1,
+        "unit": "l"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "there": [
+      {
+        "amount": 7,
+        "unit": "dl"
+      }
+    ],
+    "left": [
+      {
+        "amount": 0.3,
+        "unit": "l"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ]
+  },
+  {
+    "about": "everything",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 1,
+        "unit": "l"
+      },
+      {
+        "amount": 2,
+        "unit": "pkt"
+      }
+    ],
+    "there": [
+      {
+        "amount": 2,
+        "unit": "pkt"
+      },
+      {
+        "amount": 1,
+        "unit": "l"
+      }
+    ],
+    "left": []
+  },
+  {
+    "about": "volume there, weight needed",
+    "grams_per_dl": 60,
+    "needed": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "there": [
+      {
+        "amount": 2,
+        "unit": "dl"
+      }
+    ],
+    "left": [
+      {
+        "amount": 380,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "weight there, volume needed",
+    "grams_per_dl": 60,
+    "needed": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "there": [
+      {
+        "amount": 120,
+        "unit": "g"
+      }
+    ],
+    "left": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "less than nothing there",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "there": [
+      {
+        "amount": -2,
+        "unit": "dl"
+      }
+    ],
+    "left": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ]
+  },
+  {
+    "about": "what rounding hides counts as nothing",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 714.285714,
+        "unit": "g"
+      }
+    ],
+    "there": [
+      {
+        "amount": 714,
+        "unit": "g"
+      }
+    ],
+    "left": []
+  },
+  {
+    "about": "what rounding does not hide is left",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 100,
+        "unit": "g"
+      }
+    ],
+    "there": [
+      {
+        "amount": 98,
+        "unit": "g"
+      }
+    ],
+    "left": [
+      {
+        "amount": 2,
+        "unit": "g"
+      }
+    ]
+  },
+  {
+    "about": "nothing needed",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 0,
+        "unit": "g"
+      }
+    ],
+    "there": [],
+    "left": []
+  },
+  {
+    "about": "what rounding hides of less than one",
+    "grams_per_dl": null,
+    "needed": [
+      {
+        "amount": 0.714286,
+        "unit": "st"
+      }
+    ],
+    "there": [
+      {
+        "amount": 0.71,
+        "unit": "st"
+      }
+    ],
+    "left": []
+  }
+]

@@ -1,0 +1,1045 @@
+[
+  {
+    "about": "what people and recipes put there is bought whatever is at home",
+    "parts": [
+      {
+        "kind": "added",
+        "amount": 1,
+        "unit": "l"
+      },
+      {
+        "kind": "recipe",
+        "amount": 7,
+        "unit": "dl"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "plenty",
+        "amounts": []
+      },
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 5,
+            "unit": "l"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 1.7,
+        "unit": "l"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 1.7,
+        "unit": "l"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "a need, with some of it at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 5,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "a need, with more than enough at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 10,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "at home in two places",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 1,
+            "unit": "kg"
+          }
+        ]
+      },
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 1500,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 5.5,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "plenty in one place",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "out",
+        "amounts": []
+      },
+      {
+        "level": "plenty",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "some without an amount takes nothing off",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "nor does out, or not counted",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "out",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "kg"
+          }
+        ]
+      },
+      {
+        "level": "not_counted",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "less than nothing at home counts as nothing",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": -2,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "what is bought is taken off",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 6,
+        "unit": "kg"
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 2,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "bought and at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 6,
+        "unit": "kg"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 1,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "everything was bought",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "a unit that does not convert takes nothing off",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "pkt"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "at home as volume, needed as weight",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "dl"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 60,
+    "total": [
+      {
+        "amount": 500,
+        "unit": "g"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 380,
+        "unit": "g"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "one of two needs is at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 2,
+        "unit": "kg"
+      },
+      {
+        "kind": "need",
+        "amount": 3,
+        "unit": "burk"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 2,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 2,
+        "unit": "kg"
+      },
+      {
+        "amount": 3,
+        "unit": "burk"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 3,
+        "unit": "burk"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "a need without an amount",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": false
+  },
+  {
+    "about": "a need without an amount, with a known amount at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 1,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "a need without an amount, with some at home",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": false
+  },
+  {
+    "about": "a need without an amount that has been bought",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [
+      {
+        "amount": 1,
+        "unit": "pkt"
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "only the need is taken off when a person wants it too",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      },
+      {
+        "kind": "added",
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 10,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 9,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "a person wants it without saying how much",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      },
+      {
+        "kind": "added",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "plenty",
+        "amounts": []
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": false
+  },
+  {
+    "about": "some of a need is left and a person added more",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      },
+      {
+        "kind": "added",
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 3,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 9,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 6,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "a whole amount that a person wrote is bought in full",
+    "parts": [
+      {
+        "kind": "total",
+        "amount": 2,
+        "unit": "kg"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 1,
+        "unit": "kg"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 5,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 2,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 2,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "weight and volume together",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 200,
+        "unit": "g"
+      },
+      {
+        "kind": "added",
+        "amount": 1,
+        "unit": "dl"
+      }
+    ],
+    "bought": [],
+    "stock": [],
+    "grams_per_dl": 60,
+    "total": [
+      {
+        "amount": 260,
+        "unit": "g"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 260,
+        "unit": "g"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "needed as volume, at home as weight",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 120,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 60,
+    "total": [
+      {
+        "amount": 5,
+        "unit": "dl"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 3,
+        "unit": "dl"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "one bought without an amount covers all, also with others",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 1,
+        "unit": "kg"
+      },
+      {
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 8,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "a minus in one place takes nothing from another",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 5,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": -2,
+            "unit": "kg"
+          }
+        ]
+      },
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 5,
+            "unit": "kg"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 5,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "put in and taken out of one place",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 5,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 4,
+            "unit": "kg"
+          },
+          {
+            "amount": -1000,
+            "unit": "g"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 5,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [
+      {
+        "amount": 2,
+        "unit": "kg"
+      }
+    ],
+    "enough": false
+  },
+  {
+    "about": "exactly what was asked for was bought, after rounding",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 466.6666666666667,
+        "unit": "g"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 209.166667,
+        "unit": "g"
+      }
+    ],
+    "stock": [
+      {
+        "level": "some",
+        "amounts": [
+          {
+            "amount": 0.25,
+            "unit": "l"
+          }
+        ]
+      }
+    ],
+    "grams_per_dl": 103,
+    "total": [
+      {
+        "amount": 466.666667,
+        "unit": "g"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "the amount that was shown was bought",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 714.2857142857143,
+        "unit": "g"
+      }
+    ],
+    "bought": [
+      {
+        "amount": 714,
+        "unit": "g"
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 714.285714,
+        "unit": "g"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "none needed any more",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": 0,
+        "unit": "kg"
+      }
+    ],
+    "bought": [],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [
+      {
+        "amount": 0,
+        "unit": "kg"
+      }
+    ],
+    "to_buy": [],
+    "enough": true
+  },
+  {
+    "about": "nothing bought does not cover a need without an amount",
+    "parts": [
+      {
+        "kind": "need",
+        "amount": null,
+        "unit": null
+      }
+    ],
+    "bought": [
+      {
+        "amount": 0,
+        "unit": "kg"
+      }
+    ],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": false
+  },
+  {
+    "about": "nothing on it",
+    "parts": [],
+    "bought": [],
+    "stock": [],
+    "grams_per_dl": null,
+    "total": [],
+    "to_buy": [],
+    "enough": false
+  }
+]
