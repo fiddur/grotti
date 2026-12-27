@@ -204,7 +204,9 @@ const leftOfNeeds = ({ bought, stock, grams_per_dl }: OnTheList, needs: readonly
 }
 
 export const whatToBuy = (item: OnTheList): ToBuy => {
-  const { parts, grams_per_dl } = item
+  const { grams_per_dl } = item
+  const isWritten = item.parts.some(({ kind }) => kind === 'total')
+  const parts = isWritten ? item.parts.filter(({ kind }) => kind !== 'need') : item.parts
   const needs = parts.filter(({ kind }) => kind === 'need')
   const others = parts.filter(({ kind }) => kind !== 'need')
   const left = leftOfNeeds(item, needs)
