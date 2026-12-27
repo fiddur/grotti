@@ -1,4 +1,4 @@
-import type { Right } from '@grotti/shared'
+import type { Item, Right } from '@grotti/shared'
 import type { SQL } from 'drizzle-orm'
 
 import { hasRight } from '@grotti/shared'
@@ -36,7 +36,7 @@ const seenAs = (is_member: boolean, is_guest: boolean, is_maker: boolean): SeenL
 const isLeftBehind = ({ made_by, household_id }: SeenList['list']): boolean =>
   made_by === null && household_id === null
 
-interface Seeing {
+export interface Seeing {
   account: { id: string }
   connection: Viewer['connection']
 }
@@ -72,7 +72,7 @@ const listsWhere = (db: Database, { account, connection }: Seeing, only?: SQL): 
 
 const isDeleted = ({ list: { deleted_at } }: SeenList): boolean => deleted_at !== null
 
-export const listsSeen = (db: Database, viewer: Viewer): SeenList[] =>
+export const listsSeen = (db: Database, viewer: Seeing): SeenList[] =>
   listsWhere(db, viewer).filter((found) => !isDeleted(found))
 
 export const listsSeenBy = (db: Database, account_id: string, only?: string): SeenList[] =>
@@ -128,7 +128,7 @@ export const listManaged = (db: Database, viewer: Viewer, list_id: string): Seen
 export const listToRestore = (db: Database, viewer: Viewer, list_id: string): SeenList =>
   managed(listSeenOrDeleted(db, viewer, list_id))
 
-const householdsWhere = (db: Database, { account, connection }: Viewer, only?: SQL): SeenHousehold[] =>
+const householdsWhere = (db: Database, { account, connection }: Seeing, only?: SQL): SeenHousehold[] =>
   db
     .select({ household, role: member.role })
     .from(member)
@@ -142,7 +142,7 @@ const householdsWhere = (db: Database, { account, connection }: Viewer, only?: S
         connection.households.includes(found.household.id),
     )
 
-export const householdsSeen = (db: Database, viewer: Viewer): SeenHousehold[] => householdsWhere(db, viewer)
+export const householdsSeen = (db: Database, viewer: Seeing): SeenHousehold[] => householdsWhere(db, viewer)
 
 export const householdSeen = (db: Database, viewer: Viewer, household_id: string): SeenHousehold => {
   const [found] = householdsWhere(db, viewer, eq(household.id, household_id))
@@ -156,6 +156,35 @@ export const householdRun = (db: Database, viewer: Viewer, household_id: string)
   if (found.role !== 'runs') throw refused('not_allowed', 'Only for those who run the household')
 
   return found
+}
+
+export const householdForLists = (db: Database, viewer: Viewer, household_id: string): string => {
+  const { account, connection } = viewer
+  const [found] = householdsWhere(db, { account, connection: null }, eq(household.id, household_id))
+  const mayUse =
+    connection === null ||
+    connection.every_list ||
+    connection.every_household ||
+    connection.households.includes(household_id) ||
+    listsSeen(db, viewer).some(({ list: { household_id: its } }) => its === household_id)
+  if (found === undefined || !mayUse) throw refused('not_found')
+
+  return household_id
+}
+
+export const itemFor = (
+  { rights, connection }: Viewer,
+  { seen_as, list: { household_id } }: SeenList,
+  found: Item,
+): Item => {
+  const seesThings =
+    seen_as !== 'guest' &&
+    hasRight(rights, 'pantry:read') &&
+    (connection === null ||
+      connection.every_household ||
+      (household_id !== null && connection.households.includes(household_id)))
+
+  return seesThings ? found : { ...found, thing_id: null }
 }
 
 export const mustHave = ({ rights }: Viewer, right: Right): void => {

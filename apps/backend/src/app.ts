@@ -7,6 +7,7 @@ import type { Deps } from './deps.ts'
 
 import { challengeFor } from './gateway/address.ts'
 import { refusalIn, statusOf } from './refusal.ts'
+import { registerEventsRoute } from './routes/events.ts'
 import { registerHealthRoute } from './routes/health.ts'
 import { registerMcpRoute } from './routes/mcp.ts'
 import { registerOauthRoutes } from './routes/oauth.ts'
@@ -91,6 +92,7 @@ export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = 
   })
 
   registerHealthRoute(app, deps)
+  registerEventsRoute(app, deps)
   registerOperationRoutes(app, deps)
   registerMcpRoute(app, deps)
   registerSignInRoutes(app, deps)

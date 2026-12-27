@@ -1,34 +1,12 @@
 import type { OperationName } from './index.ts'
 
 export const notBuilt = {
-  me: ['get_changes'],
+  me: [],
   households: [],
   invites: [],
-  lists: [
-    'list_lists',
-    'create_list',
-    'get_list',
-    'update_list',
-    'set_list_household',
-    'delete_list',
-    'restore_list',
-    'remove_guest',
-    'leave_list',
-  ],
-  items: [
-    'suggest_things',
-    'add_items',
-    'update_item',
-    'set_item_amount',
-    'tick_item',
-    'untick_item',
-    'remove_item',
-    'resolve_kept',
-    'clear_ticked',
-    'put_away',
-    'replace_needs',
-  ],
-  comments: ['add_comment', 'delete_comment'],
+  lists: [],
+  items: ['put_away', 'replace_needs'],
+  comments: [],
   pantry: [
     'get_pantry',
     'find_things',

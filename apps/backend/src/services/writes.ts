@@ -1,6 +1,17 @@
-import type { Change, Comment, ItemWrite, Made, Thing, ThingDeed, ThingDetails } from '@grotti/shared'
+import type {
+  AddedItem,
+  AddedThing,
+  Change,
+  Comment,
+  Item,
+  ItemWrite,
+  Made,
+  Thing,
+  ThingDeed,
+  ThingDetails,
+} from '@grotti/shared'
 
-import { mergeItem, mergeThing, newThing } from '@grotti/shared'
+import { mergeItem, mergeThing, nameKey, newThing, thingToAddTo } from '@grotti/shared'
 import { and, eq, gt, inArray, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -12,9 +23,12 @@ import type { PartExtras } from './items.ts'
 import { change, comment, item, itemAlias, itemPart, place, section, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { asAuthor, authorOf } from './authors.ts'
-import { logChange } from './changes.ts'
+import { logChange, NOTHING } from './changes.ts'
 import { itemIdsLike, itemIdsNamed, readItems, saveItem } from './items.ts'
-import { readThings, saveThing } from './things.ts'
+import { tellAboutKept } from './kept.ts'
+import { needAgain } from './need-again.ts'
+import { readThings, saveThing, thingIdOf, thingIdsLike, thingNamed } from './things.ts'
+import { changingToBuy } from './to-buy.ts'
 
 interface About {
   kind: 'item' | 'thing'
@@ -23,7 +37,11 @@ interface About {
   household_id: string | null
 }
 
-const afterWhatWasSeen = (db: Database, { made: { at, seen }, now }: SignedInCall, by: AuthorRow): string => {
+export const afterWhatWasSeen = (
+  db: Database,
+  { made: { at, seen }, now }: SignedInCall,
+  by: AuthorRow,
+): string => {
   if (seen === 'everything') return at
   const last = db.select({ at: change.at }).from(change).where(eq(change.seq, seen)).get()
 
@@ -64,13 +82,18 @@ type AnyDeed = ItemWrite['deed'] | ThingDeed
 
 type Logged = Pick<NewChange, 'did' | 'amount' | 'unit' | 'text' | 'place_id'>
 
+const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
+  if ('details' in deed) return { did: 'added', text: deed.name }
+
+  const { amount, unit, label } = deed.part
+
+  return { did: 'added', amount, unit, text: label }
+}
+
 const whatWasDone = (deed: AnyDeed): Logged => {
   switch (deed.did) {
-    case 'added': {
-      const { amount, unit, label } = deed.part
-
-      return { did: 'added', amount, unit, text: label }
-    }
+    case 'added':
+      return whatWasAdded(deed)
     case 'amount':
       return { did: 'amount', amount: deed.amount, unit: deed.unit }
     case 'details':
@@ -102,11 +125,7 @@ const finishChange = (call: SignedInCall, made: Made, about: About) => ({
   at: call.now.toISOString(),
   by: made.by,
   ...about,
-  item: null,
-  thing: null,
-  list: null,
-  household: null,
-  notice: null,
+  ...NOTHING,
 })
 
 const idIsTaken = () => refused('bad_request', 'The id is already used for something else')
@@ -188,9 +207,10 @@ const withDetailsChecked = <Details extends ThingDetails>(
   usual_place_id: orLeftOut(place, details.usual_place_id),
 })
 
-const itemWriteChecked = (wanted: ItemWrite, checked: Checked): ItemWrite => {
+const itemWriteChecked = (db: Database, wanted: ItemWrite, checked: Checked): ItemWrite => {
   if (wanted.item_id === undefined) {
-    const { section_id, thing_id } = wanted.deed
+    const { section_id, thing_id: given } = wanted.deed
+    const thing_id = given === null ? null : thingIdOf(db, given)
 
     return {
       deed: {
@@ -210,6 +230,7 @@ const itemWriteChecked = (wanted: ItemWrite, checked: Checked): ItemWrite => {
 const thingDeedChecked = (deed: ThingDeed, checked: Checked): ThingDeed => {
   const { orNone, orRefused } = checked
   switch (deed.did) {
+    case 'added':
     case 'details':
       return { ...deed, details: withDetailsChecked(deed.details, checked) }
     case 'put_away':
@@ -244,7 +265,7 @@ export const writeItem = (
   written: ItemWrite,
   extras?: PartExtras,
 ): Change => {
-  const wanted = itemWriteChecked(written, checkedIn(db, call, household_id))
+  const wanted = itemWriteChecked(db, written, checkedIn(db, call, household_id))
   const { deed } = wanted
   if (deed.did === 'added') {
     checkItemId(db, list_id, deed.id)
@@ -276,11 +297,30 @@ export const writeItem = (
     )
   }
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
-  saveItem(db, merged, extras)
+  const earlier = before.find(({ id }) => id === merged.id)
+  saveItem(db, linkedByName(db, household_id, earlier, merged), extras)
+  needAgain(db, earlier, merged, deed.did)
+  tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
+    by: by.id,
+    at: call.now.toISOString(),
+  })
 
   const [saved = null] = readItems(db, [merged.id], call.viewer.account)
 
   return { ...finishChange(call, made, { ...about, id: merged.id }), item: saved }
+}
+
+const linkedByName = (
+  db: Database,
+  household_id: string | null,
+  before: Item | undefined,
+  after: Item,
+): Item => {
+  if (before === undefined || nameKey(before.name) === nameKey(after.name)) return after
+  const named = household_id === null ? null : thingNamed(db, household_id, after.name)
+  const isNeeded = after.parts.some(({ kind }) => kind === 'need')
+
+  return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
 }
 
 const writeThing = (
@@ -290,33 +330,49 @@ const writeThing = (
   logged: Logged,
   merge: (made: Made) => Thing,
 ): Change => {
+  const by = authorOf(db, call)
   const about: About = { kind: 'thing', id, list_id: null, household_id }
-  const made = startChange(db, call, authorOf(db, call), about, logged)
-  saveThing(db, merge(made))
-  const [saved = null] = readThings(db, [id])
+  const made = startChange(db, call, by, about, logged)
+  const merged = merge(made)
+  const [earlier] = readThings(db, [merged.id])
+  const doing = { at: call.now.toISOString(), by: by.id }
+  db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
+  changingToBuy(db, doing, merged.id, () => saveThing(db, merged))
+  tellAboutKept(db, { household_id, thing_id: merged.id }, earlier, merged, doing)
+  const [saved = null] = readThings(db, [merged.id])
 
-  return { ...finishChange(call, made, about), thing: saved }
+  return { ...finishChange(call, made, { ...about, id: merged.id }), thing: saved }
 }
 
-export const createThing = (
+const checkThingId = (db: Database, household_id: string, id: string): void => {
+  const [found] = readThings(db, [thingIdOf(db, id)])
+  if (found !== undefined && found.household_id !== household_id) throw idIsTaken()
+}
+
+export const addThing = (
   db: Database,
   call: SignedInCall,
   household_id: string,
-  wanted: { id: string; name: string } & ThingDetails,
+  { id, name, details = {} }: Pick<AddedThing, 'id' | 'name'> & Partial<Pick<AddedThing, 'details'>>,
 ): Change => {
-  if (db.select().from(thing).where(eq(thing.id, wanted.id)).get() !== undefined) throw idIsTaken()
+  checkThingId(db, household_id, id)
+  const checked = withDetailsChecked(details, checkedIn(db, call, household_id))
+  const deed: AddedThing = { did: 'added', id, name, details: checked }
+  const alike = readThings(db, thingIdsLike(db, household_id, deed))
 
-  const checked = withDetailsChecked(wanted, checkedIn(db, call, household_id))
+  return writeThing(db, call, { id, household_id }, whatWasDone(deed), (made) => {
+    const known = thingToAddTo(alike, made, deed)
 
-  return writeThing(db, call, { id: wanted.id, household_id }, { did: 'added' }, (made) =>
-    newThing(household_id, made, checked),
-  )
+    return known === undefined
+      ? newThing(household_id, made, { id, name, ...checked })
+      : mergeThing(known, made, deed)
+  })
 }
 
 export const changeThing = (db: Database, call: SignedInCall, id: string, deed: ThingDeed): Change => {
   if (deed.did === 'commented') checkCommentId(db, deed.comment_id)
 
-  const [before] = readThings(db, [id])
+  const [before] = readThings(db, [thingIdOf(db, id)])
   if (before === undefined) throw refused('not_found')
 
   const checked = thingDeedChecked(deed, checkedIn(db, call, before.household_id))

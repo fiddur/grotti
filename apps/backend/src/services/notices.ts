@@ -1,7 +1,7 @@
 import type { Kept, Notice } from '@grotti/shared'
 
 import { hasRight } from '@grotti/shared'
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
@@ -16,7 +16,7 @@ import { logChange } from './changes.ts'
 
 type NewNotice = Omit<typeof notice.$inferInsert, 'id' | 'at' | 'by' | 'dismissed_at'>
 
-const logNotice = (db: Database, id: string, account_id: string, { by, at }: Doing): void => {
+export const logNotice = (db: Database, id: string, account_id: string, { by, at }: Doing): void => {
   logChange(db, { at, made_at: at, by, kind: 'notice', object_id: id, account_id })
 }
 
@@ -29,17 +29,20 @@ export const giveNotice = (db: Database, made: NewNotice, doing: Doing): void =>
 }
 
 const mayRead = (db: Database, viewer: Viewer): ((row: typeof notice.$inferSelect) => boolean) => {
-  if (hasRight(viewer.rights, 'account:write')) return () => true
-
-  const lists = new Set(listsSeen(db, viewer).map(({ list: { id } }) => id))
+  const { rights } = viewer
+  const lists = new Set(
+    hasRight(rights, 'lists:read') ? listsSeen(db, viewer).map(({ list: { id } }) => id) : [],
+  )
   const households = new Set(
-    hasRight(viewer.rights, 'pantry:read')
-      ? householdsSeen(db, viewer).map(({ household: { id } }) => id)
-      : [],
+    hasRight(rights, 'pantry:read') ? householdsSeen(db, viewer).map(({ household: { id } }) => id) : [],
   )
 
-  return ({ list_id, household_id }) =>
-    list_id === null ? household_id !== null && households.has(household_id) : lists.has(list_id)
+  return ({ kind, list_id, household_id }) => {
+    if (list_id !== null && lists.has(list_id)) return true
+    if (list_id === null && household_id !== null) return households.has(household_id)
+
+    return hasRight(rights, 'account:write') && (list_id === null || kind === 'deleted_list_changed')
+  }
 }
 
 const noticesOf = (db: Database, viewer: Viewer): Notice[] => {
@@ -72,6 +75,41 @@ const noticesOf = (db: Database, viewer: Viewer): Notice[] => {
         kept,
       }
     })
+}
+
+export const noticesNow = (
+  db: Database,
+  viewer: Viewer,
+  ids: readonly string[],
+): Map<string, Notice | null> => {
+  const reads = mayRead(db, viewer)
+  const open = new Map(noticesOf(db, viewer).map((one) => [one.id, one]))
+  const rows = db
+    .select()
+    .from(notice)
+    .where(and(eq(notice.account_id, viewer.account.id), inArray(notice.id, [...ids])))
+    .all()
+
+  return new Map(rows.filter(reads).map(({ id }) => [id, open.get(id) ?? null]))
+}
+
+export const dropNotices = (
+  db: Database,
+  about: { item_id: string } | { thing_id: string },
+  doing: Doing,
+): void => {
+  const dropped = db
+    .update(notice)
+    .set({ dismissed_at: doing.at })
+    .where(
+      and(
+        'item_id' in about ? eq(notice.item_id, about.item_id) : eq(notice.thing_id, about.thing_id),
+        isNull(notice.dismissed_at),
+      ),
+    )
+    .returning()
+    .all()
+  for (const { id, account_id } of dropped) logNotice(db, id, account_id, doing)
 }
 
 export const listNotices = (db: Database, viewer: Viewer) => ({ notices: noticesOf(db, viewer) })

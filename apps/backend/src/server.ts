@@ -6,8 +6,10 @@ import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
+import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
 import { askPublic } from './services/outgoing.ts'
+import { prune } from './services/prune.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
 import { readAndroidApp } from './services/versions.ts'
@@ -38,12 +40,26 @@ const app = buildApp(
     now,
     key: readKey(config.data_dir),
     attempts: createAttempts(now),
+    live: createLive(),
     fetch,
     ask_outside: askPublic,
     send_mail: sendBySmtp,
   },
   { logger: true },
 )
+
+const PRUNE_EVERY = 6 * 60 * 60 * 1000
+
+const pruneNow = () => {
+  try {
+    prune(handle.db, now())
+  } catch (failure) {
+    app.log.error(failure, 'Could not forget what is old')
+  }
+}
+
+pruneNow()
+setInterval(pruneNow, PRUNE_EVERY).unref()
 
 const PATIENCE = 3000
 

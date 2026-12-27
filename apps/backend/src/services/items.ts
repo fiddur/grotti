@@ -1,7 +1,7 @@
 import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
 
 import { nameKey, withTotals } from '@grotti/shared'
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
@@ -111,6 +111,18 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
     )
   })
 }
+
+export const itemsOn = (db: Database, list_id: string, reader: { id: string } | null): Item[] =>
+  readItems(
+    db,
+    db
+      .select({ id: item.id })
+      .from(item)
+      .where(and(eq(item.list_id, list_id), isNull(item.removed_at)))
+      .all()
+      .map(({ id }) => id),
+    reader,
+  )
 
 export const itemIdsNamed = (db: Database, list_id: string, item_id: string): string[] =>
   db

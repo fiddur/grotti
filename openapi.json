@@ -406,7 +406,7 @@
           "me"
         ],
         "summary": "What has changed on the lists and in the households that the caller sees, after a change number",
-        "description": "What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens.\n\nNeeds one of the rights lists:read, pantry:read.",
+        "description": "What has changed on the lists and in the households that the caller sees, after a change number. For apps that ask now and then. GET /api/events sends the same as it happens. When list_added comes for a list that the caller has already, read it again.\n\nNeeds one of the rights lists:read, pantry:read.",
         "parameters": [
           {
             "name": "after",
@@ -1193,7 +1193,7 @@
           "lists"
         ],
         "summary": "Make a list, for a household or only for the person",
-        "description": "Make a list, for a household or only for the person.\n\nNeeds the right lists:write.",
+        "description": "Make a list, for a household or only for the person. An app may use the lists it makes, and can make them in the households that it knows from its lists or that were picked for it.\n\nNeeds the right lists:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4432,7 +4432,7 @@
           "household",
           "notice"
         ],
-        "description": "One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in"
+        "description": "One change, with the object as it is now. Only the field named by kind is filled in. After list_added or household_added, read the whole list or pantry. After list_gone or household_gone, delete the copy. A removed item or thing comes with its removed field filled in, and a dismissed notice is empty"
       },
       "ChangeKind": {
         "type": "string",
@@ -4466,7 +4466,7 @@
             "type": "integer",
             "minimum": 0,
             "format": "int64",
-            "description": "The last change number the person had seen when they did it"
+            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change"
           }
         },
         "required": [
@@ -5734,6 +5734,34 @@
           "household_name"
         ],
         "description": "A list that the person can let an app use"
+      },
+      "ListPresence": {
+        "type": "object",
+        "properties": {
+          "list_id": {
+            "type": "string"
+          },
+          "here": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "ticking": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              }
+            ]
+          }
+        },
+        "required": [
+          "list_id",
+          "here",
+          "ticking"
+        ],
+        "description": "Who has a list open now, and who is ticking things off on it"
       },
       "ListSort": {
         "type": "string",
@@ -7559,6 +7587,55 @@
         ],
         "description": "plenty: nothing needs to be bought. some: there may be an amount. out: none left. not_counted: nobody knows"
       },
+      "StreamHello": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version of the server"
+          },
+          "seen": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64",
+            "description": "What comes after this change number is sent"
+          }
+        },
+        "required": [
+          "version",
+          "seen"
+        ],
+        "description": "The first event of GET /api/events"
+      },
+      "StreamHere": {
+        "type": "object",
+        "properties": {
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListPresence"
+            }
+          }
+        },
+        "required": [
+          "lists"
+        ],
+        "description": "Every list that someone has open now. Nobody is on the lists that are not here"
+      },
+      "StreamSeen": {
+        "type": "object",
+        "properties": {
+          "seen": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          }
+        },
+        "required": [
+          "seen"
+        ],
+        "description": "How far GET /api/events has come. With start_over, read every list and pantry again"
+      },
       "Suggestion": {
         "type": "object",
         "properties": {
@@ -7705,6 +7782,13 @@
               }
             ]
           },
+          "also_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of the same thing added by someone else at the same time, or added when it was there already. They work as ids for this one"
+          },
           "touches": {
             "type": "array",
             "items": {
@@ -7743,6 +7827,7 @@
           "comments",
           "kept",
           "removed",
+          "also_ids",
           "touches",
           "removals",
           "written"
@@ -8378,7 +8463,8 @@
           "seen": {
             "type": "integer",
             "minimum": 0,
-            "format": "int64"
+            "format": "int64",
+            "description": "The number of the last of these changes, or 0 when there are none. Others may have changed something before it, so never read on from this number or put it in a change stamp. What the same person did before counts as seen anyway"
           }
         },
         "required": [
