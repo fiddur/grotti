@@ -24,7 +24,8 @@ The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Gr
 beside the real app. It also takes `http://localhost:3000` and `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
 other address needs https.
 
-The version comes from the root `package.json`. Android's own build number is made from it: 10500 for 1.5.0.
+The version comes from the root `package.json`. CI gives each build of `develop` its own instead, such as 0.1.57 for
+run 57 of version 0.1.0. Android's own build number is made from the version: 10500000 for 1.5.0, and 100057 for 0.1.57.
 
 ## Try it
 
@@ -84,7 +85,9 @@ The app downloads `/app/grotti.apk` from its own server and throws it away unles
 of. Android then installs it, and only if it has the same id and is signed with the same key as the app on the phone.
 The first time, people have to allow Grotti to install apps.
 
-A develop build is also offered another build of the same version, since `develop` changes without a new version.
+Every build of `develop` in CI has a higher version than the one before, so the test app is offered each of them. Builds
+that you make yourself all have the version in `package.json`. The test app is therefore also offered another build of
+its own version.
 
 ## The permanent key
 
