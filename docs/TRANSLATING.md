@@ -103,11 +103,13 @@ Use the same word for the same thing everywhere. Choose the everyday word, the o
 | thing                       | vara                       | Something on a list or in the pantry: food, but also soap and light bulbs                                 |
 | place                       | plats                      | Where things are kept, such as the fridge or a shelf                                                      |
 | section                     | avdelning                  | A part of a store, such as dairy                                                                          |
+| store                       | butik                      | Where people shop                                                                                         |
 | tick off                    | bocka av                   | Mark that something is in the basket                                                                      |
 | put away                    | packa upp                  | Move what was bought from the list to its place in the pantry                                             |
 | runs the household          | ansvarig                   | May invite and remove people, and change places. Not who does the housework                               |
 | server                      | server                     | The Grotti that people have connected to                                                                  |
 | runs the server, superadmin | driver servern, superadmin | Whoever has installed Grotti and decides how it is set up                                                 |
+| looks after the server      | administrera servern       | What admins, and apps that they let in, do with its users and settings                                    |
 | app                         | app                        | Another program that is connected to Grotti, or Grotti on the phone                                       |
 
 Byggvir, Grotti and ICA are names. Keep them, but bend them as your language does. For passkey, use the word that phones

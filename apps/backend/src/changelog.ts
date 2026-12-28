@@ -82,7 +82,7 @@ export const releases: Release[] = [
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
       {
-        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och med listor och skafferi även utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och med listor och skafferi även utan anslutning. Hämta den genom att öppna /app på din server med telefonen',
         en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
       },
       {
@@ -102,7 +102,7 @@ export const releases: Release[] = [
         en: 'If you switch household before you make your first list, it is made in the right household',
       },
       {
-        sv: 'Menyn där du väljer hushåll öppnas under sin knapp även när du har rullat ned på sidan',
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp även när du har rullat ner på sidan',
         en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
       },
     ],
