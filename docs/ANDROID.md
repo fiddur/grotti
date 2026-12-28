@@ -152,12 +152,13 @@ same as the server's.
 
 ## The permanent key
 
-Phones only update an app with one signed by the same key. So there is one key, made once, and never replaced. It is not
-in the repository, and no release carries an app until it exists.
+Phones only update an app with one signed by the same key. So there is one key, made once before 0.2.0, and never replaced.
+It is not in the repository. Whoever builds releases of their own from a copy of the repository makes another:
 
 1. On your own computer, with Java or Docker installed, run `apps/android/new-key.sh ~/grotti-key.p12`.
 2. Save the file and the password that it shows somewhere safe outside of GitHub.
 3. Do what it says about GitHub: an environment named `release` that only `main` can use, with two secrets and a variable.
+   Saving the variable as a third secret works too.
 
 At the next release CI builds the app without the key, and signs it in a job of its own that nothing else runs in. It
 stops if the app was signed by another key than `ANDROID_SIGNER` names.
