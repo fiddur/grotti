@@ -167,14 +167,16 @@ const pickedOn = (call: SignedInCall, list_id: string, item_ids: readonly string
   const { deps, viewer } = call
   const { db } = deps
   const seen = whatWasSeen(call)
-  const picked = item_ids.flatMap((id) =>
-    readItems(db, itemIdsNamed(db, list_id, id), viewer.account)
-      .filter(
-        ({ ticks, removed, seq }) =>
-          (ticks.length > 0 && removed === null) || (seen !== 'everything' && seq > seen),
-      )
-      .map((one) => halfSeen(db, one, id, joinsSeen(db, call))),
-  )
+  const picked = item_ids
+    .flatMap((id) =>
+      readItems(db, itemIdsNamed(db, list_id, id), viewer.account).map((one) =>
+        halfSeen(db, one, id, joinsSeen(db, call)),
+      ),
+    )
+    .filter(
+      ({ ticks, removed, seq }) =>
+        (ticks.length > 0 && removed === null) || (seen !== 'everything' && seq > seen),
+    )
 
   return [...new Map(picked.map((one) => [one.id, one])).values()]
 }

@@ -1,3 +1,5 @@
+import type { ItemPart } from '@grotti/shared'
+
 import { takeAway } from '@grotti/shared'
 import { and, eq, ne, sql } from 'drizzle-orm'
 
@@ -110,7 +112,9 @@ export const isSameNeed = (want: Wanted, sent: NeedRow | undefined, place: Place
     : isSameThing(want, place) || (has_same_name && place.thing_id === null)
 }
 
-const isMore = ({ want: { amount, unit }, part }: Placed): boolean => {
+type Amount = Pick<ItemPart, 'amount' | 'unit'>
+
+export const isMore = ({ want: { amount, unit }, part }: { want: Amount; part?: Amount }): boolean => {
   if (part === undefined) return true
   if (amount === null) return false
 

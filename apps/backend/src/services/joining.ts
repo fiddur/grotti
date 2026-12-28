@@ -1,6 +1,15 @@
 import type { Author, Item, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
 
-import { addUp, isThere, joinedParts, nameKey, withLevels, withNames } from '@grotti/shared'
+import {
+  addUp,
+  emptied,
+  isThere,
+  joinedParts,
+  nameKey,
+  usedUpIn,
+  withLevels,
+  withNames,
+} from '@grotti/shared'
 
 export interface Sides<Row> {
   one: Row
@@ -68,19 +77,13 @@ const lastDoneTo = (stocks: readonly Stock[]): Done | undefined =>
     .toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at))
     .at(-1)
 
-const withoutUsedUp = (stock: Stock): Stock =>
-  stock.used_up === null
-    ? stock
-    : {
-        ...stock,
-        counted_level: 'out',
-        counted_amount: null,
-        counted_unit: null,
-        counted_by: stock.used_up.by,
-        counted_at: stock.used_up.at,
-        added: [],
-        used_up: null,
-      }
+const withoutUsedUp =
+  (thing: Thing) =>
+  (stock: Stock): Stock => {
+    const used_up = usedUpIn(thing, stock.place_id)
+
+    return used_up === null ? stock : { ...emptied(stock, used_up), used_up: null }
+  }
 
 const isFirst = (part: string, at: number, parts: readonly string[]): boolean =>
   parts.findIndex((earlier) => nameKey(earlier) === nameKey(part)) === at
@@ -133,7 +136,7 @@ const densityOfBoth = ({ one, other }: Sides<Thing>): number | null => one.grams
 
 export const stockOfBoth = (sides: Sides<Thing>): Stock[] => {
   const { one, other } = sides
-  const stockOf = (side: Thing): Stock[] => (isGone(side) ? [] : side.stock.map(withoutUsedUp))
+  const stockOf = (side: Thing): Stock[] => (isGone(side) ? [] : side.stock.map(withoutUsedUp(side)))
   const theirs = new Map(stockOf(other).map((stock) => [stock.place_id, stock]))
   const own = stockOf(one)
   const isOwn = new Set(own.map(({ place_id }) => place_id))
