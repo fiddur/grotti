@@ -2,6 +2,20 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'Det som bockas av på en lista som är kopplad till ICA blir lika på båda sidor, också när ICA har svarat dåligt flera gånger i rad. Har du listan öppen ser du genast om kopplingen krånglar',
+        en: 'What is ticked off on a list that is linked to ICA ends up the same on both sides, also when ICA has answered badly several times in a row. If you have the list open, you see at once when something is wrong with the link',
+      },
+      {
+        sv: 'När två varor i skafferiet slås ihop får ICA och listor på svenska det svenska namnet, också för rader som skrevs med den andra varans namn',
+        en: 'When two things in the pantry are merged, ICA and lists in Swedish get the Swedish name, also for rows that were written with the name of the other thing',
+      },
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-28',
     notes: [

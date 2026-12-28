@@ -1,9 +1,12 @@
-export type Renewals = (key: string, renew: () => Promise<void>) => Promise<void>
+export interface Renewals {
+  (key: string, renew: () => Promise<void>): Promise<void>
+  done: () => Promise<void>
+}
 
 export const createRenewals = (): Renewals => {
   const under_way = new Map<string, Promise<void>>()
 
-  return (key, renew) => {
+  const share = (key: string, renew: () => Promise<void>): Promise<void> => {
     const other = under_way.get(key)
     if (other !== undefined) return other
 
@@ -12,4 +15,10 @@ export const createRenewals = (): Renewals => {
 
     return started
   }
+
+  const done = async (): Promise<void> => {
+    while (under_way.size > 0) await Promise.allSettled(under_way.values())
+  }
+
+  return Object.assign(share, { done })
 }

@@ -231,6 +231,26 @@
     "shown": "mjölk"
   },
   {
+    "about": "the main name of a thing that was merged into this one, where the language has a name",
+    "lang": "sv",
+    "name": "whole milk",
+    "lang_names": [{ "lang": "sv", "name": "mjölk" }],
+    "other_names": ["milk"],
+    "former_names": [{ "name": "milk" }],
+    "written": "milk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "the same where the language has none, so that it stays as it was written",
+    "lang": "en",
+    "name": "whole milk",
+    "lang_names": [{ "lang": "sv", "name": "mjölk" }],
+    "other_names": ["milk"],
+    "former_names": [{ "name": "milk" }],
+    "written": "milk",
+    "shown": "milk"
+  },
+  {
     "about": "a name that was replaced in the language, but is kept as another name, stays there",
     "lang": "en",
     "name": "mjölk",

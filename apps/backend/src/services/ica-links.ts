@@ -15,7 +15,7 @@ import type { Doing } from './sight.ts'
 
 import { icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
-import { listSeen, listsSeen } from './access.ts'
+import { listSeen, listsSeen, listsSeenBy } from './access.ts'
 import { authorOf } from './authors.ts'
 import { namedForIca } from './ica-names.ts'
 import { NOTHING_AGREED } from './ica-rules.ts'
@@ -232,7 +232,8 @@ export const syncLink = async (
 
     return synced
   } catch (failure) {
-    mark({ state: isSignedInAtIca(db, account_id) ? 'waiting' : 'sign_in_again' })
+    if (listsSeenBy(db, account_id, list_id).length === 0) stop(deps.now().toISOString(), false)
+    else mark({ state: isSignedInAtIca(db, account_id) ? 'waiting' : 'sign_in_again' })
     throw failure
   }
 }

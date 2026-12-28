@@ -1,6 +1,6 @@
 import type { OutputOf, ReadInputOf } from '@grotti/shared/operations'
 
-import { and, eq, isNull, max } from 'drizzle-orm'
+import { and, eq, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Deps } from '../deps.ts'
@@ -39,7 +39,7 @@ const runRound = async (deps: Deps, link: Link): Promise<Synced | undefined> => 
   const result: { synced?: Synced } = {}
   await deps.renewals(`ica round ${link.list_id}`, async () => {
     const ica = icaListWith(deps, askerFor(deps, link.account_id), link.ica_list_id)
-    result.synced = await syncLink(deps, link, ica)
+    result.synced = await syncLink(deps, link, ica).finally(() => deps.live.wake())
   })
 
   return result.synced
@@ -110,28 +110,33 @@ const newestOn = (db: Database, list_id: string): number =>
 interface Followed {
   link: Link
   connected_at: string
+  paused_at: string | null
 }
 
-const linksToFollow = (db: Database): Followed[] =>
+const everyLink = (db: Database): Followed[] =>
   db
-    .select({ link: icaLink, connected_at: icaConnection.connected_at })
+    .select({ link: icaLink, connected_at: icaConnection.connected_at, paused_at: account.paused_at })
     .from(icaLink)
     .innerJoin(account, eq(account.id, icaLink.account_id))
     .innerJoin(icaConnection, eq(icaConnection.account_id, icaLink.account_id))
-    .where(isNull(account.paused_at))
     .all()
 
-const forgetUnseen = (db: Database, links: readonly Followed[], at: string): void => {
+const isFollowed = ({ link, paused_at }: Followed): boolean =>
+  link.state !== 'sign_in_again' && paused_at === null
+
+const forgetUnseen = ({ db, live, now }: Deps, links: readonly Followed[]): void => {
   const unseen = links
     .map(({ link }) => link)
     .filter(({ account_id, list_id }) => listsSeenBy(db, account_id, list_id).length === 0)
   if (unseen.length === 0) return
+  const doing = { by: null, at: now().toISOString() }
   db.transaction(
     () => {
-      for (const { list_id } of unseen) stopLink(db, list_id, { by: null, at })
+      for (const { list_id } of unseen) stopLink(db, list_id, doing)
     },
     { behavior: 'immediate' },
   )
+  live.wake()
 }
 
 const dueAt = (held: Held, is_open: boolean): number => {
@@ -207,10 +212,12 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
   const tick = async (): Promise<void> => {
     const { db } = deps
     if (!settingsOf(db).ica_on) return
-    const every = linksToFollow(db)
-    const followed = every.filter(({ link }) => link.state !== 'sign_in_again')
-    const waiting = every.filter(({ link }) => link.state === 'sign_in_again')
-    forgetUnseen(db, waiting, deps.now().toISOString())
+    const every = everyLink(db)
+    const followed = every.filter(isFollowed)
+    forgetUnseen(
+      deps,
+      every.filter((one) => !isFollowed(one)),
+    )
     const linked = new Set(followed.map(({ link }) => link.list_id))
     for (const list_id of all.keys()) if (!linked.has(list_id)) all.delete(list_id)
 

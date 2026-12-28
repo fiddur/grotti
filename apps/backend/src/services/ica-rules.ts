@@ -219,7 +219,8 @@ const takeChanges = (pair: Pair, ours: Ours | undefined, row: Theirs): Taken => 
       ? field !== 'is_ticked' && !row.is_ticked
       : isSame(field, ours, pair.ours) && !isSame(field, ours, row),
   )
-  const agreed = { ...pair.ours, ...only(row, wanted) }
+  const alike = fields.filter((field) => ours !== undefined && isSame(field, ours, row))
+  const agreed = { ...pair.ours, ...only(row, [...alike, ...wanted]) }
 
   return {
     pair: { ...pair, ours: agreed, theirs: faceOf(row) },
@@ -372,7 +373,8 @@ export const withAdded = (
   if (theirs.some(({ id }) => id === before.row_id)) {
     return { ...agreed, leaving: [...agreed.leaving, row.id] }
   }
-  const moved = { ...before, row_id: row.id, theirs: face, tries: 0 }
+  const ours = { ...face, name: before.ours.name }
+  const moved = { ...before, row_id: row.id, ours, theirs: face, tries: 0 }
 
   return { ...agreed, pairs: agreed.pairs.map((pair) => (pair === before ? moved : pair)) }
 }

@@ -21,6 +21,7 @@ import { setupCode } from './services/setup.ts'
 const PRUNE_EVERY = 6 * 60 * 60 * 1000
 const ICA_EVERY = 1000
 const PATIENCE = 3000
+const LONGEST_STOP = 8000
 
 export const serve = async (instead: Partial<Deps> = {}): Promise<void> => {
   const config = readConfig(process.env)
@@ -77,7 +78,9 @@ export const serve = async (instead: Partial<Deps> = {}): Promise<void> => {
   const stop = async () => {
     clearInterval(icaEvery)
     setTimeout(() => app.server.closeAllConnections(), PATIENCE).unref()
+    setTimeout(() => process.exit(0), LONGEST_STOP)
     await app.close()
+    await deps.renewals.done()
     handle.close()
     process.exit(0)
   }
