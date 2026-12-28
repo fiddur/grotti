@@ -90,6 +90,10 @@ Removing, clearing and putting away are the same here.
   that is sent. What comes after it is added. The last count wins.
 - **Moving** takes from one place and puts in another. More than there is cannot be taken out, so what is put in
   later is all there.
+- **Where in a place** a thing is, such as a box, is by itself: what was said last wins, and saying it does not change
+  what was counted. Something with such a spot is there, also when nobody has counted it.
+- **Moving everything** that is there but not counted moves it as not counted. The spot in the new place is the one that is
+  given with the move, or else the one it had there.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
   mark, and a later count settles it.
