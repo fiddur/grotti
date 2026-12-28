@@ -184,12 +184,12 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
 
-  await openItem(page, 'milk')
+  await openItem(page, 'rice')
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'New section…' })
   await page.keyboard.type('Local farm')
   await shoot(page, 'new-section')
   await page.keyboard.press('Enter')
-  await inGroup(page, 'Local farm', 'milk').waitFor()
+  await inGroup(page, 'Local farm', 'rice').waitFor()
   const chosen = page.getByLabel('Section', { exact: true }).locator('option:checked')
   ok((await chosen.textContent()) === 'Local farm', 'a new section is made and chosen in one go')
 

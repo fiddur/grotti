@@ -54,6 +54,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
   a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
+- `apps/web/src/lists/landing.ts`: what was just added stays by the field until the person is done adding, and then goes to
+  its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
+- An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
+  the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
 - `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
   `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files

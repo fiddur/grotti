@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
-import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Suggestion
@@ -264,7 +263,7 @@ private fun Often(name: String, about: String, isOnList: Boolean, onAdd: () -> U
  * all of it is in its section when this is left.
  */
 @Composable
-fun AddScreen(account: Account, listId: String, onItem: (ToOpen) -> Unit, onBack: () -> Unit) {
+fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown

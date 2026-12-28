@@ -295,7 +295,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
             AddScreen(
                 account,
                 listId,
-                onItem = { what -> navigation.from(it) { openItem(what) } },
+                onItem = { itemId -> navigation.from(it) { navigate(OneItem(listId, itemId)) { launchSingleTop = true } } },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }

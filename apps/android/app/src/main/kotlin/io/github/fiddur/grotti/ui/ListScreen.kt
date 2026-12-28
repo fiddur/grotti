@@ -152,7 +152,15 @@ fun ListScreen(
             shown.list.icaWaitsFor(open.me?.id)?.let { IcaWaits(it, onIca) }
         }
         if (open.hasRead) {
-            ItemsOnList(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
+            ItemsOnList(
+                account,
+                open,
+                shown,
+                make,
+                onClear = { inMenu = InMenu.CLEAR },
+                onPutAway,
+                onItem = { onItem(ToOpen.OnList(listId, it)) },
+            )
         } else {
             Said(readingText(account))
         }
@@ -239,7 +247,7 @@ fun ItemsOnList(
     make: Make,
     onClear: () -> Unit,
     onPutAway: () -> Unit,
-    onItem: (ToOpen) -> Unit,
+    onItem: (itemId: String) -> Unit,
     added: List<String>? = null,
 ) {
     val isAdding = added != null
@@ -281,7 +289,7 @@ fun ItemsOnList(
                 is ListRow.OfItem -> {
                     val item = row.item
                     val kept = item.kept
-                    val onOpen = { onItem(ToOpen.OnList(item.listId, item.id)) }
+                    val onOpen = { onItem(item.id) }
                     if (kept == null) {
                         ItemRow(
                             row,
