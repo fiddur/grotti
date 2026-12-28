@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
@@ -262,15 +263,31 @@ private fun About(account: Account, household: Household) {
 
 /** A name that is saved by itself. It follows [before], which others may change, until someone writes. */
 @Composable
-fun NameField(label: String, before: String, canSave: Boolean, below: String? = null, onSave: (String) -> Unit) {
+fun NameField(
+    label: String,
+    before: String,
+    canSave: Boolean,
+    below: String? = null,
+    canBeEmpty: Boolean = false,
+    kind: KeyboardType = KeyboardType.Text,
+    onSave: (String) -> Unit,
+) {
     var written by rememberSaveable { mutableStateOf<String?>(null) }
     val name = written ?: before
-    val isNew = name.isNotBlank() && name.trim() != before
+    val isNew = (canBeEmpty || name.isNotBlank()) && name.trim() != before
     val save = { if (isNew && canSave) onSave(name.trim()) }
     LaunchedEffect(before) { if (written?.trim() == before) written = null }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Field(name, { text -> written = text.takeIf { it != before } }, Modifier.fillMaxWidth(), label = label, below = below, onEnter = save)
+        Field(
+            name,
+            { text -> written = text.takeIf { it != before } },
+            Modifier.fillMaxWidth(),
+            label = label,
+            kind = kind,
+            below = below,
+            onEnter = save,
+        )
         if (isNew) MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = canSave)
     }
 }

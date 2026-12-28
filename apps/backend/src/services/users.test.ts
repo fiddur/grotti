@@ -5,7 +5,17 @@ import { describe, expect, it } from 'vitest'
 
 import type { Someone } from '../testing/people.ts'
 
-import { account, author, deviceLink, household, list, member, passkey, session } from '../db/schema.ts'
+import {
+  account,
+  author,
+  deviceLink,
+  household,
+  invite,
+  list,
+  member,
+  passkey,
+  session,
+} from '../db/schema.ts'
 import { openHouse } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
 import { readLink } from './links.ts'
@@ -77,6 +87,8 @@ describe('who may look after the people of the server', () => {
       { address: 'https://evil.example' },
       { oidc_address: 'https://evil.example' },
       { email_server: 'evil.example' },
+      { run_by: 'Somebody else' },
+      { contact_email: 'someone@evil.example' },
     ]) {
       expect(await answerTo(app, 'update_server_settings', change)).toBe('not_allowed')
     }
@@ -234,6 +246,16 @@ describe('removing a person', () => {
       { account_id: null },
     ])
   })
+})
+
+it('forgets the email address that somebody who is removed was invited with', async () => {
+  const { db, ask, sten, elin, nils, list_id } = openServer()
+  await ask(elin, 'create_invite', { to: 'list', list_id, email: 'nils@example.org' })
+  await ask(elin, 'create_invite', { to: 'list', list_id, email: 'ida@example.org' })
+  db.update(invite).set({ used_by: nils.id }).where(eq(invite.email, 'nils@example.org')).run()
+
+  await ask(sten, 'remove_user', { account_id: nils.id })
+  expect(db.select().from(invite).all()).toMatchObject([{ email: 'ida@example.org' }])
 })
 
 describe('the ways to sign in', () => {

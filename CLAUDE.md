@@ -142,6 +142,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `merge-cases/` or `amount-cases/`.
 - When the input of an operation that the apps keep waiting changes, the web app (`copy/waiting.ts`) and the Android app
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
+- `packages/shared/src/texts/legal.ts` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
+  Google holds servers to it. When a change makes any of it untrue, change it in the same pull request, with the date in
+  `pages/legal.tsx` and a line in the changelog.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
 - A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream
