@@ -15,6 +15,7 @@ import { lastOfEach } from './changes.ts'
 import { itemIdsNamed, linkToThing, readItems } from './items.ts'
 import { halfSeen, joinsSeen } from './joined.ts'
 import { changingList } from './lists.ts'
+import { thingIdOf } from './things.ts'
 import { addThing, changeThing, findThingFor, madeNext, takeItem } from './writes.ts'
 
 type ListAtHome = Pick<SeenList['list'], 'id' | 'made_by'> & { household_id: string }
@@ -123,6 +124,9 @@ const meantOn = (
   return { now, item: halfSeen(db, now, id, joinsSeen(db, call)) }
 }
 
+const asMeant = (db: Database, thing: Kept, { thing_id }: Item): Kept =>
+  thing_id !== null && thingIdOf(db, thing_id) === thing.id ? { ...thing, id: thing_id } : thing
+
 const putAwayItem = (
   db: Database,
   call: SignedInCall,
@@ -138,7 +142,7 @@ const putAwayItem = (
   const find = is_there ? findThingFor : thingFor
   const thing = find(db, call, list.household_id, item)
   if (thing !== undefined && (item === now || now.thing_id === null)) linkToThing(db, now.id, thing.id)
-  const put = is_there || thing === undefined ? [] : putInPantry(db, call, thing, wanted)
+  const put = is_there || thing === undefined ? [] : putInPantry(db, call, asMeant(db, thing, item), wanted)
   const { change, taken } = takeItem(db, call, list, { item_id: id, deed: { did: 'put_away' } })
   if (taken === null) return [...put, change]
 

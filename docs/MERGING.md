@@ -141,8 +141,11 @@ A change to one of the two, made by someone who did not know that they had becom
 was about, and passes on what that alters. The result is the same as if the change had come before the merge:
 
 - A new amount or count replaces only what that one had, and the other's stays.
-- Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, the
-  row stays as it was, with a mark.
+- Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, or
+  an app needs more of it than it did, the row stays as it was, with a mark.
+- When both are gone, so is the row. A change that brings one of them back brings back only that one, not ticked and with a
+  mark.
+- A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone.
 - Changing a name, a section or a note is about the row that is left. New other names do not take away the name of the one
   that is gone.
@@ -175,6 +178,8 @@ server decides:
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
 - Two people put the same item away with different amounts or places. The first one counts.
+- Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
+  again. What there is comes out the same, but the mark may be missing.
 - Two rows become one while somebody else adds more under the name that is gone. It becomes a row of its own, unless the
   name is remembered in the pantry. If they add it with the same id as before, it counts again.
 - Someone clears an item that another app needs while somebody else puts it away. If it is cleared first, it counts

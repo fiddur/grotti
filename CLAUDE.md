@@ -201,6 +201,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - CI publishes `ghcr.io/fiddur/grotti:develop` and `:main`, each release by its version, and `:pr-<number>` for a
   release pull request, so that it can be tried out. Builds also get `:sha-<commit>`, but when several merges
   come close together some of them are skipped.
+- A run of CI that has tried everything leaves an artifact named after its files (`tried-<git tree>`). When a release is
+  merged within a week and `main` has exactly those files, `.github/tried.sh` finds it, and CI only builds, signs, starts and publishes.
+  Otherwise it tries everything first. To try it all again on `main`, run the workflow by hand.
 
 ## Before pushing
 

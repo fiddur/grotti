@@ -1,6 +1,6 @@
 import { VersionInfoSchema } from '@grotti/shared/schemas'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { connect } from 'node:net'
 import path from 'node:path'
@@ -8,7 +8,10 @@ import path from 'node:path'
 import { ok, walk } from './walk.ts'
 
 const image = process.argv[2]
-if (image === undefined) throw new Error('Usage: pnpm tryout <image>')
+const how = process.argv[3] ?? 'walk'
+if (image === undefined || !['start', 'walk'].includes(how)) {
+  throw new Error('Usage: pnpm tryout <image> [start|walk]')
+}
 
 const shots = process.env.SHOTS ?? path.join(import.meta.dirname, '..', 'shots')
 const name = `grotti-tryout-${randomBytes(4).toString('hex')}`
@@ -98,6 +101,13 @@ try {
     expected === undefined || String(has_app) === expected,
     `the server carries ${has_app ? 'an' : 'no'} app`,
   )
+  if (version.android_app !== null) {
+    const app = await fetch(`${base}/app/grotti.apk`)
+    const sha256 = createHash('sha256')
+      .update(Buffer.from(await app.arrayBuffer()))
+      .digest('hex')
+    ok(app.ok && sha256 === version.android_app.sha256, 'the app that is downloaded is the one it tells of')
+  }
 
   await fetch(`${base}/nowhere?code=hush`)
   await until('the log has the request', () => logs().includes('/nowhere'))
@@ -109,17 +119,19 @@ try {
   const [setupCode, again] = setupCodes()
   ok(setupCode !== undefined && setupCode === again, 'the setup code is the same after a restart')
 
-  await walk({
-    base: address().replace('127.0.0.1', 'localhost'),
-    shots,
-    setupCode: setupCode ?? '',
-    newSetupCode,
-    has_app,
-  })
+  if (how === 'walk') {
+    await walk({
+      base: address().replace('127.0.0.1', 'localhost'),
+      shots,
+      setupCode: setupCode ?? '',
+      newSetupCode,
+      has_app,
+    })
 
-  docker('restart', name)
-  await until('the container is healthy after another restart', healthy)
-  ok(setupCodes().length === 2, 'the setup code is not logged once there is an account')
+    docker('restart', name)
+    await until('the container is healthy after another restart', healthy)
+    ok(setupCodes().length === 2, 'the setup code is not logged once there is an account')
+  }
 
   await leaveRequestOpen(address())
   docker('stop', name)
