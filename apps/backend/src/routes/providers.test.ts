@@ -105,6 +105,14 @@ describe('signing in with another service', () => {
     }
   })
 
+  it('never shows the email address as the name, when the service gives no name', async () => {
+    const { service, asElin, go, who } = started('google')
+    const { token } = (await asElin.post('/api/invites', { to: 'server' })).body
+    service.knows({ sub: 'olle', email: 'olle@example.org' })
+
+    expect(await who((await go({ for: 'join', token, lang: 'sv' })).browser)).toBe('Grotti')
+  })
+
   it('makes an account from an invitation', async () => {
     const { service, deps, elin, asElin, go, who } = started('google')
     const household_id = makeHousehold(deps, { runs: [elin] })

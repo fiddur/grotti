@@ -1,4 +1,5 @@
 import { ChangelogSchema, VersionInfoSchema } from '@grotti/shared/schemas'
+import { sql } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -50,6 +51,29 @@ describe('versions', () => {
 
     expect(ChangelogSchema.parse(answer.json()).releases.length).toBeGreaterThan(0)
   })
+})
+
+it('logs which query failed, but not what somebody wrote', async () => {
+  const deps = testDeps()
+  const said: string[] = []
+  const app = buildApp(deps, { logger: true, stream: { write: (line) => void said.push(line) } })
+  app.get('/fails', () => deps.db.run(sql`insert into nowhere values (${'my secret comment'})`))
+  app.get('/says', (request) => {
+    try {
+      deps.db.run(sql`insert into nowhere values (${'my secret comment'})`)
+    } catch (err) {
+      request.log.info({ err }, 'it went wrong')
+    }
+
+    return {}
+  })
+
+  expect((await app.inject('/fails')).statusCode).toBe(500)
+  expect((await app.inject('/says')).statusCode).toBe(200)
+  expect(
+    said.filter((line) => line.includes('insert into nowhere') && line.includes('no such table')),
+  ).toHaveLength(2)
+  expect(said.join('')).not.toContain('my secret comment')
 })
 
 it('takes a large body, but not any size', async () => {

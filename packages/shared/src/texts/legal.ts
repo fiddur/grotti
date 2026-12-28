@@ -27,7 +27,7 @@ export const legal = area({
 
     privacy_saved: 'Vad som sparas',
     privacy_saved_account:
-      'Ditt konto: ditt namn, ditt språk, när kontot skapades och när du senast var här. Skapade du kontot med Google eller en annan inloggningstjänst sparas också e-postadressen därifrån.',
+      'Ditt konto: ditt namn, ditt språk, när kontot skapades, när du loggade in, när du senast var här och meddelanden till dig. Skapade du kontot med Google eller en annan inloggningstjänst sparas också e-postadressen därifrån.',
     privacy_saved_ways:
       'Hur du loggar in: för varje passkey en öppen nyckel, namnet du gav den och när den användes. Ditt fingeravtryck eller ansikte lämnar aldrig din enhet.',
     privacy_saved_written:
@@ -35,11 +35,11 @@ export const legal = area({
     privacy_saved_bought: 'Vad som har köpts och när, så att Grotti kan föreslå det igen.',
     privacy_saved_invites: 'Inbjudningar du gör, med mottagarens e-postadress om du skickar dem med e-post.',
     privacy_saved_apps:
-      'Telefoner, appar och assistenter du ansluter: vad de heter, vad de får göra och när de användes. Skriver en app åt personer utan konto här sparas också namnen som appen ger dem.',
+      'Telefoner, appar och assistenter du ansluter: vad de heter, vad de får göra och när de användes, och vilken version Androidappen har. Skriver en app åt personer utan konto här sparas också namnen som appen ger dem.',
     privacy_saved_byggvir:
       'En Byggvir du ansluter: dess adress och en krypterad nyckel som låter Grotti läsa recepten.',
     privacy_saved_log:
-      'Serverns logg: tid, IP-adress och vilken adress på servern som hämtades. Den används för att hitta fel och missbruk.',
+      'Serverns logg: tid, IP-adress och vilken adress på servern som hämtades, och vad felet var om något gick fel. Den används för att hitta fel och missbruk.',
 
     privacy_google: 'Om du loggar in med Google',
     privacy_google_gets:
@@ -47,24 +47,26 @@ export const legal = area({
     privacy_google_use:
       'Uppgifterna används bara för att släppa in dig, för att ge ett nytt konto ett namn om du inte har skrivit något själv, och för att visa vilken e-postadress som hör till kontot.',
     privacy_google_not:
-      'Grotti kommer inte åt din e-post, dina kontakter, din kalender eller dina filer. Uppgifterna säljs inte och används inte för reklam eller för att träna AI-modeller.',
+      'Grotti kommer inte åt din e-post, dina kontakter, din kalender eller dina filer. Servern säljer inte uppgifterna och använder dem inte för reklam eller för att träna AI-modeller.',
     privacy_google_shared:
-      'Din e-postadress från Google ser du själv och serverns admins. Namnet på ditt konto ser de du delar något med. I övrigt gäller det som står under ”Vem som ser det”.',
+      'Din e-postadress från Google ser du själv, serverns admins, och appar och assistenter som de har låtit sköta servern. Namnet på ditt konto ser de du delar något med. I övrigt gäller det som står under ”Vem som ser det”.',
     privacy_google_stop:
       'Du kan ta bort Google på din kontosida när du har ett annat sätt att logga in. Då tas id, namn och e-postadress för inloggningen bort. Skapade du kontot med Google finns e-postadressen kvar på kontot tills kontot tas bort.',
     privacy_google_others: 'Har servern en annan inloggningstjänst gäller samma sak för den.',
 
     privacy_seen: 'Vem som ser det',
     privacy_seen_people:
-      'De som är med i ditt hushåll, eller som ser en lista du är med på, ser ditt namn och vad du gör där.',
+      'De som är med i ditt hushåll, eller som ser en lista du är med på, ser ditt namn och vad du gör där, och när du har en lista öppen.',
+    privacy_seen_invites:
+      'Den som öppnar en inbjudan från dig ser ditt namn, namnet på hushållet eller listan och hur många varor listan har. Skickade du den med e-post ser också andra som sköter hushållet, listan eller servern adressen, och appar som de låter göra det.',
     privacy_seen_admins:
-      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor.',
+      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor. Serverns ägare (superadmin) kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.',
     privacy_seen_runner:
       'Den som driver servern kan komma åt allt som är sparat på den, eftersom det är deras dator.',
     privacy_seen_apps:
-      'Appar och assistenter som du ansluter ser det du låter dem se, tills du tar bort dem. Andra som ser samma listor kan också ansluta appar som får läsa listorna. Vad en app gör med uppgifterna bestämmer den som gör appen.',
+      'Appar och assistenter som du ansluter ser det du låter dem se, tills du tar bort dem. Andra som ser samma listor eller skafferi kan också ansluta appar som får läsa dem. Vad en app gör med uppgifterna bestämmer den som gör appen.',
     privacy_seen_services:
-      'En Byggvir du ansluter får dina sökningar bland recepten, men inget om dina listor. Inbjudningar med e-post går genom den mejlserver som servern använder.',
+      'En Byggvir du ansluter får dina sökningar bland recepten och ser vilka recept du öppnar, men får inget om dina listor. Inbjudningar med e-post går genom den mejlserver som servern använder.',
     privacy_seen_sold: 'Inget säljs, och det finns ingen reklam och ingen spårning.',
 
     privacy_device: 'I din webbläsare och telefon',
@@ -76,10 +78,14 @@ export const legal = area({
 
     privacy_kept: 'Hur länge det sparas',
     privacy_kept_written:
-      'Det du skriver finns kvar tills någon tar bort det, eller tills hushållet eller listan tas bort. En borttagen lista går att få tillbaka i 30 dagar. Sedan är den borta.',
+      'Det du skriver finns kvar tills någon tar bort det, eller tills hushållet eller listan tas bort. En borttagen lista går att få tillbaka i 30 dagar och raderas sedan. En borttagen vara raderas från servern efter 30 dagar, eller senare om en app har bett om den. Spår av andra ändringar, som en borttagen kommentar, finns också kvar i 30 dagar.',
+    privacy_kept_pantry:
+      'Det som tas bort ur skafferiet finns kvar på servern, med anteckningar och kommentarer, tills hushållet tas bort.',
+    privacy_kept_bought:
+      'Vad som har köpts finns kvar också när listan är borta, tills hushållet tas bort. För listor utanför ett hushåll finns det kvar tills kontot för den som gjorde listan tas bort.',
     privacy_kept_invites: 'En inbjudan gäller i 7 dagar och tas bort 30 dagar senare.',
     privacy_kept_account:
-      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn.',
+      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn. Spår av dina senaste ändringar försvinner inom 30 dagar, men ditt namn finns kvar på servern också om du bara hade egna listor.',
     privacy_kept_log:
       'Den som driver servern bestämmer hur länge loggen och eventuella säkerhetskopior sparas. Det du har tagit bort kan finnas kvar i dem en tid.',
 
@@ -114,7 +120,7 @@ export const legal = area({
       'Det du skriver är ditt. Du låter servern spara det och visa det för dem du delar det med. De som ser en lista kan också ändra den och ta bort det som står där.',
     terms_promises: 'Inga garantier',
     terms_promises_text:
-      'Grotti tillhandahålls som det är. Servern kan ligga nere, ha fel eller förlora uppgifter. Lita inte på Grotti när ett fel kan bli farligt, till exempel vid allergier. Läs då alltid på förpackningen.',
+      'Grotti tillhandahålls i befintligt skick. Servern kan ligga nere, ha fel eller förlora uppgifter. Lita inte på Grotti när ett fel kan bli farligt, till exempel vid allergier. Läs då alltid på förpackningen.',
     terms_promises_law:
       'Så långt lagen tillåter ansvarar varken den som driver servern eller de som utvecklar Grotti för skador av att Grotti används eller inte fungerar. Du behåller alla rättigheter som lagen ger dig.',
     terms_others: 'Andra tjänster',
@@ -143,7 +149,7 @@ export const legal = area({
 
     legal_who: 'Who runs this server',
     legal_who_text:
-      'Grotti is a program for shared shopping lists and a household pantry. Anyone can run it on a server of their own. Whoever runs the server decides over what is saved there.',
+      'Grotti is a program for shared shopping lists and a household pantry. Anyone can run it on a server of their own. Whoever runs the server decides what happens to what is saved there.',
     legal_who_named: '{server} is run by {who}.',
     legal_who_unnamed: 'Whoever runs this server has not written their name here yet.',
     legal_questions: 'Write to {email} if you have questions, or want something corrected or deleted.',
@@ -153,7 +159,7 @@ export const legal = area({
 
     privacy_saved: 'What is saved',
     privacy_saved_account:
-      'Your account: your name, your language, when the account was made and when you were last here. If you made the account with Google or another sign-in service, the email address from there is saved too.',
+      'Your account: your name, your language, when the account was made, when you signed in, when you were last here and messages to you. If you made the account with Google or another sign-in service, the email address from there is saved too.',
     privacy_saved_ways:
       'How you sign in: for each passkey a public key, the name you gave it and when it was used. Your fingerprint or face never leaves your device.',
     privacy_saved_written:
@@ -162,11 +168,11 @@ export const legal = area({
     privacy_saved_invites:
       'Invitations you make, with the email address of whoever gets them if you send them by email.',
     privacy_saved_apps:
-      'Phones, apps and assistants you connect: what they are called, what they may do and when they were used. If an app writes for people without an account here, the names it gives them are saved too.',
+      'Phones, apps and assistants you connect: what they are called, what they may do and when they were used, and which version the Android app has. If an app writes for people without an account here, the names it gives them are saved too.',
     privacy_saved_byggvir:
       'A Byggvir you connect: its address and an encrypted key that lets Grotti read the recipes.',
     privacy_saved_log:
-      'The server’s log: the time, the IP address and which address on the server was asked for. It is used to find faults and misuse.',
+      'The server’s log: the time, the IP address and which address on the server was asked for, and what the fault was if something went wrong. It is used to find faults and misuse.',
 
     privacy_google: 'If you sign in with Google',
     privacy_google_gets:
@@ -174,24 +180,26 @@ export const legal = area({
     privacy_google_use:
       'This is only used to let you in, to give a new account a name if you have not written one yourself, and to show which email address belongs to the account.',
     privacy_google_not:
-      'Grotti has no access to your mail, contacts, calendar or files. What comes from Google is not sold, and not used for advertising or to train AI models.',
+      'Grotti has no access to your mail, contacts, calendar or files. The server does not sell what comes from Google, and does not use it for advertising or to train AI models.',
     privacy_google_shared:
-      'You and the server’s admins see your email address from Google. The people you share something with see the name of your account. Otherwise, what is written under “Who sees it” applies.',
+      'Your email address from Google is seen by you, the server’s admins, and apps and assistants that they have let run the server. The people you share something with see the name of your account. Otherwise, what is written under “Who sees it” applies.',
     privacy_google_stop:
       'You can remove Google on your account page once you have another way to sign in. The id, the name and the email address for that way are then deleted. If you made the account with Google, the email address stays on the account until the account is deleted.',
     privacy_google_others: 'If the server has another sign-in service, the same applies to that.',
 
     privacy_seen: 'Who sees it',
     privacy_seen_people:
-      'The people in your household, or who see a list that you are on, see your name and what you do there.',
+      'The people in your household, or who see a list that you are on, see your name and what you do there, and when you have a list open.',
+    privacy_seen_invites:
+      'Whoever opens an invitation from you sees your name, the name of the household or list and how many items the list has. If you sent it by email, others who run the household, the list or the server see the address too, and so do apps that they let do it.',
     privacy_seen_admins:
-      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households, the version of their Android app and when they were last here. Grotti does not show them your lists.',
+      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households, the version of their Android app and when they were last here. Grotti does not show them your lists. The server’s owner (superadmin) can make a link that signs in to your account, for example if you have lost your passkey. You then get a message about it.',
     privacy_seen_runner:
       'Whoever runs the server can reach everything that is saved on it, since it is their computer.',
     privacy_seen_apps:
-      'Apps and assistants that you connect see what you let them see, until you remove them. Others who see the same lists can also connect apps that may read them. What an app does with the data is up to whoever makes the app.',
+      'Apps and assistants that you connect see what you let them see, until you remove them. Others who see the same lists or pantry can also connect apps that may read them. What an app does with the data is up to whoever makes the app.',
     privacy_seen_services:
-      'A Byggvir you connect gets your searches among the recipes, but nothing about your lists. Invitations by email go through the mail server that this server uses.',
+      'A Byggvir you connect gets your searches among the recipes and sees which recipes you open, but gets nothing about your lists. Invitations by email go through the mail server that this server uses.',
     privacy_seen_sold: 'Nothing is sold, and there is no advertising and no tracking.',
 
     privacy_device: 'In your browser and phone',
@@ -203,10 +211,14 @@ export const legal = area({
 
     privacy_kept: 'How long it is kept',
     privacy_kept_written:
-      'What you write stays until someone removes it, or until the household or the list is deleted. A deleted list can be brought back for 30 days. After that it is gone.',
+      'What you write stays until someone removes it, or until the household or the list is deleted. A deleted list can be brought back for 30 days, and is then erased. A removed item is erased from the server after 30 days, or later if an app has asked for it. Traces of other changes, such as a deleted comment, also stay for 30 days.',
+    privacy_kept_pantry:
+      'What is removed from the pantry stays on the server, with its notes and comments, until the household is deleted.',
+    privacy_kept_bought:
+      'What has been bought stays also when the list is gone, until the household is deleted. For lists outside a household it stays until the account of whoever made the list is deleted.',
     privacy_kept_invites: 'An invitation works for 7 days and is deleted 30 days later.',
     privacy_kept_account:
-      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name.',
+      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name. Traces of your latest changes disappear within 30 days, but your name stays on the server even if you only had lists of your own.',
     privacy_kept_log:
       'Whoever runs the server decides how long the log and any backups are kept. What you have deleted can stay in them for some time.',
 
@@ -241,7 +253,7 @@ export const legal = area({
       'What you write is yours. You let the server save it and show it to those you share it with. Those who see a list can also change it and remove what is on it.',
     terms_promises: 'No guarantees',
     terms_promises_text:
-      'Grotti is provided as it is. The server can be down, have faults or lose data. Do not rely on Grotti where a mistake can be dangerous, such as with allergies. Always read the package then.',
+      'Grotti is provided as is. The server can be down, have faults or lose data. Do not rely on Grotti where a mistake can be dangerous, such as with allergies. Always read the package then.',
     terms_promises_law:
       'As far as the law allows, neither whoever runs the server nor the people who develop Grotti are liable for harm that comes from using Grotti or from it not working. You keep all the rights that the law gives you.',
     terms_others: 'Other services',

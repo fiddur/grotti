@@ -79,8 +79,8 @@ also shows:
 | Google   | `https://grotti.example.org/api/auth/google/callback` |
 | Your own | `https://grotti.example.org/api/auth/oidc/callback`   |
 
-Google also asks for two addresses when you set up its consent screen. Anyone can read both pages, in Swedish or English
-after the language of their browser:
+Google also asks for two addresses when you set up its consent screen. Anyone can read both pages, in Swedish or
+English:
 
 | Google asks for       | Address                              |
 | --------------------- | ------------------------------------ |

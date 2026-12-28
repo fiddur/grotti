@@ -3,7 +3,7 @@ const QUIET = 3000
 const SCROLLED = 'grotti_scrolled'
 
 const isCalm = (path: string): boolean =>
-  /^\/(lists(\/.*)?|pantry(\/things\/.*)?)?$/.test(path) && !path.endsWith('/put-away')
+  /^\/(lists(\/.*)?|pantry(\/things\/.*)?|privacy|terms)?$/.test(path) && !path.endsWith('/put-away')
 
 export const scrollBack = (): void => {
   const scrolled = Number(sessionStorage.getItem(SCROLLED))

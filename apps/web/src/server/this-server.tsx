@@ -30,7 +30,11 @@ export const ThisServer = ({ here: { say }, settings, update }: Setting) => {
   const save = async () => {
     const saved = writtenIn(await update(changed))
     setBefore(saved)
-    setNow(saved)
+    setNow((held) => ({
+      name: held.name === now.name ? saved.name : held.name,
+      run_by: held.run_by === now.run_by ? saved.run_by : held.run_by,
+      contact_email: held.contact_email === now.contact_email ? saved.contact_email : held.contact_email,
+    }))
   }
 
   return (

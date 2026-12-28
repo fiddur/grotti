@@ -47,6 +47,7 @@ const privacy: readonly Section[] = [
     title: 'privacy_seen',
     points: [
       'privacy_seen_people',
+      'privacy_seen_invites',
       'privacy_seen_admins',
       'privacy_seen_runner',
       'privacy_seen_apps',
@@ -60,7 +61,14 @@ const privacy: readonly Section[] = [
   },
   {
     title: 'privacy_kept',
-    texts: ['privacy_kept_written', 'privacy_kept_invites', 'privacy_kept_account', 'privacy_kept_log'],
+    texts: [
+      'privacy_kept_written',
+      'privacy_kept_pantry',
+      'privacy_kept_bought',
+      'privacy_kept_invites',
+      'privacy_kept_account',
+      'privacy_kept_log',
+    ],
   },
   {
     title: 'privacy_safe',
@@ -117,7 +125,7 @@ const Questions = ({ say, email }: { email: string } & Pick<Words, 'say'>) => {
   return (
     <p>
       {before}
-      <a href={`mailto:${email}`}>{email}</a>
+      <a href={`mailto:${email.split('@').map(encodeURIComponent).join('@')}`}>{email}</a>
       {after}
     </p>
   )
