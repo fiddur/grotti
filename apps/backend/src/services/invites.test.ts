@@ -98,6 +98,7 @@ describe('an invitation', () => {
       made_by: { id: elin.id, name: 'Elin Ek' },
       item_count: null,
       expires_at: made.expires_at,
+      is_in: false,
     })
     expect(JSON.stringify(house.db.select().from(invite).all())).not.toContain(token)
   })
@@ -123,6 +124,85 @@ describe('an invitation', () => {
     expect(await answerTo(nils, 'accept_invite', { token })).toBe('not_found')
     expect(await answerTo(null, 'read_invite', { token })).toBe('not_found')
     expect((await ask(elin, 'list_invites', { household_id })).invites).toEqual([])
+  })
+
+  describe('to a household, for many,', () => {
+    const forMany = async () => {
+      const house = openHouse()
+      const { token, invite: made } = await house.ask(house.elin, 'create_invite', {
+        ...toHousehold(house),
+        for_many: true,
+      })
+
+      return { ...house, token, made }
+    }
+
+    it('works for everyone who gets it, until it is stopped', async () => {
+      const { ask, answerTo, elin, nils, sten, household_id, token, made } = await forMany()
+      expect(made.for_many).toBe(true)
+      for (const someone of [nils, sten]) {
+        expect(await answerTo(someone, 'accept_invite', { token })).toBe('yes')
+      }
+      expect((await ask(elin, 'list_invites', { household_id })).invites).toMatchObject([
+        { id: made.id, for_many: true },
+      ])
+
+      await ask(elin, 'revoke_invite', { invite_id: made.id })
+      expect(await answerTo(null, 'read_invite', { token })).toBe('not_found')
+    })
+
+    it.each([
+      ['is removed', 'remove_member'],
+      ['leaves', 'leave_household'],
+    ] as const)('stops when someone %s, and leaves other invitations alone', async (_, how) => {
+      const house = await forMany()
+      const { ask, answerTo, elin, maja, household_id, token } = house
+      const for_one = await ask(elin, 'create_invite', toHousehold(house))
+      if (how === 'remove_member') await ask(elin, how, { household_id, account_id: maja.id })
+      else await ask(maja, how, { household_id })
+
+      expect(await answerTo(maja, 'accept_invite', { token })).toBe('not_found')
+      expect(await answerTo(null, 'read_invite', { token: for_one.token })).toBe('yes')
+    })
+
+    it('tells those who are signed in whether they are in already', async () => {
+      const { ask, nils, maja, token } = await forMany()
+      expect((await ask(maja, 'read_invite', { token })).is_in).toBe(true)
+      expect((await ask(nils, 'read_invite', { token })).is_in).toBe(false)
+      await ask(nils, 'accept_invite', { token })
+      expect((await ask(nils, 'read_invite', { token })).is_in).toBe(true)
+    })
+
+    it('stops when a guest on a list of the household is taken off, paused or removed', async () => {
+      for (const how of ['remove_guest', 'pause_user', 'remove_user'] as const) {
+        const { ask, answerTo, elin, sten, nils, list_id, token } = await forMany()
+        const { id: account_id } = nils
+        if (how === 'remove_guest') await ask(elin, how, { list_id, account_id })
+        else await ask(sten, how, { account_id })
+        expect(await answerTo(null, 'read_invite', { token })).toBe('not_found')
+      }
+    })
+
+    it('stops when an admin pauses or removes someone in the household', async () => {
+      for (const how of ['pause_user', 'remove_user'] as const) {
+        const { ask, answerTo, sten, maja, token } = await forMany()
+        await ask(sten, how, { account_id: maja.id })
+        expect(await answerTo(null, 'read_invite', { token })).toBe('not_found')
+      }
+    })
+
+    it('is not made for a list, for the server or by email', async () => {
+      const house = openHouse()
+      const { answerTo, elin, sten } = house
+      const for_many = true
+      const email = 'olle@example.org'
+
+      expect(await answerTo(elin, 'create_invite', { ...toList(house), for_many })).toBe('bad_request')
+      expect(await answerTo(sten, 'create_invite', { to: 'server', for_many })).toBe('bad_request')
+      expect(await answerTo(elin, 'create_invite', { ...toHousehold(house), for_many, email })).toBe(
+        'bad_request',
+      )
+    })
   })
 
   it('to a list gives only that list', async () => {

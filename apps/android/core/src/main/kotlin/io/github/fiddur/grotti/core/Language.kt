@@ -18,9 +18,15 @@ val Me.language: Language
         else -> asPhone
     }
 
+/** What a phone that keeps a language for each app is told now, if anything, and what is remembered that it was told. */
+data class Telling(val tag: String?, val told: Language)
+
 /**
- * If a phone that keeps a language for each app should be told what is [wanted]. When it has another one, [onPhone], than
- * it was [told] here, the person has chosen that in its settings, which only a choice on their account replaces.
+ * When the phone has another language, [onPhone], than it was [told] here, the person has chosen that in its settings.
+ * Only a choice on their account replaces it, also when that is the same one as before.
  */
-fun shouldTell(wanted: Language, told: Language, onPhone: String): Boolean =
-    wanted != told && (wanted.isTheirOwn || onPhone == told.tag)
+fun telling(wanted: Language, told: Language, onPhone: String): Telling = when {
+    wanted == told -> Telling(null, told)
+    wanted.isTheirOwn || onPhone == told.tag -> Telling(wanted.tag, wanted)
+    else -> Telling(null, told.copy(isTheirOwn = false))
+}

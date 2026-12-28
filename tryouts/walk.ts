@@ -676,6 +676,8 @@ export const walk = async (server: Server) => {
     await olle.page.goto('/household')
     await olle.page.getByText('Olle (you)').waitFor()
     ok(true, 'a second person joins the household through a link')
+    await answerOf(olle.page, 'POST', '/api/invites/read', { token: link.split('#')[1] })
+    ok(true, 'the link still works for the rest of the family')
     ok(
       (await olle.page.getByRole('button', { name: 'Add place' }).count()) === 0,
       'a member sees the places but cannot change them',

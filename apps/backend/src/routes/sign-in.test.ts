@@ -193,6 +193,30 @@ describe('a new account', () => {
     expect(accountsIn(deps)).toBe(2)
   })
 
+  it('lets several new people in with an invitation for many, until someone is removed', async () => {
+    const { deps, app, elin } = await started()
+    const { body: house } = await elin.post('/api/households', { name: 'Ekbacken' })
+    const { body } = await elin.post('/api/invites', {
+      to: 'household',
+      household_id: house.id,
+      for_many: true,
+    })
+    const doorFor = (name: string): PasskeyDoor => ({ for: 'join', token: body.token, name, lang: 'sv' })
+    const [olle, maja] = [openBrowser(app), openBrowser(app)]
+    expect((await olle.register(doorFor('Olle Ek'))).status).toBe(200)
+    expect((await maja.register(doorFor('Maja Ek'))).status).toBe(200)
+    const { id } = (await olle.ask('GET', '/api/me')).body
+
+    const slow = openBrowser(app)
+    const authenticator = createAuthenticator(HOME)
+    const options = await slow.post('/api/auth/passkey/register/options', doorFor('Olle igen'))
+    expect((await elin.ask('DELETE', `/api/households/${house.id}/members/${id}`)).status).toBe(200)
+    const response = authenticator.register(options.body)
+    const late = await slow.post('/api/auth/passkey/register', { door: doorFor('Olle igen'), response })
+    expect(late.status).toBe(404)
+    expect(accountsIn(deps)).toBe(3)
+  })
+
   it('is not made when the invitation is used up while the passkey is made', async () => {
     const { deps, app, elin } = await started()
     const { body } = await elin.post('/api/invites', { to: 'server' })

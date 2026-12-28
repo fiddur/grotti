@@ -143,6 +143,7 @@ const described = (db: Database, row: InviteRow): Invite => {
     made_at: row.created_at,
     expires_at: row.expires_at,
     used_by: null,
+    for_many: row.for_many,
   }
 }
 
@@ -160,11 +161,19 @@ const invitation = (
 export const createInvite = async (
   deps: Deps,
   viewer: Viewer,
-  { email, lang = langOf(deps.db, viewer.account), ...wanted }: ReadInputOf<'create_invite'>,
+  {
+    email,
+    lang = langOf(deps.db, viewer.account),
+    for_many = false,
+    ...wanted
+  }: ReadInputOf<'create_invite'>,
   now: Date,
 ) => {
   const { db, attempts, send_mail } = deps
   const target = targetOf(wanted)
+  if (for_many && (target.to !== 'household' || email !== undefined)) {
+    throw refused('bad_request', 'Only a link to a household can be for many, and not one sent by email')
+  }
   const permit = () => {
     mayInvite(db, viewer, target)
     if (target.to === 'server' && settingsOf(db).who_can_join === 'nobody') {
@@ -201,6 +210,7 @@ export const createInvite = async (
         token_hash,
         ...target,
         email,
+        for_many,
         made_by: viewer.account.id,
         created_at: now.toISOString(),
         expires_at: new Date(now.getTime() + LASTS).toISOString(),
@@ -251,7 +261,24 @@ export const revokeInvite = (db: Database, viewer: Viewer, invite_id: string): {
   return { done: true }
 }
 
-export const readInvite = (db: Database, token_hash: string, now: Date): InviteOffer => {
+const isIn = (db: Database, target: Target, account_id: string): boolean => {
+  if (target.to === 'server') return true
+  if (target.to === 'list') return listsSeenBy(db, account_id, target.list_id).length > 0
+
+  return (
+    db
+      .select()
+      .from(member)
+      .where(and(eq(member.household_id, target.household_id), eq(member.account_id, account_id)))
+      .get() !== undefined
+  )
+}
+
+export const readInvite = (
+  db: Database,
+  { token_hash, account_id }: { token_hash: string; account_id: string | undefined },
+  now: Date,
+): InviteOffer => {
   const row = workingInvite(db, token_hash, now)
   const maker = db
     .select({ id: account.id, name: account.name })
@@ -273,6 +300,7 @@ export const readInvite = (db: Database, token_hash: string, now: Date): InviteO
     made_by: maker ?? null,
     item_count: items?.items ?? null,
     expires_at: row.expires_at,
+    is_in: account_id !== undefined && isIn(db, targetOf(row), account_id),
   }
 }
 
@@ -282,22 +310,14 @@ export interface Joining {
 }
 
 const letIn = (db: Database, target: Target, account_id: string, doing: Doing): boolean => {
-  if (target.to === 'server') return false
+  if (target.to === 'server' || isIn(db, target, account_id)) return false
   if (target.to === 'household') {
-    const { household_id } = target
-    const is_in =
-      db
-        .select()
-        .from(member)
-        .where(and(eq(member.household_id, household_id), eq(member.account_id, account_id)))
-        .get() !== undefined
-    if (!is_in) joinHousehold(db, { household_id, account_id }, doing)
+    joinHousehold(db, { household_id: target.household_id, account_id }, doing)
 
-    return !is_in
+    return true
   }
 
   const { list_id } = target
-  if (listsSeenBy(db, account_id, list_id).length > 0) return false
   changingSight(db, [account_id], doing, () =>
     db.insert(listGuest).values({ list_id, account_id, joined_at: doing.at }).run(),
   )
@@ -313,7 +333,8 @@ export const acceptInvite = (
   doing: Doing,
 ) => {
   const row = workingInvite(db, token_hash, now)
-  if (letIn(db, targetOf(row), account_id, doing) || is_new) {
+  const has_joined = letIn(db, targetOf(row), account_id, doing) || is_new
+  if (has_joined && !row.for_many) {
     db.update(invite)
       .set({ used_at: now.toISOString(), used_by: account_id })
       .where(eq(invite.id, row.id))

@@ -82,12 +82,16 @@
     <string name="invite_by_email">Skicka med e-post</string>
     <string name="invite_by_link">Skapa en länk</string>
     <string name="invite_emailed">Inbjudan är skickad till %1$s. Du kan också dela länken själv.</string>
+    <string name="invite_for_many">Flera kan använda länken</string>
+    <string name="invite_for_many_text">Till exempel för en familjechatt. Alla som får länken kan gå med.</string>
     <string name="invite_gone">Inbjudan fungerar inte längre</string>
-    <string name="invite_gone_text">En inbjudan gäller för en person och i sju dagar. Be om en ny av den som bjöd in dig.</string>
+    <string name="invite_gone_text">En inbjudan gäller i högst sju dagar, och ibland bara för en person. Be om en ny av den som bjöd in dig.</string>
     <string name="invite_household_text">Den som går med ser hushållets listor och skafferi.</string>
+    <string name="invite_link_many_text">Alla som får länken kan gå med, till %1$s. Den slutar fungera om någon lämnar hushållet eller tas bort. Den visas bara nu.</string>
     <string name="invite_link_text">Länken fungerar för en person, till %1$s. Den visas bara nu.</string>
     <string name="invite_list_text">De ser listan och dess kommentarer. De ser inte skafferiet, dina andra listor eller dina recept.</string>
     <string name="invite_made">Länk från %1$s, fungerar till %2$s</string>
+    <string name="invite_made_many">Länk för flera från %1$s, fungerar till %2$s</string>
     <string name="invite_not_emailed">Det gick inte att skicka mejlet. Dela länken själv i stället.</string>
     <string name="invite_scan">Eller låt personen skanna den här</string>
     <string name="invite_server_text">Den som går med får ett eget konto, men ser inga listor.</string>
@@ -205,7 +209,7 @@
     <string name="passkey_used">Passkey, använd %1$s</string>
     <string name="pause">Pausa</string>
     <string name="pause_ask">Pausa %1$s?</string>
-    <string name="pause_text">%1$s loggas ut överallt och kan inte logga in. Inget tas bort.</string>
+    <string name="pause_text">%1$s loggas ut överallt och kan inte logga in. Det personen har gjort finns kvar, men länkar som flera kan använda till personens hushåll slutar fungera.</string>
     <string name="paused">Pausad</string>
     <string name="people">Personer</string>
     <string name="phone_too_old">Telefonen som tillhör %1$s har %2$s och kan inte synka förrän den uppdateras.</string>
