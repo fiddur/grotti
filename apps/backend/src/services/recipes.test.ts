@@ -32,8 +32,11 @@ const open = async () => {
 
   const connect = async (someone: Someone) => {
     const { url } = await ask(someone, 'connect_recipe_source', { address: byggvir.address })
-    const answer = new URL(byggvir.approve(url), 'http://localhost').searchParams
-    await finishConnecting(deps, { answer, signed_in_id: someone.id }, deps.now())
+    const { searchParams } = new URL(byggvir.approve(url), 'http://localhost')
+    const [state = '', code, iss] = ['state', 'code', 'iss'].map(
+      (name) => searchParams.get(name) ?? undefined,
+    )
+    await finishConnecting(deps, { state, code, iss }, someone.id, deps.now())
     const { sources } = await ask(someone, 'list_recipe_sources', {})
 
     return sources[0]?.id ?? ''
@@ -243,6 +246,15 @@ describe('adding a recipe to a list', () => {
       { name: 'lagerblad', total: [{ amount: 2, unit: null }], urls: [RECIPE] },
       { name: 'Mjölk', total: [{ amount: 0.7, unit: 'l' }], urls: [RECIPE] },
     ])
+  })
+
+  it('puts things on the list in the order of the recipe', async () => {
+    const { ask, elin, list_id, byggvir, source_id } = await open()
+    const names = ['vetemjöl', 'jäst', 'socker', 'ägg', 'kardemumma', 'saffran', 'russin', 'pärlsocker']
+    const buns = byggvir.add({ title: 'Lussebullar', ingredients: names.map((food) => ({ food })) })
+    await ask(elin, 'add_recipe_to_list', { list_id, source_id, recipe_id: buns.id })
+
+    expect((await ask(elin, 'get_list', { list_id })).items.map(({ name }) => name)).toEqual(names)
   })
 
   it('keeps the address of a private recipe from everyone else', async () => {

@@ -63,7 +63,13 @@ const NextSchema = z
 
 const ProviderDoorSchema = z.discriminatedUnion('for', [
   z.object({ for: z.literal('sign_in'), lang, next: NextSchema }),
-  z.object({ for: z.literal('join'), token: TokenSchema, name: NameSchema.optional(), lang }),
+  z.object({
+    for: z.literal('join'),
+    token: TokenSchema,
+    name: NameSchema.optional(),
+    lang,
+    next: NextSchema,
+  }),
   z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), lang, next: NextSchema }),
   z.object({ for: z.literal('add'), lang }),
 ])
@@ -168,6 +174,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
       oidc: providerOf(deps, 'oidc') === undefined ? null : oidc_name,
       sends_email: mailServerOf(deps) !== undefined,
       offers_android_app: offers_android_app && deps.android_app !== null,
+      android_app_id: deps.config.apk_id,
     }
   })
 

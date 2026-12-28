@@ -15,16 +15,22 @@ export JAVA_HOME="${JAVA_HOME_21_X64:-${JAVA_HOME:-}}"
 (cd "$here" && ./gradlew :app:assembleDevelop)
 cp "$here/app/build/outputs/apk/develop/app-develop.apk" "$data/grotti.apk"
 
-cookie=$(ADDRESS="http://10.0.2.2:3000" node "$root/tryouts/seed.ts" "$data" | sed -n 's/^elin *//p')
+export ADDRESS="http://10.0.2.2:3000" BYGGVIR="http://localhost:3001"
+people=$(node "$root/tryouts/seed.ts" "$data")
+cookie=$(sed -n 's/^elin *//p' <<< "$people")
+olle=$(sed -n 's/^olle *//p' <<< "$people")
+gun=$(sed -n 's/^gun *//p' <<< "$people")
 
-DATA_DIR="$data" APK_FILE="$data/grotti.apk" PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
+DATA_DIR="$data" APK_FILE="$data/grotti.apk" APK_ID=io.github.fiddur.grotti.develop PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
 server=$!
+node "$root/tryouts/made-up-byggvir.ts" &
+byggvir=$!
 
 clean_up() {
   adb shell wm size reset || true
   adb shell wm density reset || true
   adb shell cmd uimode night auto > /dev/null || true
-  kill "$server" || true
+  kill "$server" "$byggvir" || true
   cat "$data/server.log"
   rm -rf "$data"
 }
@@ -42,7 +48,9 @@ run() {
   shift 2
   rm -rf "$outputs"
   (cd "$here" && ./gradlew ":$module:connectedDevelopAndroidTest" \
-    -Pandroid.testInstrumentationRunnerArguments.cookie="$cookie" "$@") || result=$?
+    -Pandroid.testInstrumentationRunnerArguments.cookie="$cookie" \
+    -Pandroid.testInstrumentationRunnerArguments.olle="$olle" \
+    -Pandroid.testInstrumentationRunnerArguments.gun="$gun" "$@") || result=$?
   find "$outputs" -name '*.png' | while read -r picture; do
     mkdir -p "$root/shots"
     cp "$picture" "$root/shots/$(basename "$picture" .png)-android-$look.png"

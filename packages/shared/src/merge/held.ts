@@ -9,7 +9,7 @@ export interface Made {
   at: string
 }
 
-type Done = Pick<Made, 'seq' | 'by' | 'at'>
+type Done = Pick<Made, 'seq' | 'by' | 'at'> & { did?: Deed }
 
 export interface Held {
   seq: number
@@ -34,8 +34,15 @@ export const compareDone = (one: Done, other: Done): number =>
 export const inOrder = <One extends { id: string; at: string }>(all: readonly One[]): One[] =>
   all.toSorted((one, other) => compareTimes(one.at, other.at) || compareTexts(one.id, other.id))
 
-export const knows = (later: Made, earlier: Done): boolean =>
-  earlier.seq <= later.seen || (isSamePerson(later.by, earlier.by) && compareTimes(earlier.at, later.at) <= 0)
+const isByNeeds = ({ did }: { did?: Deed }): boolean => did === 'needs'
+
+const isSameDoer = (one: Pick<Done, 'by' | 'did'>, other: Pick<Done, 'by' | 'did'>): boolean =>
+  isByNeeds(one) === isByNeeds(other) && isSamePerson(one.by, other.by)
+
+export const knows = (later: Made & { did?: Deed }, earlier: Done): boolean =>
+  earlier.seq <= later.seen ||
+  (isByNeeds(later) && isByNeeds(earlier)) ||
+  (isSameDoer(later, earlier) && compareTimes(earlier.at, later.at) <= 0)
 
 export const winsOver = (
   made: Made,
@@ -66,7 +73,7 @@ export const hasId = (held: { id: string; also_ids: string[] }, id: string): boo
   held.id === id || held.also_ids.includes(id)
 
 export const isTakenByOther = ({ removed }: Pick<Held, 'removed'>, made: Made): boolean =>
-  removed !== null && !isSamePerson(removed.by, made.by) && !knows(made, removed)
+  removed !== null && !isSameDoer(removed, made) && !knows(made, removed)
 
 const inPlace: readonly Deed[] = ['counted', 'put_away', 'moved', 'kept_there']
 
@@ -79,7 +86,7 @@ const isFollowedBy = (one: Touch, other: Touch): boolean =>
   one.seq < other.seq &&
   compareTimes(one.at, other.at) <= 0 &&
   placeOf(one) === placeOf(other) &&
-  isSamePerson(one.by, other.by)
+  isSameDoer(one, other)
 
 const addTouch = (touches: readonly Touch[], touch: Touch): Touch[] =>
   [...touches.filter((one) => isInPlace(one) || !isFollowedBy(one, touch)), touch].toSorted(
@@ -108,9 +115,7 @@ const clashing = (touches: readonly Touch[], removal: Removal): Touch[] =>
 const lastOfEach = (touches: readonly Touch[]): Touch[] =>
   touches.filter(
     (touch, at) =>
-      !touches
-        .slice(at + 1)
-        .some((later) => placeOf(later) === placeOf(touch) && isSamePerson(later.by, touch.by)),
+      !touches.slice(at + 1).some((later) => placeOf(later) === placeOf(touch) && isSameDoer(later, touch)),
   )
 
 const lastOf = (removals: readonly Removal[]): Removal | null => removals.toSorted(compareDone).at(-1) ?? null
@@ -173,8 +178,9 @@ const marked = <One extends Held>(held: One): One => {
   }
 }
 
-const isSettledBy = (held: Removed, made: Made, removal: Removal): boolean => {
+const isSettledBy = (held: Removed, made: Made & { did: Deed }, removal: Removal): boolean => {
   if (!knows(made, removal)) return false
+  if (isByNeeds(made) && isByNeeds(removal)) return true
   if (removal.seq > made.seen) return isWhole(removal)
 
   return held.removals.some(
@@ -186,12 +192,14 @@ export const withTouch = <One extends Held>(held: One, made: Made, touch: Touch)
   marked({
     ...held,
     touches: addTouch(held.touches, touch),
-    removals: held.removals.filter((removal) => !covers(removal, touch) || !isSettledBy(held, made, removal)),
+    removals: held.removals.filter(
+      (removal) => !covers(removal, touch) || !isSettledBy(held, { ...made, did: touch.did }, removal),
+    ),
   })
 
 const isRegretted = ({ touches }: Removed, removal: Removal): boolean =>
   isWhole(removal) &&
-  touches.some(({ by, at }) => isSamePerson(by, removal.by) && compareTimes(at, removal.at) > 0)
+  touches.some((touch) => isSameDoer(touch, removal) && compareTimes(touch.at, removal.at) > 0)
 
 export const withRemoval = <One extends Held>(held: One, removal: Removal): One => {
   if (isRegretted(held, removal)) return held

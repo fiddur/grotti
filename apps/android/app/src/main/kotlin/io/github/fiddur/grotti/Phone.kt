@@ -4,18 +4,29 @@ import android.content.SharedPreferences
 import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.api.infrastructure.ClientException
+import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
+import io.github.fiddur.grotti.api.models.InviteOffer
+import io.github.fiddur.grotti.api.models.ReadInviteInput
+import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.ReleaseNote
 import io.github.fiddur.grotti.api.models.VersionInfo
+import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
+import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.Update
+import io.github.fiddur.grotti.core.byggvirAnswerIn
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
+import io.github.fiddur.grotti.core.invitationIn
+import io.github.fiddur.grotti.core.invitationToOpenIn
 import io.github.fiddur.grotti.core.isServerCode
 import io.github.fiddur.grotti.core.phoneLinkIn
 import io.github.fiddur.grotti.core.serverAddressIn
 import io.github.fiddur.grotti.core.serverToOpenIn
 import io.github.fiddur.grotti.core.updateFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -25,6 +36,11 @@ import kotlinx.coroutines.withContext
 
 private const val SERVER = "server"
 private const val NOT_NOW = "not_now"
+private const val ASKED_TO_NOTIFY = "asked_to_notify"
+private const val PANTRY_BY_THING = "pantry_by_thing"
+private const val INVITED_TO = "invited_to"
+private const val INVITED_BY = "invited_by"
+private const val INVITED_IN_BROWSER = "invited_in_browser"
 
 sealed interface Connecting {
     data object NotAnAddress : Connecting
@@ -35,6 +51,12 @@ sealed interface Connecting {
 
     data object Connected : Connecting
 }
+
+/**
+ * [isInBrowser] when the person went on in the browser, and has perhaps used it there. [times] is how often it has been
+ * opened, so that it shows again when someone opens it once more.
+ */
+data class Invited(val by: Invitation, val isInBrowser: Boolean = false, val times: Int = 0)
 
 /** What the server said when it was last asked, and what that means for this app. */
 data class Asked(val answer: Answer, val update: Update)
@@ -53,6 +75,13 @@ class Phone(
     private val wantedServer = MutableStateFlow<String?>(null)
     private val saidNotNow = MutableStateFlow(saved.getString(NOT_NOW, null))
 
+    private val opening = MutableStateFlow<ToOpen?>(null)
+    private val lastByggvirAnswer = MutableStateFlow<FinishRecipeSourceInput?>(null)
+    private val lastInvited = MutableStateFlow(savedInvitation())
+    private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
+
+    private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
+
     val server: StateFlow<String?> = currentServer
     val asked: StateFlow<Asked?> = lastAsked
     val account: StateFlow<Account?> = currentAccount
@@ -65,23 +94,44 @@ class Phone(
     /** The server that someone wants to connect to, by a button on its web pages. */
     val wanted: StateFlow<String?> = wantedServer
 
+    /** Kept until the person has answered it, also while they connect and sign in. */
+    val invited: StateFlow<Invited?> = lastInvited
+
+    /** What a notification leads to, until it has been opened. */
+    val toOpen: StateFlow<ToOpen?> = opening
+
+    /** Someone has answered a Byggvir in the browser, and the server has not been told yet. */
+    val byggvirAnswer: StateFlow<FinishRecipeSourceInput?> = lastByggvirAnswer
+
+    /** The person has answered whether they want notifications, and is not asked again. */
+    val hasAskedToNotify: StateFlow<Boolean> = askedToNotify
+
+    /** How the person wants to see the pantry on this phone. Otherwise it is by place. */
+    val isPantryByThing: StateFlow<Boolean> = byThing
+
     var isNewServer = false
         private set
 
     suspend fun connectByCode(scanned: String): Connecting =
-        if (isServerCode(scanned, plainHosts)) connectTo(scanned) else Connecting.NotACode
+        if (isServerCode(scanned, plainHosts) || invitationIn(scanned, plainHosts) != null) {
+            connectTo(scanned)
+        } else {
+            Connecting.NotACode
+        }
 
     /** Someone who came by a button on a page has not chosen the server, so they see its name before they go to it. */
     suspend fun connectTo(written: String, isFromPage: Boolean = false): Connecting {
         val link = phoneLinkIn(written, plainHosts)
+        val invitation = invitationIn(written, plainHosts)
         val address = link?.address ?: serverAddressIn(written, plainHosts) ?: return Connecting.NotAnAddress
         val asked = ask(address)
         currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
         val account = accountOn(address)
         val signedIn = link?.let { account.signInWith(it) }
-        isNewServer = link == null && !isFromPage
+        isNewServer = link == null && invitation == null && !isFromPage
         useServer(address, account, asked)
+        invitation?.let { keep(Invited(it)) }
         lastSigningIn.value = signedIn
 
         return Connecting.Connected
@@ -91,10 +141,81 @@ class Phone(
     suspend fun comeBack(link: String) {
         if (link.startsWith(Account.SIGNED_IN)) finishSignIn(link)
         serverToOpenIn(link, plainHosts)?.let { wantedServer.value = it }
+        invitationToOpenIn(link, plainHosts)?.let(::invite)
+        byggvirAnswerIn(link, plainHosts)
+            ?.takeIf { it.address == currentServer.value }
+            ?.let { lastByggvirAnswer.value = it.input }
+    }
+
+    fun forgetByggvirAnswer() {
+        lastByggvirAnswer.value = null
+    }
+
+    fun invite(by: Invitation) {
+        keep(Invited(by, times = (lastInvited.value?.times ?: 0) + 1))
+        if (by.address != currentServer.value) wantedServer.value = by.address
+    }
+
+    /** In a link or a code, to the server that the phone is connected to. */
+    fun invitationHere(written: String): Invitation? =
+        invitationIn(written, plainHosts)?.takeIf { it.address == currentServer.value }
+
+    /** Null when the invitation does not work any more. Nobody has to be signed in to read it. */
+    suspend fun offerIn(by: Invitation): InviteOffer? = try {
+        connect(by.address).invites.readInvite(ReadInviteInput(by.token))
+    } catch (failure: ClientException) {
+        if (refusalIn(failure)?.error == RefusalCode.NOT_FOUND) null else throw failure
+    }
+
+    fun haveGoneToBrowser() {
+        lastInvited.value?.let { keep(it.copy(isInBrowser = true)) }
+    }
+
+    fun forgetInvitation() = keep(null)
+
+    /** Forgets it, and says so, when it was used in the browser on the way here. */
+    suspend fun haveUsedInvitation(): Boolean {
+        val invited = lastInvited.value ?: return true
+        if (!invited.isInBrowser) return false
+        val isGone = try {
+            offerIn(invited.by) == null
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (_: Exception) {
+            false
+        }
+        if (!isGone || lastInvited.value?.by != invited.by) return false
+        forgetInvitation()
+
+        return true
+    }
+
+    fun open(what: ToOpen) {
+        opening.value = what
+    }
+
+    fun haveOpened() {
+        opening.value = null
+    }
+
+    fun haveAskedToNotify() {
+        saved.edit { putBoolean(ASKED_TO_NOTIFY, true) }
+        askedToNotify.value = true
+    }
+
+    fun showPantryByThing(isWanted: Boolean) {
+        saved.edit { putBoolean(PANTRY_BY_THING, isWanted) }
+        byThing.value = isWanted
     }
 
     fun forgetWanted() {
         wantedServer.value = null
+    }
+
+    /** The person stays with the server they have, so an invitation to another one goes too. */
+    fun stayHere() {
+        forgetWanted()
+        if (lastInvited.value?.by?.address != currentServer.value) forgetInvitation()
     }
 
     private suspend fun finishSignIn(back: String) {
@@ -145,7 +266,24 @@ class Phone(
     private suspend fun updateTo(version: VersionInfo): Update =
         withContext(Dispatchers.IO) { updateFor(installed(), version) }
 
+    private fun savedInvitation(): Invited? {
+        val address = saved.getString(INVITED_TO, null) ?: return null
+        val token = saved.getString(INVITED_BY, null) ?: return null
+
+        return Invited(Invitation(address, token), saved.getBoolean(INVITED_IN_BROWSER, false))
+    }
+
+    private fun keep(invited: Invited?) {
+        saved.edit {
+            putString(INVITED_TO, invited?.by?.address)
+            putString(INVITED_BY, invited?.by?.token)
+            putBoolean(INVITED_IN_BROWSER, invited?.isInBrowser == true)
+        }
+        lastInvited.value = invited
+    }
+
     private fun useServer(address: String?, account: Account?, asked: Asked?) {
+        if (address != null && address != lastInvited.value?.by?.address) forgetInvitation()
         saved.edit { putString(SERVER, address) }
         lastAsked.value = asked
         lastSigningIn.value = null

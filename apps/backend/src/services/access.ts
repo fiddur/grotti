@@ -70,6 +70,11 @@ const listsWhere = (db: Database, { account, connection }: Seeing, only?: SQL): 
       ]
     })
 
+export const isOutsider = ({
+  list: { household_id },
+  seen_as,
+}: Pick<SeenList, 'list' | 'seen_as'>): boolean => household_id !== null && seen_as === 'guest'
+
 const isDeleted = ({ list: { deleted_at } }: SeenList): boolean => deleted_at !== null
 
 export const listsSeen = (db: Database, viewer: Seeing): SeenList[] =>

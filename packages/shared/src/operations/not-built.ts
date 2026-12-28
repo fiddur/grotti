@@ -5,7 +5,7 @@ export const notBuilt = {
   households: [],
   invites: [],
   lists: [],
-  items: ['replace_needs'],
+  items: [],
   comments: [],
   pantry: [],
   recipes: [],

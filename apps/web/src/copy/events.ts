@@ -2,17 +2,24 @@ import type { Change, StreamHere } from '@grotti/shared'
 
 import type { Later, Listen } from './live.ts'
 
-const SILENCE = 60 * 1000
+import { newId } from './new-id.ts'
+
+const SILENCE = 20 * 1000
 
 export const listenTo =
   (later: Later): Listen =>
   (open, { onHello, onRing, onHere, onLost }) => {
-    const source = new EventSource(`/api/events${open === null ? '' : `?open=${encodeURIComponent(open)}`}`)
+    const stream = newId()
+    const asked = new URLSearchParams(open === null ? { stream } : { stream, open })
+    const source = new EventSource(`/api/events?${asked}`)
     const state = { stopWaiting: () => {} }
 
     const hangUp = () => {
       state.stopWaiting()
       source.close()
+      if ('sendBeacon' in navigator) {
+        navigator.sendBeacon(`/api/events/end?${new URLSearchParams({ stream })}`)
+      }
     }
 
     const lose = () => {

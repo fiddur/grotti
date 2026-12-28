@@ -12,7 +12,9 @@ import { call } from '../api.ts'
 import { clearable } from '../copy/shown.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
+import { howManyPeople } from '../household/counts.ts'
 import { Icon } from '../icons.tsx'
+import { pantryOf } from '../pantry/words.ts'
 import { useDoing } from '../use.ts'
 import { ShareDialog } from './share.tsx'
 
@@ -59,7 +61,13 @@ const Line = ({
 
 const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
   const household = households.find(({ id }) => id === list.household_id)
-  if (household !== undefined) return say('people_in', { name: household.name, count: list.people.length })
+  if (household !== undefined) {
+    const guests = list.guests
+      .filter(({ person }) => !household.people.some(({ id }) => id === person.id))
+      .map(({ person }) => person.name)
+
+    return [household.name, howManyPeople(household, say), ...guests].join(', ')
+  }
 
   return list.people.length < 2 ? say('nobody_else') : list.people.map(({ name }) => name).join(', ')
 }
@@ -101,6 +109,15 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
           off={isOff}
           onClick={() => route(`/recipes?list=${list.id}`)}
         />
+        {pantryOf(here, list.household_id) === undefined ? null : (
+          <Line
+            icon="pantry"
+            title={say('put_away')}
+            text={count === 0 ? say('clear_nothing') : say('put_away_line')}
+            off={count === 0}
+            onClick={() => route(`/lists/${list.id}/put-away`)}
+          />
+        )}
         <Line
           icon="tick"
           title={say('clear_ticked')}

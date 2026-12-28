@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Browser, TimedHouse } from '../testing/browsers.ts'
 import type { Making } from './waiting.ts'
 
+import { makeApp } from '../../../backend/src/testing/people.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { newId } from './new-id.ts'
 
@@ -130,6 +131,39 @@ describe('what happens without a connection', () => {
         { kind: 'item_kept', name: 'Mjölk' },
       ])
     }
+  })
+
+  it('keeps what an app needed more of while the one who connected it cleared it', async () => {
+    const two = await startTwo()
+    const { house, elin, on } = two
+    const app = makeApp(house.deps, house.elin, {
+      rights: ['lists:write'],
+      lists: 'every',
+      name: 'Sage Burner',
+    })
+    const send = (amount: number) => {
+      const needs = [{ key: 'milk', name: 'Mjölk', amount, unit: 'l' }]
+
+      return house.ask(app, 'replace_needs', { list_id: on.list_id, needs })
+    }
+    await send(5)
+    await elin.catchUp()
+    elin.state.is_online = false
+    house.pass(1)
+    await send(7)
+    await elin.make(
+      { operation: 'tick_item', input: on },
+      { operation: 'clear_ticked', input: { list_id: on.list_id, item_ids: [on.item_id] } },
+    )
+    expect(elin.item('Mjölk')).toBeUndefined()
+    elin.state.is_online = true
+    const { sent } = await elin.catchUp()
+
+    expect(sent.kept).toMatchObject([{ name: 'Mjölk', who: 'Sage Burner' }])
+    expect(elin.item('Mjölk')?.kept).toMatchObject({
+      removal: { did: 'cleared' },
+      because: [{ did: 'needs' }],
+    })
   })
 
   it('lets anyone settle the mark, and the notices go away', async () => {

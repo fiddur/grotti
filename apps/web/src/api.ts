@@ -80,6 +80,18 @@ export const ask = async <Answer>(
   body?: object,
 ): Promise<Answer> => answerTo(method, url, body === undefined ? undefined : JSON.stringify(body))
 
+const TRIES = 5
+
+export const insisting = async <Result>(act: () => Promise<Result>, tries = TRIES): Promise<Result> => {
+  try {
+    return await act()
+  } catch (failure) {
+    if (codeOf(failure) !== 'conflict' || tries === 1) throw failure
+
+    return insisting(act, tries - 1)
+  }
+}
+
 export const signInState = (): Promise<SignInState> => ask('GET', '/api/auth/state')
 
 export const send = async ({ operation, input, id, made_at, seen }: Waiting): Promise<Written> => {

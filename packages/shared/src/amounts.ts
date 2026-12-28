@@ -6,7 +6,7 @@ import { findUnit, unitKey, units } from './units.ts'
 export type Density = number | null
 
 type Part = Pick<Item['parts'][number], 'kind' | 'amount' | 'unit'>
-type Purchase = Pick<Item['bought'][number], 'amount' | 'unit'>
+export type Purchase = Pick<Item['bought'][number], 'amount' | 'unit'>
 export type AtHome = Pick<Stock, 'level' | 'amounts'>
 
 interface Sum {

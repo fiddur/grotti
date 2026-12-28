@@ -83,7 +83,9 @@ class UpdateNoticeTest {
         press(R.string.not_now)
         rule.onAllNodesWithText(say(R.string.update_ready)).assertCountEquals(0)
 
-        rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
+        rule.onNodeWithContentDescription(say(R.string.your_account)).performClick()
+        waitFor(R.string.this_phone)
+        press(R.string.this_phone)
         waitFor(R.string.update_app)
     }
 

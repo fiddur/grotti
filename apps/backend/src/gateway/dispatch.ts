@@ -27,7 +27,7 @@ const madeOf = (now: Date, change: ChangeStamp | undefined): Call['made'] =>
     ? { at: now.toISOString(), seen: 'everything' }
     : {
         at: new Date(Math.min(Date.parse(change.made_at), now.getTime())).toISOString(),
-        seen: change.seen,
+        seen: change.seen ?? 'everything',
       }
 
 const permitActing = (viewer: Viewer | null): void => {

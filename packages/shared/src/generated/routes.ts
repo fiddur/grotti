@@ -63,6 +63,7 @@ export const routes = {
   remove_place: ['DELETE', '/api/places/{place_id}'],
   list_recipe_sources: ['GET', '/api/recipe-sources'],
   connect_recipe_source: ['POST', '/api/recipe-sources'],
+  finish_recipe_source: ['POST', '/api/recipe-sources/finish'],
   disconnect_recipe_source: ['DELETE', '/api/recipe-sources/{source_id}'],
   search_recipes: ['GET', '/api/recipes'],
   get_recipe: ['GET', '/api/recipe-sources/{source_id}/recipes/{recipe_id}'],

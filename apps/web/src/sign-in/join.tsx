@@ -1,5 +1,6 @@
 import type { Entered, InviteOffer, Me } from '@grotti/shared'
 
+import { localPath } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Live } from '../copy/live.ts'
@@ -20,7 +21,18 @@ import { Providers } from './providers.tsx'
 import { useToken } from './token.ts'
 import { signInProblem } from './told.ts'
 
-const ANDROID_APP = 'io.github.fiddur.grotti'
+const nextPage = (): string | undefined => {
+  const next = localPath(new URLSearchParams(location.search).get('next'))
+
+  return next === '/' ? undefined : next
+}
+
+const signInPage = (): string => {
+  const next = nextPage()
+  const here = next === undefined ? '/join' : `/join?next=${encodeURIComponent(next)}`
+
+  return `/sign-in?next=${encodeURIComponent(here)}`
+}
 
 const tokenHere = (): string => {
   const token = location.hash.slice(1)
@@ -33,7 +45,7 @@ const tokenHere = (): string => {
 const enter = ({ household_id, list_id }: Pick<Entered, 'household_id' | 'list_id'>): void => {
   sessionStorage.removeItem(INVITATION)
   if (household_id !== null) keepHousehold(household_id)
-  location.replace(list_id === null ? '/' : `/lists/${list_id}`)
+  location.replace(nextPage() ?? (list_id === null ? '/' : `/lists/${list_id}`))
 }
 
 const whatIsGiven = ({ say }: Words, { to, name, item_count }: InviteOffer): string => {
@@ -94,7 +106,7 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
   }
 
   const have_account = (
-    <a class="centered" href="/sign-in?next=/join">
+    <a class="centered" href={signInPage()}>
       {say('have_account')}
     </a>
   )
@@ -133,7 +145,13 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
       <Providers
         outer={outer}
         doing={doing}
-        door={() => ({ for: 'join', token, lang, ...(name.trim() === '' ? {} : { name }) })}
+        door={() => ({
+          for: 'join',
+          token,
+          lang,
+          next: nextPage(),
+          ...(name.trim() === '' ? {} : { name }),
+        })}
       />
       {have_account}
     </>
@@ -142,8 +160,9 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
 
 const OpenInApp = ({ outer: { say, state }, token }: { outer: Outer; token: string }) => {
   if (!state.offers_android_app || !navigator.userAgent.includes('Android')) return null
+  if (nextPage() !== undefined) return null
   const address = encodeURIComponent(state.address ?? location.origin)
-  const intent = `intent://join?address=${address}&token=${token}#Intent;scheme=grotti;package=${ANDROID_APP};end`
+  const intent = `intent://join?address=${address}&token=${token}#Intent;scheme=grotti;package=${state.android_app_id};end`
 
   return (
     <p class="in-app">

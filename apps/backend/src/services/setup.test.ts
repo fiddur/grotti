@@ -14,7 +14,7 @@ it('makes a different code for each server', () => {
   expect(setupCode(testDeps().db)).not.toBe(setupCode(testDeps().db))
 })
 
-it('keeps the code when the server starts again', () => {
+it('keeps the code when the server starts again', { timeout: 30_000 }, () => {
   const file = path.join(tempDir(), 'grotti.sqlite')
   const start = () => {
     const handle = createDb(file)

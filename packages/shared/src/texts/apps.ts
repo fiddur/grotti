@@ -34,7 +34,8 @@ export const apps = area({
     right_lists_add: 'Lägga till saker på dina listor',
     right_lists_add_text: 'Bara lägga till. Att ändra och ta bort frågas det om för sig',
     right_lists_write: 'Ändra dina listor',
-    right_lists_write_text: 'Bocka av, ändra, ta bort och kommentera, och göra nya listor',
+    right_lists_write_text:
+      'Bocka av, ändra, ta bort och kommentera, och göra nya listor. Ser hur mycket som finns hemma av det den sätter upp',
     right_pantry_read: 'Se vad som finns hemma',
     right_pantry_read_text: 'Vad som finns i skafferiet, hur mycket och var',
     right_pantry_write: 'Ändra skafferiet',
@@ -148,7 +149,8 @@ export const apps = area({
     right_lists_add: 'Put things on your lists',
     right_lists_add_text: 'Only to add. Changing and removing is asked for separately',
     right_lists_write: 'Change your lists',
-    right_lists_write_text: 'Tick off, change, remove and comment, and make new lists',
+    right_lists_write_text:
+      'Tick off, change, remove and comment, and make new lists. Sees how much there is at home of what it puts on a list',
     right_pantry_read: 'See what is at home',
     right_pantry_read_text: 'What the pantry has, how much and where',
     right_pantry_write: 'Change the pantry',

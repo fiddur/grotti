@@ -264,6 +264,7 @@ describe('rights', () => {
         'disconnect_app',
         'disconnect_ica',
         'disconnect_recipe_source',
+        'finish_recipe_source',
         'get_app_options',
         'link_ica_list',
         'list_connected_apps',

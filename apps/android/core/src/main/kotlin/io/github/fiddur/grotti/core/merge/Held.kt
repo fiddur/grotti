@@ -5,13 +5,24 @@ import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
-import java.time.OffsetDateTime
 
 data class Made(val seq: Long, val seen: Long, val by: Author, val at: String)
 
+/** What an app does with its needs is not known to the person who connected it, nor the other way around. */
+internal data class Doer(val by: Author, val forNeeds: Boolean = false)
+
+internal fun Doer.isSameAs(other: Doer): Boolean = forNeeds == other.forNeeds && by.isSamePersonAs(other.by)
+
 internal val Removal.made: Made
     get() = Made(seq, seen, by, at)
+
+private val Removal.doer: Doer
+    get() = Doer(by, did == Deed.NEEDS)
+
+private val Touch.doer: Doer
+    get() = Doer(by, did == Deed.NEEDS)
 
 internal data class Held(
     val touches: List<Touch>,
@@ -24,7 +35,7 @@ internal data class Fields(val seq: Long, val written: Map<String, String>)
 
 internal fun compareTimes(one: String, other: String): Int = millisOf(one).compareTo(millisOf(other))
 
-private fun millisOf(time: String): Long = OffsetDateTime.parse(time).toInstant().toEpochMilli()
+private fun millisOf(time: String): Long = instantOf(time).toEpochMilli()
 
 private val lastRemoval =
     Comparator<Removal> { one, other -> compareTimes(one.at, other.at) }.thenComparing { it.by.id }
@@ -37,10 +48,17 @@ private val touchOrder = Comparator<Touch> { one, other -> compareTimes(one.at, 
 internal fun <One> List<One>.inOrder(at: (One) -> String, id: (One) -> String): List<One> =
     sortedWith(Comparator<One> { one, other -> compareTimes(at(one), at(other)) }.thenComparing { id(it) })
 
-internal fun Made.knows(seq: Long, by: Author, at: String): Boolean =
-    seq <= seen || (this.by.isSamePersonAs(by) && compareTimes(at, this.at) <= 0)
+internal fun Made.knows(seq: Long, by: Doer, at: String, forNeeds: Boolean = false): Boolean =
+    seq <= seen ||
+        (forNeeds && by.forNeeds) ||
+        (Doer(this.by, forNeeds).isSameAs(by) && compareTimes(at, this.at) <= 0)
 
-internal fun Made.knows(removal: Removal): Boolean = knows(removal.seq, removal.by, removal.at)
+internal fun Made.knows(removal: Removal, forNeeds: Boolean = false): Boolean =
+    knows(removal.seq, removal.doer, removal.at, forNeeds)
+
+/** Someone else took it away, and whoever made this did not know. */
+internal fun Removal?.isUnknownTo(made: Made): Boolean =
+    this != null && !doer.isSameAs(Doer(made.by)) && !made.knows(this)
 
 internal fun Made.winsOver(seq: Long, writtenAt: String, value: Any?, current: Any?): Boolean {
     val later = compareTimes(at, writtenAt)
@@ -67,7 +85,7 @@ private val Touch.scope: String
     get() = if (isInPlace) "in ${placeId.orEmpty()}" else ""
 
 private fun Touch.isFollowedBy(other: Touch): Boolean =
-    seq < other.seq && compareTimes(at, other.at) <= 0 && scope == other.scope && by.isSamePersonAs(other.by)
+    seq < other.seq && compareTimes(at, other.at) <= 0 && scope == other.scope && doer.isSameAs(other.doer)
 
 private val Removal.isWhole: Boolean
     get() = did != Deed.USED_UP
@@ -77,13 +95,13 @@ private fun Removal.covers(touch: Touch): Boolean = isWhole || (touch.isInPlace 
 private fun Removal.hasSameScope(other: Removal): Boolean = isWhole == other.isWhole && placeId == other.placeId
 
 private fun Held.clashingWith(removal: Removal): List<Touch> = touches.filter { touch ->
-    !removal.made.knows(touch.seq, touch.by, touch.at) &&
+    !removal.made.knows(touch.seq, touch.doer, touch.at, removal.doer.forNeeds) &&
         removal.covers(touch) &&
         (removal.isWhole || compareTimes(touch.at, removal.at) <= 0)
 }
 
 private fun lastOfEach(touches: List<Touch>): List<Touch> = touches.filterIndexed { at, touch ->
-    touches.drop(at + 1).none { it.scope == touch.scope && it.by.isSamePersonAs(touch.by) }
+    touches.drop(at + 1).none { it.scope == touch.scope && it.doer.isSameAs(touch.doer) }
 }
 
 private fun lastOf(removals: List<Removal>): Removal? = removals.sortedWith(lastRemoval).lastOrNull()
@@ -122,10 +140,11 @@ private fun Held.marked(): Held {
     return copy(removed = removed, kept = removal?.let { Kept(it, lastOfEach(clashingWith(it))) })
 }
 
-private fun Held.isSettledBy(made: Made, removal: Removal): Boolean = when {
-    !made.knows(removal) -> false
+private fun Held.isSettledBy(made: Made, removal: Removal, forNeeds: Boolean): Boolean = when {
+    !made.knows(removal, forNeeds) -> false
+    forNeeds && removal.doer.forNeeds -> true
     removal.seq > made.seen -> removal.isWhole
-    else -> removals.any { it.hasSameScope(removal) && made.knows(it) && isUnhindered(it) }
+    else -> removals.any { it.hasSameScope(removal) && made.knows(it, forNeeds) && isUnhindered(it) }
 }
 
 internal fun Held.withTouch(made: Made, touch: Touch): Held {
@@ -133,12 +152,12 @@ internal fun Held.withTouch(made: Made, touch: Touch): Held {
 
     return copy(
         touches = (others + touch).sortedWith(touchOrder),
-        removals = removals.filter { !it.covers(touch) || !isSettledBy(made, it) },
+        removals = removals.filter { !it.covers(touch) || !isSettledBy(made, it, touch.doer.forNeeds) },
     ).marked()
 }
 
 private fun Held.isRegretted(removal: Removal): Boolean =
-    removal.isWhole && touches.any { it.by.isSamePersonAs(removal.by) && compareTimes(it.at, removal.at) > 0 }
+    removal.isWhole && touches.any { it.doer.isSameAs(removal.doer) && compareTimes(it.at, removal.at) > 0 }
 
 internal fun Held.withRemoval(removal: Removal): Held {
     if (isRegretted(removal)) return this

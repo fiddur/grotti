@@ -12,7 +12,7 @@ import type { Row } from './comparing.ts'
 import { refused } from '../refusal.ts'
 import { householdsSeen, listSeenOrDeleted, mustHave, pantrySeen } from './access.ts'
 import { compareRows } from './comparing.ts'
-import { addItem } from './list-items.ts'
+import { addItem, withIdsInOrder } from './list-items.ts'
 import { changingList } from './lists.ts'
 import { readRecipe } from './recipe-sources.ts'
 import { readThings } from './things.ts'
@@ -129,8 +129,13 @@ export const addRecipeToList = async (
 
   return () =>
     changingList(call, list_id, (seen) =>
-      whatToAdd(call, seen, rows, ingredient_ids).map((one) =>
-        addItem(call, seen, { ...one, recipe_name: title, recipe_url: url, recipe_private: is_private }),
-      ),
+      withIdsInOrder(
+        whatToAdd(call, seen, rows, ingredient_ids).map((one) => ({
+          ...one,
+          recipe_name: title,
+          recipe_url: url,
+          recipe_private: is_private,
+        })),
+      ).map((one) => addItem(call, seen, one)),
     )
 }

@@ -1,7 +1,7 @@
-import type { Change, NewStock, NewThing, Stock, Thing, ThingDeed } from '@grotti/shared'
+import type { Change, NewStock, NewThing, Thing, ThingDeed } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { hasRight, nameKey } from '@grotti/shared'
+import { countedAs, detailsToWrite, hasRight, nameKey } from '@grotti/shared'
 
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenHousehold } from './access.ts'
@@ -30,17 +30,6 @@ const alwaysAtHome = (
 
   return { always_at_home: wanted }
 }
-
-interface Amount {
-  level: Stock['level']
-  amount?: number
-  unit?: string
-}
-
-const countOf = ({ level, amount, unit }: Amount) =>
-  level === 'some' && amount !== undefined
-    ? { level, amount, unit: unit ?? null }
-    : { level, amount: null, unit: null }
 
 interface Where {
   place_id: string | null
@@ -100,7 +89,7 @@ const hasNoneWithoutPlace = (thing: Thing | undefined): boolean =>
 
 const deedsFor = (before: Thing | undefined, { place_id, is_gone }: Where, wanted: NewStock): ThingDeed[] => {
   const { spot, level = 'some' } = wanted
-  const counted = countOf({ ...wanted, level })
+  const counted = countedAs({ ...wanted, level })
   if (!is_gone) return [{ did: 'counted', place_id, spot, ...counted }]
   if (!hasNoneWithoutPlace(before)) return []
   if (level === 'plenty') return [{ did: 'counted', place_id, ...counted }]
@@ -165,16 +154,7 @@ export const updateThing = (
   const { db } = call.deps
   const before = thingSeen(db, call.viewer, thing_id, 'pantry:write')
   const seen = pantrySeen(db, call.viewer, before.household_id, 'pantry:write')
-  const { name, other_names, note, section_id, skips_pantry, grams_per_dl } = wanted
-  const details = {
-    ...(name === undefined ? {} : { name }),
-    ...(other_names === undefined ? {} : { other_names }),
-    ...(note === undefined ? {} : { note }),
-    ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
-    ...(skips_pantry === undefined ? {} : { skips_pantry }),
-    ...(grams_per_dl === undefined ? {} : { grams_per_dl: grams_per_dl === 0 ? null : grams_per_dl }),
-    ...alwaysAtHome(seen, before, always_at_home),
-  }
+  const details = { ...detailsToWrite(wanted), ...alwaysAtHome(seen, before, always_at_home) }
   if (Object.keys(details).length === 0) return []
 
   return [changeThing(db, call, before.id, { did: 'details', details })]
@@ -190,7 +170,7 @@ export const doToThing = (call: SignedInCall, thing_id: string, deed: ThingDeed)
 export const setStock = (
   call: SignedInCall,
   { thing_id, place_id, spot, ...counted }: ReadInputOf<'set_stock'>,
-): Change[] => doToThing(call, thing_id, { did: 'counted', place_id, spot, ...countOf(counted) })
+): Change[] => doToThing(call, thing_id, { did: 'counted', place_id, spot, ...countedAs(counted) })
 
 export const moveStock = (
   call: SignedInCall,

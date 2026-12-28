@@ -41,6 +41,13 @@
       "kind": "outside_person",
       "account_id": null,
       "through": "Sage Burner"
+    },
+    "burn": {
+      "id": "anna-burn",
+      "name": "Anna",
+      "kind": "person",
+      "account_id": "anna",
+      "through": "Sage Burner"
     }
   },
   "cases": [
@@ -4093,7 +4100,8 @@
                 "url": null
               }
             ],
-            "drops": []
+            "drops": [],
+            "needs_more": true
           }
         },
         {
@@ -4105,7 +4113,8 @@
           "deed": {
             "did": "needs",
             "parts": [],
-            "drops": ["n2"]
+            "drops": ["n2"],
+            "needs_more": false
           }
         }
       ],
@@ -4185,7 +4194,8 @@
                 "url": null
               }
             ],
-            "drops": []
+            "drops": [],
+            "needs_more": true
           }
         },
         {
@@ -4264,7 +4274,8 @@
           "deed": {
             "did": "needs",
             "parts": [],
-            "drops": ["n1"]
+            "drops": ["n1"],
+            "needs_more": false
           }
         }
       ],
@@ -4342,7 +4353,8 @@
                 "url": null
               }
             ],
-            "drops": []
+            "drops": [],
+            "needs_more": false
           }
         }
       ],
@@ -4425,7 +4437,8 @@
                 "url": null
               }
             ],
-            "drops": []
+            "drops": [],
+            "needs_more": true
           }
         }
       ],
@@ -4436,6 +4449,248 @@
           "parts": [
             {
               "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "an app that needs more of what is ticked puts it back among what is left",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 7,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [],
+          "parts": [
+            {
+              "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a tick that the app did not know of stays when it needs more",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:04:00.000Z",
+                "amount": 7,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [
+            {
+              "seq": 2
+            }
+          ],
+          "parts": [
+            {
+              "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "an app that needs less leaves the tick",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 2,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": false
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [
+            {
+              "seq": 2
+            }
+          ],
+          "parts": [
+            {
+              "amount": 2
             }
           ]
         }
@@ -4895,6 +5150,693 @@
               "unit": "dl"
             }
           ]
+        }
+      }
+    },
+    {
+      "about": "what an app needs is not known to whoever connected it, when they clear without a connection",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "burn",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 2,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:02:00.000Z",
+                "amount": 7,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "cleared"
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "removed": null,
+          "parts": [
+            {
+              "id": "n1",
+              "amount": 7
+            }
+          ],
+          "ticks": [
+            {
+              "by": {
+                "id": "anna"
+              }
+            }
+          ],
+          "kept": {
+            "removal": {
+              "did": "cleared",
+              "by": {
+                "id": "anna"
+              }
+            },
+            "because": [
+              {
+                "did": "needs",
+                "by": {
+                  "id": "anna-burn"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "it does not matter that the app sent it after the person cleared",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "burn",
+          "at": "2026-12-27T12:08:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 2,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:08:00.000Z",
+                "amount": 7,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "cleared"
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "removed": null,
+          "kept": {
+            "removal": {
+              "did": "cleared"
+            },
+            "because": [
+              {
+                "did": "needs"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "an app that no longer needs it does not know what the person who connected it has written",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Det röda"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "burn",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [],
+            "drops": ["n1"],
+            "needs_more": false
+          }
+        },
+        {
+          "seq": 4,
+          "by": "burn",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "not_needed"
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "removed": null,
+          "parts": [],
+          "kept": {
+            "removal": {
+              "did": "needs",
+              "by": {
+                "id": "anna-burn"
+              }
+            },
+            "because": [
+              {
+                "did": "commented",
+                "by": {
+                  "id": "anna"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "about": "the mark goes away when the app needs it again",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "commented",
+            "comment_id": "c1",
+            "text": "Det röda"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "burn",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 2,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [],
+            "drops": ["n1"],
+            "needs_more": false
+          }
+        },
+        {
+          "seq": 4,
+          "by": "burn",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "not_needed"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "burn",
+          "at": "2026-12-27T12:08:00.000Z",
+          "seen": 4,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 5,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:08:00.000Z",
+                "amount": 5,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "removed": null,
+          "kept": null,
+          "removals": [],
+          "comments": [
+            {
+              "id": "c1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "what nobody needs any more is gone, and the needs before it do not count",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "burn",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 2,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:02:00.000Z",
+                "amount": 7,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": true
+          }
+        },
+        {
+          "seq": 3,
+          "by": "burn",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 0,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [],
+            "drops": ["n1"],
+            "needs_more": false
+          }
+        },
+        {
+          "seq": 4,
+          "by": "burn",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 0,
+          "item_id": "rice",
+          "deed": {
+            "did": "not_needed"
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "kept": null,
+          "removed": {
+            "did": "needs"
+          }
+        }
+      }
+    },
+    {
+      "about": "more of what was bought already does not bring it back",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 2,
+          "item_id": "rice",
+          "deed": {
+            "did": "cleared"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "burn",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 3,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 4,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:05:00.000Z",
+                "amount": 3,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": false
+          }
+        },
+        {
+          "seq": 5,
+          "by": "burn",
+          "at": "2026-12-27T12:06:00.000Z",
+          "seen": 4,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 5,
+                "kind": "need",
+                "by": {
+                  "id": "anna-burn",
+                  "name": "Anna",
+                  "kind": "person",
+                  "account_id": "anna",
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:06:00.000Z",
+                "amount": 5,
+                "unit": "kg",
+                "label": "Gryta",
+                "url": null
+              }
+            ],
+            "drops": [],
+            "needs_more": false
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "removed": {
+            "did": "cleared"
+          },
+          "kept": null,
+          "parts": [
+            {
+              "id": "n1",
+              "amount": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "whoever connected the app and adds it without knowing that the app took it away gets the mark",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "burn",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "kg",
+              "label": "Gryta",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "burn",
+          "at": "2026-12-27T12:02:00.000Z",
+          "seen": 1,
+          "item_id": "rice",
+          "deed": {
+            "did": "needs",
+            "parts": [],
+            "drops": ["n1"],
+            "needs_more": false
+          }
+        },
+        {
+          "seq": 3,
+          "by": "burn",
+          "at": "2026-12-27T12:03:00.000Z",
+          "seen": 2,
+          "item_id": "rice",
+          "deed": {
+            "did": "not_needed"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "rice2",
+            "name": "Ris",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "p2",
+              "kind": "added",
+              "amount": 1,
+              "unit": "kg",
+              "label": null,
+              "url": null
+            }
+          }
+        }
+      ],
+      "items": {
+        "rice": {
+          "also_ids": ["rice2"],
+          "removed": null,
+          "kept": {
+            "removal": {
+              "did": "needs"
+            },
+            "because": [
+              {
+                "did": "added",
+                "by": {
+                  "id": "anna"
+                }
+              }
+            ]
+          }
         }
       }
     }

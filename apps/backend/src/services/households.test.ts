@@ -199,6 +199,27 @@ describe('the store order', () => {
     ])
   })
 
+  it('is not changed by someone who had not seen what another just did', async () => {
+    const { ask, answerTo, elin, household_id } = openHouse()
+    const set = { household_id, sections: [{ name: 'Frukt' }, { name: 'Bröd' }, { name: 'Fryst' }] }
+    const { sections: before } = await ask(elin, 'set_store_order', set)
+    const [fruit, bread, frozen] = before
+    if (fruit === undefined || bread === undefined || frozen === undefined) throw new Error('Too few')
+    const move = { household_id, sections: [bread, fruit, frozen], before }
+    expect(await answerTo(elin, 'set_store_order', move)).toBe('yes')
+
+    const late = { household_id, sections: [frozen, fruit, bread], before }
+    expect(await answerTo(elin, 'set_store_order', late)).toBe('conflict')
+    expect(
+      await answerTo(elin, 'set_store_order', {
+        ...late,
+        before: [bread, { ...fruit, name: 'Grönt' }, frozen],
+      }),
+    ).toBe('conflict')
+    expect((await ask(elin, 'get_household', { household_id })).sections).toEqual(move.sections)
+    expect(await answerTo(elin, 'set_store_order', { ...late, before: move.sections })).toBe('yes')
+  })
+
   it('takes no sections of another household, and none twice', async () => {
     const { deps, db, answerTo, elin, nils, household_id } = openHouse()
     const other = makeHousehold(deps, { name: 'Stugan', runs: [nils] })

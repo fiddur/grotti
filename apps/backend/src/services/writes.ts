@@ -3,6 +3,7 @@ import type {
   AddedThing,
   Change,
   Comment,
+  Deed,
   Item,
   ItemWrite,
   Made,
@@ -22,6 +23,7 @@ import type { PartExtras } from './items.ts'
 
 import { change, comment, item, itemAlias, itemPart, place, section, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
+import { isOutsider, listSeenOrDeleted } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING } from './changes.ts'
 import { itemIdsLike, itemIdsNamed, readItems, saveItem } from './items.ts'
@@ -42,15 +44,15 @@ export const afterWhatWasSeen = (
   { made: { at, seen }, now }: SignedInCall,
   by: AuthorRow,
 ): string => {
-  if (seen === 'everything') return at
-  const last = db.select({ at: change.at }).from(change).where(eq(change.seq, seen)).get()
+  const upTo = seen === 'everything' ? lastSeq(db) : seen
+  const last = db.select({ at: change.at }).from(change).where(eq(change.seq, upTo)).get()
 
   if (last === undefined || last.at < at) return at
 
   const own = db
     .select({ at: max(change.made_at) })
     .from(change)
-    .where(and(eq(change.by, by.id), gt(change.seq, seen)))
+    .where(and(eq(change.by, by.id), gt(change.seq, upTo)))
     .get()
   const latest = Math.max(Date.parse(last.at), Date.parse(own?.at ?? last.at))
 
@@ -92,9 +94,17 @@ type Logged = Pick<NewChange, 'did' | 'amount' | 'unit' | 'text' | 'place_id'>
 const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
   if ('details' in deed) return { did: 'added', text: deed.name }
 
-  const { amount, unit, label } = deed.part
+  const { kind, amount, unit, label } = deed.part
 
-  return { did: 'added', amount, unit, text: label }
+  return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text: label }
+}
+
+type PlainDeed = Exclude<AnyDeed['did'], 'comment_deleted'>
+
+const loggedAs = (did: PlainDeed): Deed => {
+  if (did === 'place_removed') return 'moved'
+
+  return did === 'not_needed' ? 'needs' : did
 }
 
 const whatWasDone = (deed: AnyDeed): Logged => {
@@ -118,12 +128,10 @@ const whatWasDone = (deed: AnyDeed): Logged => {
     case 'used_up':
     case 'kept_there':
       return { did: deed.did, place_id: deed.place_id }
-    case 'place_removed':
-      return { did: 'moved' }
     case 'comment_deleted':
       return {}
     default:
-      return { did: deed.did }
+      return { did: loggedAs(deed.did) }
   }
 }
 
@@ -305,7 +313,7 @@ export const writeItem = (
   }
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
   const earlier = before.find(({ id }) => id === merged.id)
-  saveItem(db, linkedByName(db, household_id, earlier, merged), extras)
+  saveItem(db, linkedByName(call, earlier, merged), extras)
   needAgain(db, earlier, merged, deed.did)
   tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
     by: by.id,
@@ -318,14 +326,16 @@ export const writeItem = (
 }
 
 const linkedByName = (
-  db: Database,
-  household_id: string | null,
+  { deps: { db }, viewer }: SignedInCall,
   before: Item | undefined,
   after: Item,
 ): Item => {
   if (before === undefined || nameKey(before.name) === nameKey(after.name)) return after
-  const named = household_id === null ? null : thingNamed(db, household_id, after.name)
+  const seen = listSeenOrDeleted(db, viewer, after.list_id)
+  const { household_id } = seen.list
   const isNeeded = after.parts.some(({ kind }) => kind === 'need')
+  if (isNeeded && isOutsider(seen)) return after
+  const named = household_id === null ? null : thingNamed(db, household_id, after.name)
 
   return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
 }

@@ -1,0 +1,372 @@
+import type { Page } from 'playwright-core'
+
+import type { Shopper } from './shopping.ts'
+
+import { add, chooseInMenu, connect, cut, inGroup, makeList, openList, thing, tick } from './shopping.ts'
+
+type Ok = (held: boolean, what: string) => void
+
+type Shoot = (page: Page, what: string) => Promise<void>
+
+const SUNDAY = 'Sunday shopping'
+
+const openPantry = async (page: Page) => {
+  await page.goto('/pantry')
+  await page.getByRole('heading', { level: 1, name: 'Pantry', exact: true }).waitFor()
+}
+
+const placeCard = (page: Page, place: string) =>
+  page.locator('.in-place').filter({ has: page.getByRole('heading', { name: place, exact: true }) })
+
+const inPlace = (page: Page, place: string, name: string) =>
+  placeCard(page, place)
+    .getByRole('listitem')
+    .filter({ has: page.getByText(name, { exact: true }) })
+
+const stockCard = (page: Page, place: string) =>
+  page.locator('.stock').filter({ has: page.getByRole('heading', { level: 2, name: place, exact: true }) })
+
+const openThing = async (page: Page, name: string) => {
+  await openPantry(page)
+  await page.getByLabel('Where is it?').fill(name)
+  await page.getByRole('link', { name, exact: true }).first().click()
+  await page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
+}
+
+const amountIn = (page: Page, place: string) =>
+  stockCard(page, place).getByLabel('Amount, if you know it', { exact: true })
+
+const countIn = async (page: Page, place: string, amount: string) => {
+  await amountIn(page, place).fill(amount)
+  await amountIn(page, place).press('Enter')
+}
+
+const has = async (page: Page, place: string, amount: string) => {
+  await page.waitForFunction(
+    ([title, wanted]) =>
+      [...document.querySelectorAll('.stock')].some(
+        (card) =>
+          card.querySelector('h2')?.textContent === title && card.querySelector('input')?.value === wanted,
+      ),
+    [place, amount],
+  )
+}
+
+const addToPantry = async (page: Page, name: string, amount: string, place: string) => {
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What is it?').fill(name)
+  await dialog.getByLabel('Amount, if you know it').fill(amount)
+  await dialog.getByLabel('Place', { exact: true }).selectOption({ label: place })
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  await dialog.waitFor({ state: 'detached' })
+}
+
+const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 800, height: 900 })
+  const widths = await page
+    .locator(names)
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
+  ok(widths.length > 0 && Math.min(...widths) > 150, `${names} has room on a tablet held upright`)
+  if (before !== null) await page.setViewportSize(before)
+}
+
+const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
+
+const wordsHoldInTable = async (ok: Ok, page: Page) => {
+  const before = page.viewportSize()
+  await openPantry(page)
+  await page.getByRole('button', { name: /^Add/ }).first().click()
+  await addToPantry(page, LONG_NAME, '2 kg', 'Larder')
+  await page.getByRole('button', { name: 'By thing', exact: true }).click()
+  await page.getByRole('link', { name: LONG_NAME, exact: true }).waitFor()
+  for (const width of [761, 1080, 1081]) {
+    await page.setViewportSize({ width, height: 900 })
+    const broken = await page.locator('.all-in-pantry tbody :is(th, td)').evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+        const found: string[] = []
+        while (texts.nextNode() !== null) {
+          const text = texts.currentNode.textContent ?? ''
+          for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            range.setStart(texts.currentNode, index)
+            range.setEnd(texts.currentNode, index + word.length)
+            if (new Set([...range.getClientRects()].map(({ top }) => top)).size > 1) found.push(word)
+          }
+        }
+
+        return found
+      }),
+    )
+    ok(broken.length === 0, `no word is broken in the pantry at ${width} px ${broken.join(' ')}`.trim())
+  }
+  await page.getByRole('button', { name: 'By place', exact: true }).click()
+  if (before !== null) await page.setViewportSize(before)
+}
+
+const startFromEmpty = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  await openPantry(olle.page)
+  await olle.page.getByText('Fill it as it suits you').waitFor()
+  ok(
+    (await olle.page.getByRole('button', { name: 'Add Spice rack' }).count()) === 0,
+    'a member is not offered to add places',
+  )
+  await elin.page.goto('/')
+  await elin.page.getByRole('link', { name: 'Pantry', exact: true }).click()
+  await elin.page.getByRole('button', { name: 'Add Spice rack' }).click()
+  await elin.page.locator('.starter.there').filter({ hasText: 'Spice rack' }).waitFor()
+  ok(true, 'an empty pantry starts with the places where food is kept')
+  await shoot(elin.page, 'pantry-empty')
+
+  await elin.page.getByRole('button', { name: /^Add one thing/ }).click()
+  await addToPantry(elin.page, 'porridge rice', '300 g', 'Larder')
+  await inPlace(elin.page, 'Larder', 'porridge rice').getByText('300 g').waitFor()
+  await inPlace(olle.page, 'Larder', 'porridge rice').getByText('300 g').waitFor()
+  ok(true, 'the first thing shows in the pantry of both')
+}
+
+const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  await page.goto('/')
+  await makeList(page, SUNDAY)
+  await add(page, '58 g almond flour', '1.5 kg porridge rice', '2 l milk', '1 bottle dish soap', '3 lemons')
+  for (const name of ['almond flour', 'porridge rice', 'milk', 'dish soap']) await tick(page, name)
+  await openList(olle.page, SUNDAY)
+  await inGroup(olle.page, 'In the cart', 'dish soap').waitFor()
+
+  await cut(elin)
+  await page
+    .getByRole('region', { name: 'In the cart' })
+    .getByRole('link', { name: 'Put away', exact: true })
+    .click()
+  await page.getByRole('heading', { level: 1, name: 'Put away', exact: true }).waitFor()
+  ok(
+    (await page.getByLabel('Where porridge rice goes').locator('option:checked').textContent()) === 'Larder',
+    'what is in the pantry already goes to the place where it is',
+  )
+  await page.getByText('300 g there already').waitFor()
+  await namesFitOnTablet(ok, page, '.to-put .grow')
+  await page.getByLabel('Amount of almond flour').fill('half a')
+  await page.getByRole('button', { name: 'Put 4 in the pantry' }).click()
+  await page.locator('.wrong').waitFor()
+  await page.getByLabel('Amount of almond flour').fill('500 g')
+  await page.getByText('You needed 58 g').waitFor()
+  await page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
+  await page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
+  await shoot(page, 'put-away')
+  await page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
+  await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
+  await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await thing(page, 'lemons').waitFor()
+  ok(true, 'the shopping is put away without a connection')
+
+  await openPantry(page)
+  await inPlace(page, 'Larder', 'almond flour').getByText('500 g').waitFor()
+  await inPlace(page, 'Larder', 'porridge rice').getByText('1.8 kg').waitFor()
+  await inPlace(page, 'Fridge', 'milk').getByText('2 l').waitFor()
+  await inPlace(page, 'Fridge', 'milk').getByText('Waiting to be sent').waitFor()
+  ok(
+    (await page.getByText('dish soap').count()) === 0,
+    'Grotti opens without a connection, with the shopping in the pantry',
+  )
+  await shoot(page, 'pantry-offline')
+
+  await openThing(olle.page, 'porridge rice')
+  await countIn(olle.page, 'Larder', '200 g')
+  await olle.page.getByText(/^Counted by you/).waitFor()
+  await openList(olle.page, SUNDAY)
+  await chooseInMenu(olle.page, 'Put away')
+  await olle.page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
+  await olle.page.getByLabel('Amount of almond flour').fill('500 g')
+  await olle.page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
+  await olle.page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
+  await olle.page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
+  await olle.page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+
+  await connect(elin)
+  for (const one of [page, olle.page]) {
+    await openPantry(one)
+    await one.locator('.cut-off').waitFor({ state: 'detached' })
+    await inPlace(one, 'Fridge', 'milk').getByText('2 l').waitFor()
+    await inPlace(one, 'Larder', 'almond flour').getByText('500 g').waitFor()
+    await inPlace(one, 'Larder', 'porridge rice').getByText('1.7 kg').waitFor()
+  }
+  ok(true, 'two put away the same shopping: it is in the pantry once, on top of what was counted')
+}
+
+const sameForBoth = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+  const seen = []
+  for (const { page } of [elin, olle]) {
+    await openPantry(page)
+    await page.getByRole('button', { name: 'By thing', exact: true }).click()
+    const rows = await page.locator('.all-in-pantry tbody tr').allInnerTexts()
+    seen.push(rows.map((row) => row.split(/\s+/).join(' ').trim()).join('; '))
+    await page.getByRole('button', { name: 'By place', exact: true }).click()
+  }
+  ok(seen[0] === seen[1] && seen[0] !== '', `both see the same pantry: ${seen.join(' and ')}`)
+}
+
+const lastTimesPlace = async (ok: Ok, { page }: Shopper) => {
+  await openList(page, SUNDAY)
+  await add(page, '1 l milk', '1 bottle dish soap')
+  await tick(page, 'milk')
+  await tick(page, 'dish soap')
+  await chooseInMenu(page, 'Put away')
+  const milk = await page.getByLabel('Where milk goes').locator('option:checked').textContent()
+  const soap = await page.getByLabel('Where dish soap goes').locator('option:checked').textContent()
+  ok(milk === 'Fridge' && soap === 'Not in the pantry', 'the next time, each thing goes where it went last')
+  await page.getByRole('button', { name: 'Just clear them' }).click()
+  await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
+  await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await openPantry(page)
+  await inPlace(page, 'Fridge', 'milk').getByText('2 l').waitFor()
+  ok(true, 'just clearing leaves the pantry as it is')
+}
+
+const countAPlace = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = olle
+  await openPantry(page)
+  await page.getByRole('button', { name: 'Count a place' }).click()
+  await page.getByRole('link', { name: /^Larder/ }).click()
+  await page.getByRole('heading', { level: 1, name: 'Larder', exact: true }).waitFor()
+  await namesFitOnTablet(ok, page, '.to-count .grow')
+  await cut(olle)
+  await page
+    .getByRole('group', { name: 'almond flour' })
+    .getByRole('button', { name: 'Plenty', exact: true })
+    .click()
+  await page.getByLabel('Amount of porridge rice').fill('1 kg')
+  await page
+    .getByRole('group', { name: 'porridge rice' })
+    .getByRole('button', { name: 'Some', exact: true })
+    .click()
+  await page.getByText('2 of 2').waitFor()
+  await page.getByLabel('More things').fill('3 tins crushed tomatoes')
+  await page.getByLabel('More things').press('Enter')
+  await page.getByText('3 of 3').waitFor()
+  await shoot(page, 'count')
+  await page.getByRole('link', { name: 'Done', exact: true }).click()
+  await page.reload()
+  await inPlace(page, 'Larder', 'crushed tomatoes').getByText('3 cans').waitFor()
+  await connect(olle)
+  await openPantry(elin.page)
+  await inPlace(elin.page, 'Larder', 'crushed tomatoes').getByText('3 cans').waitFor()
+  await inPlace(elin.page, 'Larder', 'almond flour').getByText('Plenty').waitFor()
+  await inPlace(elin.page, 'Larder', 'porridge rice').getByText('1 kg').waitFor()
+  ok(true, 'a place is counted without a connection, and the other sees it afterwards')
+}
+
+const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  await openPantry(page)
+  await page.getByLabel('Where is it?').fill('porr')
+  await page.locator('.all-in-pantry').getByText('Larder').waitFor()
+  ok((await page.locator('.all-in-pantry tbody tr').count()) === 1, 'a search says where a thing is')
+  await page.getByRole('link', { name: 'porridge rice', exact: true }).click()
+  await page.getByRole('heading', { level: 1, name: 'porridge rice', exact: true }).waitFor()
+  await page.goBack()
+  await page.locator('.all-in-pantry').getByText('Larder').waitFor()
+  ok((await page.getByLabel('Where is it?').inputValue()) === 'porr', 'going back keeps the search')
+
+  await openThing(page, 'porridge rice')
+  await openThing(olle.page, 'porridge rice')
+  await stockCard(page, 'Larder').getByRole('button', { name: 'Move', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('To', { exact: true }).selectOption({ label: 'Chest freezer' })
+  await page.getByRole('dialog').getByLabel('Amount, if you know it').fill('600 g')
+  await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click()
+  for (const one of [page, olle.page]) {
+    await has(one, 'Larder', '400 g')
+    await has(one, 'Chest freezer', '600 g')
+  }
+  await olle.page.getByText('1 kg at home, in 2 places.').waitFor()
+  ok(true, 'some of it is moved to another place, and shows for the other at once')
+
+  await page.getByRole('button', { name: 'Name and more' }).click()
+  await page.getByRole('dialog').getByLabel('Other names').fill('round rice, pudding rice')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await olle.page.getByText('Also called round rice, pudding rice.').waitFor()
+  ok(true, 'a thing has more than one name')
+
+  await cut(elin)
+  const isOut = stockCard(page, 'Chest freezer').getByRole('button', { name: 'Out', pressed: true })
+  await stockCard(page, 'Chest freezer').getByRole('button', { name: 'Used up', exact: true }).click()
+  await isOut.waitFor()
+  await openThing(page, 'almond flour')
+  await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()
+  await page.getByText('almond flour is no longer in the pantry').waitFor()
+  await openThing(olle.page, 'almond flour')
+  await olle.page.getByLabel('Write a comment').fill('This is for the cake.')
+  await olle.page.getByRole('button', { name: 'Send', exact: true }).click()
+  await olle.page.locator('.written').getByText('This is for the cake.').waitFor()
+  await connect(elin)
+  await page.getByRole('button', { name: 'Keep it' }).waitFor()
+  await shoot(page, 'thing-kept')
+  await openPantry(olle.page)
+  const marked = olle.page.getByRole('region', { name: 'Needs a look' })
+  await marked.getByText('Removed by Elin, changed by you').waitFor()
+  await marked.getByText('almond flour').click()
+  await olle.page.getByRole('button', { name: 'Keep it' }).click()
+  await page.getByRole('button', { name: 'Keep it' }).waitFor({ state: 'detached' })
+  ok(true, 'removed by one and commented on by another: it is kept, marked, and one of them chooses')
+
+  await openThing(page, 'porridge rice')
+  await isOut.waitFor()
+  await openThing(page, 'almond flour')
+  await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()
+  await page.getByRole('button', { name: 'Bring it back' }).click()
+  await page.getByRole('heading', { level: 1, name: 'almond flour', exact: true }).waitFor()
+  ok(true, 'what was removed can be brought back')
+}
+
+const toAList = async (ok: Ok, { page }: Shopper) => {
+  await openThing(page, 'milk')
+  await page.getByRole('button', { name: 'Add to a list' }).click()
+  await page.getByRole('dialog').getByLabel('Which list?').selectOption({ label: SUNDAY })
+  await page.getByRole('dialog').getByLabel('Amount', { exact: true }).fill('1 l')
+  await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('link', { name: `On ${SUNDAY}, 1 l` }).waitFor()
+  ok(true, 'a thing is put on a list from the pantry')
+}
+
+const alwaysAtHome = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+  await elin.page.goto('/household')
+  const card = elin.page.locator('.card', {
+    has: elin.page.getByRole('heading', { name: 'Always at home' }),
+  })
+  await card.getByRole('button', { name: 'Add', exact: true }).click()
+  await elin.page.getByRole('dialog').getByLabel('What is always at home?').fill('salt')
+  await elin.page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
+  await card.getByRole('link', { name: 'salt', exact: true }).waitFor()
+  await olle.page.goto('/household')
+  const same = olle.page.locator('.card', {
+    has: olle.page.getByRole('heading', { name: 'Always at home' }),
+  })
+  await same.getByRole('link', { name: 'salt', exact: true }).waitFor()
+  ok(
+    (await same.getByRole('button').count()) === 0,
+    'a member sees what is always at home but cannot change it',
+  )
+  await olle.page.getByText('3 things').first().waitFor()
+}
+
+export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) => {
+  const people = [
+    { page: elin, name: 'Elin' },
+    { page: olle, name: 'Olle' },
+  ] as const
+  await startFromEmpty(ok, shoot, ...people)
+  await putAwayOffline(ok, shoot, ...people)
+  await sameForBoth(ok, ...people)
+  await lastTimesPlace(ok, people[0])
+  await countAPlace(ok, shoot, ...people)
+  await oneThing(ok, shoot, ...people)
+  await toAList(ok, people[0])
+  await alwaysAtHome(ok, ...people)
+  await sameForBoth(ok, ...people)
+  await wordsHoldInTable(ok, elin)
+  await openList(elin, SUNDAY)
+  await tick(elin, 'milk')
+  await tick(elin, 'lemons')
+  await elin.locator('.cut-off').waitFor({ state: 'detached' })
+}

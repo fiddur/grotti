@@ -113,7 +113,7 @@ jobs:
         env:
           ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_SIGNER: ${{ vars.ANDROID_SIGNER }}
+          ANDROID_SIGNER: ${{ vars.ANDROID_SIGNER || secrets.ANDROID_SIGNER }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.sign.outputs.signed == 'true'
         with:
@@ -228,6 +228,7 @@ jobs:
           build-args: |
             BUILD_SHA=${{ github.sha }}
             GROTTI_VERSION=${{ needs.android.outputs.version }}
+            APK_ID=io.github.fiddur.grotti${{ github.ref != 'refs/heads/main' && '.develop' || '' }}
           tags: ${{ env.TRIED }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

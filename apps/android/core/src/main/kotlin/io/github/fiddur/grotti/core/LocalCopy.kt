@@ -7,18 +7,30 @@ import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Me
+import io.github.fiddur.grotti.api.models.Notice
+import io.github.fiddur.grotti.api.models.Pantry
 import io.github.fiddur.grotti.api.models.Person
+import io.github.fiddur.grotti.api.models.Recipe
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.ShoppingList
+import io.github.fiddur.grotti.api.models.Thing
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
-private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD }
+/**
+ * A THING has its household as its list, and a RECIPE its source. SECTIONS and PANTRY also tell that a list and a pantry
+ * have been read.
+ */
+private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING, RECIPE }
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
@@ -28,10 +40,20 @@ private const val READING_BY = "reading_by"
 private const val READ_BY = "read_by"
 private const val LAST_READ = "last_read"
 private const val CLOCK = "clock"
+private const val READ_AT = "read_at"
+private const val CHOSEN = "chosen_household"
+private const val UNTOLD = "untold"
+private const val KNOWN = "known"
+
+private val often = Duration.ofSeconds(30)
+private const val MOST_RECIPES = 100
 
 class LocalCopy(private val sql: Sql, private val app: String) {
     private val json = apiJson
     private val times = MutableStateFlow(0L)
+
+    /** A pantry may have a thousand things, and is read each time that something on one of its lists has changed. */
+    private val pantries = ConcurrentHashMap<String, Things>()
 
     init {
         sql.prepare()
@@ -57,29 +79,102 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         get() = fact(CLOCK)?.let(Duration::parse) ?: Duration.ZERO
         set(value) = write { setFact(CLOCK, value.toString()) }
 
+    /** When everything here was last known to be what the server has, by the clock of this phone. */
+    val readAt: Instant?
+        get() = fact(READ_AT)?.let(Instant::parse)
+
+    /** The household whose lists are shown. */
+    val chosenHousehold: String?
+        get() = fact(CHOSEN)
+
+    /** What came of what was sent, kept until the person has seen it, which may be long after. */
+    val untold: Sent
+        get() = fact(UNTOLD)?.let { decoded(Sent.serializer(), it) } ?: Sent()
+
+    fun addUntold(sent: Sent) = write { setFact(UNTOLD, json.encodeToString(sent + untold)) }
+
+    fun haveTold(told: Sent) = write { setFact(UNTOLD, json.encodeToString(untold - told)) }
+
+    /** What the person has been told of, or could see, when the app was closed. No notification is needed for that. */
+    var known: Set<String>
+        get() = fact(KNOWN)?.let { decoded(SetSerializer(String.serializer()), it) }.orEmpty()
+        set(value) = write { setFact(KNOWN, json.encodeToString(value)) }
+
     val unreadLists: List<String>
         get() = unread(Kind.LIST)
 
     val unreadHouseholds: List<String>
         get() = unread(Kind.HOUSEHOLD)
 
+    val unreadPantries: List<String>
+        get() = unread(Kind.PANTRY)
+
     fun lists(): List<ListSummary> = all(Kind.LIST, ListSummary.serializer())
 
     fun households(): List<Household> = all(Kind.HOUSEHOLD, Household.serializer())
 
+    /** The latest first. */
+    fun notices(): List<Notice> = all(Kind.NOTICE, Notice.serializer()).sortedByDescending { it.at }
+
     fun list(id: String): ListSummary? = one(Kind.LIST, id, ListSummary.serializer())
 
     fun items(listId: String): List<Item> =
-        sql.read("select body from held where kind = ? and list_id = ?", Kind.ITEM.name, listId) { it.text(0) }
-            .mapNotNull { decoded(Item.serializer(), it.orEmpty()) }
+        bodiesIn(Kind.ITEM, listId).mapNotNull { decoded(Item.serializer(), it) }
 
     /** False for a list that is known, but where what is on it has not come yet. */
     fun hasRead(listId: String): Boolean = isHeld(Kind.SECTIONS, listId)
 
+    /** Null until the pantry has been read. */
+    fun things(householdId: String): Things? = together {
+        pantries[householdId] ?: Kind.PANTRY.takeIf { isHeld(it, householdId) }?.let {
+            Things(bodiesIn(Kind.THING, householdId).mapNotNull { decoded(Thing.serializer(), it) })
+                .also { pantries[householdId] = it }
+        }
+    }
+
+    fun thing(id: String): Thing? = households().firstNotNullOfOrNull { things(it.id)?.all?.thingWithId(id) }
+
+    fun household(id: String): Household? = one(Kind.HOUSEHOLD, id, Household.serializer())
+
+    /** The recipes that have been opened here, the latest first. */
+    fun recipes(): List<Recipe> = opened().map { it.recipe }
+
+    fun recipe(sourceId: String, recipeId: String): Recipe? =
+        one(Kind.RECIPE, recipeKey(sourceId, recipeId), OpenedRecipe.serializer())?.recipe
+
+    fun haveOpened(recipe: Recipe, now: Instant) = write {
+        val (id, sourceId) = recipe.recipe
+        val body = json.encodeToString(OpenedRecipe.serializer(), OpenedRecipe(now.toString(), recipe))
+        save(Kind.RECIPE, recipeKey(sourceId, id), sourceId, 0, body)
+        opened().drop(MOST_RECIPES).forEach { (_, old) ->
+            forget(Kind.RECIPE, recipeKey(old.recipe.sourceId, old.recipe.id))
+        }
+    }
+
+    /** It is no longer there, or no longer theirs to see. */
+    fun recipeGone(sourceId: String, recipeId: String) = write { forget(Kind.RECIPE, recipeKey(sourceId, recipeId)) }
+
+    /** What came from other sources than [connected] is forgotten. */
+    fun keepRecipesOf(connected: Set<String>) {
+        val gone = recipes().filterNot { it.recipe.sourceId in connected }
+        if (gone.isNotEmpty()) {
+            write { gone.forEach { forget(Kind.RECIPE, recipeKey(it.recipe.sourceId, it.recipe.id)) } }
+        }
+    }
+
+    private fun opened(): List<OpenedRecipe> =
+        all(Kind.RECIPE, OpenedRecipe.serializer()).sortedByDescending { instantOf(it.at) }
+
+    private fun recipeKey(sourceId: String, recipeId: String): String = "$sourceId $recipeId"
+
     fun sections(listId: String): List<Section> {
-        val household = list(listId)?.householdId?.let { one(Kind.HOUSEHOLD, it, Household.serializer()) }
+        val household = list(listId)?.householdId?.let(::household)
 
         return household?.sections ?: one(Kind.SECTIONS, listId, ListSerializer(Section.serializer())).orEmpty()
+    }
+
+    fun chooseHousehold(id: String) {
+        if (chosenHousehold != id) write { setFact(CHOSEN, id) }
     }
 
     fun belongsTo(me: Me) = write {
@@ -106,24 +201,41 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         setFact(READING_BY, app)
     }
 
-    /** A list that was gone may have come back since. */
+    /** A list or a household that was gone may have come back since. */
     fun goOnReading() = write {
-        sql.run(
-            "delete from unread where kind = ? and id not in (select id from held where kind = ?)",
-            Kind.LIST.name,
-            Kind.LIST.name,
-        )
+        for (kind in listOf(Kind.LIST, Kind.PANTRY)) {
+            sql.run(
+                "delete from unread where kind = ? and id not in (select id from held where kind = ?)",
+                kind.name,
+                kind.name,
+            )
+        }
     }
 
     fun take(all: List<ListSummary>, households: List<Household>) = write {
         val ids = all.map { it.id }.toSet()
         lists().map { it.id }.filterNot { it in ids }.forEach(::forgetList)
-        sql.run("delete from held where kind = ?", Kind.HOUSEHOLD.name)
-        households.forEach(::saveHousehold)
+        val homes = households.map { it.id }.toSet()
+        households().map { it.id }.filterNot { it in homes }.forEach(::forgetHousehold)
+        households.forEach {
+            saveHousehold(it)
+            markUnread(Kind.PANTRY, it.id)
+        }
         all.forEach {
             saveList(it)
-            sql.run("insert or ignore into unread (kind, id, done) values (?, ?, 0)", Kind.LIST.name, it.id)
+            markUnread(Kind.LIST, it.id)
         }
+    }
+
+    fun takeNotices(all: List<Notice>) = write {
+        sql.run("delete from held where kind = ?", Kind.NOTICE.name)
+        all.forEach(::saveNotice)
+    }
+
+    /** Not written down each time, since that has every screen read again. */
+    fun haveCaughtUp(now: Instant) {
+        val before = readAt
+        if (before == null || Duration.between(before, now).abs() >= often) write { setFact(READ_AT, now.toString()) }
     }
 
     fun haveReadAll() = write {
@@ -135,22 +247,39 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun take(read: ShoppingList) = write {
         val id = read.list.id
-        if (!isComplete && read.seen < (fact(LAST_READ)?.toLong() ?: seen)) startReading(read.seen)
+        startOverIfOlder(read.seen)
         saveList(read.list)
         save(Kind.SECTIONS, id, id, read.seen, json.encodeToString(ListSerializer(Section.serializer()), read.sections))
         val there = read.items.map { it.id }.toSet()
-        itemsUpTo(id, read.seen).filterNot { it in there }.forEach(::forgetItem)
+        idsUpTo(Kind.ITEM, id, read.seen).filterNot { it in there }.forEach(::forgetItem)
         read.items.forEach(::saveItem)
-        haveRead(id)
-        if (!isComplete) {
-            if (fact(READING_FROM) == null) setFact(READING_FROM, read.seen.toString())
-            setFact(LAST_READ, read.seen.toString())
-        }
+        haveRead(Kind.LIST, id)
+        noteReading(read.seen)
     }
+
+    fun take(read: Pantry) = write {
+        val id = read.householdId
+        startOverIfOlder(read.seen)
+        save(Kind.PANTRY, id, id, read.seen, "")
+        val there = read.things.map { it.id }.toSet()
+        idsUpTo(Kind.THING, id, read.seen).filterNot { it in there }.forEach { forget(Kind.THING, it) }
+        read.things.forEach(::saveThing)
+        pantries.remove(id)
+        haveRead(Kind.PANTRY, id)
+        noteReading(read.seen)
+    }
+
+    fun take(list: ListSummary) = write { if (knowsList(list.id)) saveList(list) }
 
     fun take(household: Household) = write {
         saveHousehold(household)
         forgetUnread(Kind.HOUSEHOLD, household.id)
+    }
+
+    /** What was answered to a change may be older than what has been read since, so it is shown now and read again. */
+    fun show(household: Household) = write {
+        saveHousehold(household)
+        mark(Kind.HOUSEHOLD, household.id, done = 0)
     }
 
     fun take(changes: List<Change>) = write { changes.forEach(::takeOne) }
@@ -160,15 +289,25 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun listGone(id: String) = write {
         forgetList(id)
-        haveRead(id)
+        haveRead(Kind.LIST, id)
     }
 
-    fun householdGone(id: String) = write { forgetHousehold(id) }
+    fun noticeGone(id: String) = write { forget(Kind.NOTICE, id) }
+
+    fun householdGone(id: String) = write {
+        forgetHousehold(id)
+        haveRead(Kind.PANTRY, id)
+    }
 
     internal fun <Result> together(read: () -> Result): Result = sql.together(read)
 
     internal fun <Result> write(work: () -> Result): Result {
-        val result = sql.together(work)
+        val result = try {
+            sql.together(work)
+        } catch (failure: Throwable) {
+            pantries.clear()
+            throw failure
+        }
         times.update { it + 1 }
 
         return result
@@ -185,9 +324,15 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
             ChangeKind.LIST_GONE -> forgetList(change.id)
             ChangeKind.HOUSEHOLD -> change.household?.let(::saveHousehold)
-            ChangeKind.HOUSEHOLD_ADDED -> mark(Kind.HOUSEHOLD, change.id, done = 0)
+            ChangeKind.HOUSEHOLD_ADDED -> {
+                mark(Kind.HOUSEHOLD, change.id, done = 0)
+                mark(Kind.PANTRY, change.id, done = 0)
+            }
+
             ChangeKind.HOUSEHOLD_GONE -> forgetHousehold(change.id)
-            ChangeKind.THING, ChangeKind.NOTICE, ChangeKind.UNKNOWN_DEFAULT_OPEN_API -> Unit
+            ChangeKind.NOTICE -> change.notice?.let(::saveNotice) ?: forget(Kind.NOTICE, change.id)
+            ChangeKind.THING -> change.thing?.let { if (isHeld(Kind.PANTRY, it.householdId)) saveThing(it) }
+            ChangeKind.UNKNOWN_DEFAULT_OPEN_API -> Unit
         }
     }
 
@@ -202,17 +347,39 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     private fun mark(kind: Kind, id: String, done: Long) =
         sql.run("insert or replace into unread (kind, id, done) values (?, ?, ?)", kind.name, id, done)
 
+    private fun markUnread(kind: Kind, id: String) =
+        sql.run("insert or ignore into unread (kind, id, done) values (?, ?, 0)", kind.name, id)
+
     private fun forgetUnread(kind: Kind, id: String) =
         sql.run("delete from unread where kind = ? and id = ?", kind.name, id)
 
-    private fun itemsUpTo(listId: String, seq: Long): List<String> =
-        sql.read("select id from held where kind = ? and list_id = ? and seq <= ?", Kind.ITEM.name, listId, seq) {
+    private fun idsUpTo(kind: Kind, listId: String, seq: Long): List<String> =
+        sql.read("select id from held where kind = ? and list_id = ? and seq <= ?", kind.name, listId, seq) {
             it.text(0).orEmpty()
         }
+
+    private fun bodiesIn(kind: Kind, listId: String): List<String> =
+        sql.read("select body from held where kind = ? and list_id = ?", kind.name, listId) { it.text(0).orEmpty() }
+
+    private fun startOverIfOlder(readSeen: Long) {
+        if (!isComplete && readSeen < (fact(LAST_READ)?.toLong() ?: seen)) startReading(readSeen)
+    }
+
+    private fun noteReading(readSeen: Long) {
+        if (isComplete) return
+        if (fact(READING_FROM) == null) setFact(READING_FROM, readSeen.toString())
+        setFact(LAST_READ, readSeen.toString())
+    }
 
     private fun saveItem(item: Item) {
         item.alsoIds.forEach(::forgetItem)
         save(Kind.ITEM, item.id, item.listId, item.seq, json.encodeToString(Item.serializer(), item))
+    }
+
+    private fun saveThing(thing: Thing) {
+        pantries.remove(thing.householdId)
+        thing.alsoIds.forEach { forget(Kind.THING, it) }
+        save(Kind.THING, thing.id, thing.householdId, thing.seq, json.encodeToString(Thing.serializer(), thing))
     }
 
     private fun saveList(list: ListSummary) =
@@ -220,6 +387,9 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     private fun saveHousehold(household: Household) =
         save(Kind.HOUSEHOLD, household.id, null, 0, json.encodeToString(Household.serializer(), household))
+
+    private fun saveNotice(notice: Notice) =
+        save(Kind.NOTICE, notice.id, null, 0, json.encodeToString(Notice.serializer(), notice))
 
     private fun save(kind: Kind, id: String, listId: String?, seq: Long, body: String) = sql.run(
         """
@@ -236,8 +406,8 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         seq,
     )
 
-    private fun haveRead(listId: String) =
-        if (isComplete) forgetUnread(Kind.LIST, listId) else mark(Kind.LIST, listId, done = 1)
+    private fun haveRead(kind: Kind, id: String) =
+        if (isComplete) forgetUnread(kind, id) else mark(kind, id, done = 1)
 
     private fun forgetItem(id: String) = forget(Kind.ITEM, id)
 
@@ -247,13 +417,20 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     }
 
     private fun forgetHousehold(id: String) {
+        pantries.remove(id)
         forget(Kind.HOUSEHOLD, id)
+        forget(Kind.PANTRY, id)
+        sql.run("delete from held where kind = ? and list_id = ?", Kind.THING.name, id)
         forgetUnread(Kind.HOUSEHOLD, id)
+        forgetUnread(Kind.PANTRY, id)
     }
 
     private fun forget(kind: Kind, id: String) = sql.run("delete from held where kind = ? and id = ?", kind.name, id)
 
-    private fun forget() = listOf("held", "unread", "waiting", "fact").forEach { sql.run("delete from $it") }
+    private fun forget() {
+        pantries.clear()
+        listOf("held", "unread", "waiting", "fact").forEach { sql.run("delete from $it") }
+    }
 
     private fun fact(name: String): String? =
         sql.read("select value from fact where name = ?", name) { it.text(0) }.firstOrNull()

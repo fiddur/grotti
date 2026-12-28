@@ -11,6 +11,7 @@ export interface SignInState {
   oidc: string | null
   sends_email: boolean
   offers_android_app: boolean
+  android_app_id: string
 }
 
 export const providerKeys = ['google', 'oidc'] as const
@@ -25,7 +26,7 @@ export type PasskeyDoor =
 
 export type ProviderDoor =
   | { for: 'sign_in'; lang: Lang; next?: string }
-  | { for: 'join'; token: string; name?: string; lang: Lang }
+  | { for: 'join'; token: string; name?: string; lang: Lang; next?: string }
   | { for: 'sign_up'; name?: string; lang: Lang; next?: string }
   | { for: 'add'; lang: Lang }
 

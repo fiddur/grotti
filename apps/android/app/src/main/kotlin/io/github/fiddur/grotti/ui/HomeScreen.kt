@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +53,8 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
-import io.github.fiddur.grotti.api.models.ListSummary
+import io.github.fiddur.grotti.ToOpen
+import io.github.fiddur.grotti.api.models.RecipeSummary
 import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -64,93 +66,164 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 
 private val WIDE = 600.dp
 
+/** Where the tabs lead. */
+class FromHome(
+    val openSettings: (SettingsPage) -> Unit,
+    val openPantry: (PantryPage) -> Unit,
+    val openList: (listId: String) -> Unit,
+    val openItem: (ToOpen) -> Unit,
+    val onNew: () -> Unit,
+    val onDeleted: () -> Unit,
+    val onUpdate: () -> Unit,
+)
+
 @Composable
-fun HomeScreen(
-    phone: Phone,
-    account: Account,
-    address: String,
-    onThisPhone: () -> Unit,
-    onUpdate: () -> Unit,
-    onOpen: (ListSummary) -> Unit,
-) {
+fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) {
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
     val notNow by phone.notNow.collectAsStateWithLifecycle()
     val overview by account.here(first = account.overview) { readOverview() }
-    val lists: @Composable () -> Unit = {
-        Column {
-            if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
-            UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
-            overview?.let { ListsOverview(account, it, onOpen, Modifier.padding(bottom = 24.dp)) }
+    val chosen = overview?.household
+    val isComplete = overview?.isComplete == true
+    var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
+    var leaving by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val header: @Composable () -> Unit = {
+        Header(account, { lead.openSettings(SettingsPage.MyAccount) }) {
+            val isTitled = tab == Tab.RECIPES || (tab == Tab.PANTRY && overview?.households.orEmpty().size < 2)
+            if (isTitled) Title(stringResource(tab.label)) else HouseholdTitle(account, overview, stringResource(tab.label))
         }
     }
-    var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
+    val notices: @Composable () -> Unit = {
+        if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
+        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, Modifier.padding(bottom = 12.dp))
+    }
+    val lists: @Composable () -> Unit = {
+        if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
+        UpdateNotice(asked?.update ?: Update.None, notNow, lead.onUpdate, onNotNow = phone::waitWith)
+        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, Modifier.padding(bottom = 12.dp))
+        if (isComplete && overview?.households.isNullOrEmpty()) {
+            Box(Modifier.padding(bottom = 12.dp)) { StartOrJoin(lead) }
+        }
+        overview?.let { ListsOverview(account, it, lead.openList, lead.onDeleted, Modifier.padding(bottom = 96.dp)) }
+    }
+    val household: @Composable () -> Unit = {
+        when {
+            chosen != null -> HouseholdTab(chosen, overview?.personId, lead) { leaving = chosen.id }
+            isComplete -> StartHousehold(phone, account, onDone = {})
+            else -> Text(readingText(account), color = colors.textSoft)
+        }
+    }
+    val top: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            header()
+            Column(wide) { notices() }
+        }
+    }
 
+    val content: @Composable (WindowInsetsSides, Modifier) -> Unit = { sides, modifier ->
+        val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+
+        Box(modifier) {
+            when (tab) {
+                Tab.LISTS -> {
+                    Scrolled(header, inside, lists)
+                    if (isComplete && overview?.groups.orEmpty().isNotEmpty()) {
+                        MainAction(
+                            stringResource(R.string.new_list),
+                            Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+                            lead.onNew,
+                        )
+                    }
+                }
+
+                Tab.PANTRY -> if (chosen == null) {
+                    Scrolled(header, inside) {
+                        notices()
+                        if (isComplete) NoPantry(lead) else Text(readingText(account), color = colors.textSoft)
+                    }
+                } else {
+                    val from = FromPantry(lead.openPantry, lead.openSettings, openLists = { tab = Tab.LISTS })
+
+                    PantryTab(phone, account, chosen, from, inside, top)
+                }
+
+                Tab.RECIPES -> FindRecipes(
+                    account,
+                    onOpen = { lead.openPantry(PantryPage.OneRecipe(it.sourceId, it.id)) },
+                    onByggvir = { lead.openSettings(SettingsPage.MyByggvir) },
+                    inside,
+                    top,
+                )
+
+                Tab.HOUSEHOLD -> Scrolled(header, inside, household)
+            }
+        }
+    }
+
+    overview?.households?.find { it.id == leaving }?.let { LeaveHousehold(account, it) { leaving = null } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= WIDE) {
-            Row(Modifier.fillMaxSize()) {
-                SideTabs(tab, onPick = { tab = it })
-                Content(
-                    tab,
-                    onThisPhone,
-                    WindowInsetsSides.Vertical + WindowInsetsSides.End,
-                    Modifier.weight(1f),
-                    lists,
-                )
+        val isWide = maxWidth >= WIDE
+        val beside = if (isWide) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+
+        // One call for both widths, or what is written is lost when the phone is turned.
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f)) {
+                if (isWide) SideTabs(tab, onPick = { tab = it })
+                content(beside, Modifier.weight(1f))
             }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                Content(
-                    tab,
-                    onThisPhone,
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                    Modifier.weight(1f),
-                    lists,
-                )
-                BottomTabs(tab, onPick = { tab = it })
-            }
+            if (!isWide) BottomTabs(tab, onPick = { tab = it })
         }
     }
 }
 
 @Composable
-private fun Content(
-    tab: Tab,
-    onThisPhone: () -> Unit,
-    sides: WindowInsetsSides,
-    modifier: Modifier = Modifier,
-    lists: @Composable () -> Unit,
-) =
-    Column(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun StartOrJoin(lead: FromHome) = Rows(
+    listOf {
+        GoTo(Icons.household, stringResource(R.string.start_or_join), stringResource(R.string.start_or_join_text)) {
+            lead.openSettings(SettingsPage.StartHousehold)
+        }
+    },
+)
+
+@Composable
+private fun NoPantry(lead: FromHome) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Intro(stringResource(R.string.pantry_no_household))
+    StartOrJoin(lead)
+}
+
+@Composable
+private fun Header(account: Account, onAccount: () -> Unit, title: @Composable () -> Unit) =
+    Row(
+        Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(tab.label),
-                Modifier.weight(1f).semantics { heading() },
-                style = Type.title,
-            )
-            IconButton(onClick = onThisPhone, Modifier.size(48.dp)) {
-                Drawing(Icons.phone, label = stringResource(R.string.this_phone), size = 24.dp)
-            }
-        }
-        if (tab == Tab.LISTS) {
-            Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { lists() }
-        } else {
-            Text(
-                stringResource(R.string.not_built),
-                Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp),
-                color = colors.textSoft,
-            )
-        }
+        Box(Modifier.weight(1f)) { title() }
+        AccountButton(account, onAccount)
     }
+
+@Composable
+private fun Scrolled(header: @Composable () -> Unit, modifier: Modifier, content: @Composable () -> Unit) =
+    Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        header()
+        Column(wide.padding(bottom = 24.dp)) { content() }
+    }
+
+/** The person as others see them, so that it is plain who is signed in. */
+@Composable
+private fun AccountButton(account: Account, onOpen: () -> Unit) {
+    val me by account.here { me }
+
+    val label = stringResource(R.string.your_account)
+
+    IconButton(onOpen, Modifier.size(48.dp).semantics { contentDescription = label }) {
+        me?.let { Avatar(it, 36.dp) } ?: Drawing(Icons.account, size = 24.dp)
+    }
+}
+
+@Composable
+fun Title(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.semantics { heading() }, style = Type.title)
 
 @Composable
 private fun BottomTabs(chosen: Tab, onPick: (Tab) -> Unit) =

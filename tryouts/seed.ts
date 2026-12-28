@@ -19,7 +19,8 @@ if (handle.db.select().from(account).get() !== undefined) {
 
 const { people, invitation } = seedEkbacken({ db: handle.db, now: () => new Date() })
 const address = process.env.ADDRESS ?? 'http://localhost:3000'
-saveSettings(handle.db, { address })
+const byggvir = process.env['BYGGVIR']
+saveSettings(handle.db, { address, byggvir_addresses: byggvir === undefined ? [] : [byggvir] })
 handle.close()
 
 process.stdout.write(

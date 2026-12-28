@@ -30,15 +30,39 @@ same person can use several apps. `isSamePerson` tells.
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
 - **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
-  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
+  it was if nothing has the new name. The server does this, and the web app while a change waits, since both know the
+  whole pantry.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
-- **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
-  counted as bought is needed again, and the purchase is forgotten. When it comes back because the app needs more,
-  what was bought still counts.
+- **What another app needs** is kept up to date by that app. Needing more counts as doing something to the item, and
+  puts it back among what is left if the app knew that it was ticked. Needing less does not, and neither does the
+  same amount in another unit. When a removed item comes back, what it counted as bought is needed again, and the
+  purchase is forgotten. When it comes back because the app needs more, what was bought still counts, and what people
+  had added to it before it was bought is gone.
+- **An app is not the person who connected it** when it sends what it needs. Neither knows what the other did unless
+  they had seen its number. Whatever apps need or no longer need, they know of each other.
+
+The server decides where each need goes when an app sends them:
+
+- A need with the same key stays on its item, also when a person has given the item another name. If the app means
+  something else by it now, it goes to another item, and what was bought for it is forgotten.
+- A new need goes to the item on the list that is the same thing. If that has been bought and cleared but is still
+  needed, by this app or another, it comes back with both.
+- A need that has been bought and cleared stays away until the app needs more of it than what was bought and what is at
+  home. It may go down and up, be left out and sent again, or change its unit. That it runs out at home does not
+  bring it back.
+- What an app with the same name had sent before it was disconnected becomes the app's own when it sends again, with
+  what was bought.
+- What was bought without an amount does not count when an amount is needed, whichever app needs it.
+- If somebody has added the same thing after it was cleared, the needs move there when more is needed.
+- If two items on the list have become the same thing in the pantry, the needs move to the first of them, so that
+  what is at home counts once. An item that is ticked stays as it is, unless more is needed of it.
+- An item that nobody needs any more is removed. It stays if it is ticked, and with a mark if somebody has commented
+  on it, changed its name or section, or chosen to keep it. The mark goes away if an app needs it again.
+- What an app needs is remembered on a removed item for as long as the app sends it, also after 30 days. What was
+  bought for a need that is no longer sent is forgotten after 30 days.
 
 ## Taking something away
 
@@ -79,7 +103,8 @@ Removing, clearing and putting away are the same here.
 - **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
 - **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
   is there without a place already, the amount is left out, since it may be the same one: what was in the place
-  went there.
+  went there. This is for what is put in or added. A count of a thing in that place, or that it is used up there, is
+  not made, and whoever did it is told so.
 
 ## The same moment
 

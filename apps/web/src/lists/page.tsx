@@ -7,11 +7,14 @@ import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 
 import { Avatar } from '../avatar.tsx'
+import { clearable } from '../copy/shown.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { Page, useTitle } from '../page.tsx'
+import { pantryOf } from '../pantry/words.ts'
 import { Add } from './add.tsx'
 import { Dial } from './dial.tsx'
+import { FedBy } from './fed.tsx'
 import { findItem, ItemPanel } from './item.tsx'
 import { type Asked, ListDialogs } from './menu.tsx'
 import { type OpenItem, Rows } from './rows.tsx'
@@ -106,13 +109,25 @@ const WithoutConnection = ({ here: { say } }: { here: Here }) => (
   </section>
 )
 
-const Empty = ({ here: { say }, shown: { items, list } }: { here: Here; shown: ShownList }) =>
-  list.left > 0 || items.some((item) => item.kept !== null) ? null : (
+const Empty = ({ here, shown: { items, list } }: { here: Here; shown: ShownList }) => {
+  const { say } = here
+  const isNew = items.length === 0 && list.latest === null
+  const canPutAway = clearable(items).length > 0 && pantryOf(here, list.household_id) !== undefined
+
+  return list.left > 0 || items.some((item) => item.kept !== null) ? null : (
     <section class="all-done">
-      <h2>{say(items.length === 0 && list.latest === null ? 'list_empty' : 'all_done')}</h2>
-      <p>{say(items.length === 0 && list.latest === null ? 'list_empty_text' : 'all_done_text')}</p>
+      <h2>{say(isNew ? 'list_empty' : 'all_done')}</h2>
+      <p>{say(isNew ? 'list_empty_text' : 'all_done_text')}</p>
+      {canPutAway ? (
+        <div class="buttons">
+          <a class="button main" href={`/lists/${list.id}/put-away`}>
+            {say('put_away')}
+          </a>
+        </div>
+      ) : null}
     </section>
   )
+}
 
 const Side = ({
   here,
@@ -218,6 +233,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
             }}
           />
           <div class="all-things">
+            <FedBy here={here} list={list} />
             <Empty here={here} shown={shown} />
             <Rows here={here} shown={shown} open={open} onOpen={openItem} onClear={() => setAsked('clear')} />
           </div>

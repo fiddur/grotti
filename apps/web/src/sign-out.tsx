@@ -16,6 +16,7 @@ export const useSignOut = ({ live, say, onOut }: { live: Live; say: Say; onOut: 
     onOut()
   }
   const signOut = async () => {
+    await live.takeNoted()
     if (unsentIn(live.now().copy).length > 0) {
       await live.catchUp()
       if (unsentIn(live.now().copy).length > 0) return setAsking(true)

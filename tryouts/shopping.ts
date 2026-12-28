@@ -79,3 +79,13 @@ export const chooseInMenu = async (page: Page, what: string) => {
   await page.getByRole('button', { name: 'More about the list' }).click()
   await page.getByRole('dialog').getByRole('button').filter({ hasText: what }).click()
 }
+
+export const cut = async ({ page }: Shopper) => {
+  await page.context().setOffline(true)
+  await page.getByText('No connection.').waitFor()
+}
+
+export const connect = async ({ page }: Shopper) => {
+  await page.context().setOffline(false)
+  await page.getByText('You are back online.').waitFor()
+}

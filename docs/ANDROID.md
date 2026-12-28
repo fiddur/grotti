@@ -36,8 +36,8 @@ pnpm install && pnpm build
 apps/android/try.sh light dark wide update
 ```
 
-It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
-`shots/`. Afterwards the phone switches between light and dark by itself. On a real phone, first run
+It starts a server and a made-up Byggvir with two recipes (`tryouts/made-up-byggvir.ts`), runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
+`shots/`. One of them turns the phone's network off for a while. Afterwards the phone switches between light and dark by itself. On a real phone, first run
 `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
 
@@ -58,8 +58,23 @@ the address, or scan the code on `/app`.
 The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
 new refresh token before it uses the access token that came with it, since the old one stops working.
 
+An invitation is `<the server>/join#<token>`. Its page has "Open in the app", which is the link
+`grotti://join?address=<the server>&token=<token>`, and people can also scan or paste the invitation in the app. The
+server says which app to open: `APK_ID` is the id of the app that it carries. Someone who is signed in joins in the app.
+Someone new goes to the invitation's page in the browser and makes an account, and that page then goes on to sign in the
+phone too. The phone keeps the invitation until it is used or turned down.
+
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
 phone without them.
+
+## How a Byggvir is connected
+
+The app asks the server for the address where the person says yes, and opens it in the phone's browser. Byggvir sends
+them back to the server, as for the web. Since the app and not that browser started it, the server does not use the
+answer there. It shows `/app/byggvir`, where a button opens `grotti://byggvir` with Byggvir's answer. The app hands it
+in with `finish_recipe_source`. The server then checks that the same person who started it is signed in in the app, so
+a link from someone else cannot connect their Byggvir to your account. The app only takes such a link for the server
+that it is signed in to.
 
 ## How it works without a connection
 
@@ -71,9 +86,34 @@ phone without them.
   [rules for merging](MERGING.md) as the server's, written in Kotlin in `core/merge`. The files in `merge-cases/` and
   `amount-cases/` hold both to them.
 - `Sync` sends what waits, and then reads what others have done. `Live` runs it while the app is open: when the server
-  says on `/api/events` that something has happened, when the phone gets a connection, and now and then. When the app
-  is put away with something waiting, Android runs it once there is a connection.
+  says on `/api/events` that something has happened, when the phone gets or loses its connection, and now and then. It
+  also tells the server which list is on the screen, and learns who else is there.
+- When the app is put away with something waiting, Android runs `SendJob` once there is a connection. If something that
+  the person removed turns out to be kept, since someone else had changed it, they get a notification that leads to it.
+  They also get one when a list they had changed is gone. The app asks whether they want that the first time something
+  waits.
+- What came of the sending is saved until the app has told it, so nothing is lost when Android closes the app.
+- A change that the server refuses is taken off the list again, and the app says what it was about. One that the server
+  fails at five times, while others get through, counts as refused.
+- The pantry works in the same way as the lists: looking, changing, counting and putting the shopping away. A new thing
+  gets its id on the phone and is sent first, so that it can be counted at once. `core/PuttingAway.kt` and
+  `core/Counting.kt` say what is sent.
+- A recipe that has been opened can be read again. Comparing it with the pantry and adding from it asks the server.
+- What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
+
+## What it does not do
+
+The app is to have the same functions as the web. `equal-functions.test.ts` in the backend compares which operations each of
+them uses, and which addresses only the web asks. Every difference needs a reason there. These are the differences:
+
+- The first start, signing in, adding a way to sign in and saying yes to another app happen in the browser.
+- The secrets of Google, a sign-in service and a mail server are only given in the browser. The app can turn them on and
+  off once they are set up.
+
+What is not a list or the pantry needs a connection: sharing, recipes, the household, the account and the server. Those pages are read again
+when someone comes back to them, also from the browser. What is shown once, such as a new API key, is never written to
+the phone.
 
 ## How it updates
 
@@ -91,12 +131,13 @@ its own version.
 
 ## The permanent key
 
-Phones only update an app with one signed by the same key. So there is one key, made once, and never replaced. It is not
-in the repository, and no release carries an app until it exists.
+Phones only update an app with one signed by the same key. So there is one key, made once before 0.2.0, and never replaced.
+It is not in the repository. Whoever builds releases of their own from a copy of the repository makes another:
 
 1. On your own computer, with Java or Docker installed, run `apps/android/new-key.sh ~/grotti-key.p12`.
 2. Save the file and the password that it shows somewhere safe outside of GitHub.
 3. Do what it says about GitHub: an environment named `release` that only `main` can use, with two secrets and a variable.
+   Saving the variable as a third secret works too.
 
 At the next release CI builds the app without the key, and signs it in a job of its own that nothing else runs in. It
 stops if the app was signed by another key than `ANDROID_SIGNER` names.

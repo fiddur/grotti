@@ -144,6 +144,22 @@ describe('signing in with another service', () => {
     ])
   })
 
+  it('goes on to where the phone asked to sign in, after joining', async () => {
+    const { service, asElin, elin, deps, go } = started()
+    const household_id = makeHousehold(deps, { runs: [elin] })
+    const invite = async () =>
+      (await asElin.post('/api/invites', { to: 'household', household_id })).body.token
+    const next = '/oauth/authorize?client_id=grotti-android&state=a%2Bb'
+    service.knows({ sub: 'olle', name: 'Olle Ek' })
+
+    const asNew = await go({ for: 'join', token: await invite(), lang: 'sv', next })
+    expect(asNew.location).toBe(next)
+    const asKnown = await go({ for: 'join', token: await invite(), lang: 'sv', next })
+    expect(asKnown.location).toBe(next)
+    const elsewhere = await go({ for: 'join', token: await invite(), lang: 'sv', next: '//evil.example.org' })
+    expect(elsewhere.location).toBe('/')
+  })
+
   it('makes an account for anyone only when the server allows it', async () => {
     const { service, deps, go, who } = started()
     service.knows({ sub: 'nils' }, { sub: 'nils', name: 'Nils Berg', email: 'nils@example.org' })

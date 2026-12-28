@@ -8,7 +8,7 @@ import type { IconName } from '../icons.tsx'
 import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Button } from '../form.tsx'
-import { StartHousehold, UseInvitation } from '../household/start.tsx'
+import { WaysIn } from '../household/without.tsx'
 import { Icon } from '../icons.tsx'
 import { InviteDialog } from '../invite.tsx'
 import { Dial } from '../lists/dial.tsx'
@@ -60,7 +60,7 @@ const NextSteps = ({ here }: { here: Here }) => {
         ) : null}
         {hasNoPlaces ? (
           <RowLink
-            href="/household"
+            href="/pantry"
             icon="pantry"
             title={say('set_up_places')}
             text={say('set_up_places_text')}
@@ -102,18 +102,7 @@ const FirstHousehold = ({ here }: { here: Here }) => {
 
   return (
     <Page title={say('who_do_you_shop_with')} text={say('first_household_text')}>
-      <div class="columns">
-        <div>
-          <Card title={say('start_household')}>
-            <StartHousehold here={here} />
-          </Card>
-        </div>
-        <div>
-          <Card title={say('use_invitation')}>
-            <UseInvitation here={here} />
-          </Card>
-        </div>
-      </div>
+      <WaysIn here={here} />
       <div class="buttons">
         <Button icon="plus" onClick={() => setMaking(true)}>
           {say('list_without_household')}

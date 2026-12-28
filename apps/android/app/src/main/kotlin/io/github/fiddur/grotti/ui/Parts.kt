@@ -1,20 +1,42 @@
 package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.R
@@ -57,7 +83,13 @@ fun MainButton(
     }
 
 @Composable
-fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+fun PlainButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+) =
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 50.dp),
@@ -66,6 +98,7 @@ fun PlainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
         border = BorderStroke(1.5.dp, colors.line),
     ) {
+        if (icon != null) Drawing(icon, Modifier.padding(end = 8.dp))
         Text(text, style = Type.strong, textAlign = TextAlign.Center)
     }
 
@@ -81,7 +114,11 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
     }
 
 @Composable
-fun PageHeader(title: String, below: String, onBack: () -> Unit) =
+fun PageHeader(title: String, below: String, onBack: () -> Unit, beside: @Composable () -> Unit = {}) =
+    PageHeader(title, onBack, beside) { if (below.isNotEmpty()) Text(below, style = Type.small, color = colors.textSoft) }
+
+@Composable
+fun PageHeader(title: String, onBack: () -> Unit, beside: @Composable () -> Unit, below: @Composable () -> Unit) =
     Row(
         Modifier.fillMaxWidth().padding(PaddingValues(start = 8.dp, top = 6.dp, end = 12.dp, bottom = 10.dp)),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -92,9 +129,201 @@ fun PageHeader(title: String, below: String, onBack: () -> Unit) =
         }
         Column(Modifier.weight(1f)) {
             Text(title, Modifier.semantics { heading() }, style = Type.title)
-            Text(below, style = Type.small, color = colors.textSoft)
+            below()
+        }
+        beside()
+    }
+
+@Composable
+fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    IconButton(onClick = onClick, modifier.size(48.dp), enabled = enabled) { Drawing(icon, label = label, size = 24.dp) }
+
+/** What someone most likely wants to do on the page, over the rest of it. */
+@Composable
+fun MainAction(text: String, modifier: Modifier, onClick: () -> Unit) =
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.padding(16.dp),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = colors.accent,
+        contentColor = colors.onAccent,
+    ) {
+        Drawing(Icons.plus, Modifier.padding(end = 8.dp))
+        Text(text, style = Type.button)
+    }
+
+/** A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard. */
+@Composable
+fun FullPage(bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+        val all = if (bottom == null) sides + WindowInsetsSides.Bottom else sides
+        Column(
+            Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(all)).widthIn(max = 720.dp).fillMaxWidth(),
+            content = content,
+        )
+        if (bottom != null) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(colors.surface)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                HorizontalDivider(color = colors.line)
+                Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 12.dp, vertical = 10.dp)) { bottom() }
+            }
         }
     }
+
+@Composable
+fun GroupName(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+    style = Type.group,
+    color = colors.textSoft,
+)
+
+@Composable
+fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = colors.surface,
+    unfocusedContainerColor = colors.surface,
+    errorContainerColor = colors.surface,
+    focusedLabelColor = colors.link,
+    focusedPlaceholderColor = colors.placeholder,
+    unfocusedPlaceholderColor = colors.placeholder,
+)
+
+@Composable
+fun Field(
+    value: String,
+    onValue: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    longest: Int = 200,
+    isWrong: Boolean = false,
+    enterKey: ImeAction = ImeAction.Done,
+    kind: KeyboardType = KeyboardType.Text,
+    below: String? = null,
+    onEnter: () -> Unit,
+) = OutlinedTextField(
+    value = value,
+    onValueChange = { onValue(it.take(longest)) },
+    modifier = modifier,
+    textStyle = Type.body,
+    label = label?.let { { Text(it) } },
+    placeholder = placeholder?.let { { Text(it) } },
+    supportingText = below?.let { { Text(it, style = Type.small) } },
+    isError = isWrong,
+    singleLine = true,
+    shape = RoundedCornerShape(10.dp),
+    keyboardOptions = KeyboardOptions(
+        capitalization = if (kind == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+        autoCorrectEnabled = kind == KeyboardType.Text,
+        keyboardType = kind,
+        imeAction = enterKey,
+    ),
+    keyboardActions = KeyboardActions(onAny = { onEnter() }),
+    colors = fieldColors(),
+)
+
+/** One of a few, all of them in sight. */
+@Composable
+fun <One> Choice(
+    label: String,
+    options: List<Pair<One, String>>,
+    chosen: One,
+    enabled: Boolean = true,
+    onChoose: (One) -> Unit,
+) =
+    Column(Modifier.fillMaxWidth()) {
+        GroupName(label)
+        Surface(shape = RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
+            Column(Modifier.selectableGroup()) {
+                options.forEach { (one, name) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .selectable(one == chosen, enabled, role = Role.RadioButton, onClick = { onChoose(one) })
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            one == chosen,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(colors.controlOn, colors.control),
+                        )
+                        Text(name, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+
+/** Asks once more before something that cannot be taken back at once. */
+@Composable
+fun Ask(
+    title: String,
+    text: String,
+    yes: String,
+    no: String,
+    onYes: () -> Unit,
+    onNo: () -> Unit,
+    problem: String? = null,
+    isBusy: Boolean = false,
+) = AlertDialog(
+    onDismissRequest = { if (!isBusy) onNo() },
+    title = { Text(title, style = Type.heading) },
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(text, style = Type.body)
+            problem?.let { Problem(it) }
+        }
+    },
+    confirmButton = { PlainButton(yes, onYes, enabled = !isBusy) },
+    dismissButton = { MainButton(no, onNo, enabled = !isBusy) },
+    shape = RoundedCornerShape(14.dp),
+    containerColor = colors.surface,
+    titleContentColor = colors.text,
+    textContentColor = colors.text,
+)
+
+/** Something to choose in a menu or a list of things to do. */
+@Composable
+fun Line(
+    icon: ImageVector,
+    title: String,
+    text: String? = null,
+    enabled: Boolean = true,
+    isWarning: Boolean = false,
+    beside: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)?,
+) = Row(
+    Modifier
+        .fillMaxWidth()
+        .heightIn(min = 60.dp)
+        .then(if (onClick == null) Modifier else Modifier.clickable(enabled, role = Role.Button, onClick = onClick))
+        .padding(horizontal = 20.dp, vertical = 9.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val color = when {
+        !enabled -> colors.textSoft
+        isWarning -> colors.warningText
+        else -> colors.text
+    }
+    Icon(icon, contentDescription = null, Modifier.size(22.dp), tint = color)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = Type.strong, color = color)
+        if (text != null) Text(text, style = Type.small, color = colors.textSoft)
+    }
+    beside?.invoke()
+}
 
 @Composable
 fun Notice(icon: ImageVector, title: String, text: String, buttons: @Composable () -> Unit) =

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { byggvirAnswers } from '../recipes.ts'
 import { AmountSchema, NameSchema, NoteSchema, QuantitySchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
@@ -24,6 +25,18 @@ export const ApprovalSchema = named(
   'Approval',
   'Where the person goes to say yes',
   z.object({ url: z.string() }),
+)
+
+export const RecipeSourceAnswerSchema = named(
+  'RecipeSourceAnswer',
+  'How it went to connect a Byggvir. too_late: it took more than ten minutes, or the answer was used before. other_person: someone else started it',
+  z.enum(byggvirAnswers).exclude(['failed']),
+)
+
+export const FinishedRecipeSourceSchema = named(
+  'FinishedRecipeSource',
+  'What came of connecting a Byggvir',
+  z.object({ answer: RecipeSourceAnswerSchema }),
 )
 
 export const RecipeSourcesSchema = named(

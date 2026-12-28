@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
@@ -2125,7 +2125,7 @@
           "items"
         ],
         "summary": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes",
-        "description": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off.\n\nNeeds the right lists:write.",
+        "description": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off. What the app stops sending goes off the list, unless it is in the cart or somebody has written on it. The answer has the items that changed. Not for people, only for a connected app.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -2965,7 +2965,7 @@
           "recipes"
         ],
         "summary": "Start connecting a Byggvir",
-        "description": "Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. It has to be opened in the browser that is signed in to Grotti.\n\nNeeds the right account:write.",
+        "description": "Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. When it was started in the browser, it has to be opened in the same one. When it was started in the app, the browser leads back to the app, which then sends finish_recipe_source.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2983,6 +2983,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipe-sources/finish": {
+      "post": {
+        "operationId": "finish_recipe_source",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Finish connecting a Byggvir that was started in the app, with what the browser came back with",
+        "description": "Finish connecting a Byggvir that was started in the app, with what the browser came back with.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishRecipeSourceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishedRecipeSource"
                 }
               }
             }
@@ -4463,16 +4505,15 @@
             "description": "When the person did it, by the server’s clock. An app whose clock differs corrects it with the Date header of an answer. A time in the future counts as now"
           },
           "seen": {
+            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change. Leave it out when the change is sent at once by an app that has not read the list. It then counts as made by someone who has seen everything",
             "type": "integer",
             "minimum": 0,
-            "format": "int64",
-            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change"
+            "format": "int64"
           }
         },
         "required": [
           "id",
-          "made_at",
-          "seen"
+          "made_at"
         ],
         "description": "For apps that keep changes until they have a connection. Sending the same id again gives the first answer and changes nothing"
       },
@@ -5001,6 +5042,7 @@
           },
           "address": {
             "nullable": true,
+            "description": "Its site, to open in a browser, when Grotti knows it",
             "type": "string"
           },
           "last_sent_at": {
@@ -5014,6 +5056,42 @@
           "last_sent_at"
         ],
         "description": "An app that keeps what it needs on a list up to date"
+      },
+      "FinishRecipeSourceInput": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "iss": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "FinishedRecipeSource": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/RecipeSourceAnswer"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "description": "What came of connecting a Byggvir"
       },
       "Guest": {
         "type": "object",
@@ -6027,7 +6105,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "What the app calls this need. The same key next time is the same need"
+            "description": "What the app calls this need, such as a meal and an ingredient. The same key next time is the same need, and what was bought for it still counts. A new key is a new need, which nothing has been bought for"
           },
           "name": {
             "type": "string",
@@ -6035,6 +6113,7 @@
             "maxLength": 200
           },
           "thing_id": {
+            "description": "The thing in the pantry. Without it, or when the household does not have it, the name decides",
             "type": "string",
             "pattern": "^[\\w-]{1,60}$"
           },
@@ -6686,6 +6765,16 @@
           "connected_at"
         ],
         "description": "A Byggvir that the person has connected"
+      },
+      "RecipeSourceAnswer": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "said_no",
+          "too_late",
+          "other_person"
+        ],
+        "description": "How it went to connect a Byggvir. too_late: it took more than ten minutes, or the answer was used before. other_person: someone else started it"
       },
       "RecipeSourceState": {
         "type": "string",
@@ -7366,6 +7455,14 @@
         "type": "object",
         "properties": {
           "sections": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionInput"
+            }
+          },
+          "before": {
+            "description": "The sections as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed",
             "maxItems": 100,
             "type": "array",
             "items": {

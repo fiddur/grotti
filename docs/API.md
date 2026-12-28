@@ -13,6 +13,7 @@ The examples use `https://grotti.example.org`. Change it to your server.
 - [What each right gives](#what-each-right-gives)
 - [Reading and writing](#reading-and-writing)
 - [Following what happens](#following-what-happens)
+- [Keeping a list up to date](#keeping-a-list-up-to-date)
 - [Acting for people without an account](#acting-for-people-without-an-account)
 
 ## An API key
@@ -176,8 +177,12 @@ If an answer is lost, send the same thing with the same `id`. It is done once, a
 `made_at` is when the person did it, and `seen` the change number they had seen by then, so that a change kept
 while there was no connection does not undo what someone else did meanwhile. Take `seen` from reading: from a list,
 from `/api/changes` or from `/api/events`. The answer to a change also has a `seen`, but that is only the number of
-that change, and somebody else may have done something before it. An app that sends changes at once can leave `change`
-out.
+that change, and somebody else may have done something before it.
+
+An app that sends changes at once can leave out `seen`, or the whole `change`. The change then counts as made by someone
+who has seen everything. Never make up a number for `seen`: with 0, what the app adds counts as added by someone who did not
+know what others had bought or taken off, and those things come back. The `id` is for one change only. With another
+list, other things or other amounts, make a new one.
 
 ## Following what happens
 
@@ -196,13 +201,13 @@ everything first, since what an earlier one was told is not told again:
 curl -N -H "Authorization: Bearer grotti_key_…" "https://grotti.example.org/api/events?after=1234"
 ```
 
-| Event        | What it has                                                                                                 |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                      |
-| `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now              |
-| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`     |
-| `seen`       | How far the stream has come. Sent every 25 seconds, so if nothing comes for a minute the connection is gone |
-| `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                  |
+| Event        | What it has                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                       |
+| `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now               |
+| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`      |
+| `seen`       | How far the stream has come. Sent every 5 seconds, so if nothing comes for 20 seconds the connection is gone |
+| `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                   |
 
 `hello`, `change`, `seen` and `start_over` have the change number as their `id`. A browser sends the last one back when it connects
 again, and other apps can do the same with `after` or the header `Last-Event-ID`. Then nothing is lost and nothing comes
@@ -225,6 +230,9 @@ Items and things have the name they were read with until they are read again.
 
 The stream ends when the access token does, so connect again with a new one. One person can have 50 open at a time.
 Grotti’s own apps add `open=` with the id of the list on the screen, so that others see who is there.
+
+A proxy may not notice at once that an app has gone. An app that opens and leaves many streams can give each one an id
+of its own with `stream=`, and end it with `POST /api/events/end?stream=<the id>`. The web app does.
 
 ## A whole pantry at once
 
@@ -265,8 +273,69 @@ A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on thei
 - `add_recipe_to_list` puts what is short on a list, with the recipe's name on each thing. Others on the list see the
   name of a private recipe but not its address. With `ingredient_ids` you choose what is added.
 
+[A “put it on my list” button](ADD-FROM-ANOTHER-APP.md) shows how any recipe site puts what is missing on a list, step by step.
+
 Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
 the person connects it again.
+
+## Keeping a list up to date
+
+![A list that Sage Burner keeps up to date, with what is needed, what is at home and what is left to buy](images/needs.png)
+
+<img src="images/needs-android.png" alt="The same list in the Android app" height="400">
+
+An app that plans, such as a meal planner for a camp, can keep what it needs on a list with `replace_needs`. It sends
+everything, every time something changes:
+
+```sh
+curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
+  https://grotti.example.org/api/lists/{list_id}/needs -d '{
+    "needs": [
+      { "key": "meal-41/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
+      { "key": "meal-42/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
+      { "key": "midsummer-2027/wish/coffee", "name": "Coffee", "label": "14 want it" }
+    ]
+  }'
+```
+
+- It replaces what the same app sent before, and nothing else. Rice is one thing on the list, with both meals on it
+  and also what people add by hand. Sending the same again changes nothing.
+- `key` is yours, and tells one need from another. Send the same key for as long as it is the same need, also when the
+  amount or the label changes. What was bought is remembered by it, so never use a key again for another occasion, or
+  next year's rice counts as bought already. The id of the meal is good in it. Its date is not, since what was bought
+  would be asked for again when the meal moves to another day.
+- What is left to buy tells what is at home, so only an app that somebody in the household has connected may do this, and
+  not one that a guest on the list has. A guest's app can only take away what it needed. No right to the pantry is needed.
+- Give `thing_id` when you know the thing in the pantry. Otherwise the name decides, by all the names of the thing.
+- Leave out a need when it is over, such as a meal that has been eaten. What was at home for it has been used, and
+  would otherwise be asked for again when more is needed.
+- What is no longer needed goes off the list. If it is ticked it stays until it is cleared, and if somebody has
+  written on it, it stays with a mark until someone chooses or you need it again.
+
+Read the list to see how it goes. `get_list` has only what is on it now. An item that has gone off it comes with
+`removed` in `get_changes` and in the answer to `replace_needs`. On each item:
+
+| Field     | What it tells                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `parts`   | Why it is there. Yours have `kind` `need` and your `label`                                           |
+| `total`   | How much is needed in all                                                                            |
+| `bought`  | What has been bought of what apps need, by whom. What was put in the pantry is counted there instead |
+| `to_buy`  | What is left to buy, without what was bought and what is at home. It changes when the pantry does    |
+| `enough`  | Nothing has to be bought                                                                             |
+| `ticks`   | Who has it in the cart                                                                               |
+| `removed` | It is off the list: bought and cleared, put away, or taken off by hand, which also counts as bought  |
+
+What has been bought and cleared comes back only when there is something left to buy of it, and then only the rest is
+left to buy. A meal can change back and forth, or be cancelled and planned again within 30 days. What was only in the
+cart when the meal was cancelled is not known to be for it, and is asked for if the meal comes back. That it runs out
+at home does not bring back something that was bought and cleared, only that more is needed. At home, an amount
+counts, and so does plenty. That there is some, without an amount, takes nothing off. A purchase without an amount
+covers a need without one, and when an amount is needed later it is asked for.
+
+Grotti tells people which apps keep a list up to date, with a link to them. If the app is disconnected, what it needed
+stays on the list. When an app with the same name is let in on the list again, it goes on from there. If you change
+the key of your app, take the old one away before the new one sends anything. While both are there they count as two
+apps, and everything is needed twice.
 
 ## Acting for people without an account
 

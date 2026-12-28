@@ -1,5 +1,5 @@
 import type { AtHome, Density } from '../amounts.ts'
-import type { Comment, Item, ItemPart } from '../types.ts'
+import type { Comment, Deed, Item, ItemPart } from '../types.ts'
 import type { Held, Made } from './held.ts'
 
 import { addUp, whatToBuy } from '../amounts.ts'
@@ -36,13 +36,14 @@ export type ItemDeed =
   | { did: 'ticked' | 'unticked' | 'kept' | 'removed' | 'cleared' | 'put_away' }
   | { did: 'commented'; comment_id: string; text: string }
   | { did: 'comment_deleted'; comment_id: string }
-  | { did: 'needs'; parts: ItemPart[]; drops: string[] }
+  | { did: 'needs'; parts: ItemPart[]; drops: string[]; needs_more: boolean }
+  | { did: 'not_needed' }
 
 export type ItemWrite = { item_id?: never; deed: AddedItem } | { item_id: string; deed: ItemDeed }
 
 export type ItemChange = ItemWrite & { list_id: string }
 
-const withoutKnownTicks = (item: Item, made: Made): Item => ({
+const withoutKnownTicks = (item: Item, made: Made & { did?: Deed }): Item => ({
   ...item,
   ticks: item.ticks.filter((tick) => !knows(made, tick)),
 })
@@ -121,10 +122,14 @@ const keep = (item: Item, made: Made): Item => {
   return withKept(wasBought ? withoutKnownTicks(item, made) : item, made)
 }
 
-const isMore = ({ id, amount, unit }: ItemPart, { parts }: Item): boolean => {
-  const before = parts.find((part) => part.id === id)
+const changeNeeds = (item: Item, made: Made, deed: ItemDeed & { did: 'needs' }): Item => {
+  const { did, parts, drops, needs_more } = deed
+  const gone = new Set([...drops, ...parts.map(({ id }) => id)])
+  const changed = { ...item, parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...parts]) }
 
-  return before === undefined || before.unit !== unit || (amount ?? 0) > (before.amount ?? 0)
+  return needs_more
+    ? withTouch(withoutKnownTicks(changed, { ...made, did }), made, touchOf(made, did))
+    : changed
 }
 
 const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
@@ -148,19 +153,12 @@ const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
       )
     case 'comment_deleted':
       return withoutComment(item, deed.comment_id)
-    case 'needs': {
-      const gone = new Set([...deed.drops, ...deed.parts.map(({ id }) => id)])
-      const changed = {
-        ...item,
-        parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...deed.parts]),
-      }
-
-      return deed.parts.some((part) => isMore(part, item))
-        ? withTouch(changed, made, touchOf(made, 'needs'))
-        : changed
-    }
+    case 'needs':
+      return changeNeeds(item, made, deed)
     case 'kept':
       return keep(item, made)
+    case 'not_needed':
+      return withRemoval(item, removalOf(made, 'needs'))
     case 'removed':
     case 'cleared':
     case 'put_away':
@@ -193,13 +191,14 @@ const newItem = (list_id: string, made: Made, { id, name, thing_id, section_id }
 })
 
 const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedItem): Item => {
+  const did = part.kind === 'need' ? 'needs' : 'added'
   const isFirst = compareTimes(made.at, item.added_at) < 0
   const parts = inOrder([
     ...item.parts.filter((one) => one.id !== part.id),
     { ...part, seq: made.seq, by: made.by, at: made.at },
   ])
   const added = {
-    ...withoutKnownTicks(item, made),
+    ...withoutKnownTicks(item, { ...made, did }),
     parts,
     thing_id: item.thing_id ?? thing_id,
     section_id: item.written['section_id'] === undefined ? (item.section_id ?? section_id) : item.section_id,
@@ -211,7 +210,7 @@ const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedIt
   return withTouch(
     added,
     made,
-    touchOf(made, 'added', { amount: part.amount, unit: part.unit, text: part.label }),
+    touchOf(made, did, { amount: part.amount, unit: part.unit, text: part.label }),
   )
 }
 

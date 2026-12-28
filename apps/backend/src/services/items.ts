@@ -27,11 +27,12 @@ const needOf = ({ need_set_id, need_key }: Pick<PartRow, 'need_set_id' | 'need_k
 
 const boughtFor = (db: Database, parts: readonly PartRow[]) => {
   const sets = [...new Set(parts.flatMap(({ need_set_id }) => need_set_id ?? []))]
+  const keys = [...new Set(parts.flatMap(({ need_key }) => need_key ?? []))]
 
   return db
     .select()
     .from(needBought)
-    .where(inArray(needBought.need_set_id, sets))
+    .where(and(inArray(needBought.need_set_id, sets), inArray(needBought.need_key, keys)))
     .orderBy(needBought.at, needBought.id)
     .all()
 }
@@ -47,6 +48,7 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
   const rows = db.select().from(item).where(inArray(item.id, wanted)).orderBy(item.added_at, item.id).all()
+  if (rows.length === 0) return []
   const parts = db
     .select()
     .from(itemPart)

@@ -11,6 +11,14 @@ export type Sendable =
   | 'clear_ticked'
   | 'add_comment'
   | 'delete_comment'
+  | 'put_away'
+  | 'add_things'
+  | 'update_thing'
+  | 'remove_thing'
+  | 'restore_thing'
+  | 'set_stock'
+  | 'move_stock'
+  | 'use_up'
 
 export type Making = {
   [Name in Sendable]: { operation: Name; input: Omit<InputOf<Name>, 'change' | 'acting_for'> }

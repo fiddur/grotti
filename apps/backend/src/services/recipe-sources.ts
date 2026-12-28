@@ -26,7 +26,7 @@ import {
   takeBack,
   tokensForCode,
 } from './byggvir.ts'
-import { keepChallenge, spendChallenge } from './challenges.ts'
+import { keepChallenge, readChallenge, spendChallenge } from './challenges.ts'
 import { seal, unseal } from './secrets.ts'
 import { settingsOf } from './settings.ts'
 
@@ -115,11 +115,19 @@ const endApproval = (deps: Asker, { address, client_id }: Row, token: string | u
   if (token !== undefined) void takeBack(deps, address, { token, client_id }).catch(() => undefined)
 }
 
-const FlowSchema = z.object({ address: z.string(), client_id: z.string(), verifier: z.string() })
+const FlowSchema = z.object({
+  address: z.string(),
+  client_id: z.string(),
+  verifier: z.string(),
+  is_in_app: z.boolean().default(false),
+})
+
+const flowIn = ({ key }: Pick<Deps, 'key'>, state: string, kept: string | null) =>
+  FlowSchema.parse(JSON.parse(unseal(key, `${PURPOSE} ${state}`, kept ?? '') ?? ''))
 
 export const startConnecting = async (
   deps: Deps,
-  { account }: Viewer,
+  { account, connection }: Viewer,
   { address: given }: ReadInputOf<'connect_recipe_source'>,
   now: Date,
 ): Promise<() => OutputOf<'connect_recipe_source'>> => {
@@ -138,7 +146,8 @@ export const startConnecting = async (
   })
 
   return () => {
-    const kept = seal(key, `${PURPOSE} ${state}`, JSON.stringify({ address, client_id, verifier }))
+    const flow = { address, client_id, verifier, is_in_app: connection !== null }
+    const kept = seal(key, `${PURPOSE} ${state}`, JSON.stringify(flow))
     keepChallenge(db, { challenge: state, purpose: PURPOSE, account_id: account.id, kept }, now)
 
     return { url }
@@ -166,24 +175,29 @@ const saveSource = (
   if (known !== undefined) endApproval(deps, known, refreshTokenOf(deps, known))
 }
 
+/** When nobody knows where it was started any more, someone who is not signed in here has most likely come from the app. */
+export const isFinishedInApp = (deps: Deps, state: string, is_signed_in: boolean, now: Date): boolean => {
+  const started = readChallenge(deps.db, state, PURPOSE, now)
+
+  return started === undefined ? !is_signed_in : flowIn(deps, state, started.kept).is_in_app
+}
+
 export const finishConnecting = async (
   deps: Deps,
-  { answer, signed_in_id }: { answer: URLSearchParams; signed_in_id: string | null },
+  { state, code, iss, error }: ReadInputOf<'finish_recipe_source'>,
+  signed_in_id: string | null,
   now: Date,
 ): Promise<{ answer: ByggvirAnswer; failure?: unknown }> => {
-  const { db, key } = deps
-  const state = answer.get('state') ?? ''
+  const { db } = deps
   const spent = spendChallenge(db, state, PURPOSE, now)
   if (spent === undefined) return { answer: 'too_late' }
   if (spent.account_id === null || spent.account_id !== signed_in_id) return { answer: 'other_person' }
-  if (answer.get('error') === 'access_denied') return { answer: 'said_no' }
+  if (error === 'access_denied') return { answer: 'said_no' }
 
   try {
-    const kept = unseal(key, `${PURPOSE} ${state}`, spent.kept ?? '') ?? ''
-    const { address, client_id, verifier } = FlowSchema.parse(JSON.parse(kept))
-    const [code, issuer] = [answer.get('code'), answer.get('iss')]
-    if (code === null) throw new Error(`Byggvir sent ${answer.get('error') ?? 'no code'}`)
-    if (issuer === null || byggvirIn(issuer) !== address) throw new Error('Another server answered')
+    const { address, client_id, verifier } = flowIn(deps, state, spent.kept)
+    if (code === undefined) throw new Error(`Byggvir sent ${error ?? 'no code'}`)
+    if (iss === undefined || byggvirIn(iss) !== address) throw new Error('Another server answered')
 
     const redirect_uri = `${settingsOf(db).address ?? ''}${BACK_PATH}`
     const form = { code, code_verifier: verifier, client_id, redirect_uri }

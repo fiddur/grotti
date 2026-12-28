@@ -1,26 +1,37 @@
 import type { Author, Kept, Person, Quantity, TextKey, Touch } from '@grotti/shared'
 
-import { isSamePerson, showQuantities } from '@grotti/shared'
+import { doerOf, isSamePerson, showQuantities } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
+import type { Did } from '../kept.tsx'
 
 import { authorOf } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 
 export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, authorOf(me))
 
-export const whoIs = (here: Here, by: Author): string => (isMe(here, by) ? here.say('you_name') : by.name)
+export const nameOf = ({ say }: Pick<Here, 'say'>, { kind, name, through }: Author): string =>
+  kind === 'outside_person' && through !== null ? say('through_app', { who: name, app: through }) : name
 
-export const amountOf = (
-  { lang, copy }: Here,
-  { list }: ShownList,
+export const whoIs = (here: Here, by: Author): string =>
+  isMe(here, by) ? here.say('you_name') : nameOf(here, by)
+
+export const amountIn = (
+  { lang, copy }: Pick<Here, 'lang' | 'copy'>,
+  household_id: string | null,
   quantities: readonly Quantity[],
 ): string => {
-  const household = copy.households.find(({ id }) => id === list.household_id)
+  const household = copy.households.find(({ id }) => id === household_id)
 
   return showQuantities(quantities, { lang, measures: household?.measures ?? 'kitchen' })
 }
+
+export const amountOf = (
+  here: Pick<Here, 'lang' | 'copy'>,
+  { list }: ShownList,
+  quantities: readonly Quantity[],
+): string => amountIn(here, list.household_id, quantities)
 
 const namesNow = (here: Here, { list }: ShownList): { others: Person[]; ticking: Person | undefined } => {
   const present = here.present.find(({ list_id }) => list_id === list.id)
@@ -60,10 +71,14 @@ export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): 
 
 export const keptBetween = (here: Here, { removal, because }: Kept): string => {
   const { say } = here
-  const others = because.filter(({ by }) => !isSamePerson(by, removal.by))
-  const other = (others.find(({ by }) => isMe(here, by)) ?? others[0])?.by
-  const [who, name] = [removal.by.name, other?.name ?? say('someone')]
-  if (isMe(here, removal.by)) return say('removed_by_you_changed_by', { other: name })
+  const remover = doerOf(removal)
+  const others = because.map(doerOf).filter((by) => !isSamePerson(by, remover))
+  const other = others.find((by) => isMe(here, by)) ?? others[0]
+  const [who, name] = [nameOf(here, remover), other === undefined ? say('someone') : nameOf(here, other)]
+  if (removal.did === 'used_up') {
+    return say('used_up_by_changed_by', { who: whoIs(here, remover), other: name })
+  }
+  if (isMe(here, remover)) return say('removed_by_you_changed_by', { other: name })
 
   return other !== undefined && isMe(here, other)
     ? say('removed_by_changed_by_you', { who })
@@ -83,11 +98,11 @@ const plainDeeds: Partial<Record<Touch['did'], TextKey>> = {
 export const deedOf = (
   here: Here,
   shown: ShownList,
-  { by, did, amount, unit, text }: Pick<Touch, 'by' | 'did'> & Partial<Touch>,
+  { by, did, amount, unit, text }: Did,
   name: string,
 ): string => {
   const { say } = here
-  const who = whoIs(here, by)
+  const who = whoIs(here, doerOf({ by, did }))
   const how_much =
     amount === null || amount === undefined
       ? undefined
@@ -97,6 +112,7 @@ export const deedOf = (
       ? say('did_commented_gone', { who })
       : say('did_commented', { who, text })
   }
+  if (did === 'needs') return say(amount === undefined ? 'did_need_no_more' : 'did_need', { who, name })
   if (did === 'amount') {
     return how_much === undefined
       ? say('did_no_amount', { who })

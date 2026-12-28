@@ -2,6 +2,52 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
+        en: 'The pantry on the web. See what is at home by place or by thing, search for where something is, count one place at a time and move things between places',
+      },
+      {
+        sv: 'Ställ undan det ni har handlat. Var och en av sakerna hamnar där den stod förra gången, med den mängd du verkligen köpte',
+        en: 'Put away what you bought. Each thing goes where it was put last time, with the amount you really bought',
+      },
+      {
+        sv: 'Skafferiet fungerar också utan anslutning. Det du gör skickas när den är tillbaka',
+        en: 'The pantry also works without a connection. What you do is sent when it is back',
+      },
+      {
+        sv: 'På hushållets sida står hur mycket som finns på varje plats, och vad som alltid finns hemma',
+        en: 'The household page shows how much there is in each place, and what is always at home',
+      },
+      {
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och listor och skafferi också utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
+      },
+      {
+        sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
+        en: 'An amount that you are writing is saved also when you close the page or load it again',
+      },
+      {
+        sv: 'Det som läggs till från ett recept står i receptets ordning',
+        en: 'What is added from a recipe is in the order of the recipe',
+      },
+      {
+        sv: 'En app som planerar, till exempel måltiderna på ett läger, kan hålla en lista uppdaterad. På listan står vad som behövs, vad som finns hemma och vad som är kvar att köpa. Det ni har köpt förblir köpt',
+        en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
+      },
+      {
+        sv: 'Om du byter hushåll innan du gör din första lista hamnar den i rätt hushåll',
+        en: 'If you switch household before you make your first list, it is made in the right household',
+      },
+      {
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp också när du har rullat ned på sidan',
+        en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
+      },
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-27',
     notes: [

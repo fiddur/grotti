@@ -29,16 +29,26 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
   `deps.ask_outside`, which stops at anything that is not on the open internet. Only a Byggvir that the superadmin has
   listed may be elsewhere (`is_trusted`).
+- `apps/backend/src/services/needs.ts` puts what another app needs on a list, `placing.ts` decides on which item, and
+  `feeders.ts` knows which apps do. Whatever changes a connection runs inside `changingFeeders`, which tells them who
+  see the list.
+  `bought.ts` notes what was bought for each need. An item with needs is kept after it is removed, so that it does
+  not come back.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
-- `apps/web/src/copy`: the lists as kept in the browser (IndexedDB), and the queue of changes that have not been sent.
-  `copy.ts` is what is kept, `shown.ts` puts the queue on top of it with the shared merge rules, `sync.ts` sends and
-  reads, and `live.ts` decides when. `offline.test.ts` tries what two people do to the same thing without a connection.
+- `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
+  been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
+  rules, `sync.ts` sends and reads, and `live.ts` decides when. `made.ts` notes each change in `localStorage` until it is
+  in IndexedDB, which does not finish when the page is left. A page takes over what
+  another one left there. When nothing can be saved, the note stays until the change is sent. `offline.test.ts` and
+  `pantry.test.ts` try what two people do to the same thing without a connection.
+- `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
+  a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
-  of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page and the lists,
-  and when nobody is writing.
+  of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
+  lists and the pantry, and when nobody is writing.
 - `apps/android`: the native Android app. `api` is the Kotlin client, made from `openapi.json` at build time.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.
@@ -49,7 +59,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
   <folder>` puts it in a new data folder and prints cookies to sign in with.
 - `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs. `docs/API.md`: what someone who
-  connects an app needs.
+  connects an app needs, and `docs/ADD-FROM-ANOTHER-APP.md` the same for a recipe site, step by step.
 
 ## Code
 
@@ -109,11 +119,23 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
-- A change to a list or its items goes through `here.live.make`, which saves it in the queue, so it works without a
-  connection. Everything else uses `call`, then `await here.live.catchUp()`, and its buttons are `off` unless
-  `here.contact` is `good`. Lists, households and notices are read from `here.lists` and `here.copy`.
+- A change to a list, its items or a thing in the pantry goes through `here.live.make`, which saves it in the
+  queue, so it works without a connection. Everything else uses `call`, then `await here.live.catchUp()`, and its
+  buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from
+  `here.lists`, `here.pantries` and `here.copy`.
 - `seen` only comes from `get_changes`, never from the answer to a change.
-- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
+- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays. A tab that
+  still runs an older version cannot read the new form, and the two then empty the copy for each other. So give the new
+  form a database of its own at the same time, which takes over the queue from the old one.
+- What one app can do, the other can too. `apps/backend/src/equal-functions.test.ts` finds operations that only one of
+  them uses, and each needs a reason there.
+- In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what
+  only the server has, `asking` changes it, and `keeping` holds what must not be written to the phone, such as a new key.
+- What a row says about what an app needs is worked out in `lists/figures.ts` on the web and in `core/Figures.kt` in the
+  Android app. Name people with `nameOf`, which also tells the app that someone without an account acted through.
+- `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
+  what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
+  are tested without a phone.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in
@@ -122,8 +144,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
-- A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more
-  often than that.
+- A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream
+  when it has something to pass on. So `/api/events` sends `seen` every 5 seconds, and the web app says when it leaves one.
+- A page that is left must let go of IndexedDB (`rest` in `shelf.ts`). WebKit otherwise lets the next page wait for it.
 
 ## Versions
 

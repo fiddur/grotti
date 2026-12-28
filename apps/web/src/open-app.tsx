@@ -10,13 +10,18 @@ export const OpenApp = ({
   say,
   server,
   look = 'main',
+  byggvir,
 }: {
   say: Say
   server: string
   look?: 'main' | 'plain'
+  byggvir?: URLSearchParams
 }) => (
-  <a class={`button ${look}`} href={`grotti://connect?address=${encodeURIComponent(server)}`}>
+  <a
+    class={`button ${look}`}
+    href={`grotti://${byggvir === undefined ? 'connect' : 'byggvir'}?${new URLSearchParams([['address', server], ...(byggvir ?? [])])}`}
+  >
     <Icon name="phone" />
-    {say('app_open')}
+    {say(byggvir === undefined ? 'app_open' : 'app_back')}
   </a>
 )

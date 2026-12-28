@@ -2,7 +2,7 @@ import type { HouseholdSummary, Lang, ListPresence, Me, Say, SignInState } from 
 
 import type { Copy } from './copy/copy.ts'
 import type { Live, LiveNow } from './copy/live.ts'
-import type { ShownList } from './copy/shown.ts'
+import type { ShownList, ShownPantry } from './copy/shown.ts'
 
 export interface Words {
   lang: Lang
@@ -22,6 +22,7 @@ export interface Here extends Outer {
   live: Live
   copy: Copy
   lists: ShownList[]
+  pantries: ShownPantry[]
   contact: LiveNow['contact']
   present: ListPresence[]
   sent: LiveNow['sent']

@@ -467,7 +467,12 @@ describe('what another app needs', () => {
     }
     const by = { ...authorOf(db, call), account_id: elin.id }
     const need = { id: 'need', seq: 1, kind: 'need' as const, by, at: at(0), amount: 500, unit: 'g' }
-    const deed = { did: 'needs' as const, parts: [{ ...need, label: 'Hummus', url: null }], drops: [] }
+    const deed = {
+      did: 'needs' as const,
+      parts: [{ ...need, label: 'Hummus', url: null }],
+      drops: [],
+      needs_more: true,
+    }
     writeItem(
       db,
       call,
