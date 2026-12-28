@@ -1,0 +1,140 @@
+package io.github.fiddur.grotti.core
+
+import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ListSort
+import io.github.fiddur.grotti.api.models.Tick
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class StillTest {
+    private var clock = 100_000L
+    private val still = StillRows { clock }
+    private val byAge = list("week").copy(sort = ListSort.ADDED)
+    private val milk = item("milk")
+    private val bread = item("bread")
+    private val eggs = item("eggs")
+
+    private fun Item.ticked() = copy(ticks = listOf(Tick(2, elin, NOON)))
+
+    private fun sorted(vararg items: Item) = ShownList(byAge, emptyList(), items.toList()).sorted().rows()
+
+    private fun rows(vararg items: Item) = still.show(sorted(*items), items.toList())
+
+    private fun show(vararg items: Item) = rows(*items).joinToString(" ") { row ->
+        when (row) {
+            is ListRow.Heading -> "${row.group}:"
+            is ListRow.OfItem -> row.key + (if (row.item.isTicked) "*" else "") + (if (row.isGone) "-" else "")
+        }
+    }
+
+    @Test
+    fun `keeps a ticked row in its place until nobody has touched the rows for a while`() {
+        show(milk, bread, eggs)
+        still.touch()
+        assertEquals("milk* bread eggs", show(milk.ticked(), bread, eggs))
+        clock += STILL - 1
+        still.touch()
+        clock += STILL - 1
+        assertEquals("milk* bread* eggs", show(milk.ticked(), bread.ticked(), eggs))
+        clock += 1
+        still.settle()
+        assertEquals("eggs ticked: milk* bread*", show(milk.ticked(), bread.ticked(), eggs))
+    }
+
+    @Test
+    fun `lets a tick that was wrong be taken back where it was made`() {
+        show(milk, bread)
+        still.touch()
+        show(milk.ticked(), bread)
+        assertEquals("milk bread", show(milk, bread))
+    }
+
+    @Test
+    fun `shows what somebody else ticks in its place first, also when nobody has touched anything`() {
+        show(milk, bread)
+        assertEquals("milk* bread", show(milk.ticked(), bread))
+        clock += STILL - 1
+        assertEquals("milk* bread*", show(milk.ticked(), bread.ticked()))
+        assertEquals(1, still.left)
+    }
+
+    @Test
+    fun `keeps the place of what somebody else removes`() {
+        show(milk, bread)
+        assertEquals("milk- bread", show(bread))
+        clock += STILL
+        still.settle()
+        assertEquals("bread", show(bread))
+    }
+
+    @Test
+    fun `waits with what others add while the rows are used, and shows it at once otherwise`() {
+        show(milk)
+        still.touch()
+        assertEquals("milk", show(milk, bread))
+        still.leave()
+        assertEquals("milk bread", show(milk, bread))
+        assertEquals("milk bread eggs", show(milk, bread, eggs))
+    }
+
+    @Test
+    fun `shows at once what somebody does beside the rows`() {
+        show(milk, bread)
+        still.touch()
+        still.leave()
+        assertEquals("bread", show(bread))
+    }
+
+    @Test
+    fun `follows a row that was merged into another one`() {
+        show(milk, bread)
+        still.touch()
+        assertEquals("milk- bread", show(bread.copy(alsoIds = listOf("milk"))))
+    }
+
+    @Test
+    fun `does not say that all is done before the last row has moved`() {
+        show(milk)
+        still.touch()
+        assertTrue(rows(milk.ticked()).hasAnyLeft())
+        still.settle()
+        assertFalse(rows(milk.ticked()).hasAnyLeft())
+    }
+
+    @Test
+    fun `keeps the order of a page that is open, also when two things turn out to be the same`() {
+        val order = SameOrder()
+        fun of(vararg items: Item) = order.of(items.toList()).map { it.id }
+
+        assertEquals(listOf("milk", "bread"), of(milk, bread))
+        assertEquals(listOf("milk", "bread", "eggs"), of(eggs, bread, milk))
+        assertEquals(listOf("rye", "eggs"), of(eggs, item("rye", also = listOf("bread"))))
+    }
+
+    private val seen = listOf(Spot("milk", 0, 64), Spot("bread", 64, 64), Spot("eggs", 128, 64))
+
+    @Test
+    fun `keeps the row that was touched last where it is on the screen, or the nearest one`() {
+        val before = sorted(milk, bread, eggs)
+        fun kept(touchedAt: Int?, vararg after: Item) = rowToKeep(seen, before, sorted(*after), touchedAt)
+
+        assertEquals(KeptRow(1, 128), kept(140, milk.ticked(), bread, eggs))
+        assertEquals(KeptRow(1, 128), kept(96, milk, bread.ticked(), eggs))
+        assertEquals(KeptRow(0, 64), kept(null, milk.ticked(), bread, eggs))
+        assertEquals(KeptRow(0, 0), kept(70, item("rice")))
+        assertEquals(null, kept(70))
+    }
+
+    @Test
+    fun `knows for half a second what has just moved or come`() {
+        val moved = JustMoved { clock }
+        moved.look(seen, listOf(Spot("milk", 0, 64), Spot("eggs", 64, 64), Spot("rice", 128, 64)), far = 8)
+        fun just() = listOf("milk", "eggs", "rice").filter { it in moved }
+
+        assertEquals(listOf("eggs", "rice"), just())
+        clock += 500
+        assertEquals(emptyList(), just())
+    }
+}

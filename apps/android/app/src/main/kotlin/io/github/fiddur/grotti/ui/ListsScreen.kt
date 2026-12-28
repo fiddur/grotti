@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,9 +33,11 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.ListGroup
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.WhoseLists
 import io.github.fiddur.grotti.core.aboutFor
+import io.github.fiddur.grotti.core.inTheOrderOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -69,9 +72,16 @@ fun ListsOverview(
 ) {
     val here by account.live.here.collectAsStateWithLifecycle()
     val now = nowFor(found)
+    val before = remember(found.household?.id) { mutableListOf<ListGroup>() }
+    val groups = remember(found) {
+        found.groups.inTheOrderOf(before).also {
+            before.clear()
+            before += it
+        }
+    }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        found.groups.forEach { group ->
+        groups.forEach { group ->
             nameOf(group.whose)?.let {
                 Text(it, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
             }
@@ -145,17 +155,23 @@ private fun ListCard(list: ListSummary, about: String?, onClick: () -> Unit) =
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Dial(list.left, list.ticked)
-            FlowRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(list.name, style = Type.heading)
-                    if (about != null) Text(about, style = Type.small, color = colors.textSoft)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(list.name, Modifier.padding(end = 10.dp), style = Type.heading)
+                    Avatars(list.people)
                 }
-                Avatars(list.people)
+                Text(
+                    about.orEmpty(),
+                    style = Type.small,
+                    color = colors.textSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

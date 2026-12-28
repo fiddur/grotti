@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +67,8 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 }
 
 private val WIDE = 600.dp
+
+private val ABOVE_ACTION = 76.dp
 
 /** Where the tabs lead. */
 class FromHome(
@@ -96,14 +100,26 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
             if (isTitled) Title(stringResource(tab.label)) else HouseholdTitle(account, overview, stringResource(tab.label))
         }
     }
+    val update = asked?.update ?: Update.None
+    val told = told(
+        tab,
+        messages(phone, account, onList = null, lead.openItem, lead.onDeleted, onIca)?.let { all ->
+            listOfNotNull(
+                if (signIn == SignIn.ENDED) Message("sign in") { SignInAgain(phone, account, address) } else null,
+                if (tab == Tab.LISTS && update.isTold(notNow)) {
+                    Message("update") { UpdateNotice(update, notNow, lead.onUpdate, onNotNow = phone::waitWith) }
+                } else {
+                    null
+                },
+            ) + all
+        },
+    )
+    val covered = remember(tab) { Covered() }
     val notices: @Composable () -> Unit = {
-        if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
-        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, onIca, Modifier.padding(bottom = 12.dp))
+        if (told.first.isNotEmpty()) Box(Modifier.padding(bottom = 12.dp)) { Messages(told.first) }
     }
     val lists: @Composable () -> Unit = {
-        if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
-        UpdateNotice(asked?.update ?: Update.None, notNow, lead.onUpdate, onNotNow = phone::waitWith)
-        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, onIca, Modifier.padding(bottom = 12.dp))
+        notices()
         if (isComplete && overview?.households.isNullOrEmpty()) {
             Box(Modifier.padding(bottom = 12.dp)) { StartOrJoin(lead) }
         }
@@ -126,11 +142,17 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
     val content: @Composable (WindowInsetsSides, Modifier) -> Unit = { sides, modifier ->
         val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
 
+        val hasAction = when (tab) {
+            Tab.LISTS -> isComplete && overview?.groups.orEmpty().isNotEmpty()
+            Tab.PANTRY -> chosen != null
+            else -> false
+        }
+
         Box(modifier) {
             when (tab) {
                 Tab.LISTS -> {
-                    Scrolled(header, inside, lists)
-                    if (isComplete && overview?.groups.orEmpty().isNotEmpty()) {
+                    Scrolled(header, inside, covered.height, lists)
+                    if (hasAction) {
                         MainAction(
                             stringResource(R.string.new_list),
                             Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
@@ -140,7 +162,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
                 }
 
                 Tab.PANTRY -> if (chosen == null) {
-                    Scrolled(header, inside) {
+                    Scrolled(header, inside, covered.height) {
                         notices()
                         if (isComplete) NoPantry(lead) else Text(readingText(account), color = colors.textSoft)
                     }
@@ -158,8 +180,15 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
                     top,
                 )
 
-                Tab.HOUSEHOLD -> Scrolled(header, inside, household)
+                Tab.HOUSEHOLD -> Scrolled(header, inside, covered.height, household)
             }
+            OnTop(
+                told.later,
+                covered,
+                Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+                    .padding(bottom = if (hasAction) ABOVE_ACTION else 0.dp),
+            )
         }
     }
 
@@ -205,10 +234,10 @@ private fun Header(account: Account, onAccount: () -> Unit, title: @Composable (
     }
 
 @Composable
-private fun Scrolled(header: @Composable () -> Unit, modifier: Modifier, content: @Composable () -> Unit) =
+private fun Scrolled(header: @Composable () -> Unit, modifier: Modifier, covered: Dp, content: @Composable () -> Unit) =
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         header()
-        Column(wide.padding(bottom = 24.dp)) { content() }
+        Column(wide.padding(bottom = 24.dp + covered)) { content() }
     }
 
 /** The person as others see them, so that it is plain who is signed in. */

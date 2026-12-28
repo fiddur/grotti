@@ -19,6 +19,8 @@ class SuggestionsTest {
 
     private fun List<Suggestion>.names() = map { it.name }
 
+    private fun Matching.names() = first.names() to later.names()
+
     @Test
     fun `match the start of any word`() {
         assertTrue(isNamed("Vispgrädde", "visp"))
@@ -29,16 +31,36 @@ class SuggestionsTest {
 
     @Test
     fun `are what is on the list and what was bought before, without the server`() {
-        assertEquals(listOf("Mjölk", "Mjöl"), shown.matching("mj", null).names())
-        assertEquals(emptyList(), shown.matching(" ", null))
+        assertEquals(listOf("Mjölk", "Mjöl"), shown.matching("mj", null).first.names())
+        assertEquals(emptyList(), shown.matching(" ", null).first)
     }
 
     @Test
     fun `come from the server first, and each thing once`() {
         val asked = Suggested("mj", listOf(suggestion("mjölk", "Mjölk"), suggestion("Lättdryck")))
 
-        assertEquals(listOf("mjölk", "Lättdryck", "Mjöl"), shown.matching("Mj", asked).names())
-        assertEquals(listOf("mjölk", "Mjöl"), shown.matching("mjö", asked).names())
+        assertEquals(listOf("mjölk", "Lättdryck", "Mjöl"), shown.matching("Mj", asked).first.names())
+        assertEquals(listOf("mjölk", "Mjöl"), shown.matching("mjö", asked).first.names())
+    }
+
+    @Test
+    fun `stay where they are when the server answers, with what it adds last`() {
+        val typed = shown.matching("mj", null)
+        val asked = Suggested("mj", listOf(suggestion("Mjukost"), suggestion("Mjöl", thing = "flour"), suggestion("mj")))
+        val answered = shown.matching("mj", asked, typed)
+
+        assertEquals(listOf("Mjölk", "Mjöl") to listOf("Mjukost"), answered.names())
+        assertEquals("flour", answered.first.last().thingId)
+        assertEquals(listOf("Mjöl", "Mjölk") to emptyList(), shown.matching("mjö", asked, answered).names())
+    }
+
+    @Test
+    fun `of what is often bought stay until all of them are on the list`() {
+        val (coffee, bread, eggs) = listOf("Kaffe", "Bröd", "Ägg").map { suggestion(it) }
+        val before = listOf(coffee, bread)
+
+        assertEquals(before, shown.copy(items = listOf(item("Kaffe"))).oftenBought(listOf(bread, eggs), before))
+        assertEquals(listOf(eggs), shown.copy(items = listOf(item("Kaffe"), item("Bröd"))).oftenBought(listOf(eggs), before))
     }
 
     @Test
