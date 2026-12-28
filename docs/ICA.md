@@ -15,8 +15,8 @@ in Grotti then works as before, without the link.
    with ICA has to get a password there first.
 3. Choose which ICA list it goes with, or let Grotti make a new one.
 
-Anyone who sees a list may link it, through their own ICA account. The others see whose account it is and what the ICA list
-is called. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
+Anyone who sees a list may link it, through their own ICA account. The others see whose account it is, what the ICA list
+is called and what ICA does not recognise. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
 
 ## What is saved
 
@@ -40,6 +40,11 @@ meanwhile is sent then.
 
 - Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
   Each list keeps its own name for it.
+- ICA gets the Swedish name of a thing, when the [pantry has one](API.md#names-in-several-languages), so that its own app
+  can sort it into the right department. A list in English can then follow an ICA list in Swedish. Write the Swedish name
+  under Name and more on the page of the thing. When there is none, ICA gets what was written, or the main
+  name if that was written in another language. When a thing gets another name, its rows at ICA follow. Only a list that shows
+  names as someone wrote them keeps the old one at ICA too, when it is the main name that has changed.
 - Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
@@ -59,6 +64,22 @@ meanwhile is sent then.
 - ICA takes a whole row at a time. If someone changes a row there in the very moment Grotti sends another change to it,
   theirs is written over.
 
+## Names that ICA knows
+
+As far as we have seen, ICA sorts a row into a department by its name alone, and only when the row is new. So:
+
+- What you write on a linked list is completed with ICA's own names for goods, after what the household has. That goes for
+  lists in Swedish and lists that show things as written. The same names are offered when you change the name of something
+  there, and for the Swedish name of a thing in the pantry.
+- When something gets another name here, it gets a new row in ICA. What someone has done to the old row meanwhile in ICA's
+  app without a connection is then lost, such as a tick in the store.
+- The page about the link tells what ICA has no department for, so that you can give it a name that ICA knows. When ICA got
+  the name from the pantry, as from a list in English, the page leads those who see the pantry to the thing there, where its Swedish name is. Nothing
+  is told when ICA has given no row a department.
+
+The server reads ICA's goods when the first list is linked, and then once a week. When that fails the lists still follow
+each other, and it tries again the next day.
+
 ## When
 
 Grotti sends three seconds after the last change. ICA does not tell when something has changed there, so Grotti asks: every
@@ -72,7 +93,10 @@ the person no longer sees the list here.
 
 `apps/backend/src/services/ica.ts` speaks with ICA, `ica-rules.ts` decides what goes where, `ica-sync.ts` does one round,
 `ica-links.ts` keeps the links, `ica-accounts.ts` the sign-ins, and `ica-rounds.ts` says when. No test asks the real ICA.
-`testing/ica.ts` is a made-up one that answers as the real one did on 28 December 2026.
+`testing/ica.ts` is a made-up one that answers as the real one did on 28 December 2026, except about its goods. The real
+answer to that has not been seen, so `ica.ts` takes any list of at least a hundred things with names, and `ica-goods.ts`
+keeps them. When there is none, the log tells the shape of the answer: the names of its fields and how many there are of
+each, never what is in them.
 
 `pnpm tryout:ica` links lists to it in a browser. `node tryouts/with-made-up-ica.ts` is a whole server that has it instead
 of the real one, which the tests of the Android app use. The person there is 199001019802 with the password

@@ -24,7 +24,8 @@ import io.github.fiddur.grotti.core.insisting
 /** What the sections become, from those that the server has now. Null when what it is about is gone. */
 private typealias Change = (List<SectionInput>) -> List<SectionInput>?
 
-private fun List<Section>.sorted(): List<Sorted> = map { Sorted(it.id, it.name) }
+@Composable
+private fun List<Section>.sorted(): List<Sorted> = shownSections(this).map { Sorted(it.id, it.name) }
 
 private fun Section.asInput() = SectionInput(name, id)
 
@@ -104,7 +105,7 @@ fun StoreOrderScreen(account: Account, householdId: String, ways: Ways) {
 @Composable
 fun SectionScreen(account: Account, householdId: String, sectionId: String?, onBack: () -> Unit) {
     val household = household(account, householdId) ?: return
-    val section = household.sections.find { it.id == sectionId }
+    val section = shownSections(household.sections).find { it.id == sectionId }
 
     ScrolledPage(section?.name ?: stringResource(R.string.add_section), onBack, household.name) {
         when {

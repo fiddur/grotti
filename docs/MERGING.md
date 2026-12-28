@@ -30,8 +30,11 @@ same person can use several apps. `isSamePerson` tells.
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
 - **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
-  it was if nothing has the new name. The server does this, and the web app while a change waits, since both know the
+  it was if nothing has the new name. The server does this, and the apps while a change waits, since they know the
   whole pantry.
+- **A former name of the thing**, written by someone who did not know that the thing had got another, leaves the item with
+  the thing. Someone who writes it after the thing was renamed means something else, so the item lets go of the thing.
+  What is added by a former name goes on the row where that was written, or else is something new.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
@@ -99,11 +102,14 @@ Removing, clearing and putting away are the same here.
   mark, and a later count settles it.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back.
-- **Name, note and the other details:** each is by itself, and what was written last wins.
+- **Name, note and the other details:** each is by itself, and what was written last wins. So is the name in each
+  language. An empty one that is written last takes it away.
+- **Every name that it was ever called** and is not called now is kept in `former_names`, also one that lost to a later one.
+  So it does not matter in which order they came. Rows on lists keep what was written, and show what came instead.
 - **The same thing added twice** becomes one thing. It is the same if the name of one is any name of the other. Two
   things that only have another name in common are not the same. The id that was not used goes in `also_ids` and
-  still works. Adding one that is there already adds its names, and fills in what nobody has written: note, section
-  and density. Someone who knows that it was removed makes a new thing.
+  still works. Adding one that is there already adds its names, and fills in what nobody has written: note, section,
+  density and the name in a language. A name in a language that has one already goes among the other names. Someone who knows that it was removed makes a new thing.
 - **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
 - **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
   is there without a place already, the amount is left out, since it may be the same one: what was in the place
@@ -129,9 +135,12 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
 - The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
   of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
-  that is out. All names are kept, and one note comes after the other.
+  that is out. All names are kept, and one note comes after the other. The name in a language that both have is the one
+  of the thing that is left, and the other's goes among the other names. A row that was written with the main name of
+  either shows the name in the language of its list, when there is one.
 - It is always at home if either was, and does not go into the pantry if either did not.
-- What the one that is left lacks, such as a section or a density, comes from the other. Comments are kept from both.
+- What the one that is left lacks, such as a section, a density or a name in a language, comes from the other. Comments are
+  kept from both.
 - A mark on either, because somebody removed it, is taken away. Whoever merges them wants to have it.
 - Merging on a list can **remember that they are the same**: the names then belong to one thing in the pantry. It takes
   that at least one of them is there. Merging in the pantry leaves the rows on the lists as they are, but they
@@ -179,7 +188,7 @@ server decides:
 - Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one
-  counts. The same goes for the note, section and density of a thing in the pantry.
+  counts. The same goes for the note, section, density and names in other languages of a thing in the pantry.
 - Someone changes the names of a thing while somebody else adds the same thing. It may become a thing of its own,
   or one without the names that were added.
 - Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It

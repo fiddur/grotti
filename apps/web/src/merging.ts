@@ -1,16 +1,16 @@
 import type { Item, Quantity, Thing } from '@grotti/shared'
 
-import { nameKey, toBuyOfBoth } from '@grotti/shared'
+import { nameKey, namesBeside, toBuyOfBoth } from '@grotti/shared'
 
 import type { ShownList, ShownPantry } from './copy/shown.ts'
 
-type Named = Pick<Thing, 'id' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names'>>
+type Named = Pick<Thing, 'id' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names' | 'lang_names'>>
 
 export const MOST_WITHOUT_SEARCH = 6
 
 const LEAST_ALIKE = 3
 
-const namesOf = ({ name, other_names = [] }: Named): string[] => [name, ...other_names].map(nameKey)
+const namesOf = (named: Named): string[] => [named.name, ...namesBeside(named)].map(nameKey)
 
 const longestInBoth = (one: string, other: string): number => {
   const isInBoth = (from: number, length: number) =>

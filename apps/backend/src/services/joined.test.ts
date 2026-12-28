@@ -849,6 +849,21 @@ describe('a change to one of two things that have been made one meanwhile', () =
     expect((await thingCalled('Mjölk')).other_names).toEqual(['Milk', 'Leche'])
   })
 
+  it('keeps the name in a language that was chosen by merging them', async () => {
+    const { ask, elin, maja, ids, late, mergeBoth, thingCalled } = await openPantry([], [])
+    const inEnglish = (name: string) => ({ lang_names: [{ lang: 'en' as const, name }] })
+    await ask(elin, 'update_thing', { thing_id: ids.Mjölk, ...inEnglish('Whole milk'), ...late(later(-5)) })
+    await ask(elin, 'update_thing', { thing_id: ids.Milk, ...inEnglish('Skim milk') })
+    await mergeBoth()
+    expect(await thingCalled('Mjölk')).toMatchObject({
+      other_names: ['Milk', 'Skim milk'],
+      ...inEnglish('Whole milk'),
+    })
+
+    await ask(maja, 'update_thing', { thing_id: ids.Milk, ...inEnglish('Zero-fat milk'), ...late(later(-1)) })
+    expect(await thingCalled('Mjölk')).toMatchObject(inEnglish('Whole milk'))
+  })
+
   it('goes on after a place is gone', async () => {
     const { ask, elin, maja, household_id, have, place, thingCalled, stockOf } = openHome()
     const [fridge, cellar] = [await place('Kylen'), await place('Källaren')]

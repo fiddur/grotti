@@ -8,6 +8,7 @@ import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.cameFrom
 import io.github.fiddur.grotti.core.hashOf
+import io.github.fiddur.grotti.core.tryingToConnectAgain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +17,7 @@ import java.io.File
 import java.time.Duration
 
 class GrottiApp : Application() {
-    private val client by lazy { OkHttpClient.Builder().followSslRedirects(false).build() }
+    private val client by lazy { OkHttpClient.Builder().followSslRedirects(false).build().tryingToConnectAgain() }
 
     private val questions by lazy { client.newBuilder().callTimeout(Duration.ofSeconds(20)).build() }
 

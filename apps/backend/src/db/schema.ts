@@ -1,6 +1,6 @@
-import type { Item, Kept, Removal, Right, Thing } from '@grotti/shared'
+import type { FormerName, Item, Kept, LangName, Removal, Right, Thing } from '@grotti/shared'
 
-import { deeds, langs } from '@grotti/shared'
+import { deeds, langs, listLangs } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -174,6 +174,7 @@ export const list = sqliteTable(
     sort: text('sort', { enum: ['store', 'name', 'added'] })
       .notNull()
       .default('store'),
+    lang: text('lang', { enum: listLangs }).notNull().default('as_written'),
     household_id: text('household_id').references(() => household.id, { onDelete: 'cascade' }),
     made_by: text('made_by').references(() => account.id, { onDelete: 'set null' }),
     created_at: text('created_at').notNull(),
@@ -362,6 +363,8 @@ export const thing = sqliteTable(
     skips_pantry: yes('skips_pantry').notNull().default(false),
     always_at_home: yes('always_at_home').notNull().default(false),
     grams_per_dl: real('grams_per_dl'),
+    lang_names: json<LangName[]>('lang_names').notNull().default([]),
+    former_names: json<FormerName[]>('former_names').notNull().default([]),
     kept: json<Kept>('kept'),
     removed: json<Removal>('removed'),
     removals: json<Removal[]>('removals').notNull().default([]),
@@ -380,6 +383,7 @@ export const thingName = sqliteTable(
     name: text('name').notNull(),
     name_key: text('name_key').notNull(),
     position: integer('position').notNull(),
+    is_only_in_lang: yes('is_only_in_lang').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.thing_id, table.name_key] }),
@@ -687,9 +691,15 @@ export const icaLink = sqliteTable(
     last_sent_at: text('last_sent_at'),
     last_fetched_at: text('last_fetched_at'),
     agreed: json<unknown>('agreed'),
+    not_placed: json<string[]>('not_placed').notNull().default([]),
   },
   (table) => [uniqueIndex('ica_link_idx').on(table.account_id, table.ica_list_id)],
 )
+
+export const icaGood = sqliteTable('ica_good', {
+  name_key: text('name_key').primaryKey(),
+  name: text('name').notNull(),
+})
 
 export const change = sqliteTable(
   'change',

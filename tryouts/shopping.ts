@@ -13,7 +13,7 @@ export const untilStill = async (page: Page) => {
   })
   await page.waitForFunction((long_enough) => {
     const { dataset } = document.documentElement
-    const places = [...document.querySelectorAll<HTMLElement>('main [data-still]')]
+    const places = [...document.querySelectorAll<HTMLElement>(':is(main, dialog) [data-still]')]
       .map((row) => `${row.dataset['still']} ${Math.round(row.getBoundingClientRect().top + scrollY)}`)
       .join()
     if (dataset['places'] !== places) {
@@ -108,12 +108,17 @@ export const remove = async (page: Page, name: string) => {
 }
 
 export const chooseToMerge = async (page: Page, other: string) => {
+  await untilStill(page)
   await page.getByRole('button', { name: 'Merge with another' }).click()
+  await page.getByRole('dialog').waitFor()
+  await untilStill(page)
   await page.getByRole('dialog').getByRole('button').filter({ hasText: other }).click()
   await page.getByRole('dialog').getByText('Which name stays?').waitFor()
+  await untilStill(page)
 }
 
 export const merge = async (page: Page) => {
+  await untilStill(page)
   await page.getByRole('dialog').getByRole('button', { name: 'Merge', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
 }

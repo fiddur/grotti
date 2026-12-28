@@ -28,6 +28,7 @@ fun codeOf(language: Language): String {
     val written = language.area("written").map { (key, text) ->
         "            ${quoted(key.removePrefix("written_"))} to listOf(${wordsIn(text).joinToString(transform = ::quoted)}),\n"
     }
+    val sections = language.area("sections").map { (key, name) -> "            ${quoted(key)} to ${quoted(name)},\n" }
 
     return """
         |    SpokenLanguage(
@@ -37,12 +38,17 @@ fun codeOf(language: Language): String {
         |${units.joinToString("")}        ),
         |        written = mapOf(
         |${written.joinToString("")}        ),
+        |        sections = mapOf(
+        |${sections.joinToString("")}        ),
         |    ),
         |
     """.trimMargin()
 }
 
-/** Makes what `core` has to know of each language, since it cannot read Android's texts: units, and what people write. */
+/**
+ * Makes what `core` has to know of each language, since it cannot read Android's texts: units, what people write and the
+ * usual sections of a store.
+ */
 @CacheableTask
 abstract class SpokenLanguages : DefaultTask() {
     @get:InputDirectory

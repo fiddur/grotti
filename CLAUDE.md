@@ -16,6 +16,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/names.ts`: which names are the same, and what a thing is called on a list in a language (`nameIn`,
+  with cases in `merge-cases/names.json`). Whatever looks for a thing by name goes through `namesBeside`, never
+  `other_names` alone. Rows keep what was written, so a thing remembers its `former_names`, and `nameIn` shows what came
+  instead. `thingIdAfter` in `merge/things.ts` decides which thing a row is after a change. The server says in `name_here`
+  what an item is called on its list, and the apps put it in `name` in one place each (`copy/shown.ts`, `core/Shown.kt`),
+  so no screen has to think of it.
 - `packages/shared/src/spots.ts`: where in a place something is, such as a box: the order of spots, which writings are the
   same one, and several with a comma between them. The Kotlin version is `core/Spots.kt`, with the cases in
   `amount-cases/spots.json`.
@@ -45,8 +51,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
   to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
-  `ica-accounts.ts` the sign-ins. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to
-  what the real one has been seen to answer. `docs/ICA.md` has the rules.
+  `ica-accounts.ts` the sign-ins. `ica-names.ts` tells which name of an item ICA gets, and `ica-goods.ts` keeps what ICA
+  calls its goods. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to what the
+  real one has been seen to answer. `docs/ICA.md` has the rules.
 - `apps/backend/src/serve.ts` is the server that `server.ts` starts. A tryout gives it other `deps`.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
@@ -62,8 +69,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
 - An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
   the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
-- `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
-  `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
+- `apps/web/src/ica`: signing in to ICA, choosing a list there, how a link is doing and names to pick from (`goods.tsx`).
+  The Android app has the same in `ui/IcaScreens.kt` and `ui/Goods.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
   of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
   lists and the pantry, and when nobody is writing.
@@ -153,6 +160,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
     Android app. What someone does beside the rows shows at once.
   - What was not there when the page opened goes last (`useInOrder`, `matchingAfter`, `oftenAfter`, and `SameOrder`,
     `matching` and `oftenBought` in the Android app).
+    What someone searches for or sorts is put in order at once: give `useInOrder` and `SameOrder` another `sorted_as`
+    then. So is what they add to the pantry themself, which `core/PantryOrder.kt` does in the Android app. Under "Always at
+    home", and among the places of a thing, that goes last too.
   - Messages that come while a page is open lie on top of its end: `.on-top` on the web, `told` and `OnTop` in the
     Android app. Only what is there when the page opens may push the rest down.
     What lies there never covers the last row: the page gets as much room at its end.
@@ -162,9 +172,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   - Where something can still move, a tap within half a second does nothing. On the web, give each row, card or offer
     that can be pressed a `data-still` with a name that is unique on the page (`moved.ts`). In the Android app, give the
     list `missingWhatJustMoved`, a part that moves as a whole `missedWhenItMoves`, and what stands under something that
-    comes and goes `missedWhenPushed` (`ui/Still.kt`). A tryout or test that presses such a thing waits first, with
-    `untilStill`. One that taps within that half second looks with `seenAtOnce` first, since Playwright's own waits may see
-    a change half a second late.
+    comes and goes `missedWhenPushed` (`ui/Still.kt`). Rows that come and go outside of such a list are `ChangingRows`,
+    and `isDrawn` tells what has come while someone looked.
+    A tryout or test that presses such a thing waits first, with `untilStill`. One that taps within that half second looks
+    with `seenAtOnce` first, since Playwright's own waits may see a change half a second late. What others do to the
+    pantry just before a tap is tried in `tryouts/still-pantry.ts`, and what a finger does between two messages in the
+    Android app in `StillTest.kt`.
   - The same goes for a button that somebody else can turn into its opposite, such as a tick (`lists/turns.ts` and
     `core/Turns.kt`).
 - Nothing is fetched from other sites. The server's content security policy stops it.

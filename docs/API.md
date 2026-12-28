@@ -270,6 +270,35 @@ place. Write several with a comma between them, such as `A, B`, and the apps sho
 spot, call `set_stock` with `spot` and without `level`: what was counted stays as it was. An empty `spot` takes it away.
 `move_stock` takes the spot in the new place.
 
+## Names in several languages
+
+A thing in the pantry has one `name`, and can have one more for each language in `lang_names`:
+
+```json
+{
+  "thing_id": "…",
+  "lang_names": [
+    { "lang": "sv", "name": "Vetemjöl" },
+    { "lang": "en", "name": "flour" }
+  ]
+}
+```
+
+`update_thing` and `add_things` take them. Languages that are left out stay as they are, and an empty name takes one away.
+Lists, recipes and `add_things` find the thing by any of its names.
+
+A list has a `lang`, which anyone who sees the list can change with `update_list`. With `as_written` each thing on it is
+called what someone wrote. With a language, things that the pantry knows are shown by their name in it, so the same pantry
+can have a list in English and another in Swedish. An item then has a `name_here` besides its `name`. Show `name_here`
+when it is there. `replace_needs` and `add_items` take a name in any language that the thing has one in.
+
+When a thing gets another name, the old one goes in its `former_names`, with the `lang` it was in or none for the main
+name. What was written on a list by a former name is shown by the one that came instead. A former name does not find the
+thing in the pantry.
+
+Two things can have the same name in one language. `suggest_things` then tells them apart by `thing_name`, what the pantry
+calls each of them, which is left out when it is the same as `name`. Send its `thing_id` with what you add.
+
 ## Recipes
 
 A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on their account page. An app with
@@ -293,6 +322,12 @@ and how it is doing in `ica_state`: `in_step`, `waiting` when something has not 
 `lists:write` can send and fetch at once with `sync_ica_now`, and take the link away with `unlink_ica_list`. Signing in to
 ICA and linking lists is only for Grotti's own apps, which have `account:write`. Never ask for someone's ICA password in
 another app.
+
+`suggest_things` for a linked list also gives ICA's own names for goods, with `is_from_ica`, and `find_ica_goods` finds
+them for a name anywhere else. ICA sorts by name, so a list is easier to shop from with those. `get_ica_status` tells in
+`not_placed` which items ICA has no department for, and the name that ICA got in `name_there`. When that comes
+from the pantry rather than from the list, `thing_id` is the thing to give another Swedish name. It is null for those who
+may not see the pantry. When `name_there` then differs from `name`, it came from the pantry, so do not change the item.
 
 ## Keeping a list up to date
 

@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
+import io.github.fiddur.grotti.ToOpen
 import kotlinx.serialization.Serializable
 
 /** What is about people, the account and the server. These pages lead to each other, and never to a list. */
@@ -107,7 +108,7 @@ sealed interface SettingsPage {
 }
 
 /** How a settings page leads on, and back to where someone came from. */
-class Ways(val open: (SettingsPage) -> Unit, val back: () -> Unit)
+class Ways(val open: (SettingsPage) -> Unit, val openItem: (ToOpen) -> Unit, val back: () -> Unit)
 
 fun NavGraphBuilder.settingsPages(
     phone: Phone,
@@ -116,7 +117,7 @@ fun NavGraphBuilder.settingsPages(
     onThisPhone: (NavBackStackEntry) -> Unit,
 ) {
     composable<SettingsPage.ShareList> { ShareScreen(account, it.toRoute<SettingsPage.ShareList>().listId, waysFrom(it).back) }
-    composable<SettingsPage.IcaOfList> { IcaScreen(account, it.toRoute<SettingsPage.IcaOfList>().listId, waysFrom(it).back) }
+    composable<SettingsPage.IcaOfList> { IcaScreen(account, it.toRoute<SettingsPage.IcaOfList>().listId, waysFrom(it)) }
     composable<SettingsPage.InviteToHousehold> {
         InviteToHouseholdScreen(account, it.toRoute<SettingsPage.InviteToHousehold>().householdId, waysFrom(it).back)
     }

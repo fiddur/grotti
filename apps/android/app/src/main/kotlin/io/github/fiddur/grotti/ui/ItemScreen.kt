@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NameWritten
+import io.github.fiddur.grotti.core.Naming
 import io.github.fiddur.grotti.core.NewDetails
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
@@ -53,6 +55,9 @@ import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.intoNewSection
 import io.github.fiddur.grotti.core.intoSection
+import io.github.fiddur.grotti.core.isNamedAsIca
+import io.github.fiddur.grotti.core.language
+import io.github.fiddur.grotti.core.naming
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.section
@@ -110,7 +115,12 @@ fun ItemScreen(
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
-            Name(item, make)
+            Name(
+                item,
+                { name -> open.things?.naming(shown.list, item, name) },
+                goods = { name, onPick -> if (shown.list.isNamedAsIca) Goods(account, name, onPick) },
+                make,
+            )
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
             PlainButton(stringResource(R.string.section), onSection)
@@ -123,7 +133,7 @@ fun ItemScreen(
 
 @Composable
 private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
-    val section = shown.sections.find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
+    val section = shownSections(shown.sections, shown.list.language).find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
 
     val adder = item.adderOn(shown.list)
 
@@ -134,17 +144,37 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
     }
 }
 
-/** What is written is saved when someone is done with it, also by leaving the page. */
+/**
+ * What is written is saved when someone is done with it, also by leaving the page. On a list in a language, the pantry
+ * can remember it as the name in that language.
+ */
 @Composable
-private fun Name(item: Item, make: Make) {
+private fun Name(
+    item: Item,
+    namingOf: (name: String) -> Naming?,
+    goods: @Composable (written: String, onPick: (String) -> Unit) -> Unit,
+    make: Make,
+) {
     val focus = LocalFocusManager.current
     var written by rememberSaveable(stateSaver = nameInBundle) { mutableStateOf(NameWritten(item.name)) }
+    var remembers by rememberSaveable { mutableStateOf(false) }
+    val isNew = written.text.trim() != item.name
+    val naming = if (isNew) namingOf(written.text) else null
+    val wasWritten = remember { booleanArrayOf(false) }.also { it[0] = it[0] || isNew }
+    val asked = remember { arrayOfNulls<Naming>(1) }.also { if (naming != null) it[0] = naming }[0]
     val save = {
         val (after, name) = written.done(item.name)
         written = after
         if (name != null) {
-            // Something that has just been removed would come back by this.
-            make { if (list(item.listId)?.item(item.id) != null) update(item.listId, item.id, NewDetails(name)) }
+            val remembered = naming.takeIf { remembers }
+            remembers = false
+            make {
+                // Something that has just been removed would come back by this.
+                if (list(item.listId)?.item(item.id) != null) {
+                    remembered?.let(pantry::remember)
+                    update(item.listId, item.id, NewDetails(name))
+                }
+            }
         }
     }
     val latest by rememberUpdatedState(save)
@@ -152,13 +182,32 @@ private fun Name(item: Item, make: Make) {
     LaunchedEffect(item.name) { written = written.follow(item.name) }
     LifecycleStartEffect(Unit) { onStopOrDispose { latest() } }
 
-    Field(
-        written.text,
-        { written = written.write(it) },
-        Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) latest() },
-        label = stringResource(R.string.name),
-        onEnter = { focus.clearFocus() },
-    )
+    Column(
+        Modifier.onFocusChanged { if (!it.hasFocus) latest() },
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Field(
+            written.text,
+            { written = written.write(it) },
+            Modifier.fillMaxWidth(),
+            label = stringResource(R.string.name),
+            onEnter = { focus.clearFocus() },
+        )
+        if (wasWritten[0]) goods(if (isNew) written.text else "") { written = written.write(it) }
+        if (asked != null) {
+            Box(if (naming == null) Modifier.onlyRoom() else Modifier) {
+                Rows(
+                    listOf {
+                        Toggle(
+                            stringResource(R.string.remember_name_in, languageName(asked.lang)),
+                            stringResource(R.string.remember_name_in_text, asked.thing.name),
+                            remembers,
+                        ) { remembers = it }
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -268,7 +317,7 @@ private fun Sections(shown: ShownList, item: Item, mayMake: Boolean, onSave: (Ne
     var name by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val isNew = chosen == NEW_SECTION
-    val sections = shown.sections.map { it.id to it.name }
+    val sections = shownSections(shown.sections, shown.list.language).map { it.id to it.name }
     val new = if (mayMake) listOf(NEW_SECTION to stringResource(R.string.new_section)) else emptyList()
     val save = {
         val details = if (isNew) shown.intoNewSection(name) else shown.intoSection(chosen)

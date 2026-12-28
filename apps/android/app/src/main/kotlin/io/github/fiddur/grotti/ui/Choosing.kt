@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,36 +84,42 @@ fun <One> Chips(
     modifier: Modifier = Modifier,
     done: Map<One, String> = emptyMap(),
     onChoose: (One) -> Unit,
-) =
+) {
+    val isLate = isDrawn()
+
     Row(
         modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (one, name) ->
-            val isChosen = one == chosen
-            val said = done[one]
-            Box {
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (isChosen) colors.highlight else colors.surface)
-                        .border(1.dp, if (isChosen) colors.highlight else colors.line, CircleShape)
-                        .selectable(isChosen, role = Role.RadioButton, onClick = { onChoose(one) })
-                        .then(if (said == null) Modifier else Modifier.semantics { contentDescription = said })
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(name, style = Type.strong)
-                }
-                if (said != null) {
-                    Box(Modifier.align(Alignment.TopEnd).background(colors.link, CircleShape).padding(2.dp)) {
-                        Drawing(Icons.check, size = 14.dp, tint = colors.surface)
-                    }
-                }
+            key(one) {
+                Box(Modifier.missedWhenPushed(isLate)) { Chip(name, one == chosen, done[one]) { onChoose(one) } }
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.Chip(name: String, isChosen: Boolean, said: String?, onChoose: () -> Unit) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (isChosen) colors.highlight else colors.surface)
+            .border(1.dp, if (isChosen) colors.highlight else colors.line, CircleShape)
+            .selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
+            .then(if (said == null) Modifier else Modifier.semantics { contentDescription = said })
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name, style = Type.strong)
+    }
+    if (said != null) {
+        Box(Modifier.align(Alignment.TopEnd).background(colors.link, CircleShape).padding(2.dp)) {
+            Drawing(Icons.check, size = 14.dp, tint = colors.surface)
+        }
+    }
+}
 
 /** One of many, in a menu that opens. */
 @Composable

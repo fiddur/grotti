@@ -1,6 +1,7 @@
-import type { Thing } from '@grotti/shared'
+import type { Lang, LangName, Thing } from '@grotti/shared'
 
-import { hasId, readNumber } from '@grotti/shared'
+import { hasId, isSameName, langs, namesBeside, readNumber, sectionsIn } from '@grotti/shared'
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -11,10 +12,13 @@ import { Comments } from '../comments.tsx'
 import { newId } from '../copy/new-id.ts'
 import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Button, Choice, Form, Switch, TextField } from '../form.tsx'
+import { Goods } from '../ica/goods.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
+import { useInOrder } from '../keys.ts'
 import { amountIn } from '../lists/words.ts'
 import { MergeDialog } from '../merge.tsx'
+import { isIcaName, langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
 import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
 import { namesAfter } from './names.ts'
@@ -32,10 +36,82 @@ const DENSEST = 3000
 const MOST_NAMES = 30
 const LONGEST_NAME = 200
 
+const NamesIn = ({
+  here,
+  thing,
+  names,
+  onNames,
+}: {
+  here: Here
+  thing: Thing
+  names: readonly LangName[]
+  onNames: (names: LangName[]) => void
+}) => {
+  const { say, lang: spoken } = here
+  const others = langs.filter((lang) => !names.some((one) => one.lang === lang))
+  const add = (chosen: string) =>
+    onNames([...names, ...others.flatMap((lang) => (lang === chosen ? [{ lang, name: '' }] : []))])
+
+  const change = (changed: LangName) =>
+    onNames(names.map((one) => (one.lang === changed.lang ? changed : one)))
+  const isNew = ({ lang, name }: LangName) =>
+    name !== (thing.lang_names?.find((one) => one.lang === lang)?.name ?? '')
+  const written = useRef(new Set<Lang>())
+  for (const one of names) if (isNew(one)) written.current.add(one.lang)
+  const isAsIca = (lang: Lang) =>
+    isIcaName(
+      thing,
+      lang,
+      here.lists.map(({ list }) => list),
+    )
+
+  return (
+    <>
+      {names.map(({ lang, name }) => (
+        <Fragment key={lang}>
+          <TextField
+            label={say('name_in', { lang: langName(lang, spoken) })}
+            value={name}
+            onValue={(now) => change({ lang, name: now })}
+            autocomplete="off"
+            maxLength={LONGEST_NAME}
+          />
+          {written.current.has(lang) && isAsIca(lang) ? (
+            <Goods
+              here={here}
+              written={isNew({ lang, name }) ? name : ''}
+              onPick={(picked) => change({ lang, name: picked })}
+            />
+          ) : null}
+        </Fragment>
+      ))}
+      {others.length === 0 ? null : (
+        <Choice
+          label={say('add_name_in')}
+          hint={say('add_name_in_text')}
+          value=""
+          options={[{ value: '', label: say('which_lang') }, ...langOptions(others, spoken)]}
+          onValue={add}
+        />
+      )}
+    </>
+  )
+}
+
+const wrongWith = (names: readonly string[]): 'too_many_names' | 'too_long_name' | undefined => {
+  if (names.length > MOST_NAMES) return 'too_many_names'
+
+  return names.some((name) => name.length > LONGEST_NAME) ? 'too_long_name' : undefined
+}
+
 const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
-  const { say, live, households } = here
+  const { say, live, households, lists } = here
   const [before] = useState({
     name: thing.name,
+    lang_names: namesToAskFor(
+      thing,
+      lists.map(({ list }) => list),
+    ),
     other_names: thing.other_names.join(', '),
     note: thing.note,
     section_id: thing.section_id ?? '',
@@ -55,10 +131,12 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
       return setProblem(say('weight_wrong'))
     }
     const other_names = namesAfter(thing.other_names, before.other_names, now.other_names)
-    if (other_names.length > MOST_NAMES) return setProblem(say('too_many_names'))
-    if (other_names.some((name) => name.length > LONGEST_NAME)) return setProblem(say('too_long_name'))
+    const wrong = wrongWith(other_names)
+    if (wrong !== undefined) return setProblem(say(wrong))
+    const lang_names = namesChanged(before.lang_names, now.lang_names)
     const change = {
       ...(now.name.trim() === before.name ? {} : { name: now.name.trim() }),
+      ...(lang_names.length === 0 ? {} : { lang_names }),
       ...(now.other_names === before.other_names ? {} : { other_names }),
       ...(now.note.trim() === before.note ? {} : { note: now.note.trim() }),
       ...(now.section_id === before.section_id ? {} : { section_id: now.section_id }),
@@ -83,6 +161,12 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           pattern=".*\S.*"
           autocomplete="off"
         />
+        <NamesIn
+          here={here}
+          thing={thing}
+          names={now.lang_names}
+          onNames={(lang_names) => put({ lang_names })}
+        />
         <TextField
           label={say('other_names')}
           hint={say('other_names_text')}
@@ -103,7 +187,7 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           value={now.section_id}
           options={[
             { value: '', label: say('no_section') },
-            ...pantry.sections.map(({ id, name }) => ({ value: id, label: name })),
+            ...sectionsIn(here.lang, pantry.sections).map(({ id, name }) => ({ value: id, label: name })),
           ]}
           onValue={(section_id) => put({ section_id })}
         />
@@ -233,7 +317,8 @@ const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
 
 const About = ({ here, pantry, thing }: InThing) => {
   const { say } = here
-  const { other_names, note, always_at_home } = thing
+  const { name, note, always_at_home } = thing
+  const other_names = namesBeside(thing).filter((one) => !isSameName(one, name))
   const on_lists = onListsOf(here, pantry).get(thing.id) ?? []
 
   return (
@@ -249,7 +334,7 @@ const About = ({ here, pantry, thing }: InThing) => {
       {on_lists.length === 0 ? null : (
         <p class="who">
           {on_lists.map(({ list, item }) => (
-            <a key={item.id} class="chip" href={`/lists/${list.id}/${item.id}`}>
+            <a key={item.id} class="chip" data-still={`on ${item.id}`} href={`/lists/${list.id}/${item.id}`}>
               {[say('on_lists', { lists: list.name }), amountIn(here, list.household_id, item.total)]
                 .filter((one) => one !== '')
                 .join(', ')}
@@ -268,6 +353,7 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
   const sorted = thing.stock.toSorted(
     (one, other) => order.indexOf(one.place_id ?? '') - order.indexOf(other.place_id ?? ''),
   )
+  const stocks = useInOrder(sorted.map((stock) => ({ id: stock.place_id ?? 'none', also_ids: [], stock })))
   const taken = sorted.map(({ place_id }) => place_id)
   const isAlone = taken.length === 0
   const hasMore = isAlone || pantry.places.some(({ id }) => !taken.includes(id))
@@ -276,19 +362,13 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
     <>
       {sorted.length === 0 ? null : (
         <div class="stocks">
-          {sorted.map((stock) => (
-            <StockCard
-              key={stock.place_id ?? 'none'}
-              here={here}
-              pantry={pantry}
-              thing={thing}
-              stock={stock}
-            />
+          {stocks.map(({ id, stock }) => (
+            <StockCard key={id} here={here} pantry={pantry} thing={thing} stock={stock} />
           ))}
         </div>
       )}
       {hasMore ? (
-        <div class="buttons">
+        <div class="buttons" data-still="put elsewhere">
           <Button look="quiet" icon="plus" onClick={() => setPutting(true)}>
             {say(isAlone ? 'put_somewhere' : 'put_elsewhere')}
           </Button>
@@ -333,7 +413,7 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
           <h1 tabIndex={-1}>{thing.name}</h1>
           <About here={here} pantry={pantry} thing={thing} />
         </div>
-        <div class="buttons">
+        <div class="buttons" data-still="about the thing">
           <Button onClick={() => setAsked('details')}>{say('name_and_more')}</Button>
           {pantry.things.length > 1 ? (
             <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
@@ -392,7 +472,7 @@ const Gone = ({ here, id }: { here: Here; id: string | undefined }) => {
       title={gone === undefined ? say('thing_unknown') : say('thing_gone', { name: gone.name })}
       {...(gone === undefined ? { text: say('thing_gone_text') } : {})}
     >
-      <div class="buttons">
+      <div class="buttons" data-still="gone">
         {gone === undefined ? null : (
           <Button
             look="main"

@@ -1,7 +1,7 @@
-import type { Item, Say, WrittenItem } from '@grotti/shared'
+import type { Say, WrittenItem } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
-import { addUp, hasId, nameKey, readItem } from '@grotti/shared'
+import { addUp, hasId, readItem } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -12,7 +12,7 @@ import { newId } from '../copy/new-id.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { isPhone } from './size.ts'
-import { useMatching, useOften } from './suggestions.ts'
+import { itemOf, keyAmong, toldApart, useMatching, useOften } from './suggestions.ts'
 import { amountOf } from './words.ts'
 
 const howOften = (days: number, say: Say): string => {
@@ -42,15 +42,12 @@ const aboutOften = (here: Here, shown: ShownList, known: Known): string =>
     ...howAtHome(here, shown, known),
   ].join(', ')
 
-const itemOf = ({ items }: ShownList, { name, thing_id }: Known): Item | undefined =>
-  items.find(
-    (item) => nameKey(item.name) === nameKey(name) || (thing_id !== null && item.thing_id === thing_id),
-  )
-
 const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }: WrittenItem): string => {
   const { say } = here
-  const item = itemOf(shown, known)
-  if (item === undefined) return aboutOften(here, shown, known) || say('bought_before')
+  const item = itemOf(shown.items, known)
+  if (item === undefined) {
+    return aboutOften(here, shown, known) || say(known.is_from_ica === true ? 'ica_goods' : 'bought_before')
+  }
   const has = amountOf(here, shown, item.total)
   if (has === '') return say('on_list_already')
   if (amount === null) return say('on_list_with', { amount: has })
@@ -61,7 +58,7 @@ const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }
 
 const Offer = ({
   name,
-  still = nameKey(name),
+  still,
   about,
   amount,
   unseen = '',
@@ -70,7 +67,7 @@ const Offer = ({
   onAdd,
 }: {
   name: string
-  still?: string
+  still: string
   about: string
   amount: string
   unseen?: string
@@ -110,11 +107,12 @@ const Offers = ({
   onAdd: (item: WrittenItem, thing_id?: string | null) => void
 }) => {
   const { same, others } = useMatching(here, shown, written)
+  const all = same === undefined ? others : [same, ...others]
   const amount =
     written.amount === null ? '' : amountOf(here, shown, [{ amount: written.amount, unit: written.unit }])
   const offer = (known: Known) => ({
     name: known.name,
-    about: aboutMatch(here, shown, known, written),
+    about: [...toldApart(all, known), aboutMatch(here, shown, known, written)].join(', '),
     amount,
     onAdd: () => onAdd({ ...written, name: known.name }, known.thing_id),
   })
@@ -132,7 +130,7 @@ const Offers = ({
     <ul class="rows offers" aria-label={here.say('suggestions')}>
       <Offer key="as written" still="as written" hasRoom {...as_written} />
       {others.map((known) => (
-        <Offer key={nameKey(known.name)} hasRoom {...offer(known)} />
+        <Offer key={keyAmong(others, known)} still={keyAmong(others, known)} hasRoom {...offer(known)} />
       ))}
     </ul>
   )
@@ -151,6 +149,7 @@ const Often = ({
 }) => {
   const often = useOften(here, shown)
   if (often.length === 0) return null
+  const all = often.map(({ known }) => known)
 
   return (
     <section class="often" hidden={isHidden}>
@@ -158,9 +157,12 @@ const Often = ({
       <ul class="rows offers">
         {often.map(({ known, is_on_list }) => (
           <Offer
-            key={known.name}
+            key={keyAmong(all, known)}
+            still={keyAmong(all, known)}
             name={known.name}
-            about={aboutOften(here, shown, known)}
+            about={[...toldApart(all, known), aboutOften(here, shown, known)]
+              .filter((text) => text !== '')
+              .join(', ')}
             unseen={is_on_list ? here.say('on_list_already') : ''}
             amount=""
             isAdded={is_on_list}

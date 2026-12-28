@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +39,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -57,24 +61,33 @@ fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifi
     awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
 }
 
-private class Drawn(var order: Any?, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
+private class Drawn(var order: Any?, var search: String, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
 
 /**
  * For a list whose rows can change places by themselves. A finger that comes down on a row that has just moved was on its
  * way to something else, so it does nothing. [order] is what the places come from, and [onTouch] is told how far down.
- * The flow tells of new places a little after they are drawn, so a finger looks for itself too.
+ * The flow tells of new places a little after they are drawn, so a finger looks for itself too. Someone who changes the
+ * [search] means what it finds, so that may be pressed at once.
  */
 @Composable
-fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y: Int) -> Unit = {}): Modifier {
+fun Modifier.missingWhatJustMoved(
+    place: LazyListState,
+    order: Any?,
+    search: String = "",
+    onTouch: (y: Int) -> Unit = {},
+): Modifier {
     val moved = remember { JustMoved(SystemClock::elapsedRealtime) }
-    val drawn = remember { Drawn(order) }
+    val drawn = remember { Drawn(order, search) }
     val far = with(LocalDensity.current) { FAR.roundToPx() }
     val tell by rememberUpdatedState(onTouch)
 
-    if (drawn.order != order) {
+    if (drawn.order != order || drawn.search != search) {
         SideEffect {
-            drawn.before = place.layoutInfo.takeIf { it.visibleItemsInfo.isNotEmpty() }
+            val isSearch = drawn.search != search
+            drawn.before = place.layoutInfo.takeIf { !isSearch && it.visibleItemsInfo.isNotEmpty() }
+            if (isSearch) drawn.last = null
             drawn.order = order
+            drawn.search = search
         }
     }
     val look = { now: LazyListLayoutInfo ->
@@ -124,10 +137,13 @@ fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
     }
 }
 
-/** For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. */
+/**
+ * For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. The same
+ * goes for what [isLate], since it has come where something else was.
+ */
 @Composable
-fun Modifier.missedWhenPushed(): Modifier {
-    val pushedAt = remember { longArrayOf(0) }
+fun Modifier.missedWhenPushed(isLate: Boolean = false): Modifier {
+    val pushedAt = remember { longArrayOf(if (isLate) SystemClock.elapsedRealtime() else 0) }
     val was = remember { arrayOfNulls<Offset>(1) }
 
     return onGloballyPositioned {
@@ -137,6 +153,34 @@ fun Modifier.missedWhenPushed(): Modifier {
     }.watchingTouches(Unit) { event ->
         val isNew = SystemClock.elapsedRealtime() - pushedAt[0] < JUST_NOW
         if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** Whether this has been drawn before, so that what is new in it now has come while someone looked. */
+@Composable
+fun isDrawn(): Boolean {
+    val drawn = remember { booleanArrayOf(false) }
+    SideEffect { drawn[0] = true }
+
+    return drawn[0]
+}
+
+/** [Rows] that can come and go while someone looks at them. */
+@Composable
+fun <One> ChangingRows(all: List<One>, idOf: (One) -> Any?, row: @Composable (One) -> Unit) {
+    val isLate = isDrawn()
+
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
+        Column {
+            all.forEachIndexed { at, one ->
+                key(idOf(one)) {
+                    Column(Modifier.missedWhenPushed(isLate)) {
+                        if (at > 0) HorizontalDivider(color = colors.line)
+                        row(one)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -216,4 +260,22 @@ fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modi
             }
         }
     }
+}
+
+/** For half a second after there is something new here, a finger that comes down was on its way to what was here before. */
+@Composable
+fun Modifier.missedWhenNew(what: Any?): Modifier {
+    val since = remember(what) { SystemClock.elapsedRealtime() }
+
+    return watchingTouches(since) { event ->
+        val isNew = SystemClock.elapsedRealtime() - since < JUST_NOW
+        if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** Neither seen nor pressed, but what is around it stays where it is. */
+fun Modifier.onlyRoom(): Modifier = layout { measurable, constraints ->
+    val room = measurable.measure(constraints)
+
+    layout(room.width, room.height) {}
 }

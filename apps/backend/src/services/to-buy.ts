@@ -1,6 +1,6 @@
 import type { Item, Thing } from '@grotti/shared'
 
-import { nameKey } from '@grotti/shared'
+import { nameKey, namesBeside } from '@grotti/shared'
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -8,6 +8,7 @@ import type { Doing } from './sight.ts'
 
 import { item, itemPart, list, thing } from '../db/schema.ts'
 import { logChange } from './changes.ts'
+import { namesAtIca } from './ica-names.ts'
 import { linkToThing, readItems } from './items.ts'
 import { thingNamed } from './things.ts'
 
@@ -31,8 +32,9 @@ const isLoose = (db: Database) =>
 
 const itemsOf = (db: Database, thing_id: string) => onLists(db).where(eq(item.thing_id, thing_id)).all()
 
-const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) => {
-  const isNamed = inArray(item.name_key, [name, ...other_names].map(nameKey))
+const itemsWithout = (db: Database, named: Thing) => {
+  const { household_id, name } = named
+  const isNamed = inArray(item.name_key, [name, ...namesBeside(named)].map(nameKey))
 
   return onLists(db)
     .where(and(eq(list.household_id, household_id), isNamed, isLoose(db)))
@@ -41,19 +43,20 @@ const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) 
 
 type OnList = ReturnType<typeof itemsOf>[number]
 
-const amountsOf = ({ total, bought, to_buy, enough }: Item): string =>
-  JSON.stringify([total, bought, to_buy, enough])
+const shownOf = ({ total, bought, to_buy, enough, name_here }: Item, name_at_ica?: string): string =>
+  JSON.stringify([total, bought, to_buy, enough, name_here, name_at_ica])
 
-const amountsOn = (db: Database, items: readonly OnList[]): Map<string, string> =>
-  items.length === 0
-    ? new Map()
-    : new Map(
-        readItems(
-          db,
-          items.map(({ id }) => id),
-          null,
-        ).map((one) => [one.id, amountsOf(one)]),
-      )
+const allShownOf = (db: Database, items: readonly OnList[]): Map<string, string> => {
+  if (items.length === 0) return new Map()
+  const read = readItems(
+    db,
+    items.map(({ id }) => id),
+    null,
+  )
+  const at_ica = namesAtIca(db, read)
+
+  return new Map(read.map((one) => [one.id, shownOf(one, at_ica.get(one.id))]))
+}
 
 const newThingsFor = (db: Database, saved: Thing, known: readonly OnList[]) =>
   saved.removed === null
@@ -86,9 +89,9 @@ export const changingBought = (
     .where(inArray(item.id, needed))
     .all()
     .filter(({ is_shown }) => is_shown)
-  const before = amountsOn(db, shown)
+  const before = allShownOf(db, shown)
   save()
-  const after = amountsOn(db, shown)
+  const after = allShownOf(db, shown)
   const changed = shown.filter(({ id }) => before.get(id) !== after.get(id))
   logItems(db, doing, changed)
 
@@ -105,12 +108,12 @@ export const changingToBuy = (
   const known = itemsOf(db, saved.id)
   const joining = joined_id === null ? [] : itemsOf(db, joined_id)
   const shown = known.filter(({ is_shown }) => is_shown)
-  const before = amountsOn(db, shown)
+  const before = allShownOf(db, shown)
   save()
 
   const moved = [...newThingsFor(db, saved, known), ...joining.map((one) => ({ one, thing_id: saved.id }))]
   for (const { one, thing_id } of moved) linkToThing(db, one.id, thing_id)
-  const after = amountsOn(db, shown)
+  const after = allShownOf(db, shown)
   const changed = new Map(
     [
       ...shown.filter(({ id }) => before.get(id) !== after.get(id)),

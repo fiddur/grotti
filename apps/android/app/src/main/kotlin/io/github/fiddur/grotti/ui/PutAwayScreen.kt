@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.core.ChosenRow
 import io.github.fiddur.grotti.core.ChosenRows
 import io.github.fiddur.grotti.core.Goes
@@ -82,7 +83,7 @@ private fun Nothing(text: String, onBack: () -> Unit) =
 private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
-    val order = remember { SameOrder() }
+    val order = remember { SameOrder<Item> { listOf(it.id) + it.alsoIds } }
     val items = remember(shown) { order.of(shown.clearable) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -123,7 +124,11 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
         },
     ) {
         PageHeader(stringResource(R.string.put_away), shown.list.name, onDone)
-        LazyColumn(state = scroll, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+        LazyColumn(
+            Modifier.missingWhatJustMoved(scroll, keys),
+            state = scroll,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+        ) {
             item(key = "about") {
                 Text(
                     pluralStringResource(R.plurals.put_away_text, rows.size, rows.size, shown.list.name),

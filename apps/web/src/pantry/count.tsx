@@ -58,7 +58,7 @@ const Row = ({
   const counting = useCounting({ here, thing, stock })
 
   return (
-    <li class="to-count">
+    <li class="to-count" data-still={`count ${thing.id}`}>
       <div class="grow">
         <a href={`/pantry/things/${thing.id}`}>{thing.name}</a>
         <small>
@@ -265,7 +265,7 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
         spot={shown.spot}
         onAdded={count}
       />
-      <div class="buttons at-end">
+      <div class="buttons at-end" data-still="count on">
         <a class={next === undefined ? 'button main' : 'button plain'} href="/pantry">
           {say('done')}
         </a>
@@ -299,6 +299,7 @@ const SpotsToCount = ({
         <button
           key={nameKey(one)}
           type="button"
+          data-still={`count in ${nameKey(one)}`}
           aria-pressed={isSameSpot(one, spot)}
           aria-label={is_counted ? say('is_counted_through', { spot: name }) : undefined}
           onClick={() => onSpot(one)}
@@ -326,7 +327,7 @@ const WhichPlace = ({ here, pantry }: InCount) => {
       <div class="card ways">
         <ul class="rows">
           {all.map(({ path, name, room, count }) => (
-            <li key={path}>
+            <li key={path} data-still={`count place ${path}`}>
               <a class="row" href={`/pantry/count/${path}`}>
                 <span class="grow">
                   <strong>{name}</strong>

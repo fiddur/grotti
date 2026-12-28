@@ -4,6 +4,10 @@ export { langs }
 
 export type Lang = (typeof langs)[number]
 
+export const listLangs = ['as_written', ...langs] as const
+
+export type ListLang = (typeof listLangs)[number]
+
 export const langChoices = ['auto', ...langs] as const
 
 export type LangChoice = (typeof langChoices)[number]

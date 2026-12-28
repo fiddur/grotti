@@ -1,6 +1,7 @@
 import type { IcaLink } from '@grotti/shared'
 import type { OutputOf } from '@grotti/shared/operations'
 
+import { nameHere } from '@grotti/shared'
 import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 
@@ -8,16 +9,19 @@ import type { Database } from '../db/client.ts'
 import type { Deps } from '../deps.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { Viewer } from '../gateway/viewer.ts'
+import type { SeenList } from './access.ts'
 import type { Agreed } from './ica-rules.ts'
 import type { IcaList, Synced } from './ica-sync.ts'
 import type { Doing } from './sight.ts'
 
 import { icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
-import { listSeen, listsSeen } from './access.ts'
+import { itemFor, listSeen, listsSeen } from './access.ts'
 import { authorOf } from './authors.ts'
+import { namedForIca } from './ica-names.ts'
 import { NOTHING_AGREED } from './ica-rules.ts'
 import { syncOnce } from './ica-sync.ts'
+import { readItems } from './items.ts'
 import { giveNotice } from './notices.ts'
 import { personById } from './people.ts'
 import { settingsOf } from './settings.ts'
@@ -49,31 +53,45 @@ const AgreedSchema = z.object({
   gone_since: z.string().nullable(),
 })
 
+const agreedOf = ({ agreed }: Pick<Row, 'agreed'>): Agreed => AgreedSchema.parse(agreed)
+
 const GONE_FOR = 60 * 60 * 1000
 
 export const linkOf = (db: Database, list_id: string): Row | undefined =>
   db.select().from(icaLink).where(eq(icaLink.list_id, list_id)).get()
 
-const asLink = (db: Database, row: Row): IcaLink[] => {
+const asLink = (db: Database, viewer: Viewer, seen: SeenList, row: Row): IcaLink[] => {
   const { list_id, ica_name, account_id, state, last_sent_at, last_fetched_at } = row
+  const items = readItems(db, row.not_placed, null).filter(({ removed }) => removed === null)
+  const names = new Map(agreedOf(row).pairs.map(({ item_id, ours }) => [item_id, ours.name]))
+  const not_placed = namedForIca(db, list_id, items)
+    .filter(({ one, name_there }) => names.get(one.id) === name_there)
+    .map(({ one, name_there, thing_id }) => ({
+      item_id: one.id,
+      name: nameHere(one),
+      name_there,
+      thing_id: itemFor(viewer, seen, one).thing_id === null ? null : thing_id,
+    }))
   const through = personById(db, account_id)
 
-  return through === null ? [] : [{ list_id, ica_name, through, state, last_sent_at, last_fetched_at }]
+  return through === null
+    ? []
+    : [{ list_id, ica_name, through, state, last_sent_at, last_fetched_at, not_placed }]
 }
 
 export const isSignedInAtIca = (db: Database, account_id: string): boolean =>
   db.select().from(icaConnection).where(eq(icaConnection.account_id, account_id)).get()?.state === 'connected'
 
-export const linkIn = (db: Database, list_id: string): IcaLink => {
+export const linkIn = (db: Database, viewer: Viewer, list_id: string): IcaLink => {
   const row = linkOf(db, list_id)
-  const [link] = row === undefined ? [] : asLink(db, row)
+  const [link] = row === undefined ? [] : asLink(db, viewer, listSeen(db, viewer, list_id), row)
   if (link === undefined) throw refused('not_found', 'The list is not linked to ICA')
 
   return link
 }
 
 export const icaStatus = (db: Database, viewer: Viewer): OutputOf<'get_ica_status'> => {
-  const seen = new Set(listsSeen(db, viewer).map(({ list: { id } }) => id))
+  const seen = new Map(listsSeen(db, viewer).map((one) => [one.list.id, one]))
 
   return {
     available: settingsOf(db).ica_on,
@@ -82,8 +100,11 @@ export const icaStatus = (db: Database, viewer: Viewer): OutputOf<'get_ica_statu
       .select()
       .from(icaLink)
       .all()
-      .filter(({ list_id }) => seen.has(list_id))
-      .flatMap((row) => asLink(db, row)),
+      .flatMap((row) => {
+        const its = seen.get(row.list_id)
+
+        return its === undefined ? [] : asLink(db, viewer, its, row)
+      }),
   }
 }
 
@@ -177,7 +198,7 @@ export const syncLink = async (
   const agreed = (): Agreed | undefined => {
     const now = db.select().from(icaLink).where(isThis).get()
 
-    return now === undefined ? undefined : AgreedSchema.parse(now.agreed)
+    return now === undefined ? undefined : agreedOf(now)
   }
 
   const stop = (at: string, is_gone: boolean): void =>
@@ -193,7 +214,13 @@ export const syncLink = async (
     )
 
   try {
-    const linked = { list_id, account_id, agreed, save: (to: Agreed) => update({ agreed: to }) }
+    const linked = {
+      list_id,
+      account_id,
+      agreed,
+      save: (to: Agreed, not_placed?: string[]) =>
+        update({ agreed: to, ...(not_placed === undefined ? {} : { not_placed }) }),
+    }
     const synced = await syncOnce(deps, linked, ica)
     const now = deps.now()
     const at = now.toISOString()

@@ -4,6 +4,7 @@ import type { Shopper } from './shopping.ts'
 
 import {
   add,
+  backToList,
   chooseInMenu,
   chooseToMerge,
   connect,
@@ -11,11 +12,15 @@ import {
   inGroup,
   makeList,
   merge,
+  nameField,
+  openItem,
   openList,
+  remove,
   thing,
   tick,
   untilStill,
 } from './shopping.ts'
+import { pantryStays } from './still-pantry.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -42,6 +47,8 @@ const stockCard = (page: Page, place: string) =>
 const openThing = async (page: Page, name: string) => {
   await openPantry(page)
   await page.getByLabel('Where is it?').fill(name)
+  await page.getByRole('link', { name, exact: true }).first().waitFor()
+  await untilStill(page)
   await page.getByRole('link', { name, exact: true }).first().click()
   await page.getByRole('heading', { level: 1, name, exact: true }).waitFor()
 }
@@ -82,6 +89,7 @@ const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
   ok(widths.length > 0 && Math.min(...widths) > 150, `${names} has room on a tablet held upright`)
   if (before !== null) await page.setViewportSize(before)
+  await untilStill(page)
 }
 
 const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
@@ -171,9 +179,16 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
   await page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
   await shoot(page, 'put-away')
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 700 })
   await untilStill(page)
-  await page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
+  await page.setViewportSize({ width: 390, height: 756 })
+  await page.waitForTimeout(100)
+  const goal = await page.getByRole('button', { name: 'Put 3 in the pantry' }).boundingBox()
+  await page.mouse.click((goal?.x ?? 0) + 40, (goal?.y ?? 0) + 15)
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
+  ok(true, 'a tap works just when the address bar of the phone has gone')
+  if (size !== null) await page.setViewportSize(size)
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
   await thing(page, 'lemons').waitFor()
   ok(true, 'the shopping is put away without a connection')
@@ -271,6 +286,7 @@ const countAPlace = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await page.getByLabel('More things').press('Enter')
   await page.getByText('3 of 3').waitFor()
   await shoot(page, 'count')
+  await untilStill(page)
   await page.getByRole('link', { name: 'Done', exact: true }).click()
   await page.reload()
   await inPlace(page, 'Larder', 'crushed tomatoes').getByText('3 cans').waitFor()
@@ -315,6 +331,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
 
   await cut(elin)
   const isOut = stockCard(page, 'Chest freezer').getByRole('button', { name: 'Out', pressed: true })
+  await untilStill(page)
   await stockCard(page, 'Chest freezer').getByRole('button', { name: 'Used up', exact: true }).click()
   await isOut.waitFor()
   await openThing(page, 'almond flour')
@@ -330,6 +347,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openPantry(olle.page)
   const marked = olle.page.getByRole('region', { name: 'Needs a look' })
   await marked.getByText('Removed by Elin, changed by you').waitFor()
+  await untilStill(olle.page)
   await marked.getByText('almond flour').click()
   await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Keep it' }).click()
@@ -340,6 +358,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await isOut.waitFor()
   await openThing(page, 'almond flour')
   await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()
+  await untilStill(page)
   await page.getByRole('button', { name: 'Bring it back' }).click()
   await page.getByRole('heading', { level: 1, name: 'almond flour', exact: true }).waitFor()
   ok(true, 'what was removed can be brought back')
@@ -370,6 +389,60 @@ const toAList = async (ok: Ok, { page }: Shopper) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('link', { name: `On ${SUNDAY}, 1 l` }).waitFor()
   ok(true, 'a thing is put on a list from the pantry')
+}
+
+const chooseLanguage = async (page: Page, language: string) => {
+  await chooseInMenu(page, 'Name, sorting and language')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Language of what is on the list').selectOption({ label: language })
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+}
+
+const inTwoLanguages = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  const dialog = page.getByRole('dialog')
+  await openList(olle.page, SUNDAY)
+  await openList(page, SUNDAY)
+  await add(page, '1 kg porridge rice')
+  await openItem(page, 'porridge rice')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Frozen' })
+  await inGroup(page, 'Frozen', 'porridge rice').waitFor()
+  await backToList(page)
+  await chooseLanguage(page, 'Swedish')
+  await inGroup(page, 'Fryst', 'porridge rice').waitFor()
+  await inGroup(olle.page, 'Fryst', 'porridge rice').waitFor()
+  ok(true, 'the usual sections of a list are in its language')
+  await openThing(page, 'milk')
+  await page.getByRole('button', { name: 'Name and more' }).click()
+  await dialog.getByLabel('Name in Swedish').fill('Mjölk')
+  await shoot(page, 'thing-names')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.getByText('Also called Mjölk.').waitFor()
+  await thing(olle.page, 'Mjölk').getByText('1 l').waitFor()
+  ok(true, 'a list shows the names in its language, to everyone')
+
+  await cut(elin)
+  await openList(page, SUNDAY)
+  await openItem(page, 'porridge rice')
+  await nameField(page).fill('Grötris')
+  const remembering = page.getByRole('switch', { name: 'Remember it as the name in Swedish' })
+  ok(!(await remembering.isChecked()), 'a new name on a list only changes the pantry when someone says so')
+  await remembering.click()
+  await shoot(page, 'item-name-in-language')
+  await nameField(page).press('Enter')
+  await page.getByRole('heading', { level: 2, name: 'Grötris', exact: true }).waitFor()
+  await openThing(page, 'porridge rice')
+  await page.getByText('Also called round rice, pudding rice, Grötris.').waitFor()
+  await connect(elin)
+  await thing(olle.page, 'Grötris').getByText('1 kg').waitFor()
+  await openList(page, SUNDAY)
+  await chooseLanguage(page, 'As someone wrote it')
+  await thing(olle.page, 'milk').waitFor()
+  await thing(page, 'milk').waitFor()
+  await thing(page, 'Grötris').waitFor()
+  await remove(page, 'Grötris')
+  ok(true, 'a name written on a list is remembered as the name in its language')
 }
 
 const putInSpot = async (page: Page, name: string, place: string, spot: string) => {
@@ -405,6 +478,7 @@ const inSpots = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
 
   await olle.page.setViewportSize({ width: 390, height: 844 })
   const folded = placeCard(olle.page, 'Larder').getByRole('button', { name: /^A/ })
+  await untilStill(olle.page)
   const there = await folded.boundingBox()
   await folded.click()
   const link = olle.page.getByRole('link', { name: 'Count A', exact: true })
@@ -412,8 +486,10 @@ const inSpots = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   const opened = await folded.boundingBox()
   ok(there !== null && there.y === opened?.y && there.height === opened.height, 'a spot opens where it is')
   await shoot(olle.page, 'pantry-spots')
+  await untilStill(olle.page)
   await link.click()
   await olle.page.getByText('0 of 1').waitFor()
+  await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Next, B' }).click()
   await olle.page.getByLabel('Amount of crushed tomatoes').waitFor()
   ok(
@@ -448,6 +524,7 @@ const withOneTap = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =>
     )
   for (const width of [1280, 1090, 800, 390]) {
     await page.setViewportSize({ width, height: 900 })
+    await untilStill(page)
     const before = await places()
     await row.getByRole('button', { name: `Add porridge rice to ${SUNDAY}` }).click()
     await row.getByRole('button', { name: /^Undo/ }).waitFor()
@@ -504,10 +581,12 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await oneThing(ok, shoot, ...people)
   await oneOfTwo(ok, shoot, ...people)
   await toAList(ok, people[0])
+  await inTwoLanguages(ok, shoot, ...people)
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
   await inSpots(ok, shoot, ...people)
   await withOneTap(ok, shoot, ...people)
+  await pantryStays(ok, ...people, SUNDAY)
   await wordsHoldInTable(ok, elin)
   await openList(elin, SUNDAY)
   await tick(elin, 'milk')

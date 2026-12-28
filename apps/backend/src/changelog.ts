@@ -2,6 +2,36 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Varorna i skafferiet ligger också kvar medan du använder det, som raderna på en lista. Det som någon annan lägger till medan du har skafferiet öppet hamnar sist, och ett tryck på något som just har flyttat sig gör ingenting',
+        en: 'The things in the pantry also stay where they are while you use it, like the rows of a list. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
+      },
+      {
+        sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
+        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+      {
+        sv: 'En lista som är kopplad till ICA föreslår ICA:s egna varunamn när du skriver, så att ICA vet var i butiken varan finns. Under ICA i listans meny står det vad ICA inte känner igen',
+        en: 'A list that is linked to ICA suggests ICA’s own names for goods as you write, so that ICA knows where in the store they are. Under ICA in the list’s menu you see what ICA does not recognise',
+      },
+      {
+        sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
+        en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
+      },
+      {
+        sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk, eller på listans om den har ett eget, även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
+        en: 'The usual sections, such as Dairy and eggs, are shown in your language, or in that of the list if it has one, also when the household was made in another. Sections that you have named yourselves keep their names',
+      },
+      {
+        sv: 'Under ”Dina uppgifter” står det nu att ICA kan få en varas namn från skafferiet, att servern sparar vad ICA inte känner igen, vem som ser det och hur ICA:s varunamn hämtas',
+        en: 'Under “Privacy” it now says that ICA can get the name of a thing from the pantry, that the server saves what ICA does not recognise, who sees that, and how ICA’s names for goods are fetched',
+      },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-28',
     notes: [

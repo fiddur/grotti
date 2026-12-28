@@ -801,6 +801,10 @@ a.row:hover {
   border-top: 1px solid var(--line);
 }
 
+.only-room {
+  visibility: hidden;
+}
+
 .grow {
   display: flex;
   flex: 1;
@@ -861,6 +865,25 @@ a.row:hover {
   background: var(--chip);
   font-size: 14px;
   font-weight: 600;
+}
+
+.goods {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.goods > * {
+  flex: none;
+}
+
+.goods .chip {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-family: inherit;
 }
 
 button.chip {

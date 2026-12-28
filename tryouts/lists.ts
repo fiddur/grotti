@@ -184,7 +184,7 @@ const answeringLate = async (page: Page, slow: string): Promise<string[]> => {
     const what = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
     asked.push(what)
     const response = await route.fetch()
-    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 1500))
+    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 5000))
     asked.push(`${what} answered`)
     await route.fulfill({ response })
   })
@@ -234,7 +234,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   ok(new URL(page.url()).searchParams.has('list'), 'the menu of a list leads to the recipes, with the list')
   await openList(page, FOOD)
 
-  await chooseInMenu(page, 'Name and sorting')
+  await chooseInMenu(page, 'Name, sorting and language')
   await page.getByRole('dialog').getByLabel('Sort by').selectOption({ label: 'Name' })
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await page.getByRole('region', { name: 'Left to buy' }).waitFor()
