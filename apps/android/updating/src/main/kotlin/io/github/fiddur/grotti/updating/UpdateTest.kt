@@ -191,5 +191,10 @@ class UpdateTest {
         press("Your account", By::desc)
         press("This phone")
         find(By.textStartsWith("Elin Ek at "))
+
+        press("Disconnect from the server")
+        find(By.text("Sign in"))
+        find(By.textStartsWith("${server.removePrefix("http://")} opens in the browser"))
+        shoot("connect-known-after-update")
     }
 }

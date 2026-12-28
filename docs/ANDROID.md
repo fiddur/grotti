@@ -43,17 +43,36 @@ It starts a server and a made-up Byggvir with two recipes (`tryouts/made-up-bygg
 
 With `update` it instead installs an older build, signs in and ticks something while the server refuses the old app.
 Then it updates the app from the server, looks for the tick on the server, stops the server and checks that the lists
-are still there.
+are still there. Last it disconnects, and checks that the updated app offers to sign in to the server it came from.
 
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
 wide. They are saved with each run as `phone-26` and `phone-36`.
 
 ## How people sign in
 
-They scan the QR code on their account page, or press "Open in the app" on `/app` or the account page in the phone's own
-browser. That button is a link, `grotti://connect?address=<the server>`, which only tells the app of the server. People
-then sign in on the server's own page, since another app could take a link that signs someone in. They can also write
-the address, or scan the code on `/app`.
+The app knows the server that it was downloaded from, so its first screen has "Sign in", which opens that server's own
+page in the browser. There is also a button for using another server. An app that did not come from a server, such as one
+that you build yourself, asks for the server at once.
+
+To choose another server, or to sign in without the browser, people scan the QR code on their account page, or press
+"Open in the app" on `/app` or the account page in the phone's own browser. That button is a link,
+`grotti://connect?address=<the server>`, which only tells the app of the server. People then sign in on the server's own
+page, since another app could take a link that signs someone in. They can also write the address, or scan the code on
+`/app`.
+
+### How the app knows its server
+
+Every server hands out the same signed app, and none of them has the key. When a server sends `/app/grotti.apk`, it
+writes its address into the file's [signing block](https://source.android.com/docs/security/apksigning/v2), as an entry
+of its own beside the signatures (`signing-block.ts` in the backend). The signatures cover everything in the file except
+that block, and Android ignores entries that it does not know, so the file is still signed by the same key. The app
+reads the entry from its own file (`CameFrom.kt`). `/api/version` tells the size and the hash of the file with the
+address in it, so an update brings the address along.
+
+Since no signature covers the address, anyone who passes the file on can change it, just as they can send a link to a
+server of their own. So the app shows the server's name beside the button, and never connects before someone presses it.
+
+The address is the one the server was set up at. If it moves, people get the app with the new address from then on.
 
 The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
 new refresh token before it uses the access token that came with it, since the old one stops working.

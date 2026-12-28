@@ -118,7 +118,8 @@ trusts what is on the list, so only add servers that are yours.
 ## The Android app
 
 From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
-page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones
+page to download it from. Until then, that page says that there is no app. There is nothing to set up, and the app that
+people download from your server already knows its address. Phones
 reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from
 Let's Encrypt. A certificate from an authority of your own does not work.
 

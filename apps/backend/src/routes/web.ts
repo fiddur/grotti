@@ -7,10 +7,13 @@ import path from 'node:path'
 
 import type { Deps } from '../deps.ts'
 
+import { androidAppOf } from '../services/android-app.ts'
+
 const wantsPage = (request: FastifyRequest): boolean =>
   (request.method === 'GET' || request.method === 'HEAD') && isPage(request.url.split('?')[0] ?? '')
 
-export const registerWebRoutes = (app: FastifyInstance, { config, android_app }: Deps): void => {
+export const registerWebRoutes = (app: FastifyInstance, deps: Deps): void => {
+  const { config } = deps
   const built = existsSync(path.join(config.web_dist, 'index.html'))
 
   void app.register(fastifyStatic, {
@@ -27,11 +30,12 @@ export const registerWebRoutes = (app: FastifyInstance, { config, android_app }:
     },
   })
 
-  if (android_app !== null) {
+  if (deps.android_app !== null) {
     app.get('/app/grotti.apk', (_request, reply) =>
       reply
         .type('application/vnd.android.package-archive')
-        .sendFile(path.basename(config.apk_file), path.dirname(config.apk_file)),
+        .header('cache-control', 'no-cache')
+        .send(androidAppOf(deps)?.content),
     )
   }
 
