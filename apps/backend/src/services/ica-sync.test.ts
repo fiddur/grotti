@@ -356,6 +356,51 @@ describe('later', () => {
     expect(items().map(({ id }) => id)).toEqual(ids)
   })
 
+  it('loses nothing that is ticked either', async () => {
+    const { ask, elin, on, there, sync, shown, wait } = await linked()
+    await ask(elin, 'tick_item', on('Mjölk'))
+    await ask(elin, 'tick_item', on('Bröd'))
+    await sync()
+    const { read } = there.ica
+    there.ica.read = () => Promise.resolve({ name: 'Hemma', rows: [] })
+    await sync()
+    there.ica.read = read
+    wait(4)
+    await sync()
+
+    expect(shown()).toEqual(['x Bröd', 'x Mjölk 2 l'])
+  })
+
+  it('goes on waiting when something is added here after the list at ICA was empty', async () => {
+    const { add, maja, there, sync, syncFor, shown } = await linked()
+    for (const id of there.ids()) there.remove(id)
+    await sync()
+    await add(maja, 'Ost')
+    await sync()
+    await sync()
+
+    expect(there.shown()).toEqual(['Ost'])
+    expect(shown()).toEqual(['Bröd', 'Mjölk 2 l', 'Ost'])
+    expect(await syncFor(4)).toMatchObject({ is_in_step: true, has_more: false })
+    expect(shown()).toEqual(['Ost'])
+  })
+
+  it('does not bring back what was removed here when the list at ICA is empty for a moment', async () => {
+    const { add, ask, maja, on, there, sync, shown } = await linked()
+    await add(maja, 'Ost')
+    await sync()
+    await ask(maja, 'remove_item', on('Mjölk'))
+    const { read } = there.ica
+    there.ica.read = () => Promise.resolve({ name: 'Hemma', rows: [] })
+    await sync()
+    there.ica.read = read
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(shown()).toEqual(['Bröd', 'Ost'])
+    expect(there.shown()).toEqual(['Bröd', 'Ost'])
+  })
+
   it('takes both of two things off when the list at ICA stays empty', async () => {
     const { there, sync, syncFor, shown } = await linked()
     for (const id of there.ids()) there.remove(id)

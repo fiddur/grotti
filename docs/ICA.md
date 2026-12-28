@@ -50,7 +50,7 @@ meanwhile is sent then.
   goes before it.
 - If five or more things that are not ticked vanish from ICA at once, and they are at least half of the list, Grotti waits three
   minutes and asks four times before it believes it. The same goes when ICA says that the whole list is empty and two or
-  more such things were on it. What is written there meanwhile with the same name is the same thing.
+  more things were on it, ticked or not. What is written there meanwhile with the same name is the same thing.
 - If the answer from ICA lacks something that has to be there, such as the rows, their names or all of their amounts, nothing
   is changed on either side, and Grotti tries again more and more seldom.
 - A row that ICA does not take is sent three times, then three times more as a new row. After that it rests until the thing
