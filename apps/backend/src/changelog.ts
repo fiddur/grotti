@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Koppla en lista till en av dina listor hos ICA, så hålls de lika: saker, mängder och vad som är avbockat går åt båda hållen. Du kopplar under ICA i listans meny. Den som sköter servern slår på det under Inställningar, och servern måste stå i Sverige',
+        en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
+      },
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-28',
     notes: [

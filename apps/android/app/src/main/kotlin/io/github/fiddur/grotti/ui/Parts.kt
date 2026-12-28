@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
@@ -230,6 +232,20 @@ fun Field(
     colors = fieldColors(),
 )
 
+/** For a password. What is written comes from [keepingText], and is never saved on the phone. */
+@Composable
+fun SecretField(written: TextFieldState, modifier: Modifier, label: String, below: String, onEnter: () -> Unit) =
+    OutlinedSecureTextField(
+        state = written,
+        modifier = modifier,
+        textStyle = Type.body,
+        label = { Text(label) },
+        supportingText = { Text(below, style = Type.small) },
+        shape = RoundedCornerShape(10.dp),
+        onKeyboardAction = { onEnter() },
+        colors = fieldColors(),
+    )
+
 /** One of a few, all of them in sight. */
 @Composable
 fun <One> Choice(
@@ -237,6 +253,7 @@ fun <One> Choice(
     options: List<Pair<One, String>>,
     chosen: One,
     enabled: Boolean = true,
+    below: Map<One, String> = emptyMap(),
     onChoose: (One) -> Unit,
 ) =
     Column(Modifier.fillMaxWidth()) {
@@ -258,7 +275,10 @@ fun <One> Choice(
                             onClick = null,
                             colors = RadioButtonDefaults.colors(colors.controlOn, colors.control),
                         )
-                        Text(name, Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(name)
+                            below[one]?.let { Text(it, style = Type.small, color = colors.textSoft) }
+                        }
                     }
                 }
             }

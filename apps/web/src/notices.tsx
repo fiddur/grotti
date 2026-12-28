@@ -73,6 +73,20 @@ const toldBy = (here: Here, notice: Notice): Told | undefined => {
         text: say('notice_deleted_changed_text'),
         link: { label: say('deleted_lists'), href: '/lists/deleted' },
       }
+    case 'app_stopped':
+      return notice.list_id === null
+        ? {
+            icon: 'sync',
+            title: say('ica_again'),
+            text: say('ica_notice_again_text'),
+            link: { label: say('ica_sign_in'), href: '/account' },
+          }
+        : {
+            icon: 'sync',
+            title: say('ica_notice_gone', { name: notice.name }),
+            text: say('ica_notice_gone_text'),
+            link: { label: say('back_to_list'), href: `/lists/${notice.list_id}` },
+          }
     default:
       return undefined
   }
@@ -115,9 +129,18 @@ const Shown = ({ here: { say, live, contact }, id, told }: { here: Here; id: str
 
 export const Notices = ({ here }: { here: Here }) => {
   const { path } = useLocation()
-  const isOnItsPage = ({ list_id, thing_id }: Notice) =>
-    (list_id !== null && `${path}/`.startsWith(`/lists/${list_id}/`)) ||
-    (thing_id !== null && path === `/pantry/things/${thing_id}`)
+  const isListOpen = (id: string) => `${path}/`.startsWith(`/lists/${id}/`)
+  const saysSignInAgain = () =>
+    path === '/account' ||
+    here.lists.some(({ list }) => list.ica_state === 'sign_in_again' && isListOpen(list.id))
+  const isOnItsPage = ({ kind, list_id, thing_id }: Notice) => {
+    if (kind === 'app_stopped') return list_id === null && saysSignInAgain()
+
+    return (
+      (list_id !== null && isListOpen(list_id)) ||
+      (thing_id !== null && path === `/pantry/things/${thing_id}`)
+    )
+  }
 
   return (
     <>

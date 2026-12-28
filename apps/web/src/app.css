@@ -222,6 +222,80 @@ legend {
   font-size: 14px;
 }
 
+.picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.picks legend {
+  color: var(--text);
+  font-size: 17px;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.pick:has(:checked) {
+  border-color: var(--accent);
+  background: var(--highlight);
+}
+
+.pick input {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  border: 2.5px solid var(--control);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.pick input:checked {
+  border: 8px solid var(--accent);
+}
+
+.pick span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--page);
+}
+
+.points > div {
+  display: flex;
+  gap: 14px;
+}
+
+.points p {
+  flex: 1;
+  color: var(--text-soft);
+}
+
+.points strong {
+  display: block;
+  color: var(--text);
+}
+
 .asking {
   flex: 1;
   display: flex;
@@ -556,7 +630,7 @@ label,
   font-weight: 600;
 }
 
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='radio']),
 select {
   width: 100%;
   min-height: 46px;
@@ -754,6 +828,12 @@ a.row:hover {
   background: var(--chip);
   font-size: 14px;
   font-weight: 600;
+}
+
+button.chip {
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
 }
 
 .chip.warning {

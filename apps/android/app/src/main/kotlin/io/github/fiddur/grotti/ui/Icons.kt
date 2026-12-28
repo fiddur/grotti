@@ -89,6 +89,7 @@ object Icons {
         "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5",
     )
     val key = drawing("key", circle(8f, 15.5f, 4f) + "M11 12.5L20 3.5M16.5 7l3 3")
+    val sync = drawing("sync", "M5 10a7.5 7.5 0 0 1 13-2.5L20 10M20 5v5h-5M19 14a7.5 7.5 0 0 1-13 2.5L4 14M4 19v-5h5")
     val mail = drawing("mail", box(3f, 5f, 18f, 14f) + "M4 7l8 6.5L20 7")
     val copy = drawing("copy", box(9f, 9f, 11f, 11f) + "M5 15H4V4h11v1")
     val grip = drawing("grip", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", width = 3f)

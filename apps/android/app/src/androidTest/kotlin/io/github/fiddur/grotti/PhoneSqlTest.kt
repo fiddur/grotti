@@ -66,5 +66,5 @@ class PhoneSqlTest {
 
 private fun list(seq: Long, name: String) = ListSummary(
     "week", seq, name, ListSort.STORE, null, SeenAs.MAKER, true, null, 0, 0, emptyList(), emptyList(), emptyList(),
-    emptyList(), null, null, null, null,
+    emptyList(), null, null, null, null, null, null,
 )

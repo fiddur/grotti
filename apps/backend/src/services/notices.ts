@@ -75,11 +75,23 @@ export const noticesNow = (
   return new Map(rows.filter(reads).map(({ id }) => [id, open.get(id) ?? null]))
 }
 
-type About = { item_id: string } | { thing_id: string } | { deleted_list_id: string }
+type About =
+  | { item_id: string }
+  | { thing_id: string }
+  | { deleted_list_id: string }
+  | { app_stopped: string; account_id: string }
 
 const isAbout = (about: About) => {
   if ('item_id' in about) return eq(notice.item_id, about.item_id)
   if ('thing_id' in about) return eq(notice.thing_id, about.thing_id)
+
+  if ('app_stopped' in about) {
+    return and(
+      eq(notice.kind, 'app_stopped'),
+      eq(notice.name, about.app_stopped),
+      eq(notice.account_id, about.account_id),
+    )
+  }
 
   return and(eq(notice.kind, 'deleted_list_changed'), eq(notice.list_id, about.deleted_list_id))
 }

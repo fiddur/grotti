@@ -22,6 +22,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +54,9 @@ private const val MOST_RECIPES = 100
 
 class LocalCopy(private val sql: Sql, private val app: String) {
     private val json = apiJson
+
+    /** What an older version of the app saved may lack a field that has come since. */
+    private val lenient = Json(apiJson) { explicitNulls = false }
     private val times = MutableStateFlow(0L)
 
     /** A pantry may have a thousand things, and is read each time that something on one of its lists has changed. */
@@ -465,7 +469,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
             .firstNotNullOfOrNull { decoded(serializer, it) }
 
     private fun <One> decoded(serializer: KSerializer<One>, body: String): One? = try {
-        json.decodeFromString(serializer, body)
+        lenient.decodeFromString(serializer, body)
     } catch (_: SerializationException) {
         null
     }

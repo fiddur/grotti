@@ -13,6 +13,7 @@ export interface SignInState {
   google: boolean
   oidc: string | null
   sends_email: boolean
+  offers_ica: boolean
   offers_android_app: boolean
   android_app_id: string
 }

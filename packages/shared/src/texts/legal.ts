@@ -38,6 +38,8 @@ export const legal = area({
       'Telefoner, appar och assistenter du ansluter: vad de heter, vad de får göra och när de användes, och vilken version Androidappen har. Skriver en app åt personer utan konto här sparas också namnen som appen ger dem.',
     privacy_saved_byggvir:
       'En Byggvir du ansluter: dess adress och en krypterad nyckel som låter Grotti läsa recepten.',
+    privacy_saved_ica:
+      'Loggar du in på ICA: en krypterad nyckel som låter Grotti läsa och ändra dina listor där. Ditt personnummer och ditt lösenord skickas till ICA när du loggar in och sparas inte. För varje lista du kopplar sparas vad listan hos ICA heter och vad som stod på den senast.',
     privacy_saved_log:
       'Serverns logg: tid, IP-adress och vilken adress på servern som hämtades, och vad felet var om något gick fel. Den används för att hitta fel och missbruk.',
 
@@ -67,6 +69,8 @@ export const legal = area({
       'Appar och assistenter som du ansluter ser det du låter dem se, tills du tar bort dem. Andra som ser samma listor eller skafferi kan också ansluta appar som får läsa dem. Vad en app gör med uppgifterna bestämmer den som gör appen.',
     privacy_seen_services:
       'En Byggvir du ansluter får dina sökningar bland recepten och ser vilka recept du öppnar, men får inget om dina listor. Inbjudningar med e-post går genom den mejlserver som servern använder.',
+    privacy_seen_ica:
+      'Är en lista kopplad till ICA skickas det som ska köpas dit, med mängd och om det är avbockat, också det som andra på listan har skrivit. ICA får inte veta vem som skrev vad, och får inga kommentarer. För ICA ser allt ut att komma från den som kopplade listan. Alla som ser listan ser vems konto kopplingen använder och vad listan hos ICA heter.',
     privacy_seen_sold: 'Inget säljs, och det finns ingen reklam och ingen spårning.',
 
     privacy_device: 'I din webbläsare och telefon',
@@ -84,8 +88,10 @@ export const legal = area({
     privacy_kept_bought:
       'Vad som har köpts finns kvar också när listan är borta, tills hushållet tas bort. För listor utanför ett hushåll finns det kvar tills kontot för den som gjorde listan tas bort.',
     privacy_kept_invites: 'En inbjudan gäller i 7 dagar och tas bort 30 dagar senare.',
+    privacy_kept_ica:
+      'Nyckeln till ICA finns tills du loggar ut från ICA på din kontosida, eller tills ICA slutar godta den. När du loggar ut tas den bort här, Grotti ber ICA att göra den ogiltig, och dina kopplingar försvinner. Tar du bara bort en koppling raderas det som sparats om den. Det som redan har skickats finns kvar på listan hos ICA tills du tar bort det där.',
     privacy_kept_account:
-      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn. Spår av dina senaste ändringar försvinner efter ungefär 30 dagar, men ditt namn finns kvar på servern också om du bara hade egna listor.',
+      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, nyckeln till ICA, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn. Spår av dina senaste ändringar försvinner efter ungefär 30 dagar, men ditt namn finns kvar på servern också om du bara hade egna listor.',
     privacy_kept_log:
       'Den som driver servern bestämmer hur länge loggen och eventuella säkerhetskopior sparas. Det du har tagit bort kan finnas kvar i dem en tid.',
 
@@ -125,7 +131,7 @@ export const legal = area({
       'Så långt lagen tillåter ansvarar varken den som driver servern eller de som utvecklar Grotti för skador av att Grotti används eller inte fungerar. Du behåller alla rättigheter som lagen ger dig.',
     terms_others: 'Andra tjänster',
     terms_others_text:
-      'Loggar du in med Google, eller ansluter en app eller en Byggvir, gäller också deras egna villkor.',
+      'Loggar du in med Google, kopplar en lista till ICA eller ansluter en app eller en Byggvir gäller också deras egna villkor. Kopplingen till ICA är inte gjord eller godkänd av ICA, och den kan sluta fungera.',
     terms_end: 'Att sluta',
     terms_end_text:
       'Du kan sluta när du vill och be om att kontot tas bort. Den som driver servern kan pausa eller ta bort ett konto som bryter mot villkoren, och kan ändra eller stänga servern.',
@@ -171,6 +177,8 @@ export const legal = area({
       'Phones, apps and assistants you connect: what they are called, what they may do and when they were used, and which version the Android app has. If an app writes for people without an account here, the names it gives them are saved too.',
     privacy_saved_byggvir:
       'A Byggvir you connect: its address and an encrypted key that lets Grotti read the recipes.',
+    privacy_saved_ica:
+      'If you sign in to ICA: an encrypted key that lets Grotti read and change your lists there. Your personal identity number and your password are sent to ICA when you sign in, and are not saved. For each list you link, what the ICA list is called and what was last on it are saved.',
     privacy_saved_log:
       'The server’s log: the time, the IP address and which address on the server was asked for, and what the fault was if something went wrong. It is used to find faults and misuse.',
 
@@ -200,6 +208,8 @@ export const legal = area({
       'Apps and assistants that you connect see what you let them see, until you remove them. Others who see the same lists or pantry can also connect apps that may read them. What an app does with the data is up to whoever makes the app.',
     privacy_seen_services:
       'A Byggvir you connect gets your searches among the recipes and sees which recipes you open, but gets nothing about your lists. Invitations by email go through the mail server that this server uses.',
+    privacy_seen_ica:
+      'If a list is linked to ICA, what is to be bought is sent there, with the amount and whether it is ticked off, also what others on the list have written. ICA is not told who wrote what, and gets no comments. To ICA everything seems to come from the person who linked the list. Everyone who sees the list sees whose account the link uses and what the ICA list is called.',
     privacy_seen_sold: 'Nothing is sold, and there is no advertising and no tracking.',
 
     privacy_device: 'In your browser and phone',
@@ -217,8 +227,10 @@ export const legal = area({
     privacy_kept_bought:
       'What has been bought stays also when the list is gone, until the household is deleted. For lists outside a household it stays until the account of whoever made the list is deleted.',
     privacy_kept_invites: 'An invitation works for 7 days and is deleted 30 days later.',
+    privacy_kept_ica:
+      'The key to ICA stays until you sign out of ICA on your account page, or until ICA stops accepting it. When you sign out it is deleted here, Grotti asks ICA to make it invalid, and your links are removed. If you only remove a link, what was saved about it is deleted. What has already been sent stays on the list in ICA until you remove it there.',
     privacy_kept_account:
-      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name. Traces of your latest changes disappear after about 30 days, but your name stays on the server even if you only had lists of your own.',
+      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the key to ICA, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name. Traces of your latest changes disappear after about 30 days, but your name stays on the server even if you only had lists of your own.',
     privacy_kept_log:
       'Whoever runs the server decides how long the log and any backups are kept. What you have deleted can stay in them for some time.',
 
@@ -258,7 +270,7 @@ export const legal = area({
       'As far as the law allows, neither whoever runs the server nor the people who develop Grotti are liable for harm that comes from using Grotti or from it not working. You keep all the rights that the law gives you.',
     terms_others: 'Other services',
     terms_others_text:
-      'If you sign in with Google, or connect an app or a Byggvir, their own terms apply too.',
+      'If you sign in with Google, link a list to ICA, or connect an app or a Byggvir, their own terms apply too. The link to ICA is not made or approved by ICA, and it can stop working.',
     terms_end: 'Leaving',
     terms_end_text:
       'You can stop whenever you want and ask to have the account deleted. Whoever runs the server can pause or delete an account that breaks the terms, and can change or close the server.',

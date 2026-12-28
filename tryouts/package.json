@@ -6,6 +6,7 @@
   "scripts": {
     "image": "node image.ts",
     "byggvir": "node byggvir.ts",
+    "ica": "node ica.ts",
     "seed": "node seed.ts",
     "check": "tsc --noEmit && oxlint -c ../.oxlintrc.json --type-aware",
     "fix": "oxfmt . && oxlint -c ../.oxlintrc.json --fix"

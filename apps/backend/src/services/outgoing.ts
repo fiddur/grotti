@@ -8,6 +8,8 @@ import { BlockList, isIP } from 'node:net'
 export interface OutsideAnswer {
   status: number
   body: string
+  location?: string | undefined
+  cookies?: string[] | undefined
 }
 
 export interface Asking {
@@ -20,6 +22,12 @@ export interface Asking {
 }
 
 export type AskOutside = (url: URL, asking: Asking) => Promise<OutsideAnswer>
+
+export const withoutAnswer = (failure: unknown): Error =>
+  Object.assign(
+    new Error(failure instanceof Error ? failure.message : 'It failed'),
+    failure instanceof Error && 'code' in failure ? { code: failure.code } : {},
+  )
 
 const closed = () => {
   const networks = new BlockList()
@@ -95,6 +103,7 @@ export const askOutside: AskOutside = (
       return
     }
 
+    const fail = (failure: Error) => reject(withoutAnswer(failure))
     const ask = url.protocol === 'http:' ? askOpenly : askSafely
     const asked = ask(
       url,
@@ -119,11 +128,16 @@ export const askOutside: AskOutside = (
           else parts.push(part)
         })
         answer.on('end', () =>
-          resolve({ status: answer.statusCode ?? 0, body: Buffer.concat(parts).toString('utf8') }),
+          resolve({
+            status: answer.statusCode ?? 0,
+            body: Buffer.concat(parts).toString('utf8'),
+            location: answer.headers.location,
+            cookies: answer.headers['set-cookie'],
+          }),
         )
-        answer.on('error', reject)
+        answer.on('error', fail)
       },
     )
-    asked.on('error', reject)
+    asked.on('error', fail)
     asked.end(body)
   })
