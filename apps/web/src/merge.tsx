@@ -13,7 +13,7 @@ import { Button, Form, Switch, TextField } from './form.tsx'
 import { alike, MOST_WITHOUT_SEARCH } from './merging.ts'
 import { useDoing } from './use.ts'
 
-type Named = Pick<Thing, 'id' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names'>>
+type Named = Pick<Thing, 'id' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names' | 'lang_names'>>
 
 export interface Merged {
   id: string

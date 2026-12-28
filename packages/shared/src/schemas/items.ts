@@ -1,7 +1,15 @@
 import { z } from 'zod'
 
 import { deeds } from '../deeds.ts'
-import { AuthorSchema, IdSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
+import {
+  AuthorSchema,
+  FormerNameSchema,
+  IdSchema,
+  LangNameSchema,
+  QuantitySchema,
+  SeqSchema,
+  TimeSchema,
+} from './common.ts'
 import { named } from './named.ts'
 
 export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
@@ -111,7 +119,13 @@ export const ItemSchema = named(
     id: z.string(),
     list_id: z.string(),
     seq: SeqSchema.describe('The number of its last change'),
-    name: z.string(),
+    name: z.string().describe('As someone wrote it'),
+    name_here: z
+      .string()
+      .optional()
+      .describe(
+        'What the thing is called in the language of the list. Show it instead of the name. Left out when it is the same',
+      ),
     thing_id: z
       .string()
       .nullable()
@@ -197,6 +211,16 @@ export const ThingSchema = named(
     seq: SeqSchema.describe('The number of its last change'),
     name: z.string(),
     other_names: z.array(z.string()),
+    lang_names: z
+      .array(LangNameSchema)
+      .optional()
+      .describe('What it is called in other languages, at most one name for each'),
+    former_names: z
+      .array(FormerNameSchema)
+      .optional()
+      .describe(
+        'What it was called before in the same places. An item that was written by one of them is shown by the name that came instead',
+      ),
     note: z.string(),
     section_id: z.string().nullable(),
     usual_place_id: z.string().nullable().describe('Where it was put away last time'),

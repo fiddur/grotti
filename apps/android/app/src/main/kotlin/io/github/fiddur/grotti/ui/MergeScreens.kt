@@ -43,6 +43,7 @@ import io.github.fiddur.grotti.core.inTotalWith
 import io.github.fiddur.grotti.core.leftOf
 import io.github.fiddur.grotti.core.mergeable
 import io.github.fiddur.grotti.core.nameKey
+import io.github.fiddur.grotti.core.namesBeside
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.toMerge
 
@@ -114,7 +115,7 @@ fun MergeThingScreen(account: Account, thingId: String, onBack: () -> Unit) {
             shown.things,
             Thing::toMerge,
             textOf = { other ->
-                listOf(known(other.inTotal(), showing), other.otherNames.joinToString()).filter { it.isNotEmpty() }.joinToString()
+                listOf(known(other.inTotal(), showing), other.namesBeside.joinToString()).filter { it.isNotEmpty() }.joinToString()
             },
             amountOf = { known(it.kept.inTotalWith(it.gone), showing) },
         ) { pantry.mergeThings(it.kept.id, MergeThingsInput(it.gone.id)) },

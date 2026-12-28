@@ -1,5 +1,6 @@
 import type { Change, Item, ListSummary, Notice, Section, Thing } from '@grotti/shared'
 
+import { langs, listLangs } from '@grotti/shared'
 import { eq } from 'drizzle-orm'
 import { expect, it } from 'vitest'
 
@@ -25,6 +26,7 @@ const plainItem = ({
   list_id,
   section_id,
   name,
+  name_here,
   parts,
   bought,
   ticks,
@@ -38,6 +40,7 @@ const plainItem = ({
   list_id,
   section_id,
   name,
+  name_here,
   parts,
   bought,
   ticks,
@@ -48,9 +51,10 @@ const plainItem = ({
   enough,
 })
 
-const plainList = ({ id, name, seen_as, household_id, people, fed_by }: ListSummary) => ({
+const plainList = ({ id, name, lang, seen_as, household_id, people, fed_by }: ListSummary) => ({
   id,
   name,
+  lang,
   seen_as,
   household_id,
   people,
@@ -252,6 +256,7 @@ const play = async (seed: number) => {
       () => ask(who, 'add_things', { household_id, things: [{ name, stock }] }),
       () => ask(who, 'add_things', { household_id, things: [{ name, other_names: ['Smör'] }] }),
       () => ask(who, 'update_thing', { thing_id: which.thing_id, name }),
+      () => ask(who, 'update_thing', { thing_id: which.thing_id, lang_names: [{ lang: pick(langs), name }] }),
       () => ask(who, 'remove_thing', { thing_id: which.thing_id }),
       () => ask(who, 'restore_thing', { thing_id: which.thing_id }),
       () => ask(who, 'use_up', which),
@@ -322,6 +327,7 @@ const play = async (seed: number) => {
       const in_pantry_too = random(2) === 0
       await ask(pick([elin, maja, nils]), 'merge_items', { list_id: list, item_id, other_id, in_pantry_too })
     },
+    async () => ask(pick([elin, nils]), 'update_list', { list_id: await listNow(), lang: pick(listLangs) }),
     async () => ask(pick([elin, maja]), 'delete_list', { list_id }),
     async () => ask(elin, 'restore_list', { list_id }),
     async () => ask(elin, 'set_list_household', { list_id, household_id: pick([household_id, other, null]) }),

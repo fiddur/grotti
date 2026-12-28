@@ -1,3 +1,5 @@
+import type { InputOf } from '@grotti/shared'
+
 import { describe, expect, it } from 'vitest'
 
 import type { Someone } from '../testing/people.ts'
@@ -112,6 +114,89 @@ describe('the first time', () => {
     expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
     expect(shown()).toEqual(['Fil 1 l'])
     expect(there.shown()).toEqual(['Filmjölk 1 l'])
+  })
+
+  it('gives ICA the Swedish names, whatever language the list is in', async () => {
+    const { add, ask, elin, household_id, list_id, there, sync, items } = openLink()
+    const things = [
+      { name: 'Mjölk', lang_names: [{ lang: 'en' as const, name: 'Milk' }] },
+      { name: 'Flour', lang_names: [{ lang: 'sv' as const, name: 'Vetemjöl' }] },
+    ]
+    await ask(elin, 'add_things', { household_id, things })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await add(elin, 'Milk', 2, 'l')
+    await add(elin, 'Flour')
+    there.add('mjölk')
+    there.add('Smör')
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Smör', 'Vetemjöl', 'mjölk 2 l'])
+    expect(
+      items()
+        .toSorted((one, other) => one.name.localeCompare(other.name))
+        .map(({ name, name_here }) => [name, name_here]),
+    ).toEqual([
+      ['Flour', undefined],
+      ['Milk', undefined],
+      ['Smör', undefined],
+    ])
+  })
+
+  it('changes the name at ICA when a thing gets one in Swedish, and takes a change there', async () => {
+    const { add, ask, elin, household_id, there, sync, items } = openLink()
+    const { changes } = await ask(elin, 'add_things', { household_id, things: [{ name: 'Flour' }] })
+    await add(elin, 'Flour', 1, 'kg')
+    await sync()
+    expect(there.shown()).toEqual(['Flour 1 kg'])
+
+    const lang_names = [{ lang: 'sv' as const, name: 'Vetemjöl' }]
+    await ask(elin, 'update_thing', { thing_id: changes[0]?.id ?? '', lang_names })
+    await sync()
+    expect(there.shown()).toEqual(['Vetemjöl 1 kg'])
+
+    there.change(there.idOf('Vetemjöl'), { name: 'Rågmjöl' })
+    await sync()
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Rågmjöl 1 kg'])
+    expect(items()).toMatchObject([{ name: 'Rågmjöl', thing_id: null }])
+  })
+
+  it('keeps the Swedish name at ICA when the name in the language of the list is corrected', async () => {
+    const { add, ask, elin, household_id, list_id, there, sync } = openLink()
+    const named = (name: string) => ({ lang_names: [{ lang: 'en' as const, name }] })
+    const { changes } = await ask(elin, 'add_things', {
+      household_id,
+      things: [{ name: 'Mjölk', ...named('Mlik') }],
+    })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await add(elin, 'Mlik')
+    await sync()
+    await ask(elin, 'update_thing', { thing_id: changes[0]?.id ?? '', ...named('Milk') })
+
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Mjölk'])
+  })
+
+  it('leaves what was written on a list as it is at ICA too when the thing is called something else', async () => {
+    const { add, ask, elin, household_id, list_id, there, sync } = openLink()
+    const { changes } = await ask(elin, 'add_things', { household_id, things: [{ name: 'Ost' }] })
+    const change = (input: Omit<InputOf<'update_thing'>, 'thing_id'>) =>
+      ask(elin, 'update_thing', { thing_id: changes[0]?.id ?? '', ...input })
+    await add(elin, 'Ost')
+    await sync()
+    await change({ name: 'Prästost' })
+    await sync()
+    expect(there.shown()).toEqual(['Ost'])
+
+    await change({ lang_names: [{ lang: 'sv', name: 'Hushållsost' }] })
+    await sync()
+    expect(there.shown()).toEqual(['Hushållsost'])
+
+    await change({ lang_names: [{ lang: 'sv', name: '' }] })
+    await ask(elin, 'update_list', { list_id, lang: 'sv' })
+    await sync()
+    expect(there.shown()).toEqual(['Prästost'])
   })
 
   it('leaves what is ticked already alone on both sides', async () => {

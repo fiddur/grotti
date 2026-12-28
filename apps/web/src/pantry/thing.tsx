@@ -1,6 +1,6 @@
-import type { Thing } from '@grotti/shared'
+import type { LangName, Thing } from '@grotti/shared'
 
-import { hasId, readNumber } from '@grotti/shared'
+import { hasId, isSameName, langs, namesBeside, readNumber } from '@grotti/shared'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -15,6 +15,7 @@ import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { amountIn } from '../lists/words.ts'
 import { MergeDialog } from '../merge.tsx'
+import { langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
 import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
 import { namesAfter } from './names.ts'
@@ -32,10 +33,58 @@ const DENSEST = 3000
 const MOST_NAMES = 30
 const LONGEST_NAME = 200
 
+const NamesIn = ({
+  here: { say, lang: spoken },
+  names,
+  onNames,
+}: {
+  here: Here
+  names: readonly LangName[]
+  onNames: (names: LangName[]) => void
+}) => {
+  const others = langs.filter((lang) => !names.some((one) => one.lang === lang))
+  const add = (chosen: string) =>
+    onNames([...names, ...others.flatMap((lang) => (lang === chosen ? [{ lang, name: '' }] : []))])
+
+  return (
+    <>
+      {names.map(({ lang, name }) => (
+        <TextField
+          key={lang}
+          label={say('name_in', { lang: langName(lang, spoken) })}
+          value={name}
+          onValue={(now) => onNames(names.map((one) => (one.lang === lang ? { lang, name: now } : one)))}
+          autocomplete="off"
+          maxLength={LONGEST_NAME}
+        />
+      ))}
+      {others.length === 0 ? null : (
+        <Choice
+          label={say('add_name_in')}
+          hint={say('add_name_in_text')}
+          value=""
+          options={[{ value: '', label: say('which_lang') }, ...langOptions(others, spoken)]}
+          onValue={add}
+        />
+      )}
+    </>
+  )
+}
+
+const wrongWith = (names: readonly string[]): 'too_many_names' | 'too_long_name' | undefined => {
+  if (names.length > MOST_NAMES) return 'too_many_names'
+
+  return names.some((name) => name.length > LONGEST_NAME) ? 'too_long_name' : undefined
+}
+
 const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
-  const { say, live, households } = here
+  const { say, live, households, lists } = here
   const [before] = useState({
     name: thing.name,
+    lang_names: namesToAskFor(
+      thing,
+      lists.map(({ list }) => list),
+    ),
     other_names: thing.other_names.join(', '),
     note: thing.note,
     section_id: thing.section_id ?? '',
@@ -55,10 +104,12 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
       return setProblem(say('weight_wrong'))
     }
     const other_names = namesAfter(thing.other_names, before.other_names, now.other_names)
-    if (other_names.length > MOST_NAMES) return setProblem(say('too_many_names'))
-    if (other_names.some((name) => name.length > LONGEST_NAME)) return setProblem(say('too_long_name'))
+    const wrong = wrongWith(other_names)
+    if (wrong !== undefined) return setProblem(say(wrong))
+    const lang_names = namesChanged(before.lang_names, now.lang_names)
     const change = {
       ...(now.name.trim() === before.name ? {} : { name: now.name.trim() }),
+      ...(lang_names.length === 0 ? {} : { lang_names }),
       ...(now.other_names === before.other_names ? {} : { other_names }),
       ...(now.note.trim() === before.note ? {} : { note: now.note.trim() }),
       ...(now.section_id === before.section_id ? {} : { section_id: now.section_id }),
@@ -83,6 +134,7 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           pattern=".*\S.*"
           autocomplete="off"
         />
+        <NamesIn here={here} names={now.lang_names} onNames={(lang_names) => put({ lang_names })} />
         <TextField
           label={say('other_names')}
           hint={say('other_names_text')}
@@ -233,7 +285,8 @@ const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
 
 const About = ({ here, pantry, thing }: InThing) => {
   const { say } = here
-  const { other_names, note, always_at_home } = thing
+  const { name, note, always_at_home } = thing
+  const other_names = namesBeside(thing).filter((one) => !isSameName(one, name))
   const on_lists = onListsOf(here, pantry).get(thing.id) ?? []
 
   return (

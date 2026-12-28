@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
 import {
+  ListLangSchema,
   ListSortSchema,
   ListSummarySchema,
   ShoppingListSchema,
@@ -50,10 +51,15 @@ export const lists = area({
   update_list: {
     method: 'PATCH',
     path: '/api/lists/{list_id}',
-    about: 'Change the name or the sorting of a list.',
+    about: 'Change the name or the sorting of a list, or the language that things on it are shown in.',
     needs: { all: ['lists:write'] },
     reads: false,
-    input: z.object({ list_id: IdSchema, name: NameSchema.optional(), sort: ListSortSchema.optional() }),
+    input: z.object({
+      list_id: IdSchema,
+      name: NameSchema.optional(),
+      sort: ListSortSchema.optional(),
+      lang: ListLangSchema.optional(),
+    }),
     output: ListSummarySchema,
   },
   set_list_household: {

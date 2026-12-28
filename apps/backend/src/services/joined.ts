@@ -5,10 +5,11 @@ import {
   emptyStock,
   goneSince,
   hasId,
+  isSameName,
   knows,
   mergeItem,
   mergeThing,
-  nameKey,
+  namesBeside,
   withLevels,
   withNames,
   withRemovals,
@@ -82,7 +83,7 @@ const halvesOf = <One extends Row>(joins: readonly Joined<One>[]): Half<One>[] =
   )
 
 const hasName = (row: Row, name: string): boolean =>
-  [row.name, ...('other_names' in row ? row.other_names : [])].some((one) => nameKey(one) === nameKey(name))
+  [row.name, ...('other_names' in row ? namesBeside(row) : [])].some((one) => isSameName(one, name))
 
 const halfFor = <One extends Row>(
   joins: readonly Joined<One>[],

@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Suggestion
 import kotlin.math.roundToInt
 
@@ -20,7 +21,7 @@ private fun justNamed(name: String, itemId: String?) = Suggestion(name, null, it
 /** What this phone knows by itself: what is on the list, and what has been bought from it. */
 fun ShownList.known(wanted: String): List<Suggestion> {
     if (nameKey(wanted).isEmpty()) return emptyList()
-    val onList = items.map { justNamed(it.name, it.id) }
+    val onList = items.map { justNamed(it.name, it.id) }.distinctBy { nameKey(it.name) }
     val names = onList.map { nameKey(it.name) }.toSet()
     val before = boughtBefore.filter { nameKey(it) !in names }.map { justNamed(it, null) }
 
@@ -43,15 +44,32 @@ fun ShownList.matching(wanted: String, asked: Suggested?, before: Matching? = nu
     if (q.isEmpty()) return Matching(q, null, emptyList())
     val still = asked?.things.orEmpty().filter { asked?.wanted == q || isNamed(it.name, q) }
     val names = still.map { nameKey(it.name) }.toSet()
-    val now = (still + known(wanted).filter { nameKey(it.name) !in names }).associateBy { nameKey(it.name) }
-    val there = before?.takeIf { it.q == q }?.others.orEmpty().associateBy { nameKey(it.name) }
+    val now = still + known(wanted).filter { nameKey(it.name) !in names }
+    val there = before?.takeIf { it.q == q }
+    val named = now.filter { nameKey(it.name) == q }
+    val same = named.find { there?.same?.isSameAs(it) == true } ?: named.firstOrNull()
 
-    return Matching(q, now[q], (there + now - q).values.take(MOST_SUGGESTIONS))
+    return Matching(q, same, there?.others.orEmpty().withNewest(now.filter { it !== same }).take(MOST_SUGGESTIONS))
 }
 
-fun ShownList.itemOf(known: Suggestion) = items.find {
-    nameKey(it.name) == nameKey(known.name) || (known.thingId != null && it.thingId == known.thingId)
+private fun Suggestion.isSameAs(other: Suggestion): Boolean =
+    if (thingId != null && other.thingId != null) thingId == other.thingId else nameKey(name) == nameKey(other.name)
+
+private fun List<Suggestion>.withNewest(known: List<Suggestion>): List<Suggestion> {
+    val left = known.toMutableList()
+    val newest = map { one -> left.find(one::isSameAs)?.also(left::remove) ?: one }
+
+    return newest + left
 }
+
+/** Two things can be called the same in one language, so the thing goes before the name. */
+fun ShownList.itemOf(known: Suggestion): Item? =
+    items.find { known.thingId != null && it.thingId == known.thingId }
+        ?: items.find { (known.thingId == null || it.thingId == null) && nameKey(it.name) == nameKey(known.name) }
+
+/** What the pantry calls it, when another one is called the same on the list. */
+fun List<Suggestion>.toldApart(known: Suggestion): String? =
+    known.thingName?.takeIf { count { nameKey(it.name) == nameKey(known.name) } > 1 }
 
 /** All of [before] stay until each of them is on the list, so that nobody adds the next one by mistake. */
 fun ShownList.oftenBought(fromServer: List<Suggestion>, before: List<Suggestion> = emptyList()): List<Suggestion> =

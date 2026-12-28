@@ -1,7 +1,7 @@
 import type { Pantry, Thing, ThingDetail } from '@grotti/shared'
 import type { OutputOf, ReadInputOf } from '@grotti/shared/operations'
 
-import { hasRight, nameKey } from '@grotti/shared'
+import { hasRight, nameKey, namesBeside } from '@grotti/shared'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -80,7 +80,7 @@ export const findThings = (
 
   const found = thingsIn(db, household_id, { removed }).map((one) => ({
     thing: one,
-    by_name: matchOf(wanted, [one.name, ...one.other_names]),
+    by_name: matchOf(wanted, [one.name, ...namesBeside(one)]),
     by_place: matchOf(wanted, whereabouts(one)),
   }))
 

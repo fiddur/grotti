@@ -12,7 +12,7 @@ data class ToMerge(val id: String, val name: String, val otherNames: List<String
 
 fun Item.toMerge() = ToMerge(id, name, sectionId = sectionId)
 
-fun Thing.toMerge() = ToMerge(id, name, otherNames, sectionId)
+fun Thing.toMerge() = ToMerge(id, name, namesBeside, sectionId)
 
 const val MOST_WITHOUT_SEARCH = 6
 private const val LEAST_ALIKE = 3
