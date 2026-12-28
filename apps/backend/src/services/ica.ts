@@ -26,8 +26,6 @@ const TOKEN = '/oauth/v2/token'
 
 const LOGIN = '/authn/authenticate/IcaCustomers'
 
-const DISCOVERY = '/oauth/v2/oauth-anonymous/.well-known/openid-configuration'
-
 const APP_ADDRESS = 'icacurity://app'
 
 const APP_CLIENT = {
@@ -343,19 +341,6 @@ export const renewIcaKeys = async (deps: Asker, keys: IcaKeys): Promise<IcaKeys 
   return answer.status === 400 || answer.status === 401
     ? 'sign_in_again'
     : keysIn(deps, keys, 'renewing', answer, keys.refresh)
-}
-
-export const giveBackIcaKeys = async (deps: Asker, keys: IcaKeys): Promise<void> => {
-  const { revocation_endpoint } = read(
-    'its description',
-    z.object({ revocation_endpoint: z.url() }),
-    await ask(deps, `${ICA_SIGN_IN}${DISCOVERY}`),
-  )
-  const form = formOf({ token: keys.refresh, token_type_hint: 'refresh_token' })
-  await ask(deps, revocation_endpoint, {
-    ...form,
-    headers: { ...form.headers, authorization: basicOf(keys) },
-  })
 }
 
 const RowSchema = z.looseObject({
