@@ -2,16 +2,22 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Varorna i skafferiet ligger också kvar medan du använder det, som raderna på en lista. Det som någon annan lägger till medan du har skafferiet öppet hamnar sist, och ett tryck på något som just har flyttat sig gör ingenting',
+        en: 'The things in the pantry also stay where they are while you use it, like the rows of a list. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
+      },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-28',
     notes: [
       {
         sv: 'Raderna på en lista ligger kvar medan du använder den, så att du inte råkar trycka på fel vara. Det som bockas av, av dig eller någon annan, flyttas till ”I vagnen” först när ingen har rört listan på fyra sekunder. Meddelanden som kommer medan en sida är öppen lägger sig längst ner i stället för att knuffa undan det du ska trycka på',
         en: 'The rows of a list stay where they are while you use it, so that you do not press the wrong thing. What is ticked off, by you or someone else, only moves to “In the cart” when nobody has touched the list for four seconds. Messages that come while a page is open lie at the bottom instead of pushing away what you were about to press',
-      },
-      {
-        sv: 'I skafferiet ligger varorna också kvar. Det som någon annan lägger till medan du har skafferiet öppet hamnar sist, och ett tryck på något som just har flyttat sig gör ingenting',
-        en: 'The things in the pantry stay where they are too. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
       },
       {
         sv: 'Slå ihop två rader som är samma vara, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
