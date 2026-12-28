@@ -921,8 +921,8 @@
         "tags": [
           "invites"
         ],
-        "summary": "Make a link that lets one person into the server, a household or a list",
-        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
+        "summary": "Make a link that lets someone into the server, a household or a list",
+        "description": "Make a link that lets someone into the server, a household or a list. It works for one person, or with for_many for everyone who gets it. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1100,7 +1100,7 @@
           "invites"
         ],
         "summary": "Join with an invitation, as the person who is signed in",
-        "description": "Join with an invitation, as the person who is signed in. The link then stops working, unless they were in already.\n\nNeeds the right account:write.",
+        "description": "Join with an invitation, as the person who is signed in. The link then stops working, unless it is for many or they were in already.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3782,8 +3782,8 @@
         "tags": [
           "server"
         ],
-        "summary": "Sign someone out everywhere and stop them from signing in, without deleting anything",
-        "description": "Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.\n\nNeeds the right server:write.",
+        "summary": "Sign someone out everywhere and stop them from signing in, without deleting what they have done",
+        "description": "Sign someone out everywhere and stop them from signing in, without deleting what they have done. Links for many to households that they are in, or see a list of, stop working. For admins. Only a superadmin can pause another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -5041,6 +5041,10 @@
             "type": "string",
             "pattern": "^[\\w-]{1,60}$"
           },
+          "for_many": {
+            "description": "Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It also stops working when someone who is in the household, or a guest on one of its lists, is removed or paused, or leaves the household",
+            "type": "boolean"
+          },
           "email": {
             "type": "string",
             "maxLength": 200,
@@ -5522,6 +5526,10 @@
                 "$ref": "#/components/schemas/Person"
               }
             ]
+          },
+          "for_many": {
+            "description": "Everyone with the link can join, until it expires, someone leaves the household, or a member or a guest on its lists is removed or paused",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5536,7 +5544,7 @@
           "expires_at",
           "used_by"
         ],
-        "description": "An invitation. It works for one person"
+        "description": "An invitation. It works for one person, unless it is for many"
       },
       "InviteOffer": {
         "type": "object",
@@ -5563,6 +5571,10 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "is_in": {
+            "description": "The one who asks is signed in, and in already",
+            "type": "boolean"
           }
         },
         "required": [

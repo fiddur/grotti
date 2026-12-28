@@ -216,6 +216,7 @@ export const invite = sqliteTable(
     expires_at: text('expires_at').notNull(),
     used_at: text('used_at'),
     used_by: text('used_by').references(() => account.id, { onDelete: 'set null' }),
+    for_many: yes('for_many').notNull().default(false),
   },
   (table) => [
     check(
