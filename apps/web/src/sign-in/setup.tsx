@@ -5,6 +5,8 @@ import type { Outer } from '../here.ts'
 
 import { ask } from '../api.ts'
 import { Button, Form, Problem, TextField } from '../form.tsx'
+import { LanguagePicker } from '../language-picker.tsx'
+import { newLang } from '../language.ts'
 import { Outside } from '../outside.tsx'
 import { useDoing } from '../use.ts'
 import { deviceName, makePasskey, passkeyProblem } from './passkey.ts'
@@ -16,7 +18,8 @@ const Log = ({ command, title }: { command: string; title?: string }) => (
   </div>
 )
 
-const Recover = ({ outer: { state, say } }: { outer: Outer }) => {
+const Recover = ({ outer }: { outer: Outer }) => {
+  const { state, say } = outer
   const [code, setCode] = useState('')
   const doing = useDoing(say)
   const { address } = state
@@ -30,6 +33,11 @@ const Recover = ({ outer: { state, say } }: { outer: Outer }) => {
   return (
     <Outside
       title={say('recover')}
+      below={
+        <div class="links">
+          <LanguagePicker outer={outer} />
+        </div>
+      }
       lead={
         <>
           <h1>{say('recover')}</h1>
@@ -63,19 +71,25 @@ const Recover = ({ outer: { state, say } }: { outer: Outer }) => {
   )
 }
 
-const First = ({ outer: { say, lang } }: { outer: Outer }) => {
+const First = ({ outer }: { outer: Outer }) => {
+  const { say } = outer
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const doing = useDoing(say, passkeyProblem)
 
   const start = async () => {
-    await makePasskey({ for: 'setup', code, name, address: location.origin, lang }, deviceName())
+    await makePasskey({ for: 'setup', code, name, address: location.origin, ...newLang() }, deviceName())
     location.assign('/')
   }
 
   return (
     <Outside
       title={say('mill_running')}
+      below={
+        <div class="links">
+          <LanguagePicker outer={outer} />
+        </div>
+      }
       lead={
         <>
           <h1>{say('mill_running')}</h1>

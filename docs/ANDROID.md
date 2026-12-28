@@ -87,6 +87,16 @@ server of their own. So the app shows the server's name beside the button, and n
 The address is the one the server was set up at. If it moves, new downloads get the new address. An app that is already
 on a phone gets it with its next update, and until then people choose "Use another server".
 
+## Which language it speaks
+
+The one that the person has chosen on their account, or else the server's default. When there is neither, and before
+someone has signed in, it speaks the language of the phone. The app asks for it each time that it is opened.
+
+From Android 13 on it tells the phone, which keeps a language for each app. What someone chooses for Grotti in the
+phone's settings goes before the server's default, and holds until they choose a language on their account. Before
+Android 13 the app loads its own texts in that language, in `Speaking.kt`: every activity and service with texts has to
+go through `inItsLanguage`.
+
 ## How a Byggvir is connected
 
 The app asks the server for the address where the person says yes, and opens it in the phone's browser. Byggvir sends

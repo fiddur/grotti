@@ -11,6 +11,8 @@ import { Avatar } from '../avatar.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { INVITATION, keepHousehold } from '../here.ts'
 import { Icon } from '../icons.tsx'
+import { LanguagePicker } from '../language-picker.tsx'
+import { newLang } from '../language.ts'
 import { Outside } from '../outside.tsx'
 import { NotLoaded } from '../page.tsx'
 import { LegalLinks } from '../pages/legal.tsx'
@@ -99,11 +101,11 @@ const JoinSignedIn = ({
 }
 
 const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: string }) => {
-  const { say, lang } = outer
+  const { say } = outer
   const [name, setName] = useState('')
   const doing = useDoing(say, passkeyProblem)
   const join = async () => {
-    enter(await makePasskey({ for: 'join', token, name, lang }, deviceName()))
+    enter(await makePasskey({ for: 'join', token, name, ...newLang() }, deviceName()))
   }
 
   const have_account = (
@@ -149,7 +151,7 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
         door={() => ({
           for: 'join',
           token,
-          lang,
+          ...newLang(),
           next: nextPage(),
           ...(name.trim() === '' ? {} : { name }),
         })}
@@ -218,9 +220,10 @@ const Joining = ({
       below={
         <>
           <OpenInApp outer={outer} token={token} />
-          <p class="links">
+          <div class="links">
             <LegalLinks say={say} />
-          </p>
+            <LanguagePicker outer={outer} />
+          </div>
         </>
       }
     >

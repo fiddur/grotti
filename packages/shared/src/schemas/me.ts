@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { langFrom } from '../lang.ts'
 import { rights } from '../rights.ts'
 import { LangSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
@@ -22,6 +23,12 @@ export const ServerRoleSchema = named(
   z.enum(['user', 'admin', 'superadmin']),
 )
 
+export const LangFromSchema = named(
+  'LangFrom',
+  'person: they have chosen it themselves. server: it is the default of the server. device: nobody has chosen, so an app shows the language of the phone or the browser that it runs on',
+  z.enum(langFrom),
+)
+
 export const MeSchema = named(
   'Me',
   'The person that the caller acts for, and what the caller may do',
@@ -29,7 +36,10 @@ export const MeSchema = named(
     id: z.string(),
     name: z.string(),
     email: z.string().nullable().describe('Empty for an app without the right account:write'),
-    lang: LangSchema,
+    lang: LangSchema.describe(
+      'The language that the server writes to them in. Where nobody has chosen, the one their browser had when they joined',
+    ),
+    lang_from: LangFromSchema.optional().describe('Who has chosen the language'),
     role: ServerRoleSchema.nullable().describe('Empty for an app without the right account:write'),
     app: z.string().nullable().describe('The connected app that is asking, if it is one'),
     rights: z.array(RightSchema),

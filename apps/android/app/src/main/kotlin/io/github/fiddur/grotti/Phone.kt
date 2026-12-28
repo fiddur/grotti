@@ -15,10 +15,12 @@ import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
+import io.github.fiddur.grotti.core.Language
 import io.github.fiddur.grotti.core.Update
-import io.github.fiddur.grotti.core.byggvirAnswerIn
+import io.github.fiddur.grotti.core.asPhone
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
+import io.github.fiddur.grotti.core.byggvirAnswerIn
 import io.github.fiddur.grotti.core.invitationIn
 import io.github.fiddur.grotti.core.invitationToOpenIn
 import io.github.fiddur.grotti.core.isServerCode
@@ -28,16 +30,26 @@ import io.github.fiddur.grotti.core.serverToOpenIn
 import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 private const val SERVER = "server"
 private const val NOT_NOW = "not_now"
 private const val ASKED_TO_NOTIFY = "asked_to_notify"
 private const val PANTRY_BY_THING = "pantry_by_thing"
+private const val LANGUAGE = "language"
+private const val TOLD_ANDROID = "told_android"
+private const val IS_OWN = "_is_own"
 private const val INVITED_TO = "invited_to"
 private const val INVITED_BY = "invited_by"
 private const val INVITED_IN_BROWSER = "invited_in_browser"
@@ -115,6 +127,31 @@ class Phone(
 
     /** How the person wants to see the pantry on this phone. Otherwise it is by place. */
     val isPantryByThing: StateFlow<Boolean> = byThing
+
+    /** What the app speaks by itself, before Android 13. */
+    var language: Language
+        get() = languageIn(LANGUAGE)
+        set(value) = keep(LANGUAGE, value)
+
+    /** What Android was last told to speak in the app, from Android 13 on. A phone may be updated from the one to the other. */
+    var toldAndroid: Language
+        get() = languageIn(TOLD_ANDROID)
+        set(value) = keep(TOLD_ANDROID, value)
+
+    private fun languageIn(name: String) =
+        Language(saved.getString(name, null).orEmpty(), saved.getBoolean("$name$IS_OWN", false))
+
+    private fun keep(name: String, language: Language) = saved.edit {
+        putString(name, language.tag)
+        putBoolean("$name$IS_OWN", language.isTheirOwn)
+    }
+
+    /** The language that the person wants, or null while that is not known. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val wantedLanguage: Flow<Language?> = currentAccount
+        .flatMapLatest { account -> account?.copy?.run { changed.map { language } } ?: flowOf(asPhone) }
+        .flowOn(Dispatchers.IO)
+        .distinctUntilChanged()
 
     var isNewServer = false
         private set
