@@ -2,13 +2,9 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
-    version: '0.4.0',
+    version: '0.5.0',
     date: '2026-12-28',
     notes: [
-      {
-        sv: 'Koppla en lista till en av dina listor hos ICA, så synkas varor, mängder och vad som är avbockat åt båda hållen. Du gör det under ICA i listans meny. Den som driver servern slår på det under Inställningar, och servern måste stå i Sverige',
-        en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
-      },
       {
         sv: 'Slå ihop två rader som är samma vara, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
@@ -16,6 +12,20 @@ export const releases: Release[] = [
       {
         sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
         en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+      {
+        sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
+        en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
+      },
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Koppla en lista till en av dina listor hos ICA, så synkas varor, mängder och vad som är avbockat åt båda hållen. Du gör det under ICA i listans meny. Den som driver servern slår på det under Inställningar, och servern måste stå i Sverige',
+        en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
       },
       {
         sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
