@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'Klicka på en sak på listan för att ändra vad den heter. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
+        en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
+      },
+      {
         sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
         en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
       },

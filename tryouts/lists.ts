@@ -11,10 +11,12 @@ import {
   cut,
   inGroup,
   makeList,
+  nameField,
   openedList,
   openItem,
   openList,
   remove,
+  rename,
   setAmount,
   thing,
   tick,
@@ -167,10 +169,8 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
 const changed = async (ok: Ok, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
-  await page.getByRole('button', { name: 'Name and section' }).click()
-  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('dark coffee')
-  await page.getByRole('dialog').getByLabel('Section').selectOption({ label: 'Drinks' })
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await rename(page, 'dark coffee')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
 
@@ -258,21 +258,49 @@ const withoutAPlaceToKeep = async (ok: Ok, { page }: Shopper) => {
   ok(true, 'the lists work in a browser that keeps nothing')
 }
 
-const twoDialogs = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+const renamedMeanwhile = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await openList(elin.page, FOOD)
   await openItem(elin.page, 'tea')
-  await elin.page.getByRole('button', { name: 'Name and section' }).click()
+  await nameField(elin.page).fill('black tea')
   await openList(olle.page, FOOD)
   await openItem(olle.page, 'tea')
-  await olle.page.getByRole('button', { name: 'Name and section' }).click()
-  await olle.page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('green tea')
-  await olle.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await rename(olle.page, 'green tea')
   await thing(elin.page, 'green tea').waitFor({ state: 'attached' })
-  await elin.page.getByRole('dialog').getByLabel('Section').selectOption({ label: 'Drinks' })
-  await elin.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  ok((await nameField(elin.page).inputValue()) === 'black tea', 'a name that is being written stays')
+  await nameField(elin.page).fill('tea')
+  await elin.page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await backToList(olle.page)
   await inGroup(olle.page, 'Drinks', 'green tea').waitFor()
   ok(true, 'one renames while another picks a section: both count')
+}
+
+const renamedAndLeft = async (ok: Ok, { page }: Shopper) => {
+  await openList(page, FOOD)
+  await add(page, 'vingar')
+  await openItem(page, 'vingar')
+  await nameField(page).fill(' ')
+  await nameField(page).press('Enter')
+  ok((await nameField(page).inputValue()) === 'vingar', 'without a name, a thing keeps the one it had')
+
+  await nameField(page).fill('vinegar')
+  await page.evaluate(() => {
+    const link = [...document.querySelectorAll<HTMLElement>('.things .open-it')].find(
+      ({ textContent }) => !textContent.includes('vingar'),
+    )
+    link?.click()
+  })
+  await thing(page, 'vinegar').waitFor()
+  ok(true, 'a new name is saved when another thing is opened while it is written')
+
+  await openItem(page, 'vinegar')
+  await nameField(page).fill('white vinegar')
+  await page.getByRole('button', { name: 'Remove vinegar from the list' }).click()
+  await thing(page, 'white vinegar').waitFor({ state: 'detached' })
+  await openList(page, FOOD)
+  ok(
+    (await page.locator('.thing').filter({ hasText: 'vinegar' }).count()) === 0,
+    'what is removed while its name is written stays removed',
+  )
 }
 
 export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) => {
@@ -292,7 +320,8 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await deletedMeanwhile(ok, shoot, ...people)
   await inTwoTabs(ok, people[0])
   await withoutAPlaceToKeep(ok, people[0])
-  await twoDialogs(ok, ...people)
+  await renamedMeanwhile(ok, ...people)
+  await renamedAndLeft(ok, people[0])
   await changed(ok, people[0])
   await leftWhileWriting(ok, people[0])
 }
