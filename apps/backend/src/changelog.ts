@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
+        en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
+      },
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-28',
     notes: [
