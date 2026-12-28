@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Person
 
 private const val MOST = 4
@@ -38,6 +39,12 @@ private fun Avatar(letter: String, id: String, size: Dp) =
             ),
         )
     }
+
+/** For beside the name, so it says nothing by itself. */
+@Composable
+fun Avatar(by: Author, size: Dp) = Box(Modifier.clearAndSetSemantics {}) {
+    Avatar(by.name.take(1).uppercase(), by.accountId ?: by.id, size)
+}
 
 @Composable
 fun Avatars(people: List<Person>, modifier: Modifier = Modifier) {

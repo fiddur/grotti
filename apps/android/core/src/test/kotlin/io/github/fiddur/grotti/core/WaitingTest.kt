@@ -1,7 +1,10 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.ChangeStamp
+import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.models.ShoppingList
+import io.github.fiddur.grotti.api.models.Touch
 import io.github.fiddur.grotti.api.models.Written
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -34,7 +37,7 @@ class WaitingTest {
 
         inApp("0.3.0") { _, waiting ->
             assertEquals(listOf(ticking("milk"), ticking("butter")), waiting.all().map { it.input })
-            assertEquals(ChangeStamp("change-1", NOON, 7), waiting.next()?.stamp)
+            assertEquals(ChangeStamp("change-1", NOON, 7), waiting.unsent().firstOrNull()?.stamp)
         }
     }
 
@@ -45,7 +48,7 @@ class WaitingTest {
 
         waiting.sent(change, Written(listOf(changed(item("milk", 9))), 9))
 
-        assertNull(waiting.next())
+        assertNull(waiting.unsent().firstOrNull())
         assertEquals(listOf("milk"), copy.items("week").map { it.id })
     }
 
@@ -56,7 +59,7 @@ class WaitingTest {
 
         waiting.refused(change, RefusalCode.NOT_FOUND)
 
-        assertEquals(ticking("butter"), waiting.next()?.input)
+        assertEquals(ticking("butter"), waiting.unsent().firstOrNull()?.input)
         assertEquals(listOf(RefusalCode.NOT_FOUND, null), waiting.all().map { it.refused })
     }
 
@@ -68,12 +71,30 @@ class WaitingTest {
         }
 
         inApp("0.6.0", listOf(step("0.6.0"), step("0.5.0"), step("0.4.0"), step("0.5.0", "add_items"))) { _, waiting ->
-            assertEquals(JsonObject(ticking("milk") + ("steps" to JsonPrimitive("0.5.00.6.0"))), waiting.next()?.input)
+            assertEquals(JsonObject(ticking("milk") + ("steps" to JsonPrimitive("0.5.00.6.0"))), waiting.unsent().firstOrNull()?.input)
         }
     }
 
     @Test
     fun `has a new minor version for each step, since the last number of a build of develop counts builds`() {
         assertEquals(emptyList(), inputSteps.filterNot { it.version.endsWith(".0") })
+    }
+
+    @Test
+    fun `counts as done after what the person saw, also when another clock is a little ahead`() {
+        fun madeAt(touched: String) = TestSql(":memory:").use { sql ->
+            val copy = LocalCopy(sql, "0.3.0")
+            val touch = Touch(2, elin, touched, Deed.TICKED, null, null, null, null)
+            copy.take(ShoppingList(list("week"), emptyList(), listOf(item("milk").copy(touches = listOf(touch))), 2))
+            val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-${++made}" })
+
+            List(2) { waiting.add("tick_item", ticking("milk")).stamp.madeAt }
+        }
+
+        assertEquals(
+            listOf("2026-12-27T12:00:04.001Z", "2026-12-27T12:00:04.002Z"),
+            madeAt(touched = "2026-12-27T12:00:04.000Z"),
+        )
+        assertEquals(listOf(NOON, NOON), madeAt(touched = "2026-12-27T12:00:30.000Z"))
     }
 }

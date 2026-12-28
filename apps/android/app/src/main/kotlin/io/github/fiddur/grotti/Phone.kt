@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 
 private const val SERVER = "server"
 private const val NOT_NOW = "not_now"
+private const val ASKED_TO_NOTIFY = "asked_to_notify"
 
 sealed interface Connecting {
     data object NotAnAddress : Connecting
@@ -53,6 +54,9 @@ class Phone(
     private val wantedServer = MutableStateFlow<String?>(null)
     private val saidNotNow = MutableStateFlow(saved.getString(NOT_NOW, null))
 
+    private val opening = MutableStateFlow<ToOpen?>(null)
+    private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
+
     val server: StateFlow<String?> = currentServer
     val asked: StateFlow<Asked?> = lastAsked
     val account: StateFlow<Account?> = currentAccount
@@ -64,6 +68,12 @@ class Phone(
 
     /** The server that someone wants to connect to, by a button on its web pages. */
     val wanted: StateFlow<String?> = wantedServer
+
+    /** What a notification leads to, until it has been opened. */
+    val toOpen: StateFlow<ToOpen?> = opening
+
+    /** The person has answered whether they want notifications, and is not asked again. */
+    val hasAskedToNotify: StateFlow<Boolean> = askedToNotify
 
     var isNewServer = false
         private set
@@ -91,6 +101,19 @@ class Phone(
     suspend fun comeBack(link: String) {
         if (link.startsWith(Account.SIGNED_IN)) finishSignIn(link)
         serverToOpenIn(link, plainHosts)?.let { wantedServer.value = it }
+    }
+
+    fun open(what: ToOpen) {
+        opening.value = what
+    }
+
+    fun haveOpened() {
+        opening.value = null
+    }
+
+    fun haveAskedToNotify() {
+        saved.edit { putBoolean(ASKED_TO_NOTIFY, true) }
+        askedToNotify.value = true
     }
 
     fun forgetWanted() {

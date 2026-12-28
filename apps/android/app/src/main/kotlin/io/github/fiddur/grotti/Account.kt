@@ -5,14 +5,15 @@ import android.content.SharedPreferences
 import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.Lists
-import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
+import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.PhoneLink
 import io.github.fiddur.grotti.core.ServerClock
 import io.github.fiddur.grotti.core.SignInAnswer
@@ -25,13 +26,18 @@ import io.github.fiddur.grotti.core.TokenKeeper
 import io.github.fiddur.grotti.core.TokenShelf
 import io.github.fiddur.grotti.core.Tokens
 import io.github.fiddur.grotti.core.Waiting
+import io.github.fiddur.grotti.core.authorOf
+import io.github.fiddur.grotti.core.chosen
+import io.github.fiddur.grotti.core.inOrder
+import io.github.fiddur.grotti.core.overview
 import io.github.fiddur.grotti.core.readSignIn
 import io.github.fiddur.grotti.core.signInPage
 import io.github.fiddur.grotti.core.signedInWith
-import io.github.fiddur.grotti.core.overview
 import io.github.fiddur.grotti.core.startSignIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -91,8 +97,8 @@ class Account(
     @Volatile
     private var isLeaving = false
     private val own = client.newBuilder().dispatcher(Dispatcher()).build()
-    private val desk = TokenDesk(own, address, Instant::now)
-    private val keeper = TokenKeeper(SavedTokens(saved, address), desk, Instant::now, onSignedOut = ::lookAgain)
+    private val tokenDesk = TokenDesk(own, address, Instant::now)
+    private val keeper = TokenKeeper(SavedTokens(saved, address), tokenDesk, Instant::now, onSignedOut = ::lookAgain)
     val copy = LocalCopy(sql, BuildConfig.VERSION_NAME)
     private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
     private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).addInterceptor(::unlessLeaving).build()
@@ -104,12 +110,47 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
-    val live = Live(sync::catchUp, EventStream(calls, address)::listen)
+    val live = Live(
+        sync::catchUp,
+        untold = { withContext(Dispatchers.IO) { copy.untold } },
+        haveTold = { told -> save { copy.haveTold(told) } },
+        EventStream(calls, address)::listen,
+    )
     private val current = MutableStateFlow(signInNow())
     val signIn: StateFlow<SignIn> = current
 
-    fun readOverview(): Overview =
-        Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id).also { overview = it }
+    /** Changes are saved one after the other, in the order that they were made. */
+    private val desk = Dispatchers.IO.limitedParallelism(1)
+
+    /** As the author of what is done here. */
+    val me: Author?
+        get() = copy.person?.let(::authorOf)
+
+    fun readOverview(): Overview {
+        val all = lists.all()
+        val households = copy.households()
+        val chosen = households.chosen(copy.chosenHousehold)
+        val groups = overview(all.map { it.list }, households, chosen)
+        val toLookAt = all.associate { it.list.id to it.toLookAt }
+
+        return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id)
+            .also { overview = it }
+    }
+
+    /** Says whether there was room for it on the phone. */
+    suspend fun make(change: Lists.() -> Unit): Boolean = save { lists.change() }
+
+    /** It is only a wish, so nothing is said when there is no room for it. */
+    suspend fun chooseHousehold(id: String): Boolean = save { copy.chooseHousehold(id) }
+
+    suspend fun save(work: () -> Unit): Boolean = withContext(desk) {
+        try {
+            work()
+            true
+        } catch (_: SQLException) {
+            false
+        }
+    }
 
     fun startSignIn(): String {
         val started = startSignIn(address)
@@ -127,7 +168,7 @@ class Account(
         return when (val answer = readSignIn(started, back)) {
             is SignInAnswer.Code -> {
                 forgetStarted()
-                take(desk.withCode(answer.code, started, SIGNED_IN))
+                take(tokenDesk.withCode(answer.code, started, SIGNED_IN))
             }
 
             SignInAnswer.Declined -> {
@@ -144,7 +185,7 @@ class Account(
         }
     }
 
-    suspend fun signInWith(link: PhoneLink): SigningIn = take(desk.withPhoneLink(link.code, phoneName))
+    suspend fun signInWith(link: PhoneLink): SigningIn = take(tokenDesk.withPhoneLink(link.code, phoneName))
 
     /** Forgets everything here at once. The tokens that are left can be given [back] when there is time. */
     suspend fun signOut(): Tokens? {
@@ -161,7 +202,7 @@ class Account(
         return tokens
     }
 
-    suspend fun giveBack(tokens: Tokens) = desk.giveBack(tokens)
+    suspend fun giveBack(tokens: Tokens) = tokenDesk.giveBack(tokens)
 
     /** A reading that is cut off would otherwise go on with its next question, and leaving waits for it. */
     private fun unlessLeaving(chain: Interceptor.Chain): Response {
@@ -189,6 +230,7 @@ class Account(
 
     private suspend fun startAs(tokens: Tokens): SigningIn {
         val whose = whoseAre(tokens)
+        val before = copy.person?.id
         val result = try {
             if (sync.startAs(whose.me) { keeper.signedIn(tokens) }) SigningIn.DONE else whose.otherwise
         } catch (_: IOException) {
@@ -196,8 +238,9 @@ class Account(
         } catch (_: SQLException) {
             SigningIn.NOT_SAVED
         }
+        if (copy.person?.id != before) live.forgetSent()
         if (result == SigningIn.NOT_SAVED) keeper.forget()
-        if (result != SigningIn.DONE) desk.giveBack(tokens)
+        if (result != SigningIn.DONE) tokenDesk.giveBack(tokens)
         lookAgain()
 
         return result

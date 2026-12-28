@@ -12,18 +12,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Connecting
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.SignIn
+import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.Updater
+import io.github.fiddur.grotti.forgetNotifications
 import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.sendLater
 import io.github.fiddur.grotti.whenConnected
@@ -40,7 +47,49 @@ private object ThisPhone
 private object UpdateApp
 
 @Serializable
-private data class OneList(val id: String)
+private object NewOne
+
+@Serializable
+private object DeletedOnes
+
+/** Every page of a list has [listId], by which the server is told which list is on the screen. */
+@Serializable
+private data class OneList(val listId: String)
+
+@Serializable
+private data class ListSettings(val listId: String)
+
+@Serializable
+private data class AddTo(val listId: String)
+
+@Serializable
+private data class OneItem(val listId: String, val itemId: String)
+
+@Serializable
+private data class ItemDetails(val listId: String, val itemId: String)
+
+private const val LIST_ID = "listId"
+
+/**
+ * Only when [page] is still the one on the screen. It may have been left since, by a second press or while the server
+ * was asked.
+ */
+private fun NavHostController.from(page: NavBackStackEntry, go: NavHostController.() -> Unit) {
+    if (currentBackStackEntry?.id == page.id && page.lifecycle.currentState != Lifecycle.State.DESTROYED) go()
+}
+
+private fun NavHostController.openList(listId: String) = navigate(OneList(listId)) {
+    popUpTo<Home>()
+    launchSingleTop = true
+}
+
+/** The list is behind the item, so that going back leads there. */
+private fun NavHostController.openItem(what: ToOpen) {
+    val isBehind = currentDestination?.hasRoute<OneList>() == true &&
+        currentBackStackEntry?.arguments?.getString(LIST_ID) == what.listId
+    if (!isBehind) openList(what.listId)
+    navigate(OneItem(what.listId, what.itemId)) { launchSingleTop = true }
+}
 
 @Composable
 fun GrottiScreens(phone: Phone, updater: Updater) {
@@ -88,12 +137,30 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
     }
 
+    val onScreen by navigation.currentBackStackEntryAsState()
+    val listOnScreen = onScreen?.arguments?.getString(LIST_ID)
+    LaunchedEffect(account, listOnScreen) { account.live.watch(listOnScreen) }
+
+    val toOpen by phone.toOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(toOpen, signIn) {
+        val what = toOpen
+        if (what != null && signIn != SignIn.NO) {
+            navigation.openItem(what)
+            phone.haveOpened()
+        }
+    }
+
+    LifecycleStartEffect(Unit) {
+        context.forgetNotifications()
+        onStopOrDispose {}
+    }
+
     LifecycleStartEffect(account, signIn) {
         val talking = scope.launch {
             launch { phone.askServer() }
             launch { if (signIn == SignIn.YES) account.live.stay() }
         }
-        val stopWaiting = context.whenConnected(account.live::knock)
+        val stopWaiting = context.whenConnected(account.live::knock, account.live::haveLostNetwork)
         onStopOrDispose {
             stopWaiting()
             talking.cancel()
@@ -111,7 +178,10 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     address,
                     onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
                     onUpdate = update,
-                    onOpen = { navigation.navigate(OneList(it.id)) { launchSingleTop = true } },
+                    onOpen = { listId -> navigation.from(it) { openList(listId) } },
+                    onItem = { what -> navigation.from(it) { openItem(what) } },
+                    onNew = dropUnlessResumed { navigation.navigate(NewOne) },
+                    onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
                 )
             } else {
                 SignInScreen(phone, account, address, silent, onUpdate = update)
@@ -123,14 +193,60 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 account,
                 address,
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
-                onBack = dropUnlessResumed { navigation.popBackStack() },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
+        }
+        composable<NewOne> {
+            NewListScreen(
+                account,
+                onMade = { listId -> navigation.from(it) { openList(listId) } },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
+        }
+        composable<DeletedOnes> {
+            DeletedListsScreen(
+                account,
+                onRestored = { listId -> navigation.from(it) { openList(listId) } },
+                onBack = { navigation.from(it) { popBackStack() } },
             )
         }
         composable<OneList> {
-            ListScreen(account, it.toRoute<OneList>().id, onBack = dropUnlessResumed { navigation.popBackStack() })
+            val (listId) = it.toRoute<OneList>()
+            ListScreen(
+                phone,
+                account,
+                listId,
+                onAdd = dropUnlessResumed { navigation.navigate(AddTo(listId)) },
+                onItem = { what -> navigation.from(it) { openItem(what) } },
+                onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
+                onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
+        }
+        composable<ListSettings> {
+            val (listId) = it.toRoute<ListSettings>()
+            ListSettingsScreen(account, listId, onBack = { navigation.from(it) { popBackStack() } })
+        }
+        composable<AddTo> {
+            val (listId) = it.toRoute<AddTo>()
+            AddScreen(account, listId, onBack = { navigation.from(it) { popBackStack() } })
+        }
+        composable<OneItem> {
+            val (listId, itemId) = it.toRoute<OneItem>()
+            ItemScreen(
+                account,
+                listId,
+                itemId,
+                onDetails = dropUnlessResumed { navigation.navigate(ItemDetails(listId, itemId)) },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
+        }
+        composable<ItemDetails> {
+            val (listId, itemId) = it.toRoute<ItemDetails>()
+            DetailsScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
         composable<UpdateApp> {
-            UpdateScreen(phone, updater, address, onBack = dropUnlessResumed { navigation.popBackStack() })
+            UpdateScreen(phone, updater, address, onBack = { navigation.from(it) { popBackStack() } })
         }
     }
 }

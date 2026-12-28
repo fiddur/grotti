@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -19,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -29,22 +30,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
+import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.ListSummary
-import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Contact
-import io.github.fiddur.grotti.core.LastChanged
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.WhoseLists
 import io.github.fiddur.grotti.core.aboutFor
-import io.github.fiddur.grotti.core.lastChanged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
 /** What [read] finds on this phone, read again each time something there changes. Null until it has been read. */
 @Composable
@@ -67,29 +61,63 @@ fun nowFor(shown: Any?): Instant {
 }
 
 @Composable
-fun ListsOverview(account: Account, found: Overview, onOpen: (ListSummary) -> Unit, modifier: Modifier = Modifier) {
-    val (groups, isComplete, personId) = found
+fun ListsOverview(
+    account: Account,
+    found: Overview,
+    onOpen: (listId: String) -> Unit,
+    onDeleted: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val here by account.live.here.collectAsStateWithLifecycle()
     val now = nowFor(found)
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        groups.forEach { group ->
-            Text(nameOf(group.whose), Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
-            group.lists.forEach { ListCard(it, textOf(it.aboutFor(personId), now), onClick = { onOpen(it) }) }
+        found.groups.forEach { group ->
+            nameOf(group.whose)?.let {
+                Text(it, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
+            }
+            group.lists.forEach { list ->
+                val about = list.aboutFor(found.personId, here.find { it.listId == list.id }, found.toLookAt[list.id] ?: 0)
+                ListCard(list, textOf(about, now), onClick = { onOpen(list.id) })
+            }
         }
-        if (groups.isEmpty()) NoLists(isComplete, account)
+        when {
+            !found.isComplete -> if (found.groups.isEmpty()) {
+                Text(readingText(account), Modifier.padding(horizontal = 4.dp, vertical = 12.dp), color = colors.textSoft)
+            }
+
+            else -> {
+                if (found.groups.isEmpty()) NoLists(account, found.household, onOpen)
+                TextButton(onDeleted, Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.deleted_lists), style = Type.strong, color = colors.link)
+                }
+            }
+        }
     }
 }
 
+/** The names are only a start, so they are in the language of the phone and can be changed. */
 @Composable
-private fun NoLists(isComplete: Boolean, account: Account) =
-    Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (isComplete) {
-            Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
-            Text(stringResource(R.string.no_lists_text), color = colors.textSoft)
-        } else {
-            Text(readingText(account), color = colors.textSoft)
+private fun NoLists(account: Account, household: Household?, onMade: (listId: String) -> Unit) {
+    val making = newList(account, onMade)
+    val starters = listOf(R.string.weekly_shopping, R.string.building_supplies, R.string.pharmacy).map { stringResource(it) }
+
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
+        Text(
+            household?.let { stringResource(R.string.first_list_text, it.name) } ?: stringResource(R.string.first_list_alone),
+            color = colors.textSoft,
+        )
+        Text(stringResource(R.string.start_with), Modifier.padding(top = 8.dp), style = Type.group, color = colors.textSoft)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            starters.forEach { name ->
+                PlainButton(name, { making.make(name, household?.id) }, enabled = making.canMake, icon = Icons.plus)
+            }
         }
+        making.problem?.let { Problem(it) }
+        if (making.isCutOff) Text(stringResource(R.string.needs_connection), style = Type.small, color = colors.textSoft)
     }
+}
 
 @Composable
 fun readingText(account: Account): String {
@@ -106,9 +134,11 @@ fun readingText(account: Account): String {
     )
 }
 
+/** The household's name is at the top of the screen already. */
 @Composable
-private fun nameOf(whose: WhoseLists): String = when (whose) {
-    is WhoseLists.Of -> whose.household ?: stringResource(R.string.household)
+private fun nameOf(whose: WhoseLists): String? = when (whose) {
+    WhoseLists.OfChosen -> null
+    WhoseLists.OfUnknown -> stringResource(R.string.household)
     WhoseLists.OnlyMine -> stringResource(R.string.only_me)
     WhoseLists.SharedByMe -> stringResource(R.string.shared_by_you)
     WhoseLists.AsGuest -> stringResource(R.string.as_guest)
@@ -137,38 +167,3 @@ private fun ListCard(list: ListSummary, about: String?, onClick: () -> Unit) =
             }
         }
     }
-
-@Composable
-fun textOf(about: AboutList, now: Instant): String? = when (about) {
-    AboutList.NobodyElse -> stringResource(R.string.nobody_else)
-
-    is AboutList.Others -> about.names.let { names ->
-        when (names.size) {
-            1 -> stringResource(R.string.one_too, names[0])
-            2 -> stringResource(R.string.two_too, names[0], names[1])
-            else -> pluralStringResource(R.plurals.many_too, names.size - 1, names[0], names.size - 1)
-        }
-    }
-
-    is AboutList.Changed -> changedText(lastChanged(about.at, now, ZoneId.systemDefault()))
-
-    AboutList.Nothing -> null
-}
-
-@Composable
-private fun changedText(changed: LastChanged): String = when (changed) {
-    LastChanged.Today -> stringResource(R.string.changed_today)
-
-    LastChanged.Yesterday -> stringResource(R.string.changed_yesterday)
-
-    is LastChanged.On ->
-        if (changed.isThisWeek) {
-            stringResource(R.string.changed_on_day, inWords(changed.day, DateTimeFormatter.ofPattern("EEEE")))
-        } else {
-            stringResource(R.string.changed_on_date, inWords(changed.day, DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)))
-        }
-}
-
-@Composable
-private fun inWords(day: LocalDate, format: DateTimeFormatter): String =
-    day.format(format.withLocale(Locale.forLanguageTag(stringResource(R.string.date_language))))

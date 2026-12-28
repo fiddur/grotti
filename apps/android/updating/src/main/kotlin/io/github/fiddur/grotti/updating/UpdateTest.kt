@@ -14,10 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,11 +93,9 @@ class UpdateTest {
         assertEquals(by, whoTicked(list, item))
     }
 
-    private fun isTicked(item: String): Boolean {
-        find(By.text(item))
-
-        return device.findObjects(By.checkable(true)).single { it.text == item || it.hasObject(By.text(item)) }.isChecked
-    }
+    /** Compose gives what a box is called to a node inside it. */
+    private fun findTick(item: String, isTicked: Boolean) =
+        find(By.checkable(true).checked(isTicked).hasChild(By.desc("Tick off $item")))
 
     private fun swipe(down: Boolean) {
         val (top, bottom) = device.displayHeight / 3 to device.displayHeight * 2 / 3
@@ -157,7 +153,7 @@ class UpdateTest {
         pressFurtherAway("Presenter")
         find(By.text("Ullstrumpor"))
         between.takesOldApp = false
-        press("Bok till Maja")
+        press("Tick off Bok till Maja", By::desc)
         find(By.checked(true))
         assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
         shoot("update-waiting")
@@ -188,8 +184,8 @@ class UpdateTest {
         device.executeShellCommand("am force-stop $APP")
         open()
         pressFurtherAway("Presenter")
-        assertTrue(isTicked("Bok till Maja"))
-        assertFalse(isTicked("Ullstrumpor"))
+        findTick("Bok till Maja", isTicked = true)
+        findTick("Ullstrumpor", isTicked = false)
         shoot("server-stopped")
         press("Back", By::desc)
         find(By.desc("This phone")).click()
