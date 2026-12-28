@@ -120,6 +120,7 @@ export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page
   await owner.goto('/')
   await answerOf(owner, 'DELETE', `/api/me/apps/${app_id}`)
   await openList(owner, BURN)
-  ok((await owner.locator('.fed-by').count()) === 0, 'nothing says that an app that is gone keeps the list')
+  await owner.locator('.fed-by').waitFor({ state: 'detached' })
+  ok(true, 'nothing says that an app that is gone keeps the list')
   await answerOf(owner, 'DELETE', `/api/lists/${list_id}`)
 }
