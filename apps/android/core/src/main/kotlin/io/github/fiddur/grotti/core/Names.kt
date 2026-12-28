@@ -70,6 +70,14 @@ fun Thing.namesToAskFor(lists: List<ListSummary>): List<LangName> {
     }
 }
 
+/** Whether what is written on the list is what ICA gets, so that it should be a name that ICA knows. */
+val ListSummary.isNamedAsIca: Boolean
+    get() = icaName != null && (language == null || language == icaSpeaks)
+
+/** Whether ICA gets the name of this in [lang]. */
+fun Thing.isIcaName(lang: Lang, lists: List<ListSummary>): Boolean =
+    lang == icaSpeaks && lists.any { it.householdId == householdId && it.icaName != null }
+
 /** A thing that got a new name on a list. */
 data class Naming(val thing: Thing, val lang: Lang, val name: String)
 

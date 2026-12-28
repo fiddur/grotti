@@ -93,6 +93,31 @@ class IcaTest {
         press("ICA")
     }
 
+    /** A name that ICA has gets its place in the store, and one that it does not have is told about. */
+    private fun takesNamesFromIca() = with(hands) {
+        press(R.string.add)
+        write(hasSetTextAction(), "sall")
+        waitFor(R.string.ica_goods)
+        picture("ica-goods")
+        press("Salladslök")
+        goBack()
+        waitUntil("ICA places it") { Regex("\"articleGroupId\":5[^}]*Salladslök").containsMatchIn(atIca()) }
+
+        runBlocking { elin.items.addItems(listId, AddItemsInput(listOf(NewItem("Grottipåse")))) }
+        waitUntil("It is there") { "Grottipåse" in atIca() }
+        openIca()
+        waitFor(R.string.ica_not_known)
+        picture("ica-not-known")
+        press("Grottipåse")
+        write(R.string.name, "kard")
+        waitFor(R.string.ica_calls_it)
+        picture("ica-name")
+        press("Kardemumma")
+        enter("Kardemumma")
+        waitUntil("ICA has the name that was picked") { "Kardemumma" in atIca() && "Grottipåse" !in atIca() }
+        goBack()
+    }
+
     @Test
     fun keepsAListInStepWithIca() = with(hands) {
         signIn(phoneLink())
@@ -130,6 +155,8 @@ class IcaTest {
 
         press(hasContentDescription(say(R.string.tick_off, "Knäckebröd")))
         waitUntil("It is ticked there") { Regex("\"isStrikedOver\":true").findAll(atIca()).count() == 1 }
+
+        takesNamesFromIca()
 
         atIca("/sign-out")
         openIca()

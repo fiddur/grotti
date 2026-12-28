@@ -1,6 +1,7 @@
 import type { IcaLink } from '@grotti/shared'
 import type { OutputOf } from '@grotti/shared/operations'
 
+import { nameHere } from '@grotti/shared'
 import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 
@@ -18,6 +19,7 @@ import { listSeen, listsSeen } from './access.ts'
 import { authorOf } from './authors.ts'
 import { NOTHING_AGREED } from './ica-rules.ts'
 import { syncOnce } from './ica-sync.ts'
+import { readItems } from './items.ts'
 import { giveNotice } from './notices.ts'
 import { personById } from './people.ts'
 import { settingsOf } from './settings.ts'
@@ -56,9 +58,14 @@ export const linkOf = (db: Database, list_id: string): Row | undefined =>
 
 const asLink = (db: Database, row: Row): IcaLink[] => {
   const { list_id, ica_name, account_id, state, last_sent_at, last_fetched_at } = row
+  const not_placed = readItems(db, row.not_placed, null)
+    .filter(({ removed }) => removed === null)
+    .map((one) => ({ item_id: one.id, name: nameHere(one) }))
   const through = personById(db, account_id)
 
-  return through === null ? [] : [{ list_id, ica_name, through, state, last_sent_at, last_fetched_at }]
+  return through === null
+    ? []
+    : [{ list_id, ica_name, through, state, last_sent_at, last_fetched_at, not_placed }]
 }
 
 export const isSignedInAtIca = (db: Database, account_id: string): boolean =>
@@ -193,7 +200,13 @@ export const syncLink = async (
     )
 
   try {
-    const linked = { list_id, account_id, agreed, save: (to: Agreed) => update({ agreed: to }) }
+    const linked = {
+      list_id,
+      account_id,
+      agreed,
+      save: (to: Agreed, not_placed?: string[]) =>
+        update({ agreed: to, ...(not_placed === undefined ? {} : { not_placed }) }),
+    }
     const synced = await syncOnce(deps, linked, ica)
     const now = deps.now()
     const at = now.toISOString()

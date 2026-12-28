@@ -3554,6 +3554,51 @@
         }
       }
     },
+    "/api/ica/goods": {
+      "get": {
+        "operationId": "find_ica_goods",
+        "tags": [
+          "ica"
+        ],
+        "summary": "What ICA calls its goods, in Swedish",
+        "description": "What ICA calls its goods, in Swedish. ICA knows where in the store something with such a name is. Empty until a list is linked to ICA.\n\nNeeds the right lists:read.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "The start of a word"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IcaGoods"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lists/{list_id}/ica": {
       "post": {
         "operationId": "link_ica_list",
@@ -5349,6 +5394,21 @@
         ],
         "description": "The households that the caller is in"
       },
+      "IcaGoods": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "description": "Names from ICA’s own list of goods, best first"
+      },
       "IcaLink": {
         "type": "object",
         "properties": {
@@ -5378,6 +5438,13 @@
             "nullable": true,
             "type": "string",
             "format": "date-time"
+          },
+          "not_placed": {
+            "description": "What ICA does not know by its name, so that it cannot say where in the store it is",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IcaUnknown"
+            }
           }
         },
         "required": [
@@ -5457,6 +5524,22 @@
           "links"
         ],
         "description": "How the person’s ICA account and the links on their lists are doing"
+      },
+      "IcaUnknown": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "name"
+        ],
+        "description": "An item that ICA does not know by its name"
       },
       "Ingredient": {
         "type": "object",
@@ -8144,6 +8227,10 @@
               "$ref": "#/components/schemas/Quantity"
             },
             "description": "What is at home. Empty for guests"
+          },
+          "is_from_ica": {
+            "description": "A name from ICA’s goods, for a list that is linked to ICA. Nobody here has used it",
+            "type": "boolean"
           }
         },
         "required": [

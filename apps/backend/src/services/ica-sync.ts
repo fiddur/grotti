@@ -17,6 +17,7 @@ import {
   isForIca,
   isNothing,
   isUnreadable,
+  notPlacedIn,
   oursOf,
   sendOut,
   settle,
@@ -44,7 +45,7 @@ export interface Linked {
   list_id: string
   account_id: string
   agreed: () => Agreed | undefined
-  save: (agreed: Agreed) => void
+  save: (agreed: Agreed, not_placed?: string[]) => void
 }
 
 export type Synced =
@@ -232,7 +233,7 @@ export const syncOnce = async (
   if (last === 'gone') return 'gone'
   const after = readable(last.rows, agreed, ours)
   const settled = settle(agreed, { ours, before, after, seen, read_at: last.at })
-  save(settled)
+  save(settled, notPlacedIn(settled, last.rows))
   const stands = howItStands(settled, { ours, theirs: after })
   const is_in_step = stands.is_in_step && callNow() !== undefined
 

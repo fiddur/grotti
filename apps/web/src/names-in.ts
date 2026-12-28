@@ -1,8 +1,6 @@
 import type { Item, Lang, LangName, ListSummary, Thing } from '@grotti/shared'
 
-import { hasId, isSameName, langs, namesBeside } from '@grotti/shared'
-
-const ICA_SPEAKS: Lang = 'sv'
+import { hasId, ICA_SPEAKS, isInWordsOfIca, isSameName, langs, namesBeside } from '@grotti/shared'
 
 export const langName = (lang: Lang, spoken: Lang): string =>
   new Intl.DisplayNames([spoken], { type: 'language' }).of(lang) ?? lang
@@ -13,6 +11,16 @@ export const langOptions = (all: readonly Lang[], spoken: Lang): { value: Lang; 
 
     return { value, label: `${name.slice(0, 1).toLocaleUpperCase(spoken)}${name.slice(1)}` }
   })
+
+export const isNamedAsIca = ({ lang, ica_name }: Pick<ListSummary, 'lang' | 'ica_name'>): boolean =>
+  ica_name !== null && isInWordsOfIca(lang)
+
+export const isIcaName = (
+  { household_id }: Pick<Thing, 'household_id'>,
+  lang: Lang,
+  lists: readonly AboutNames[],
+): boolean =>
+  lang === ICA_SPEAKS && lists.some((list) => list.household_id === household_id && list.ica_name !== null)
 
 type AboutNames = Pick<ListSummary, 'household_id' | 'lang' | 'ica_name'>
 

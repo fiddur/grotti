@@ -12,6 +12,7 @@ import { refused } from '../refusal.ts'
 import { listSeen, listsSeenBy } from './access.ts'
 import { authorOf } from './authors.ts'
 import { askerFor, mustBeOn } from './ica-accounts.ts'
+import { goodsAreOld, readGoods } from './ica-goods.ts'
 import { linkIn, linkOf, startLink, stopLink, syncLink } from './ica-links.ts'
 import { icaListWith, listsAtIca, makeListAtIca } from './ica.ts'
 import { settingsOf } from './settings.ts'
@@ -31,6 +32,8 @@ const WHEN_OPEN = 30 * SECOND
 const OTHERWISE = 5 * MINUTE
 
 const LONGEST_REST = 60 * MINUTE
+
+const GOODS_AGAIN = 24 * 60 * MINUTE
 
 const runRound = async (deps: Deps, link: Link): Promise<Synced | undefined> => {
   const result: { synced?: Synced } = {}
@@ -142,6 +145,7 @@ const dueAt = (held: Held, is_open: boolean): number => {
 
 export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) => {
   const all = new Map<string, Held>()
+  const goods = { asked_at: 0 }
 
   const heldFor = ({ list_id, account_id, ica_list_id }: Link): Held => {
     const goes_with = `${account_id} ${ica_list_id}`
@@ -178,6 +182,18 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
     }
   }
 
+  const keepGoods = async ({ account_id }: Link): Promise<void> => {
+    const now = deps.now()
+    if (now.getTime() - goods.asked_at < GOODS_AGAIN || !goodsAreOld(deps.db, now)) return
+    goods.asked_at = now.getTime()
+    await readGoods(deps, account_id).catch(tell)
+  }
+
+  const runAndKeepGoods = async (link: Link, held: Held): Promise<void> => {
+    await run(link, held)
+    if (held.failures === 0) await keepGoods(link)
+  }
+
   const catchUpWith = (held: Held, { link, connected_at }: Followed): void => {
     const fetched_at = Date.parse(link.last_fetched_at ?? '')
     if (fetched_at > held.last_at) {
@@ -210,7 +226,7 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
       if (!held.is_running) catchUpWith(held, one)
 
       return !held.is_running && now >= dueAt(held, deps.live.openOn(link.list_id).length > 0)
-        ? [run(link, held)]
+        ? [runAndKeepGoods(link, held)]
         : []
     })
     await Promise.all(due)

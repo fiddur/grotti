@@ -9,6 +9,18 @@ export const IcaLinkStateSchema = named(
   z.enum(['in_step', 'waiting', 'sign_in_again']),
 )
 
+export const IcaUnknownSchema = named(
+  'IcaUnknown',
+  'An item that ICA does not know by its name',
+  z.object({ item_id: z.string(), name: z.string() }),
+)
+
+export const IcaGoodsSchema = named(
+  'IcaGoods',
+  'Names from ICA’s own list of goods, best first',
+  z.object({ names: z.array(z.string()) }),
+)
+
 export const IcaLinkSchema = named(
   'IcaLink',
   'A Grotti list and the ICA list it goes with',
@@ -19,6 +31,10 @@ export const IcaLinkSchema = named(
     state: IcaLinkStateSchema,
     last_sent_at: TimeSchema.nullable(),
     last_fetched_at: TimeSchema.nullable(),
+    not_placed: z
+      .array(IcaUnknownSchema)
+      .optional()
+      .describe('What ICA does not know by its name, so that it cannot say where in the store it is'),
   }),
 )
 

@@ -55,6 +55,7 @@ import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.intoNewSection
 import io.github.fiddur.grotti.core.intoSection
+import io.github.fiddur.grotti.core.isNamedAsIca
 import io.github.fiddur.grotti.core.naming
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
@@ -113,7 +114,12 @@ fun ItemScreen(
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
-            Name(item, { name -> open.things?.naming(shown.list, item, name) }, make)
+            Name(
+                item,
+                { name -> open.things?.naming(shown.list, item, name) },
+                goods = { name, onPick -> if (shown.list.isNamedAsIca) Goods(account, name, onPick) },
+                make,
+            )
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
             PlainButton(stringResource(R.string.section), onSection)
@@ -142,11 +148,18 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
  * can remember it as the name in that language.
  */
 @Composable
-private fun Name(item: Item, namingOf: (name: String) -> Naming?, make: Make) {
+private fun Name(
+    item: Item,
+    namingOf: (name: String) -> Naming?,
+    goods: @Composable (written: String, onPick: (String) -> Unit) -> Unit,
+    make: Make,
+) {
     val focus = LocalFocusManager.current
     var written by rememberSaveable(stateSaver = nameInBundle) { mutableStateOf(NameWritten(item.name)) }
     var remembers by rememberSaveable { mutableStateOf(false) }
-    val naming = if (written.text.trim() == item.name) null else namingOf(written.text)
+    val isNew = written.text.trim() != item.name
+    val naming = if (isNew) namingOf(written.text) else null
+    val wasWritten = remember { booleanArrayOf(false) }.also { it[0] = it[0] || isNew }
     val asked = remember { arrayOfNulls<Naming>(1) }.also { if (naming != null) it[0] = naming }[0]
     val save = {
         val (after, name) = written.done(item.name)
@@ -179,6 +192,7 @@ private fun Name(item: Item, namingOf: (name: String) -> Naming?, make: Make) {
             label = stringResource(R.string.name),
             onEnter = { focus.clearFocus() },
         )
+        if (wasWritten[0]) goods(if (isNew) written.text else "") { written = written.write(it) }
         if (asked != null) {
             Box(if (naming == null) Modifier.onlyRoom() else Modifier) {
                 Rows(

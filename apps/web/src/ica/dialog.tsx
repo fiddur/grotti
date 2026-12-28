@@ -5,6 +5,7 @@ import type { Here } from '../here.ts'
 import { call } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Problem } from '../form.tsx'
+import { Icon } from '../icons.tsx'
 import { Loaded } from '../page.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { IcaPick, WhatGoesWhere } from './pick.tsx'
@@ -67,6 +68,24 @@ const SyncNow = ({ here: { say, live, contact }, list, load }: Loading) => {
   )
 }
 
+const NotKnown = ({ here: { say }, list, link: { not_placed = [] }, onClose }: About & { link: IcaLink }) =>
+  not_placed.length === 0 ? null : (
+    <section class="stack">
+      <h3>{say('ica_not_known')}</h3>
+      <p class="soft">{say('ica_not_known_text')}</p>
+      <ul class="rows">
+        {not_placed.map(({ item_id, name }) => (
+          <li key={item_id} data-still={`not known ${item_id}`}>
+            <a class="row" href={`/lists/${list.id}/${item_id}`} onClick={onClose}>
+              <strong class="grow">{name}</strong>
+              <Icon name="next" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+
 const Linked = ({ link, ...all }: Loading & { link: IcaLink }) => {
   const {
     here,
@@ -106,6 +125,7 @@ const Linked = ({ link, ...all }: Loading & { link: IcaLink }) => {
         />
       ) : (
         <>
+          <NotKnown here={here} list={all.list} link={link} onClose={onClose} />
           <WhatGoesWhere here={here} />
           <p class="hint">{say('ica_when_put_away')}</p>
         </>

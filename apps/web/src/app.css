@@ -867,6 +867,25 @@ a.row:hover {
   font-weight: 600;
 }
 
+.goods {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.goods > * {
+  flex: none;
+}
+
+.goods .chip {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-family: inherit;
+}
+
 button.chip {
   border: 0;
   color: var(--text);

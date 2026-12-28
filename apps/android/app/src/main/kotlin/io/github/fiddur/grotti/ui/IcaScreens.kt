@@ -27,11 +27,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.ConnectIcaInput
 import io.github.fiddur.grotti.api.models.IcaLink
 import io.github.fiddur.grotti.api.models.IcaLinkState
 import io.github.fiddur.grotti.api.models.IcaList
 import io.github.fiddur.grotti.api.models.IcaStatus
+import io.github.fiddur.grotti.api.models.IcaUnknown
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
@@ -93,7 +95,8 @@ private class AboutIca(val list: ListSummary?, val personId: String?)
 
 /** How one list goes with one in ICA, or the way there: signing in, and choosing which. */
 @Composable
-fun IcaScreen(account: Account, listId: String, onBack: () -> Unit) {
+fun IcaScreen(account: Account, listId: String, ways: Ways) {
+    val onBack = ways.back
     val found by account.here(listId) { AboutIca(lists.list(listId)?.list, me?.id) }
     val about = found ?: return
     val list = about.list
@@ -116,7 +119,9 @@ fun IcaScreen(account: Account, listId: String, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!it.available) Problem(stringResource(R.string.ica_off))
                     if (link != null) {
-                        Linked(account, list, link, about.personId, it, status.put, status.again, onStopped = onBack)
+                        Linked(account, list, link, about.personId, it, status.put, status.again, onStopped = onBack) { itemId ->
+                            ways.openItem(ToOpen.OnList(listId, itemId))
+                        }
                     } else if (it.available) {
                         Intro(stringResource(R.string.ica_link_text))
                         SignInToIca(account, status.put)
@@ -284,6 +289,18 @@ private fun Mark(state: IcaLinkState) {
     )
 }
 
+/** What ICA does not recognise, so that it cannot say where in the store it is. */
+@Composable
+private fun NotKnown(items: List<IcaUnknown>, onItem: (itemId: String) -> Unit) {
+    if (items.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.ica_not_known), Modifier.semantics { heading() }, style = Type.heading)
+        Hint(stringResource(R.string.ica_not_known_text))
+        Rows(items.map { { GoTo(Icons.lists, it.name, null) { onItem(it.itemId) } } })
+    }
+}
+
 @Composable
 private fun Linked(
     account: Account,
@@ -294,6 +311,7 @@ private fun Linked(
     onChanged: (IcaStatus) -> Unit,
     onFailed: () -> Unit,
     onStopped: () -> Unit,
+    onItem: (itemId: String) -> Unit,
 ) {
     val isMine = link.through.id == personId
     val mustSignIn = status.available && link.state == IcaLinkState.SIGN_IN_AGAIN
@@ -320,6 +338,7 @@ private fun Linked(
     if (mustSignIn && isMine) {
         SignInToIca(account, onChanged)
     } else {
+        NotKnown(link.notPlaced.orEmpty(), onItem)
         WhatGoesWhere()
         Hint(stringResource(R.string.ica_when_put_away))
     }

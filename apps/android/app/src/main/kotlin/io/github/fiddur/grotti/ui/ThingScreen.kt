@@ -31,6 +31,7 @@ import io.github.fiddur.grotti.core.NewThingDetails
 import io.github.fiddur.grotti.core.OnList
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.WrittenItem
+import io.github.fiddur.grotti.core.isIcaName
 import io.github.fiddur.grotti.core.listFor
 import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.namesAfter
@@ -233,7 +234,7 @@ fun ThingDetailsScreen(account: Account, thingId: String, onBack: () -> Unit) {
         if (thing == null) {
             Intro(stringResource(R.string.thing_gone, shown.gone(thingId)?.name.orEmpty()))
         } else {
-            Details(shown, thing, lists) { change ->
+            Details(account, shown, thing, lists) { change ->
                 if (change != null) make { pantry.update(thing.id, change) }
                 onBack()
             }
@@ -265,7 +266,13 @@ private fun writing(first: String): Written {
 }
 
 @Composable
-private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, onSave: (NewThingDetails?) -> Unit) {
+private fun Details(
+    account: Account,
+    shown: ShownPantry,
+    thing: Thing,
+    lists: List<ListSummary>,
+    onSave: (NewThingDetails?) -> Unit,
+) {
     val name = writing(thing.name)
     val inEach = namesIn.map { lang ->
         lang to writing(thing.langNames.orEmpty().find { it.lang == lang }?.name.orEmpty())
@@ -313,6 +320,7 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
             longest = LONGEST_NAME,
             onEnter = save,
         )
+        if (written.isNew && thing.isIcaName(lang, lists)) Goods(account, written.now) { written.now = it }
     }
     if (namesIn.any { it.value !in asksIn }) {
         Select(

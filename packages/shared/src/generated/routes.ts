@@ -74,6 +74,7 @@ export const routes = {
   get_ica_status: ['GET', '/api/ica'],
   connect_ica: ['POST', '/api/ica'],
   list_ica_lists: ['GET', '/api/ica/lists'],
+  find_ica_goods: ['GET', '/api/ica/goods'],
   link_ica_list: ['POST', '/api/lists/{list_id}/ica'],
   unlink_ica_list: ['DELETE', '/api/lists/{list_id}/ica'],
   sync_ica_now: ['POST', '/api/lists/{list_id}/ica/sync'],

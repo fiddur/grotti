@@ -323,6 +323,10 @@ and how it is doing in `ica_state`: `in_step`, `waiting` when something has not 
 ICA and linking lists is only for Grotti's own apps, which have `account:write`. Never ask for someone's ICA password in
 another app.
 
+`suggest_things` for a linked list also gives ICA's own names for goods, with `is_from_ica`, and `find_ica_goods` finds
+them for a name anywhere else. ICA sorts by name, so a list is easier to shop from with those. `get_ica_status` tells in
+`not_placed` which items ICA has no department for.
+
 ## Keeping a list up to date
 
 ![A list that Sage Burner keeps up to date, with what is needed, what is at home and what is left to buy](images/needs.png)

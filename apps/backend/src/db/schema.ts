@@ -691,9 +691,15 @@ export const icaLink = sqliteTable(
     last_sent_at: text('last_sent_at'),
     last_fetched_at: text('last_fetched_at'),
     agreed: json<unknown>('agreed'),
+    not_placed: json<string[]>('not_placed').notNull().default([]),
   },
   (table) => [uniqueIndex('ica_link_idx').on(table.account_id, table.ica_list_id)],
 )
+
+export const icaGood = sqliteTable('ica_good', {
+  name_key: text('name_key').primaryKey(),
+  name: text('name').notNull(),
+})
 
 export const change = sqliteTable(
   'change',

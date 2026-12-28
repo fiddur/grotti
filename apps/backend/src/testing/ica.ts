@@ -20,6 +20,8 @@ const SERVICE = 'https://apimgw-pub.ica.se'
 
 const LISTS = '/sverige/digx/mobile/shoppinglistservice/v1/shoppinglists'
 
+const ARTICLES = '/sverige/digx/mobile/shoppinglistservice/v1/articles'
+
 const PERSON = { number: '199001019802', password: 'Långt lösenord 7' }
 
 const isFields = (value: unknown): value is Fields =>
@@ -53,11 +55,43 @@ interface Held {
   first_key_seconds: number
   renewed_key_seconds: number
   makes_lists: boolean
+  tells_goods: boolean
   first_id: number
   leaves_out: string | null
   refuses: string | null
   loses_answer: (() => void) | null
 }
+
+const GOODS: Record<string, number> = {
+  Bananer: 5,
+  Bröd: 3,
+  Grädde: 10,
+  Grötris: 9,
+  Kardemumma: 9,
+  Mjölk: 10,
+  Salladslök: 5,
+  Smör: 10,
+  Vispgrädde: 10,
+  Ägg: 10,
+}
+
+const groups = new Map(Object.entries(GOODS).map(([name, group]) => [name.toLowerCase(), group]))
+
+const placeOf = (name: unknown): Fields => {
+  const group = groups.get(String(name).toLowerCase())
+
+  return group === undefined ? {} : { articleGroupId: group, articleGroupIdExtended: group }
+}
+
+const goods = Object.entries(GOODS).map(([name, parentId], at) => ({
+  id: at + 1,
+  name,
+  pluralName: null,
+  parentId,
+  parentIdExtended: parentId,
+  status: 0,
+  latestChange: '2026-12-01T10:00:00Z',
+}))
 
 export const makeIca = (now = () => new Date()) => {
   const held: Held = {
@@ -66,6 +100,7 @@ export const makeIca = (now = () => new Date()) => {
     first_key_seconds: 900,
     renewed_key_seconds: 308,
     makes_lists: true,
+    tells_goods: true,
     first_id: 40_000_000,
     leaves_out: null,
     refuses: null,
@@ -95,8 +130,7 @@ export const makeIca = (now = () => new Date()) => {
         id: nextId(),
         offlineId: randomUUID().toUpperCase(),
         isStrikedOver: false,
-        articleGroupId: 12,
-        articleGroupIdExtended: 12,
+        ...placeOf(row['productName']),
         internalOrder: 0,
         quantity: null,
         unit: null,
@@ -222,8 +256,7 @@ export const makeIca = (now = () => new Date()) => {
       if (removed.has(row['offlineId']) || row['productName'] === held.refuses) continue
       if (list.rows.some((one) => is_same(one, row['offlineId']))) continue
       list.rows.push({
-        articleGroupId: 12,
-        articleGroupIdExtended: 12,
+        ...placeOf(row['productName']),
         internalOrder: 0,
         quantity: null,
         unit: null,
@@ -282,6 +315,9 @@ export const makeIca = (now = () => new Date()) => {
       return refusedWith(401, 'invalid_token')
     }
     const given = fieldsIn(body === '' ? {} : JSON.parse(body))
+    if (url.pathname === ARTICLES) {
+      return held.tells_goods ? Response.json({ articles: goods }) : refusedWith(404, 'not_found')
+    }
     if (url.pathname === LISTS) {
       return method === 'POST' ? make(given) : Response.json({ shoppingLists: lists.map(answered) })
     }

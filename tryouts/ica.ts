@@ -20,7 +20,7 @@ import { saveSettings } from '../apps/backend/src/services/settings.ts'
 import { seedEkbacken } from '../apps/backend/src/testing/ekbacken.ts'
 import { makeIca } from '../apps/backend/src/testing/ica.ts'
 import { answerOf } from './asking.ts'
-import { add } from './shopping.ts'
+import { add, untilStill } from './shopping.ts'
 import { looks, ok, openBrowser, press, walking, write } from './walk.ts'
 
 const root = path.join(import.meta.dirname, '..')
@@ -176,6 +176,51 @@ try {
   await press(page, 'Close')
   await page.getByRole('checkbox', { name: 'Tick off Knäckebröd', checked: true }).waitFor()
   ok(true, 'what is ticked off in ICA is ticked off here')
+
+  const adding = /^(Add to the list|Lägg till på listan)$/
+  await inEveryLook('ica-goods', at_list, async (own) => {
+    await own.getByLabel(adding).fill('sall')
+    await own.getByRole('button', { name: /^Salladslök/ }).waitFor()
+  })
+  await page.goto(at_list)
+  await add(page, 'Grottipåse')
+  await until('something ICA has never heard of gets there too', () => namesThere().includes('Grottipåse'))
+  await inEveryLook('ica-not-known', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).waitFor()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.reload()
+  await askIca(page, 'More about the list')
+  await page.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).waitFor()
+  await untilStill(page)
+  await page.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).click()
+  await page.getByRole('heading', { level: 2, name: 'Grottipåse' }).waitFor()
+  const opened = page.url()
+  await inEveryLook('ica-name', opened, async (own) => {
+    await own.getByLabel(/^(Name|Namn)$/).fill('kard')
+    await own.getByRole('button', { name: 'Kardemumma' }).waitFor()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.goto(opened)
+  const topOfAmount = async () => (await page.getByLabel('Amount', { exact: true }).boundingBox())?.y
+  await page.getByLabel('Name', { exact: true }).fill('k')
+  const typed = await topOfAmount()
+  await page.getByLabel('Name', { exact: true }).fill('kard')
+  await page.getByRole('button', { name: 'Kardemumma' }).waitFor()
+  const answered = await topOfAmount()
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Kardemumma' }).click()
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+  await page.getByRole('heading', { level: 2, name: 'Kardemumma' }).waitFor()
+  ok(
+    typed !== undefined && typed === answered && typed === (await topOfAmount()),
+    'nothing moves when names from ICA come and go',
+  )
+  await until('a name that ICA has is picked, and gets its place in the store', () =>
+    there.rows.some((row) => row['productName'] === 'Kardemumma' && row['articleGroupId'] === 9),
+  )
+  ok(!namesThere().includes('Grottipåse'), 'and what ICA had never heard of is gone there')
 
   await inEveryLook('ica-list', at_list, (own) => own.getByText('Knäckebröd').waitFor())
   await inEveryLook('ica-menu', at_list, openMenu)
