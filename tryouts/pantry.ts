@@ -85,6 +85,7 @@ const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
     .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
   ok(widths.length > 0 && Math.min(...widths) > 150, `${names} has room on a tablet held upright`)
   if (before !== null) await page.setViewportSize(before)
+  await untilStill(page)
 }
 
 const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
