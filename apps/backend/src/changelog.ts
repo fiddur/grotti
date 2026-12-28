@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'Raderna på en lista ligger kvar medan du använder den, så att du inte råkar trycka på fel vara. Det som bockas av, av dig eller någon annan, flyttas till ”I vagnen” först när ingen har rört listan på fyra sekunder. Meddelanden som kommer medan en sida är öppen lägger sig längst ner i stället för att knuffa undan det du ska trycka på',
+        en: 'The rows of a list stay where they are while you use it, so that you do not press the wrong thing. What is ticked off, by you or someone else, only moves to “In the cart” when nobody has touched the list for four seconds. Messages that come while a page is open lie at the bottom instead of pushing away what you were about to press',
+      },
+      {
         sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
         en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
       },
@@ -18,10 +22,6 @@ export const releases: Release[] = [
       {
         sv: 'Koppla en lista till en av dina listor hos ICA, så synkas varor, mängder och vad som är avbockat åt båda hållen. Du gör det under ICA i listans meny. Den som driver servern slår på det under Inställningar, och servern måste stå i Sverige',
         en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
-      },
-      {
-        sv: 'Raderna på en lista ligger kvar medan du använder den, så att du inte råkar trycka på fel vara. Det som bockas av, av dig eller någon annan, flyttas till ”I vagnen” först när ingen har rört listan på fyra sekunder. Meddelanden som kommer medan en sida är öppen lägger sig längst ner i stället för att knuffa undan det du ska trycka på',
-        en: 'The rows of a list stay where they are while you use it, so that you do not press the wrong thing. What is ticked off, by you or someone else, only moves to “In the cart” when nobody has touched the list for four seconds. Messages that come while a page is open lie at the bottom instead of pushing away what you were about to press',
       },
       {
         sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
