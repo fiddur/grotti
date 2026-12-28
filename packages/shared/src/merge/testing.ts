@@ -208,6 +208,8 @@ export const NameCasesSchema = z.array(
     lang: z.string(),
     name: z.string(),
     lang_names: z.array(z.strictObject({ lang: z.string(), name: z.string() })),
+    other_names: z.array(z.string()).optional(),
+    former_names: z.array(z.strictObject({ lang: z.string().optional(), name: z.string() })).optional(),
     written: z.string(),
     shown: z.string(),
   }),

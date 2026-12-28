@@ -374,7 +374,9 @@ const thingDeed = (random: Random, id: string): ThingDeed => {
     { did: 'details', details: { grams_per_dl: random.oneOf([null, 60, 90]) } },
     {
       did: 'details',
-      details: { lang_names: [{ lang: random.oneOf(langs), name: random.oneOf(['', 'Ris', 'Rice']) }] },
+      details: {
+        lang_names: [{ lang: random.oneOf(langs), name: random.oneOf(['', 'Ris', 'ris', 'Rice']) }],
+      },
     },
     {
       did: 'added',

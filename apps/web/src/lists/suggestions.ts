@@ -1,6 +1,6 @@
-import type { Suggestion, WrittenItem } from '@grotti/shared'
+import type { Item, Suggestion, WrittenItem } from '@grotti/shared'
 
-import { nameKey } from '@grotti/shared'
+import { isSameName, nameKey } from '@grotti/shared'
 import { useEffect, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -11,7 +11,7 @@ import { boughtBefore } from '../copy/shown.ts'
 
 export type Known = Pick<
   Suggestion,
-  'name' | 'thing_id' | 'item_id' | 'bought_every_days' | 'level' | 'at_home'
+  'name' | 'thing_id' | 'thing_name' | 'item_id' | 'bought_every_days' | 'level' | 'at_home'
 >
 
 const MOST = 6
@@ -90,6 +90,13 @@ const useAsked = (
   return q === undefined ? undefined : answer
 }
 
+export const itemOf = (items: readonly Item[], { name, thing_id }: Known): Item | undefined =>
+  items.find((item) => thing_id !== null && item.thing_id === thing_id) ??
+  items.find((item) => (thing_id === null || item.thing_id === null) && nameKey(item.name) === nameKey(name))
+
+export const toldApart = (all: readonly Known[], { name, thing_name }: Known): string[] =>
+  thing_name !== undefined && all.filter((one) => isSameName(one.name, name)).length > 1 ? [thing_name] : []
+
 export const useMatching = (here: Here, shown: ShownList, { name }: WrittenItem): Known[] => {
   const q = nameKey(name)
   const asked = useAsked(here, shown, q === '' ? undefined : q, null)
@@ -103,10 +110,9 @@ export const useMatching = (here: Here, shown: ShownList, { name }: WrittenItem)
 }
 
 export const useOften = (here: Here, shown: ShownList): Suggestion[] => {
-  const on_list = new Set(shown.items.map(({ name }) => nameKey(name)))
   const asked = useAsked(here, shown, '', shown.items.length)
 
   return (asked?.suggestions ?? [])
-    .filter(({ name, item_id }) => item_id === null && !on_list.has(nameKey(name)))
+    .filter((known) => known.item_id === null && itemOf(shown.items, known) === undefined)
     .slice(0, MOST)
 }

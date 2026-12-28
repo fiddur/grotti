@@ -7,7 +7,13 @@ import { openHouse, whoMay } from '../testing/house.ts'
 type NewThings = InputOf<'add_things'>['things']
 
 const openHome = async (...things: NewThings) => {
-  const house = openHouse()
+  const clock = { at: Date.parse('2026-12-28T12:00:00.000Z') }
+  const house = openHouse({ now: () => new Date(clock.at) })
+  const wait = (seconds: number) => {
+    clock.at += seconds * 1000
+
+    return new Date(clock.at).toISOString()
+  }
   const { ask, elin, nils, list_id, household_id } = house
   const add = (...items: InputOf<'add_items'>['items']) => ask(elin, 'add_items', { list_id, items })
   const written = (lang: NonNullable<InputOf<'update_list'>['lang']>) =>
@@ -25,7 +31,7 @@ const openHome = async (...things: NewThings) => {
     ask(elin, 'update_thing', { thing_id: (await thingCalled(name)).id, lang_names, ...more })
   if (things.length > 0) await ask(elin, 'add_things', { household_id, things })
 
-  return { ...house, nils, add, written, itemsFor, named, inPantry, thingCalled, call }
+  return { ...house, wait, nils, add, written, itemsFor, named, inPantry, thingCalled, call }
 }
 
 const MILK = { name: 'Mjölk', lang_names: [{ lang: 'en' as const, name: 'Milk' }] }
@@ -164,6 +170,96 @@ describe('a list in a language', () => {
   })
 })
 
+const inEnglish = (name: string) => [{ lang: 'en' as const, name }]
+
+describe('a name that is replaced', () => {
+  it('takes what is on the lists along, whoever wrote it', async () => {
+    const { call, add, written, named } = await openHome({ name: 'Mjölk', lang_names: inEnglish('Mlik') })
+    await written('en')
+    await add({ name: 'Mlik' })
+    await call('Mjölk', inEnglish('Milk'))
+    expect(await named()).toEqual([['Mlik', 'Milk']])
+
+    await call('Mjölk', inEnglish('Whole milk'))
+    expect(await named()).toEqual([['Mlik', 'Whole milk']])
+
+    await written('sv')
+    expect(await named()).toEqual([['Mlik', 'Mjölk']])
+
+    await written('as_written')
+    expect(await named()).toEqual([['Mlik', undefined]])
+  })
+
+  it('does so when it was the main name, and when no other name came', async () => {
+    const { call, add, written, named } = await openHome(MILK)
+    await written('en')
+    await add({ name: 'Mjölk' })
+    await call('Mjölk', undefined, { name: 'Mellanmjölk' })
+    expect(await named()).toEqual([['Mjölk', 'Milk']])
+
+    await call('Mellanmjölk', inEnglish(''))
+    expect(await named()).toEqual([['Mjölk', 'Mellanmjölk']])
+  })
+
+  it('is not what the thing is found by any longer', async () => {
+    const { call, add, written, itemsFor } = await openHome({
+      name: 'Mjölk',
+      lang_names: inEnglish('Oat milk'),
+    })
+    await call('Mjölk', inEnglish('Milk'))
+    await written('en')
+    await add({ name: 'Oat milk' })
+
+    expect(await itemsFor()).toMatchObject([{ name: 'Oat milk', thing_id: null }])
+  })
+
+  it('can be written on a row by someone who wants just that', async () => {
+    const { ask, elin, list_id, call, add, written, itemsFor, named } = await openHome(MILK)
+    await written('en')
+    await add({ name: 'Milk' })
+    await call('Mjölk', inEnglish('Whole milk'))
+    const item_id = (await itemsFor())[0]?.id ?? ''
+    await ask(elin, 'tick_item', { list_id, item_id })
+    expect(await named()).toEqual([['Milk', 'Whole milk']])
+
+    await ask(elin, 'update_item', { list_id, item_id, name: 'Milk' })
+    expect(await named()).toEqual([['Milk', undefined]])
+  })
+
+  it.each([
+    ['last', true],
+    ['first', false],
+  ])('is the same when two people remember one each, and the later comes %s', async (_, is_in_order) => {
+    const home = await openHome({ name: 'Mjölk' })
+    const { ask, elin, maja, list_id, household_id, add, written, itemsFor, thingCalled, wait } = home
+    await written('en')
+    await add({ name: 'Mjölk' })
+    const other_list = { list_id: (await ask(elin, 'create_list', { name: 'Kalas', household_id })).list.id }
+    await ask(elin, 'update_list', { ...other_list, lang: 'en' })
+    await ask(elin, 'add_items', { ...other_list, items: [{ name: 'Mjölk' }] })
+    const [item] = await itemsFor()
+    const { items, seen } = await ask(elin, 'get_list', other_list)
+    const [other_item] = items
+    const thing_id = (await thingCalled('Mjölk')).id
+    const first = { who: maja, name: 'Milk', on: { list_id, item_id: item?.id ?? '' }, made_at: wait(1) }
+    const last = {
+      who: elin,
+      name: 'Whole milk',
+      on: { ...other_list, item_id: other_item?.id ?? '' },
+      made_at: wait(1),
+    }
+    wait(1)
+    for (const { who, name, on, made_at } of is_in_order ? [first, last] : [last, first]) {
+      const change = () => ({ change: { id: crypto.randomUUID(), made_at, seen } })
+      await ask(who, 'update_thing', { thing_id, lang_names: inEnglish(name), ...change() })
+      await ask(who, 'update_item', { ...on, name, ...change() })
+    }
+
+    expect(await itemsFor()).toMatchObject([{ name: 'Milk', name_here: 'Whole milk', thing_id }])
+    expect((await ask(elin, 'get_list', other_list)).items).toMatchObject([{ name: 'Whole milk', thing_id }])
+  })
+})
+
 describe('merging with names in other languages', () => {
   it('keeps those of both things, and the main one’s where they had the same language', async () => {
     const { ask, elin, thingCalled, inPantry } = await openHome(
@@ -204,5 +300,42 @@ describe('merging with names in other languages', () => {
 
     expect(await thingCalled('Mjölk')).toMatchObject({ other_names: [], ...MILK })
     expect(await named()).toEqual([['Milk', undefined]])
+  })
+
+  it('leaves what the thing is called in the language alone when it is known by the name already', async () => {
+    const { ask, elin, list_id, add, written, itemsFor, named, thingCalled } = await openHome({
+      name: 'Mjölk',
+      other_names: ['Lättmjölk'],
+    })
+    await written('en')
+    await add({ name: 'Lättmjölk' }, { name: 'Light milk' })
+    const [kept, gone] = await itemsFor()
+    const both = { list_id, item_id: kept?.id ?? '', other_id: gone?.id ?? '' }
+    await ask(elin, 'merge_items', { ...both, in_pantry_too: true })
+
+    expect(await thingCalled('Mjölk')).toMatchObject({
+      other_names: ['Lättmjölk', 'Light milk'],
+      lang_names: [],
+    })
+    expect(await named()).toEqual([['Lättmjölk', undefined]])
+  })
+
+  it('knows in which language a name was that did not become the one of both', async () => {
+    const { ask, elin, add, written, named, thingCalled } = await openHome(MILK, {
+      name: 'Standardmjölk',
+      lang_names: inEnglish('Whole milk'),
+    })
+    await written('en')
+    await add({ name: 'Whole milk' })
+    const [thing_id, other_id] = [(await thingCalled('Mjölk')).id, (await thingCalled('Standardmjölk')).id]
+    await ask(elin, 'merge_things', { thing_id, other_id })
+
+    expect((await thingCalled('Mjölk')).former_names).toEqual([
+      { name: 'Standardmjölk' },
+      { lang: 'en', name: 'Whole milk' },
+    ])
+    expect(await named()).toEqual([['Whole milk', undefined]])
+    await written('sv')
+    expect(await named()).toEqual([['Whole milk', 'Mjölk']])
   })
 })

@@ -19,6 +19,7 @@ import {
   nameIn,
   nameKey,
   namesBeside,
+  thingIdAfter,
   withTotals,
 } from '@grotti/shared'
 
@@ -111,12 +112,13 @@ type Items = Building<Item>
 const linked = (item: Item, things: readonly Thing[]): Item =>
   item.thing_id === null ? { ...item, thing_id: thingFor(things, item)?.id ?? null } : item
 
-const linkedAgain = (before: Item, after: Item, things: readonly Thing[]): Item => {
-  if (nameKey(before.name) === nameKey(after.name)) return after
-  const named = thingFor(things, { thing_id: null, name: after.name })?.id
-  const isNeeded = after.parts.some(({ kind }) => kind === 'need')
+const linkedAgain = (written: Parameters<typeof thingIdAfter>[0], things: readonly Thing[]): Item => {
+  const { after } = written
+  const named = thingFor(things, { thing_id: null, name: after.name })?.id ?? null
+  const { thing_id } = after
+  const known = thing_id === null ? undefined : things.find((one) => isThere(one) && hasId(one, thing_id))
 
-  return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
+  return { ...after, thing_id: thingIdAfter(written, { known, named }) }
 }
 
 const sectionBefore = (items: readonly Item[], name: string): string | null =>
@@ -240,7 +242,11 @@ const doneTo = (building: Items, list_id: string, doing: Doing, things: readonly
         ? after
         : {
             ...after,
-            all: after.all.map((one) => (one.id === before.id ? linkedAgain(before, one, things) : one)),
+            all: after.all.map((one) =>
+              one.id === before.id
+                ? linkedAgain({ before, after: one, deed: on.deed, made: doing.made }, things)
+                : one,
+            ),
           }
     }
   }
@@ -299,15 +305,15 @@ const doneEverywhere = ({ lists, pantries }: Everywhere, doing: Doing): Everywhe
   })),
 })
 
-const withHome = (item: Item, { lang = 'as_written' }: ListSummary, pantry: InPantry | undefined): Item => {
+const nameOn = ({ lang = 'as_written' }: ListSummary, { name }: Item, thing: Thing | undefined): string =>
+  thing === undefined || lang === 'as_written' ? name : nameIn(lang, thing, name)
+
+const withHome = (item: Item, list: ListSummary, pantry: InPantry | undefined): Item => {
   if (pantry === undefined) return item
   const thing = thingFor(pantry.all, item)
   const counted = withTotals(item, { stock: thing?.stock ?? [], grams_per_dl: thing?.grams_per_dl ?? null })
 
-  return {
-    ...counted,
-    name_here: thing === undefined || lang === 'as_written' ? item.name : nameIn(lang, thing, item.name),
-  }
+  return { ...counted, name_here: nameOn(list, item, thing) }
 }
 
 const asShown = ({ name_here: _, ...item }: Item, name: string): Item => ({ ...item, name })
@@ -365,11 +371,14 @@ export const isWaiting = (copy: Copy, ids: readonly string[]): boolean => {
   return [...lists, ...pantries].some(({ unsent }) => ids.some((id) => unsent.has(id)))
 }
 
-export const boughtBefore = ({ lists }: Copy, list_id: string): string[] => {
+export const boughtBefore = ({ lists, pantries }: Copy, list_id: string): string[] => {
   const held = lists.find(({ list }) => list.id === list_id)
-  const names = (held?.items ?? [])
+  if (held === undefined) return []
+  const { list, items } = held
+  const things = pantries.find(({ household_id }) => household_id === list.household_id)?.things
+  const names = items
     .filter(({ removed }) => removed?.did === 'cleared' || removed?.did === 'put_away')
-    .map(nameHere)
+    .map((item) => (things === undefined ? nameHere(item) : nameOn(list, item, thingFor(things, item))))
 
   return [...new Map(names.map((name) => [nameKey(name), name])).values()]
 }

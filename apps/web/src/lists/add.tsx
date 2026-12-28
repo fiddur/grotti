@@ -1,4 +1,4 @@
-import type { Item, Say, WrittenItem } from '@grotti/shared'
+import type { Say, WrittenItem } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
 import { addUp, hasId, nameKey, readItem } from '@grotti/shared'
@@ -12,7 +12,7 @@ import { newId } from '../copy/new-id.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { isPhone } from './size.ts'
-import { useMatching, useOften } from './suggestions.ts'
+import { itemOf, toldApart, useMatching, useOften } from './suggestions.ts'
 import { amountOf } from './words.ts'
 
 const howOften = (days: number, say: Say): string => {
@@ -42,14 +42,9 @@ const aboutOften = (here: Here, shown: ShownList, known: Known): string =>
     ...howAtHome(here, shown, known),
   ].join(', ')
 
-const itemOf = ({ items }: ShownList, { name, thing_id }: Known): Item | undefined =>
-  items.find(
-    (item) => nameKey(item.name) === nameKey(name) || (thing_id !== null && item.thing_id === thing_id),
-  )
-
 const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }: WrittenItem): string => {
   const { say } = here
-  const item = itemOf(shown, known)
+  const item = itemOf(shown.items, known)
   if (item === undefined) return aboutOften(here, shown, known) || say('bought_before')
   const has = amountOf(here, shown, item.total)
   if (has === '') return say('on_list_already')
@@ -102,9 +97,9 @@ const Offers = ({
     <ul class="rows offers" aria-label={here.say('suggestions')}>
       {matching.map((known) => (
         <Offer
-          key={nameKey(known.name)}
+          key={known.thing_id ?? nameKey(known.name)}
           name={known.name}
-          about={aboutMatch(here, shown, known, written)}
+          about={[...toldApart(matching, known), aboutMatch(here, shown, known, written)].join(', ')}
           amount={amount}
           onAdd={() => onAdd({ ...written, name: known.name }, known.thing_id)}
         />
@@ -140,9 +135,11 @@ const Often = ({
       <ul class="rows offers">
         {often.map((known) => (
           <Offer
-            key={known.name}
+            key={known.thing_id ?? known.name}
             name={known.name}
-            about={aboutOften(here, shown, known)}
+            about={[...toldApart(often, known), aboutOften(here, shown, known)]
+              .filter((text) => text !== '')
+              .join(', ')}
             amount=""
             onAdd={() => onAdd({ name: known.name, amount: null, unit: null }, known.thing_id)}
           />

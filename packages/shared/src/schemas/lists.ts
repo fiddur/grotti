@@ -105,6 +105,12 @@ export const SuggestionSchema = named(
   z.object({
     name: z.string(),
     thing_id: z.string().nullable(),
+    thing_name: z
+      .string()
+      .optional()
+      .describe(
+        'What the pantry calls it, when the list calls it something else. Two things can have the same name in a language',
+      ),
     item_id: z.string().nullable().describe('The item, when it is on the list already'),
     on_list: z.array(QuantitySchema),
     bought_every_days: z.number().nullable().describe('How often the household buys it'),

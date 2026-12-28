@@ -48,9 +48,11 @@ const namesNotKnown = (
   { kept, joined }: { kept: string; joined: string },
 ): Pick<ThingDetails, 'other_names' | 'lang_names'> => {
   const { name, other_names, lang_names = [] } = thing
-  const isNamedIn = isSameName(kept, name) || lang_names.some((named) => named.lang === lang)
-  const inLang = lang === 'as_written' || isNamedIn ? [] : [{ lang, name: kept }]
-  const known = [name, ...namesBeside(thing), ...inLang.map((one) => one.name)]
+  const names = [name, ...namesBeside(thing)]
+  const isKnown =
+    names.some((one) => isSameName(one, kept)) || lang_names.some((named) => named.lang === lang)
+  const inLang = lang === 'as_written' || isKnown ? [] : [{ lang, name: kept }]
+  const known = [...names, ...inLang.map((one) => one.name)]
 
   return {
     ...(known.some((one) => isSameName(one, joined)) ? {} : { other_names: [...other_names, joined] }),

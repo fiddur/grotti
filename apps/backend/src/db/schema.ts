@@ -1,4 +1,4 @@
-import type { Item, Kept, LangName, Removal, Right, Thing } from '@grotti/shared'
+import type { FormerName, Item, Kept, LangName, Removal, Right, Thing } from '@grotti/shared'
 
 import { deeds, langs, listLangs } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
@@ -364,6 +364,7 @@ export const thing = sqliteTable(
     always_at_home: yes('always_at_home').notNull().default(false),
     grams_per_dl: real('grams_per_dl'),
     lang_names: json<LangName[]>('lang_names').notNull().default([]),
+    former_names: json<FormerName[]>('former_names').notNull().default([]),
     kept: json<Kept>('kept'),
     removed: json<Removal>('removed'),
     removals: json<Removal[]>('removals').notNull().default([]),

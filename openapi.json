@@ -5212,6 +5212,26 @@
         ],
         "description": "What came of connecting a Byggvir"
       },
+      "FormerName": {
+        "type": "object",
+        "properties": {
+          "lang": {
+            "description": "Left out when it was the main name",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lang"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "What a thing was called until somebody changed it"
+      },
       "Guest": {
         "type": "object",
         "properties": {
@@ -8085,6 +8105,10 @@
             "nullable": true,
             "type": "string"
           },
+          "thing_name": {
+            "description": "What the pantry calls it, when the list calls it something else. Two things can have the same name in a language",
+            "type": "string"
+          },
           "item_id": {
             "nullable": true,
             "description": "The item, when it is on the list already",
@@ -8173,6 +8197,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LangName"
+            }
+          },
+          "former_names": {
+            "description": "What it was called before in the same places. An item that was written by one of them is shown by the name that came instead",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormerName"
             }
           },
           "note": {

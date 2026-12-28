@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import type { Making } from './copy/waiting.ts'
 
 import { newId } from './copy/new-id.ts'
+import { boughtBefore } from './copy/shown.ts'
 import { canBeNamed, langOptions, namesChanged, namesToAskFor } from './names-in.ts'
 import { openBrowser, openTimedHouse } from './testing/browsers.ts'
 
@@ -82,6 +83,53 @@ it('shows what a row is renamed to at once', async () => {
   expect(names()).toEqual([['oat milk'], ['oat milk']])
 })
 
+it('takes a row along when the name that it was written by is corrected, before the server has answered too', async () => {
+  const { elin, maja, add, names, thing_id } = await startTwo('en')
+  await elin.make(add('milk'))
+  await elin.catchUp()
+  elin.state.is_online = false
+  await elin.make({
+    operation: 'update_thing',
+    input: { thing_id, lang_names: [{ lang: 'en', name: 'whole milk' }] },
+  })
+  expect(names()[0]).toEqual(['whole milk'])
+  elin.state.is_online = true
+  await elin.catchUp()
+  await maja.catchUp()
+
+  expect(names()).toEqual([['whole milk'], ['whole milk']])
+})
+
+it('shows the name that a row had before when someone writes it there again', async () => {
+  const { elin, maja, add, names, list_id, thing_id } = await startTwo('en')
+  await elin.make(add('milk'))
+  const lang_names = [{ lang: 'en' as const, name: 'whole milk' }]
+  await elin.make({ operation: 'update_thing', input: { thing_id, lang_names } })
+  await elin.catchUp()
+  const item_id = elin.item('whole milk')?.id ?? ''
+  await elin.make({ operation: 'update_item', input: { list_id, item_id, name: 'milk' } })
+  expect(names()[0]).toEqual(['milk'])
+  await elin.catchUp()
+  await maja.catchUp()
+
+  expect(names()).toEqual([['milk'], ['milk']])
+})
+
+it('knows what was bought before by the name in the language', async () => {
+  const { house, elin, add, list_id } = await startTwo('as_written')
+  await elin.make(add('Mjölk'))
+  await elin.catchUp()
+  const item_id = elin.item('Mjölk')?.id ?? ''
+  await elin.make({ operation: 'tick_item', input: { list_id, item_id } })
+  await elin.make({ operation: 'clear_ticked', input: { list_id } })
+  await elin.catchUp()
+  expect(boughtBefore(elin.store.now(), list_id)).toEqual(['Mjölk'])
+  await house.ask(house.elin, 'update_list', { list_id, lang: 'en' })
+  await elin.catchUp()
+
+  expect(boughtBefore(elin.store.now(), list_id)).toEqual(['milk'])
+})
+
 const list = (lang: ListLang, ica_name: string | null = null, household_id: string | null = 'home') => ({
   household_id,
   lang,
@@ -120,12 +168,12 @@ const canBe = async (name: string, lang: ListLang) => {
   const things: readonly Thing[] = elin.pantry()?.things ?? []
   const naming = canBeNamed(things, { lang }, { thing_id }, name)
 
-  return naming === undefined ? undefined : { lang: naming.lang, is_first: naming.is_first }
+  return naming?.lang
 }
 
-it('offers to remember a new name on a list with a language, by itself only the first in that language', async () => {
-  expect(await canBe('whole milk', 'en')).toEqual({ lang: 'en', is_first: false })
-  expect(await canBe('Standardmjölk', 'sv')).toEqual({ lang: 'sv', is_first: true })
+it('offers to remember a new name on a list with a language', async () => {
+  expect(await canBe('whole milk', 'en')).toBe('en')
+  expect(await canBe('Standardmjölk', 'sv')).toBe('sv')
   expect(await canBe('MILK', 'sv')).toBeUndefined()
   expect(await canBe(' ', 'sv')).toBeUndefined()
   expect(await canBe('Standardmjölk', 'as_written')).toBeUndefined()

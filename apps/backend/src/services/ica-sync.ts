@@ -1,6 +1,6 @@
-import type { Change, Item } from '@grotti/shared'
+import type { Change, Item, ListLang, Thing } from '@grotti/shared'
 
-import { isSamePerson, rights } from '@grotti/shared'
+import { isSamePerson, rights, wasMainName } from '@grotti/shared'
 import { eq } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -84,7 +84,17 @@ const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | 
   }
 }
 
+const nameAtIca = (lang: ListLang | undefined, written: string, thing: Thing | undefined): string =>
+  nameOn(
+    ICA_SPEAKS,
+    written,
+    thing !== undefined && lang === 'as_written' && wasMainName(thing, written)
+      ? { ...thing, name: written }
+      : thing,
+  )
+
 const oursOn = (db: Database, list_id: string): Ours[] => {
+  const lang = db.select({ lang: list.lang }).from(list).where(eq(list.id, list_id)).get()?.lang
   const items = itemsOn(db, list_id, null).filter(isForIca)
   const things = new Map(
     readThings(
@@ -95,7 +105,7 @@ const oursOn = (db: Database, list_id: string): Ours[] => {
 
   return items.map((one) => ({
     ...oursOf(one),
-    name: nameOn(ICA_SPEAKS, one.name, things.get(one.thing_id ?? '')),
+    name: nameAtIca(lang, one.name, things.get(one.thing_id ?? '')),
   }))
 }
 

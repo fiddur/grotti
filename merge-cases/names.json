@@ -122,5 +122,244 @@
     ],
     "written": "milk",
     "shown": "milk"
+  },
+  {
+    "about": "a name that was replaced in the language is shown as the one that came instead",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "mlik"
+      }
+    ],
+    "written": "mlik",
+    "shown": "milk"
+  },
+  {
+    "about": "a name that was replaced in one language is known to be in it, and is shown in the other",
+    "lang": "sv",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "mlik"
+      }
+    ],
+    "written": "mlik",
+    "shown": "mjölk"
+  },
+  {
+    "about": "a name that was taken away in the language, and no other came",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "milk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "the main name was replaced, and the language has a name of its own",
+    "lang": "en",
+    "name": "mellanmjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "former_names": [
+      {
+        "name": "mjölk"
+      }
+    ],
+    "written": "mjölk",
+    "shown": "milk"
+  },
+  {
+    "about": "the main name was replaced, and the language has none",
+    "lang": "sv",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "former_names": [
+      {
+        "name": "mjlök"
+      }
+    ],
+    "written": "mjlök",
+    "shown": "mjölk"
+  },
+  {
+    "about": "a replaced main name that is kept as another name stays as it was written",
+    "lang": "sv",
+    "name": "mellanmjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "other_names": ["mjölk"],
+    "former_names": [
+      {
+        "name": "mjölk"
+      }
+    ],
+    "written": "mjölk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "a name that was replaced in the language, but is kept as another name, stays there",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "other_names": ["standardmjölk", "whole milk"],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "whole milk"
+      }
+    ],
+    "written": "whole milk",
+    "shown": "whole milk"
+  },
+  {
+    "about": "the same in another language, since it is known which one it is in",
+    "lang": "sv",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "other_names": ["standardmjölk", "whole milk"],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "whole milk"
+      }
+    ],
+    "written": "whole milk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "a name that was replaced in the language, but is the main name now",
+    "lang": "en",
+    "name": "milk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "whole milk"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "milk",
+    "shown": "whole milk"
+  },
+  {
+    "about": "a name that was replaced in one language, where both have a name now",
+    "lang": "sv",
+    "name": "kiwi",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "kiwi fruit"
+      },
+      {
+        "lang": "sv",
+        "name": "kiwifrukt"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "kiwis"
+      }
+    ],
+    "written": "kiwis",
+    "shown": "kiwifrukt"
+  },
+  {
+    "about": "a name that was replaced in both languages",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      },
+      {
+        "lang": "sv",
+        "name": "mellanmjölk"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "mlk"
+      },
+      {
+        "lang": "sv",
+        "name": "mlk"
+      }
+    ],
+    "written": "mlk",
+    "shown": "milk"
+  },
+  {
+    "about": "replaced twice, and written by the first",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "former_names": [
+      {
+        "lang": "en",
+        "name": "mlik"
+      },
+      {
+        "lang": "en",
+        "name": "mlk"
+      }
+    ],
+    "written": "mlk",
+    "shown": "milk"
   }
 ]

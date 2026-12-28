@@ -42,7 +42,6 @@ const isCalled = (thing: Thing, name: string): boolean =>
 interface Naming {
   thing: Thing
   lang: Lang
-  is_first: boolean
 }
 
 export const canBeNamed = (
@@ -57,5 +56,5 @@ export const canBeNamed = (
     return undefined
   }
 
-  return { thing, lang, is_first: !(thing.lang_names ?? []).some((one) => one.lang === lang) }
+  return { thing, lang }
 }

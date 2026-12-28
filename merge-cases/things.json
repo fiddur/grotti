@@ -3615,6 +3615,298 @@
         "other_names": ["Rice"],
         "lang_names": []
       }
+    },
+    {
+      "about": "a name that is replaced is remembered, also when it was the main name",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris",
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rcie"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Ris",
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Rice"
+          }
+        ],
+        "former_names": [
+          {
+            "name": "Grötris"
+          },
+          {
+            "lang": "en",
+            "name": "Rcie"
+          }
+        ]
+      }
+    },
+    {
+      "about": "the same when the last one comes first, and the name that lost was never the one it had",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris",
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rcie"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Ris",
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Rice"
+          }
+        ],
+        "former_names": [
+          {
+            "name": "Grötris"
+          },
+          {
+            "lang": "en",
+            "name": "Rcie"
+          }
+        ]
+      }
+    },
+    {
+      "about": "a name that comes back is not a former one",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris"
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Grötris"
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Grötris",
+        "former_names": [
+          {
+            "name": "Ris"
+          }
+        ]
+      }
+    },
+    {
+      "about": "a name in a language that is taken away is remembered",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": ""
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "lang_names": [],
+        "former_names": [
+          {
+            "lang": "en",
+            "name": "Rice"
+          }
+        ]
+      }
+    },
+    {
+      "about": "other choices leave the former names alone",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "name": "Ris"
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "details",
+            "details": {
+              "note": "Rund",
+              "name": "ris"
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "ris",
+        "note": "Rund",
+        "former_names": [
+          {
+            "name": "Grötris"
+          }
+        ]
+      }
+    },
+    {
+      "about": "added again with the name that it has in a language, which does not become another name",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "added",
+            "id": "rice2",
+            "name": "Grötris",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "rice"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "also_ids": ["rice2"],
+        "other_names": [],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Rice"
+          }
+        ],
+        "former_names": []
+      }
     }
   ]
 }

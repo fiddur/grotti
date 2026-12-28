@@ -7,10 +7,10 @@ import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
-import { author, change, icaLink, item, itemPart, itemTick, thing } from '../db/schema.ts'
+import { author, change, icaLink, item, itemPart, itemTick } from '../db/schema.ts'
 import { asAuthor } from './authors.ts'
 import { feedersOf } from './feeders.ts'
-import { nameOn, readItems } from './items.ts'
+import { nameOnList, readItems } from './items.ts'
 import { guestsOn, peopleOn, personById } from './people.ts'
 import { presenceOn } from './presence.ts'
 
@@ -35,11 +35,10 @@ const countOf = (db: Database, list_id: string): Pick<ListSummary, 'left' | 'tic
 
 const latestOn = (db: Database, list: SeenList['list']): ListSummary['latest'] => {
   const last = db
-    .select({ change, author, name: item.name, thing })
+    .select({ change, author, item })
     .from(change)
     .innerJoin(author, eq(author.id, change.by))
     .leftJoin(item, eq(item.id, change.object_id))
-    .leftJoin(thing, eq(thing.id, item.thing_id))
     .where(and(eq(change.list_id, list.id), eq(change.kind, 'item'), isNotNull(change.did)))
     .orderBy(desc(change.seq))
     .limit(1)
@@ -50,7 +49,7 @@ const latestOn = (db: Database, list: SeenList['list']): ListSummary['latest'] =
     by: asAuthor(last.author),
     at: last.change.made_at,
     did: last.change.did,
-    name: last.name === null ? null : nameOn(list, last.name, last.thing),
+    name: last.item === null ? null : nameOnList(db, list, last.item),
   }
 }
 

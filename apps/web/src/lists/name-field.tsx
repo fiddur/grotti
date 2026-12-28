@@ -28,7 +28,7 @@ export const NameField = ({
   removed: RefObject<boolean>
 }) => {
   const { say, live, lang: spoken } = here
-  const [remembers, setRemembers] = useState<boolean>()
+  const [remembers, setRemembers] = useState(false)
   const namingOf = (name: string) =>
     name.trim() === item.name
       ? undefined
@@ -49,7 +49,7 @@ export const NameField = ({
       }
       if (isStillThere()) {
         const named = namingOf(name)
-        if (named !== undefined && (remembers ?? named.is_first)) {
+        if (named !== undefined && remembers) {
           void live.make({
             operation: 'update_thing',
             input: { thing_id: named.thing.id, lang_names: [{ lang: named.lang, name }] },
@@ -60,7 +60,7 @@ export const NameField = ({
           input: { list_id: item.list_id, item_id: item.id, name },
         })
       }
-      setRemembers(undefined)
+      setRemembers(false)
 
       return true
     },
@@ -87,7 +87,7 @@ export const NameField = ({
           <Switch
             label={say('remember_name_in', { lang: langName(naming.lang, spoken) })}
             hint={say('remember_name_in_text', { name: naming.thing.name })}
-            on={remembers ?? naming.is_first}
+            on={remembers}
             onChange={setRemembers}
           />
         </div>

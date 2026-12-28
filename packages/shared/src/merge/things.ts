@@ -1,9 +1,11 @@
-import type { Item, LangName, Stock, Thing, Touch } from '../types.ts'
+import type { FormerName, Item, LangName, Stock, Thing, Touch } from '../types.ts'
 import type { Made } from './held.ts'
+import type { ItemWrite } from './items.ts'
 import type { Count } from './stock.ts'
 
-import { nameKey, namesBeside } from '../names.ts'
+import { isFormerName, isSameName, nameKey, namesBeside } from '../names.ts'
 import {
+  compareTimes,
   hasId,
   isTakenByOther,
   mayWrite,
@@ -148,6 +150,29 @@ const nameFor = ({ lang_names = [] }: Thing, lang: string): string =>
 
 export const langNameField = ({ lang }: Pick<LangName, 'lang'>): string => `lang_names.${lang}`
 
+export const withFormerNames = (thing: Thing, names: readonly FormerName[]): Thing => {
+  const isNow = ({ lang, name }: FormerName) =>
+    isSameName(name, lang === undefined ? thing.name : nameFor(thing, lang))
+  const textOf = ({ lang, name }: FormerName) => `${lang ?? ''} ${nameKey(name)}`
+  const orderOf = (one: FormerName) => `${textOf(one)} ${one.name}`
+  const former = [...(thing.former_names ?? []), ...names]
+    .filter((one) => one.name !== '' && !isNow(one))
+    .toSorted((one, other) => (orderOf(one) < orderOf(other) ? -1 : 1))
+
+  return { ...thing, former_names: [...new Map(former.map((one) => [textOf(one), one])).values()] }
+}
+
+const wasCalledThen = (
+  { former_names = [], written, seq }: Thing,
+  name: string,
+  { at, seen }: Pick<Made, 'at' | 'seen'>,
+): boolean =>
+  former_names
+    .filter((one) => isSameName(one.name, name))
+    .flatMap(({ lang }) => written[lang === undefined ? 'name' : langNameField({ lang })] ?? [])
+    .map((changed_at) => compareTimes(changed_at, at))
+    .some((later) => later > 0 || (later === 0 && seq > seen))
+
 const writeLangName =
   (before: Thing, made: Made) =>
   (thing: Thing, named: LangName): Thing =>
@@ -178,16 +203,23 @@ const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
     'grams_per_dl',
   ] as const
 
+  const { name = thing.name, lang_names = [] } = details
   const written = fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
 
-  return (details.lang_names ?? []).reduce(writeLangName(thing, made), written)
+  return withFormerNames(lang_names.reduce(writeLangName(thing, made), written), [
+    { name: thing.name },
+    { name },
+    ...lang_names.flatMap((named) => [{ ...named, name: nameFor(thing, named.lang) }, named]),
+  ])
 }
 
 const addAgain = (thing: Thing, made: Made, { id, name, details }: AddedThing): Thing => {
   const { note, section_id, grams_per_dl, skips_pantry, always_at_home, lang_names = [] } = details
   const isUnwritten = (field: string) => thing.written[field] === undefined
   const isNew = (named: LangName) => isUnwritten(langNameField(named)) && nameFor(thing, named.lang) === ''
-  const known_already = lang_names.filter((named) => !isNew(named))
+  const known_already = lang_names.filter(
+    (named) => !isNew(named) && !isSameName(named.name, nameFor(thing, named.lang)),
+  )
   const filled = {
     ...lang_names.filter(isNew).reduce(withLangName, thing),
     also_ids: hasId(thing, id) ? thing.also_ids : [...thing.also_ids, id].toSorted(),
@@ -344,6 +376,7 @@ export const newThing = (
     name,
     other_names: [],
     lang_names: [],
+    former_names: [],
     note: '',
     skips_pantry: false,
     always_at_home: false,
@@ -391,6 +424,27 @@ export const thingToAddTo = (
     same.find(({ removed }) => removed === null) ??
     same.find((thing) => isTakenByOther(thing, made))
   )
+}
+
+export const isNamedIn = (deed: ItemWrite['deed'], { name }: Pick<Item, 'name'>): boolean =>
+  deed.did === 'details' && deed.name !== undefined && isSameName(deed.name, name)
+
+export const thingIdAfter = (
+  {
+    before,
+    after,
+    deed,
+    made,
+  }: { before: Item; after: Item; deed: ItemWrite['deed']; made: Pick<Made, 'at' | 'seen'> },
+  { known, named }: { known: Thing | undefined; named: string | null },
+): string | null => {
+  const { name, thing_id, parts } = after
+  const isReplaced = known !== undefined && isFormerName(known, name)
+  if (isSameName(before.name, name) && !(isReplaced && isNamedIn(deed, after))) return thing_id
+  const isStillIt =
+    parts.some(({ kind }) => kind === 'need') || (known !== undefined && wasCalledThen(known, name, made))
+
+  return named ?? (isStillIt ? thing_id : null)
 }
 
 export const thingToPutIn = (

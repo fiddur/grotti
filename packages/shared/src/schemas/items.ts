@@ -1,7 +1,15 @@
 import { z } from 'zod'
 
 import { deeds } from '../deeds.ts'
-import { AuthorSchema, IdSchema, LangNameSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
+import {
+  AuthorSchema,
+  FormerNameSchema,
+  IdSchema,
+  LangNameSchema,
+  QuantitySchema,
+  SeqSchema,
+  TimeSchema,
+} from './common.ts'
 import { named } from './named.ts'
 
 export const DeedSchema = named('Deed', 'What someone did', z.enum(deeds))
@@ -207,6 +215,12 @@ export const ThingSchema = named(
       .array(LangNameSchema)
       .optional()
       .describe('What it is called in other languages, at most one name for each'),
+    former_names: z
+      .array(FormerNameSchema)
+      .optional()
+      .describe(
+        'What it was called before in the same places. An item that was written by one of them is shown by the name that came instead',
+      ),
     note: z.string(),
     section_id: z.string().nullable(),
     usual_place_id: z.string().nullable().describe('Where it was put away last time'),

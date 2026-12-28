@@ -32,6 +32,15 @@ export const LangNameSchema = named(
   z.object({ lang: LangSchema, name: z.string() }),
 )
 
+export const FormerNameSchema = named(
+  'FormerName',
+  'What a thing was called until somebody changed it',
+  z.object({
+    lang: LangSchema.optional().describe('Left out when it was the main name'),
+    name: z.string(),
+  }),
+)
+
 export const NewLangNameSchema = named(
   'NewLangName',
   'What a thing is called in one language',

@@ -52,10 +52,21 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
   return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
 }
 
-type Named = Pick<Thing, 'name' | 'lang_names' | 'removed'>
+type Named = Pick<Thing, 'name' | 'other_names' | 'lang_names' | 'former_names' | 'removed'>
 
 export const nameOn = ({ lang }: { lang: ListLang }, name: string, thing: Named | null | undefined): string =>
   lang === 'as_written' || thing?.removed !== null ? name : nameIn(lang, thing, name)
+
+export const nameOnList = (
+  db: Database,
+  on: { lang: ListLang },
+  { name, thing_id }: Pick<Item, 'name' | 'thing_id'>,
+): string => {
+  if (on.lang === 'as_written' || thing_id === null) return name
+  const [known] = readThings(db, [thing_id])
+
+  return nameOn(on, name, known)
+}
 
 export const homeOf = (known: Thing | undefined): AtHomeForItem => ({
   stock: known?.removed === null ? known.stock : [],

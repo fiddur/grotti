@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "15faf28d-78bd-45d6-ae6c-2a14c8ff9248",
+  "id": "5559400e-18b8-4901-91d6-61bbf41a03c2",
   "prevIds": ["51a76523-0eb9-4ad3-b970-76e7c0e54e16"],
   "ddl": [
     {
@@ -3057,6 +3057,16 @@
       "default": "'[]'",
       "generated": null,
       "name": "lang_names",
+      "entityType": "columns",
+      "table": "thing"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'[]'",
+      "generated": null,
+      "name": "former_names",
       "entityType": "columns",
       "table": "thing"
     },

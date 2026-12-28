@@ -40,6 +40,7 @@ export type Item = Of<'ItemSchema'>
 export type ItemPart = Of<'ItemPartSchema'>
 export type Kept = Of<'KeptSchema'>
 export type LangName = Of<'LangNameSchema'>
+export type FormerName = Of<'FormerNameSchema'>
 export type ListChoice = Of<'ListChoiceSchema'>
 export type ListPresence = Of<'ListPresenceSchema'>
 export type ListSort = Of<'ListSortSchema'>

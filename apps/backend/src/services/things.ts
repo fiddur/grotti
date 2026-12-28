@@ -203,7 +203,7 @@ const saveStock = (db: Database, thing_id: string, stocks: readonly Stock[]): vo
 export const saveThing = (db: Database, saved: Thing): void => {
   const { id, household_id, other_names: _, stock: stocks, comments, touches, ...rest } = saved
   const { seq, name, note, section_id, usual_place_id, skips_pantry, always_at_home, grams_per_dl } = rest
-  const { lang_names = [] } = rest
+  const { lang_names = [], former_names = [] } = rest
   const row = {
     seq,
     name,
@@ -215,6 +215,7 @@ export const saveThing = (db: Database, saved: Thing): void => {
     always_at_home,
     grams_per_dl,
     lang_names,
+    former_names,
     written: rest.written,
     ...heldColumns(saved),
   }

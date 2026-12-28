@@ -11,8 +11,8 @@ it('knows a name again however it was typed', () => {
 })
 
 describe('the cases for what a thing is called in a language', () => {
-  it.each(NameCasesSchema.parse(nameCases))('$about', ({ lang, name, lang_names, written, shown }) => {
-    expect(nameIn(lang, { name, lang_names }, written)).toBe(shown)
+  it.each(NameCasesSchema.parse(nameCases))('$about', ({ lang, written, shown, ...thing }) => {
+    expect(nameIn(lang, thing, written)).toBe(shown)
   })
 })
 

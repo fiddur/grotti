@@ -8,6 +8,7 @@ import {
   nameKey,
   namesBeside,
   usedUpIn,
+  withFormerNames,
   withLevels,
   withNames,
 } from '@grotti/shared'
@@ -163,7 +164,7 @@ export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
   const names = namesOfBoth(sides)
   const fields = ['name', 'other_names', ...names.lang_names.map(langNameField)]
 
-  return withLevels({
+  const joined = {
     ...thing,
     ...names,
     seq: made.seq,
@@ -180,5 +181,11 @@ export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
     touches: [...thing.touches, ...other.touches],
     removals: [],
     written: { ...thing.written, ...Object.fromEntries(fields.map((field) => [field, made.at])) },
-  })
+  }
+
+  return withFormerNames(withLevels(joined), [
+    { name: other.name },
+    ...(other.lang_names ?? []),
+    ...(other.former_names ?? []),
+  ])
 }

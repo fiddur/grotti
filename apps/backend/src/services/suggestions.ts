@@ -1,7 +1,7 @@
 import type { Item, StockLevel, Suggestion, Thing } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { addUp, hasRight, nameHere, nameKey } from '@grotti/shared'
+import { addUp, hasRight, isSameName, nameHere, nameKey } from '@grotti/shared'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -23,6 +23,7 @@ interface Candidate {
   names: string[]
   name: string
   thing_id: string | null
+  thing_name: string | null
   days: string[]
   item: Item | null
   is_known: boolean
@@ -30,7 +31,9 @@ interface Candidate {
 
 interface Named {
   id: string
-  names: string[]
+  name: string
+  name_here: string
+  other_names: string[]
 }
 
 const householdSeen = (
@@ -64,7 +67,7 @@ const boughtBefore = (db: Database, viewer: Viewer, seen: SeenList) => {
 const thingsIn = (db: Database, list: SeenList['list'], household_id: string | null): Named[] => {
   if (household_id === null) return []
   const isThere = and(eq(thing.household_id, household_id), isNull(thing.removed_at))
-  const things = db.select().from(thing).where(isThere).all()
+  const things = db.select().from(thing).where(isThere).orderBy(thing.id).all()
   const others = db
     .select({ id: thingName.thing_id, name: thingName.name })
     .from(thingName)
@@ -74,10 +77,12 @@ const thingsIn = (db: Database, list: SeenList['list'], household_id: string | n
     .all()
   const othersOf = groupBy(others, ({ id }) => id)
 
-  return things.map((one) => ({
-    id: one.id,
-    names: [nameOn(list, one.name, one), one.name, ...(othersOf.get(one.id) ?? []).map(({ name }) => name)],
-  }))
+  return things.map((one) => {
+    const { id, name } = one
+    const other_names = (othersOf.get(id) ?? []).map((other) => other.name)
+
+    return { id, name, other_names, name_here: nameOn(list, name, { ...one, other_names }) }
+  })
 }
 
 const candidatesFrom = (
@@ -95,6 +100,7 @@ const candidatesFrom = (
       name,
       names: [],
       thing_id,
+      thing_name: null,
       days: [],
       item: null,
       is_known: false,
@@ -107,8 +113,15 @@ const candidatesFrom = (
     return candidate
   }
 
-  for (const { id, names } of things) {
-    for (const name of names) candidateFor(name, id).is_known = true
+  for (const { id, name, name_here } of things) {
+    keys.set(id, id)
+    const candidate = candidateFor(name, id)
+    candidate.is_known = true
+    candidate.name = name_here
+    candidate.thing_name = name
+  }
+  for (const { id, other_names } of things) {
+    for (const name of other_names) candidateFor(name, id)
   }
   for (const item of items) {
     const candidate = candidateFor(item.name, item.thing_id)
@@ -180,9 +193,10 @@ export const suggestThings = (
   )
 
   return {
-    suggestions: fitting.map(({ name, thing_id, item, days, is_known }) => ({
+    suggestions: fitting.map(({ name, thing_id, thing_name, item, days, is_known }) => ({
       name,
       thing_id: is_known ? thing_id : null,
+      ...(thing_name === null || isSameName(thing_name, name) ? {} : { thing_name }),
       item_id: item?.id ?? null,
       on_list: item?.total ?? [],
       bought_every_days: everyDays(days),
