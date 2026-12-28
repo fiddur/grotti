@@ -191,13 +191,11 @@ private fun itemToAddTo(all: List<Item>, made: Made, deed: AddedItem): Item? {
     fun isSameThing(item: Item) = deed.thingId != null && item.thingId == deed.thingId
     fun hasSameName(item: Item) =
         (item.thingId == null || deed.thingId == null) && nameKey(item.name) == nameKey(deed.name)
-    fun isTakenByOther(item: Item) =
-        item.removed?.let { !it.by.isSamePersonAs(made.by) && !made.knows(it) } ?: false
 
     val items = all.inOrder({ it.addedAt }, { it.id })
     val same = items.filter(::isSameThing) + items.filter(::hasSameName)
 
-    return items.find { it.hasId(deed.id) } ?: same.find { it.removed == null } ?: same.find(::isTakenByOther)
+    return items.find { it.hasId(deed.id) } ?: same.find { it.removed == null } ?: same.find { it.removed.isUnknownTo(made) }
 }
 
 data class AtHomeForItem(val stock: List<AtHome>, val gramsPerDl: Double?)
@@ -218,3 +216,11 @@ fun addToItems(items: List<Item>, made: Made, listId: String, deed: AddedItem): 
     (itemToAddTo(items, made, deed) ?: newItem(listId, made, deed)).withAdded(made, deed).copy(seq = made.seq)
 
 fun mergeItem(item: Item, made: Made, deed: ItemDeed): Item = item.changed(made, deed).copy(seq = made.seq)
+
+/** It counts in the pantry again only if someone ticked it off between the two times. */
+fun Item.isPutAwayAlready(made: Made): Boolean =
+    removals.filter { it.did == Deed.PUT_AWAY && (removed != null || it.seq > made.seen) }.any { removal ->
+        val (first, last) = listOf(removal.at, made.at).sortedWith(::compareTimes)
+
+        ticks.none { compareTimes(it.at, first) > 0 && compareTimes(it.at, last) <= 0 }
+    }

@@ -1,41 +1,18 @@
 package io.github.fiddur.grotti.core
 
-import io.github.fiddur.grotti.api.apiJson
-import io.github.fiddur.grotti.api.models.Author
-import io.github.fiddur.grotti.api.models.AuthorKind
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
-import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSummary
-import io.github.fiddur.grotti.api.models.NewItem
 import io.github.fiddur.grotti.api.models.Notice
-import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Section
-import io.github.fiddur.grotti.core.merge.AddedItem
-import io.github.fiddur.grotti.core.merge.ItemDeed
-import io.github.fiddur.grotti.core.merge.Made
-import io.github.fiddur.grotti.core.merge.NewPart
-import io.github.fiddur.grotti.core.merge.NewValue
-import io.github.fiddur.grotti.core.merge.addToItems
 import io.github.fiddur.grotti.core.merge.compareTimes
 import io.github.fiddur.grotti.core.merge.hasId
-import io.github.fiddur.grotti.core.merge.inOrder
-import io.github.fiddur.grotti.core.merge.mergeItem
-import io.github.fiddur.grotti.core.merge.withTotals
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObjectBuilder
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
@@ -65,12 +42,16 @@ class Lists(
     private val waiting: Waiting,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
-    fun all(): List<ListAtAGlance> = copy.together {
-        val changes = waitingHere()
+    val pantry = Pantries(copy, waiting, newId)
 
-        copy.lists().map { list ->
-            if (!copy.hasRead(list.id)) return@map ListAtAGlance(list, 0)
-            val items = shown(list.id, changes).items
+    private val onTop = OnTop(copy, waiting)
+
+    fun all(): List<ListAtAGlance> = copy.together {
+        val lists = copy.lists()
+        val shown = onTop.lists(lists.map { it.id }.filter(copy::hasRead))
+
+        lists.map { list ->
+            val items = shown[list.id]?.all ?: return@map ListAtAGlance(list, 0)
 
             ListAtAGlance(counted(list, items), items.count { it.removed == null && it.kept != null })
         }
@@ -78,7 +59,7 @@ class Lists(
 
     fun list(id: String): ShownList? = copy.together {
         copy.list(id)?.let { list ->
-            val (items, unsent) = shown(id, waitingHere())
+            val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
             ShownList(counted(list, items), copy.sections(id), there, unsent, boughtIn(gone))
@@ -86,15 +67,13 @@ class Lists(
     }
 
     /** Nothing is left to choose about something that is settled here already, though the server does not know it yet. */
-    fun isOpen(notice: Notice): Boolean {
-        val item = notice.itemId ?: return true
+    fun isOpen(notice: Notice): Boolean = isOpen(notice.listId, notice.itemId, notice.thingId)
 
-        return notice.listId?.let { isOpen(it, item) } ?: true
-    }
+    fun isOpen(kept: KeptThing): Boolean = isOpen(kept.listId, kept.itemId, kept.thingId)
 
-    fun isOpen(kept: KeptItem): Boolean = isOpen(kept.listId, kept.itemId)
-
-    private fun isOpen(listId: String, itemId: String): Boolean {
+    private fun isOpen(listId: String?, itemId: String?, thingId: String?): Boolean {
+        if (thingId != null) return pantry.isOpen(thingId)
+        if (listId == null || itemId == null) return true
         val shown = list(listId) ?: return true
 
         return shown.item(itemId)?.kept != null
@@ -104,13 +83,19 @@ class Lists(
 
     fun refused(): RefusedChanges? = copy.together {
         val changes = waiting.all().filter { it.refused != null }
-        val items = if (changes.isEmpty()) emptyList() else copy.lists().flatMap { copy.items(it.id) }
+        if (changes.isEmpty()) return@together null
+        val items = copy.lists().flatMap { copy.items(it.id) }
+        val things = copy.households().flatMap { copy.things(it.id)?.all.orEmpty() }
         val names = changes.flatMap { change ->
-            val id = change.text("item_id")
-            newItemsIn(change).map { it.name } + items.filter { id != null && it.hasId(id) }.map { it.name }
+            val itemIds = listOfNotNull(change.text("item_id")) + putAwayIn(change).map { it.itemId }
+            val thingId = change.text("thing_id")
+
+            newItemsIn(change).map { it.name } + newThingsIn(change).map { it.name } +
+                items.filter { itemIds.any(it::hasId) }.map { it.name } +
+                things.filter { thingId != null && it.hasId(thingId) }.map { it.name }
         }
 
-        if (changes.isEmpty()) null else RefusedChanges(changes, names.distinct())
+        RefusedChanges(changes, names.distinct())
     }
 
     fun forget(refused: RefusedChanges) = waiting.drop(*refused.changes.toTypedArray())
@@ -173,29 +158,6 @@ class Lists(
         put("item_id", itemId)
     }
 
-    private data class Here(val change: WaitingChange, val made: Made)
-
-    private fun waitingHere(): List<Here> {
-        val person = copy.person ?: return emptyList()
-        val seen = copy.seen
-
-        return waiting.unsent().mapIndexed { at, change ->
-            Here(change, Made(seen + 1 + at, change.stamp.seen, authorOf(person), change.stamp.madeAt))
-        }
-    }
-
-    private data class Building(val items: List<Item>, val unsent: Set<String>)
-
-    private fun shown(id: String, changes: List<Here>): Building {
-        val held = Building(copy.items(id).inOrder({ it.addedAt }, { it.id }), emptySet())
-
-        return changes.filter { it.change.isAbout(id) }.fold(held) { (items, unsent), (change, made) ->
-            val after = withChange(items, id, change, made)
-            val untouched = items.associateBy { it.id }
-            Building(after, unsent + after.filter { it !== untouched[it.id] }.map { it.id })
-        }
-    }
-
     private fun boughtIn(gone: List<Item>): List<String> =
         gone.filter { it.removed?.did == Deed.CLEARED || it.removed?.did == Deed.PUT_AWAY }
             .map { it.name }
@@ -220,102 +182,4 @@ class Lists(
 
         return (listOfNotNull(list.latest) + done).maxWithOrNull { one, other -> compareTimes(one.at, other.at) }
     }
-}
-
-val Item.isTicked: Boolean
-    get() = ticks.isNotEmpty()
-
-val Item.isLeft: Boolean
-    get() = !isTicked && !enough
-
-fun authorOf(person: Person) = Author(person.id, person.name, AuthorKind.PERSON, person.id, null)
-
-private fun WaitingChange.isAbout(listId: String): Boolean = text("list_id")?.let { it == listId } ?: true
-
-private fun WaitingChange.text(field: String): String? = (input[field] as? JsonPrimitive)?.contentOrNull
-
-private fun WaitingChange.amount(): Double? = input["amount"]?.jsonPrimitive?.doubleOrNull
-
-private fun withChange(items: List<Item>, listId: String, change: WaitingChange, made: Made): List<Item> =
-    when (change.operation) {
-        "add_items" -> addedIn(change).fold(items) { all, deed ->
-            val item = addToItems(all, made, listId, deed.withSectionFrom(all)).withTotals(null)
-            all.filter { it.id != item.id } + item
-        }
-
-        "clear_ticked" -> {
-            val meant = change.input["item_ids"]?.jsonArray?.map { it.jsonPrimitive.content }
-            items.map { item ->
-                val isMeant = meant?.any(item::hasId) ?: true
-                if (isMeant && item.isTicked) mergeItem(item, made, ItemDeed.Clear) else item
-            }
-        }
-
-        else -> deedIn(change)?.let { deed ->
-            items.map { if (isMeant(it, change)) withDeed(it, made, deed) else it }
-        } ?: items
-    }
-
-/** As the server does, so that the item does not move when it has been sent. */
-private fun AddedItem.withSectionFrom(items: List<Item>): AddedItem =
-    copy(sectionId = sectionId ?: items.find { it.sectionId != null && nameKey(it.name) == nameKey(name) }?.sectionId)
-
-/** A tick changes no amounts, and the phone cannot always add them up as the server does. */
-private fun withDeed(item: Item, made: Made, deed: ItemDeed): Item {
-    val merged = mergeItem(item, made, deed)
-
-    return if (deed is ItemDeed.Tick || deed is ItemDeed.Untick) merged else merged.withTotals(null)
-}
-
-private fun isMeant(item: Item, change: WaitingChange): Boolean {
-    val comment = change.text("comment_id")
-
-    return change.text("item_id")?.let(item::hasId) ?: item.comments.any { it.id == comment }
-}
-
-private fun newItemsIn(change: WaitingChange): List<NewItem> = try {
-    apiJson.decodeFromJsonElement<List<NewItem>>(change.input["items"] ?: JsonArray(emptyList()))
-} catch (_: Exception) {
-    emptyList()
-}
-
-private fun addedIn(change: WaitingChange): List<AddedItem> =
-    newItemsIn(change)
-        .mapIndexed { at, new ->
-            val id = "${change.stamp.id}-$at"
-            val kind = if (new.recipeName == null) ItemPartKind.ADDED else ItemPartKind.RECIPE
-
-            AddedItem(
-                id = new.id ?: id,
-                name = new.name,
-                thingId = new.thingId,
-                sectionId = new.sectionId,
-                part = NewPart(id, kind, new.amount, new.unit, new.recipeName, new.recipeUrl?.toString()),
-            )
-        }
-
-private fun deedIn(change: WaitingChange): ItemDeed? = when (change.operation) {
-    "update_item" -> ItemDeed.WriteDetails(
-        name = change.text("name")?.let(::NewValue),
-        sectionId = change.text("section_id")?.let { id -> NewValue(id.ifEmpty { null }) },
-    )
-
-    "set_item_amount" -> ItemDeed.WriteAmount(change.stamp.id, change.amount(), change.text("unit"))
-
-    "tick_item" -> ItemDeed.Tick
-
-    "untick_item" -> ItemDeed.Untick
-
-    "remove_item" -> ItemDeed.Remove
-
-    "resolve_kept" -> {
-        val keep = change.input["keep"]?.jsonPrimitive?.booleanOrNull ?: true
-        if (keep) ItemDeed.Keep else ItemDeed.Remove
-    }
-
-    "add_comment" -> ItemDeed.AddComment(change.text("id") ?: change.stamp.id, change.text("text").orEmpty())
-
-    "delete_comment" -> change.text("comment_id")?.let { ItemDeed.DeleteComment(it) }
-
-    else -> null
 }

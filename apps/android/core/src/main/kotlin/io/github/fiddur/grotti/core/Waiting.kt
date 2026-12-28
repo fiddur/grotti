@@ -41,7 +41,7 @@ class Waiting(
     fun unsent(): List<WaitingChange> = all().filter { it.refused == null }
 
     fun add(operation: String, input: JsonObject): WaitingChange = copy.write {
-        val stamp = ChangeStamp(newId(), time.format(afterWhatIsShown(input, now())), copy.seen)
+        val stamp = ChangeStamp(newId(), time.format(afterWhatIsShown(operation, input, now())), copy.seen)
         sql.run(
             "insert into waiting (id, operation, input, app, made_at, seen) values (?, ?, ?, ?, ?, ?)",
             stamp.id,
@@ -74,8 +74,13 @@ class Waiting(
      * People change what they see. The clock of whoever changed it before them may be a little ahead, and then this
      * would count as done first.
      */
-    private fun afterWhatIsShown(input: JsonObject, now: Instant): Instant {
-        val touches = (input["list_id"] as? JsonPrimitive)?.contentOrNull?.let(copy::items).orEmpty().flatMap { it.touches }
+    private fun afterWhatIsShown(operation: String, input: JsonObject, now: Instant): Instant {
+        fun id(name: String) = (input[name] as? JsonPrimitive)?.contentOrNull
+        val list = id("list_id")
+        val things = (id("household_id") ?: list?.takeIf { operation == "put_away" }?.let(copy::list)?.householdId)
+            ?.let(copy::things)?.all
+            ?: id("thing_id")?.let { listOfNotNull(copy.thing(it)) }
+        val touches = list?.let(copy::items).orEmpty().flatMap { it.touches } + things.orEmpty().flatMap { it.touches }
         val shown = (touches.map { it.at } + all().map { it.stamp.madeAt }).map(::instantOf)
 
         return shown.filter { it > now && it < now.plusMillis(A_LITTLE) }.maxOrNull()?.plusMillis(1) ?: now

@@ -2,11 +2,16 @@ package io.github.fiddur.grotti.core.merge
 
 import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPart
 import io.github.fiddur.grotti.api.models.ItemPartKind
+import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.StockLevel
+import io.github.fiddur.grotti.api.models.Tick
 import io.github.fiddur.grotti.core.casesIn
+import io.github.fiddur.grotti.core.elin
+import io.github.fiddur.grotti.core.item
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -46,6 +51,57 @@ private data class ThingCase(val about: String, val changes: List<ChangeCase>, v
 
 @Serializable
 private data class ThingCases(val people: Map<String, Author>, val cases: List<ThingCase>)
+
+@Serializable
+private data class RemovedCase(val seq: Long, val seen: Long, val by: String, val at: String)
+
+@Serializable
+private data class ThereCase(
+    val name: String,
+    @SerialName("other_names") val otherNames: List<String> = emptyList(),
+    @SerialName("also_ids") val alsoIds: List<String> = emptyList(),
+    val removed: RemovedCase? = null,
+)
+
+@Serializable
+private data class AddedNames(val id: String, val name: String, @SerialName("other_names") val otherNames: List<String>)
+
+@Serializable
+private data class ItemNames(val id: String, @SerialName("thing_id") val thingId: String?, val name: String)
+
+@Serializable
+private data class SameThingCase(
+    val about: String,
+    val things: Map<String, ThereCase>,
+    val seq: Long,
+    val seen: Long,
+    val by: String,
+    val at: String,
+    val added: AddedNames? = null,
+    val item: ItemNames? = null,
+    val same: String?,
+)
+
+@Serializable
+private data class SameThingCases(
+    val people: Map<String, Author>,
+    val adding: List<SameThingCase>,
+    @SerialName("putting_away") val puttingAway: List<SameThingCase>,
+)
+
+@Serializable
+private data class TakenAway(val did: Deed, val at: String, val seq: Long)
+
+@Serializable
+private data class PutAwayCase(
+    val about: String,
+    val removals: List<TakenAway>,
+    val ticks: List<String>,
+    val at: String,
+    val seen: Long,
+    @SerialName("off_the_list") val offTheList: Boolean,
+    val already: Boolean,
+)
 
 private fun ChangeCase.made(people: Map<String, Author>) = Made(seq, seen, people.getValue(by), at)
 
@@ -193,6 +249,39 @@ class MergeTest {
             }
 
             assertNull(difference(case.thing, apiJson.encodeToJsonElement(thing)), case.about)
+        }
+    }
+
+    @Test
+    fun `finds the same thing as in the cases`() {
+        val (people, adding, puttingAway) = casesIn<SameThingCases>("merge-cases/same-thing.json")
+        val created = Made(1, 0, people.getValue("anna"), "2026-12-27T12:00:00.000Z")
+        fun thingsIn(case: SameThingCase) = case.things.map { (id, there) ->
+            val removed = there.removed?.let { Removal(it.seq, it.seen, people.getValue(it.by), it.at, Deed.REMOVED, null) }
+            newThing("household", created, id, there.name, ThingDetails(otherNames = NewValue(there.otherNames)))
+                .copy(alsoIds = there.alsoIds, removed = removed)
+        }
+        for (case in adding + puttingAway) {
+            val made = Made(case.seq, case.seen, people.getValue(case.by), case.at)
+            val things = thingsIn(case)
+            val same = case.added?.let { thingToAddTo(things, made, it.id, it.name, it.otherNames) }
+                ?: case.item?.let { thingToPutIn(things, made, item(it.id, name = it.name).copy(thingId = it.thingId)) }
+
+            assertEquals(case.same, same?.id, case.about)
+        }
+    }
+
+    @Test
+    fun `knows what is put away already as in the cases`() {
+        for (case in casesIn<List<PutAwayCase>>("merge-cases/put-away.json")) {
+            val removals = case.removals.map { Removal(it.seq, 1, elin, it.at, it.did, null) }
+            val item = item("milk").copy(
+                removals = removals,
+                removed = removals.lastOrNull().takeIf { case.offTheList },
+                ticks = case.ticks.map { Tick(2, elin, it) },
+            )
+
+            assertEquals(case.already, item.isPutAwayAlready(Made(9, case.seen, elin, case.at)), case.about)
         }
     }
 

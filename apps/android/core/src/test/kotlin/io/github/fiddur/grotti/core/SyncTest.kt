@@ -92,6 +92,7 @@ class SyncTest {
     private fun lists(vararg all: ShoppingList) {
         answer("GET /api/lists", ShoppingLists(all.map { it.list }))
         all.forEach { answer("GET /api/lists/${it.list.id}", it) }
+        answer("GET /api/households/home/pantry", pantry(all.maxOfOrNull { it.seen } ?: 0, thing("rice", 3)))
     }
 
     private fun changes(after: Long, answer: Changes) = answer("GET /api/changes?after=$after", answer)
@@ -120,6 +121,32 @@ class SyncTest {
         assertEquals(Contact.GOOD, catchUp())
         assertEquals(setOf("milk 7", "eggs 6"), items())
         assertEquals(listOf("GET /api/changes?after=5", "GET /api/changes?after=6"), asked)
+    }
+
+    @Test
+    fun `reads a pantry when the person gets a household, and follows what is in it`() {
+        catchUp()
+        assertEquals(listOf(3L), copy.things("home")?.all?.map { it.seq })
+        val cottage = household().copy(id = "cottage")
+        answer("GET /api/households/cottage", cottage)
+        answer("GET /api/households/cottage/pantry", pantry(6, thing("tea", 2).copy(householdId = "cottage")).copy(householdId = "cottage"))
+        val came = listOf(change(ChangeKind.HOUSEHOLD_ADDED, "cottage", 6), changed(thing("rice", 6, "Porridge rice")))
+        changes(after = 5, Changes(came, 6, more = false, startOver = false))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("tea"), copy.things("cottage")?.all?.map { it.id })
+        assertEquals(listOf("Porridge rice"), copy.things("home")?.all?.map { it.name })
+    }
+
+    @Test
+    fun `sends what was done in the pantry, and keeps what the server answers`() {
+        catchUp()
+        Pantries(copy, waiting) { "" }.useUp("rice", "larder")
+        answer("POST /api/things/rice/use-up", Written(listOf(changed(thing("rice", 8, "Rice"))), 8))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(emptyList(), waiting.all())
+        assertEquals(listOf(8L), copy.things("home")?.all?.map { it.seq })
     }
 
     @Test
@@ -343,6 +370,7 @@ class SyncTest {
     fun `someone without lists has read everything too`() {
         lists()
         answer("GET /api/lists", ShoppingLists(emptyList()))
+        answer("GET /api/households", Households(emptyList()))
         changes(after = 0, Changes(emptyList(), 40, more = false, startOver = true))
         changes(after = 40, Changes(emptyList(), 40, more = false, startOver = false))
 
@@ -378,6 +406,7 @@ class SyncTest {
         val households = listOf("cabin", "gone").map { change(ChangeKind.HOUSEHOLD_ADDED, it, 6) }
         changes(after = 5, Changes(households, 6, more = false, startOver = false))
         answer("GET /api/households/cabin", household("tools").copy(id = "cabin"))
+        answer("GET /api/households/cabin/pantry", pantry(6).copy(householdId = "cabin"))
 
         assertEquals(Contact.GOOD, catchUp())
         assertEquals(listOf("cabin", "home"), copy.households().map { it.id })
@@ -481,7 +510,7 @@ class SyncTest {
         written("POST /api/lists/week/items/eggs/untick", change(ChangeKind.LIST_GONE, "week", 9))
 
         assertEquals(Contact.GOOD, catchUp())
-        assertEquals(Sent(3, listOf(KeptItem("milk", "week", "milk", "Gun")), listOf("week")), untold())
+        assertEquals(Sent(3, listOf(KeptThing("milk", "week", "milk", "Gun")), listOf("week")), untold())
 
         val told = untold()
         copy.addUntold(Sent(1, emptyList(), listOf("party")))

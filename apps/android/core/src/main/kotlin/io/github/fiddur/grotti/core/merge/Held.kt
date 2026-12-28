@@ -42,6 +42,10 @@ internal fun Made.knows(seq: Long, by: Author, at: String): Boolean =
 
 internal fun Made.knows(removal: Removal): Boolean = knows(removal.seq, removal.by, removal.at)
 
+/** Someone else took it away, and whoever made this did not know. */
+internal fun Removal?.isUnknownTo(made: Made): Boolean =
+    this != null && !by.isSamePersonAs(made.by) && !made.knows(this)
+
 internal fun Made.winsOver(seq: Long, writtenAt: String, value: Any?, current: Any?): Boolean {
     val later = compareTimes(at, writtenAt)
 
