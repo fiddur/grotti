@@ -15,8 +15,8 @@ in Grotti then works as before, without the link.
    with ICA has to get a password there first.
 3. Choose which ICA list it goes with, or let Grotti make a new one.
 
-Anyone who sees a list may link it, through their own ICA account. The others see whose account it is and what the ICA list
-is called. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
+Anyone who sees a list may link it, through their own ICA account. The others see whose account it is, what the ICA list
+is called and what ICA does not recognise. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
 
 ## What is saved
 
@@ -76,7 +76,7 @@ As far as we have seen, ICA sorts a row into a department by its name alone, and
 - When something gets another name here, it gets a new row in ICA. What someone has done to the old row meanwhile in ICA's
   app without a connection is then lost, such as a tick in the store.
 - The page about the link tells what ICA has no department for, so that you can give it a name that ICA knows. When ICA got
-  the name from the pantry, as from a list in English, the page leads to the thing there, where its Swedish name is. Nothing
+  the name from the pantry, as from a list in English, the page leads those who see the pantry to the thing there, where its Swedish name is. Nothing
   is told when ICA has given no row a department.
 
 The server reads ICA's goods when the first list is linked, and then once a week. When that fails the lists still follow

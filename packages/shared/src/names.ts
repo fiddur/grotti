@@ -59,6 +59,9 @@ const isNameOf = (thing: WithNames, name: string): boolean =>
 export const isFormerName = (thing: WithNames, name: string): boolean =>
   !isNameOf(thing, name) && (thing.former_names ?? []).some((one) => isSameName(one.name, name))
 
+const hasBeenMain = ({ former_names = [] }: WithNames, name: string): boolean =>
+  former_names.some((one) => one.lang === undefined && isSameName(one.name, name))
+
 export const wasMainName = (thing: WithNames, name: string): boolean =>
   isFormerName(thing, name) && langsOf(formerlyIn(thing), name).length === 0
 
@@ -78,7 +81,7 @@ export const nameIn = (lang: string, thing: WithNames, written: string): string 
   const isMain = isSameName(now, name)
   const known = langsOf(lang_names, now)
   const own = known.length > 0 || isMain ? known : langsOf(formerlyIn(thing), now)
-  const isAnotherName = own.length === 0 && !isMain
+  const isAnotherName = own.length === 0 && !isMain && !hasBeenMain(thing, now)
   if (own.includes(lang) || isAnotherName) return now
   const wanted = lang_names.find((one) => one.lang === lang)?.name
   if (wanted !== undefined) return wanted

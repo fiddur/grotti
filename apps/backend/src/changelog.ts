@@ -51,6 +51,10 @@ export const releases: Release[] = [
         sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk, eller på listans om den har ett eget, även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
         en: 'The usual sections, such as Dairy and eggs, are shown in your language, or in that of the list if it has one, also when the household was made in another. Sections that you have named yourselves keep their names',
       },
+      {
+        sv: 'Under ”Dina uppgifter” står det nu att ICA kan få en varas namn från skafferiet, att servern sparar vad ICA inte känner igen, vem som ser det och hur ICA:s varunamn hämtas',
+        en: 'Under “Privacy” it now says that ICA can get the name of a thing from the pantry, that the server saves what ICA does not recognise, who sees that, and how ICA’s names for goods are fetched',
+      },
     ],
   },
   {
