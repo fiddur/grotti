@@ -50,6 +50,7 @@ const SectionForm = ({
 }: InHousehold & { section: Section | undefined; save: Save; onClose: () => void }) => {
   const [name, setName] = useState(section?.name ?? '')
   const doing = useDoing(say)
+  const isSame = name.trim() === section?.name
   const finish = (change: Change) =>
     void doing.run(async () => {
       await save((now) => {
@@ -64,7 +65,10 @@ const SectionForm = ({
     <Dialog title={section?.name ?? say('add_section')} say={say} onClose={onClose}>
       <Form
         doing={doing}
-        onSubmit={() => finish(section === undefined ? added(name) : renamed(section, name))}
+        onSubmit={() => {
+          if (isSame) onClose()
+          else finish(section === undefined ? added(name) : renamed(section, name))
+        }}
       >
         <TextField label={say('section_name')} value={name} onValue={setName} required autocomplete="off" />
         <div class="buttons">

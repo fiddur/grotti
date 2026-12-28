@@ -100,8 +100,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.
 - `openapi-oldest.json` is `openapi.json` as the oldest supported Android app knows it. CI stops a change that
-  would break that app, or the one in the last release. When such a change is needed, raise `oldestApp` and copy `openapi.json` over it. Until
-  the first Android app is released, just copy it.
+  would break that app, or the one in the last release. When such a change is needed, raise `oldestApp` and copy `openapi.json` over it.
 
 ## The apps
 

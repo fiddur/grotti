@@ -22,19 +22,6 @@ Docker checks the same address by itself.
 Settings that Docker needs go in a file named `.env` beside `docker-compose.yml`. None are required, and
 [.env.example](../.env.example) lists them all. Everything else is set in the browser.
 
-### Before the first release
-
-The image `main` and the files on that branch come with the first release. Until then, use `develop`:
-
-```sh
-curl -fO https://raw.githubusercontent.com/fiddur/grotti/develop/docker-compose.yml
-echo GROTTI_TAG=develop > .env
-docker compose up -d --wait
-docker compose logs grotti | grep "Setup code"
-```
-
-Remove `GROTTI_TAG` from `.env` when there is a release, to follow the releases instead.
-
 ## HTTPS with Apache on another machine
 
 Passkeys and offline use only work over HTTPS, so put a reverse proxy with a certificate in front.
@@ -158,6 +145,9 @@ run 57 under Actions on GitHub. When you are signed in, the version is at the bo
 
 Choose one with `GROTTI_TAG` in `.env`. Going back to an older image does not undo changes to the database, so
 take a backup first.
+
+To go from `develop` to the releases, wait for a release that is newer than the image you run. Then remove `GROTTI_TAG`
+from `.env` and update as above. An older one may not understand what `develop` has done to the database.
 
 ## Backup
 

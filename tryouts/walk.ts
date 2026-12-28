@@ -256,6 +256,26 @@ const addPlaces = async (page: Page) => {
   ok(kept.indexOf('Larder') < kept.indexOf('Fridge'), 'the order of the places is kept')
 }
 
+const changePlaceTogether = async (page: Page) => {
+  const change = async (tab: Page, label: string, text: string) => {
+    await tab.getByRole('dialog').getByLabel(label, { exact: true }).fill(text)
+    await tab.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+    await tab.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  await press(page, 'Freezer')
+  const other = await page.context().newPage()
+  await other.goto('/household')
+  await press(other, 'Freezer')
+  await change(other, 'Room', 'Garage')
+  await other.close()
+  await change(page, 'Name of the place', 'Chest freezer')
+  await page.getByRole('button', { name: 'Chest freezer', exact: true }).waitFor()
+  ok(
+    (await page.getByRole('heading', { name: 'Garage' }).count()) === 1,
+    'changing the name of a place keeps the room that someone else gave it meanwhile',
+  )
+}
+
 const inviteByLink = async (page: Page, shoot: Walking['shoot']) => {
   await press(page, 'Invite to the household')
   await press(page, 'Make a link')
@@ -505,6 +525,68 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
 
 const idOf = async (page: Page) => textIn(await answerOf(page, 'GET', '/api/me'), 'id')
 
+const changeSettingsTogether = async (page: Page) => {
+  const google = page.getByRole('listitem').filter({ hasText: 'Google' })
+  const save = async (tab: Page, client_id: string) => {
+    await tab.getByRole('dialog').getByLabel('Client ID', { exact: true }).fill(client_id)
+    await tab.getByRole('dialog').getByLabel('Client secret', { exact: true }).fill('secret')
+    await tab.getByRole('dialog').getByRole('button', { name: 'Turn on', exact: true }).click()
+  }
+  await page.goto('/server/settings')
+  await google.getByRole('button', { name: 'Set up' }).click()
+  const other = await page.context().newPage()
+  await other.goto('/server/settings')
+  await other
+    .getByRole('listitem')
+    .filter({ hasText: 'Google' })
+    .getByRole('button', { name: 'Set up' })
+    .click()
+  await save(other, 'second-id')
+  await other.getByRole('dialog').waitFor({ state: 'detached' })
+  await other.close()
+  await save(page, 'first-id')
+  await page.getByText(/^Nothing was saved, since someone else changed this/).waitFor()
+  await page.keyboard.press('Escape')
+  await google.getByRole('button', { name: 'Change' }).click()
+  ok(
+    (await page.getByRole('dialog').getByLabel('Client ID', { exact: true }).inputValue()) === 'second-id',
+    'a setting that someone else changed meanwhile is not written over',
+  )
+  await page.keyboard.press('Escape')
+  await google.getByRole('button', { name: 'Turn off' }).click()
+  await google.getByRole('button', { name: 'Set up' }).waitFor()
+}
+
+const seeLongList = async (pages: readonly Page[]) => {
+  const [first] = pages
+  if (first === undefined) return
+  const made = await answerOf(first, 'POST', '/api/lists', { name: 'A long list', household_id: null })
+  const list_id = textIn(made, 'list', 'id')
+  await answerOf(first, 'POST', `/api/lists/${list_id}/items`, {
+    items: Array.from({ length: 30 }, (_, index) => ({ name: `Thing ${index + 1}` })),
+  })
+  for (const page of pages) {
+    await page.goto(`/lists/${list_id}`)
+    await page.getByRole('link', { name: 'Thing 30', exact: true }).waitFor({ state: 'attached' })
+    ok(
+      await page
+        .locator('.things, .things > ul')
+        .evaluateAll((groups) => groups.every((group) => group.scrollHeight <= group.clientHeight + 1)),
+      'everything on a long list is shown',
+    )
+  }
+}
+
+const deleteForGood = async (page: Page, account_id: string) => {
+  const household_id = textIn(await answerOf(page, 'POST', '/api/households', { name: 'Cottage' }), 'id')
+  await answerOf(page, 'POST', `/api/households/${household_id}/things`, {
+    things: Array.from({ length: 200 }, (_, index) => ({ name: `Thing ${index}` })),
+  })
+  await answerOf(page, 'POST', `/api/households/${household_id}/leave`, { and_delete: true })
+  await answerOf(page, 'DELETE', `/api/server/users/${account_id}`)
+  ok(true, 'a household with a pantry can be deleted, and so can someone who has been shopping')
+}
+
 export const openBrowser = (): Promise<Browser> =>
   chromium.launch(
     process.env.CHROMIUM === undefined ? { channel: 'chrome' } : { executablePath: process.env.CHROMIUM },
@@ -518,6 +600,7 @@ export const walk = async (server: Server) => {
   try {
     const elin = await firstStart(steps, server)
     await addPlaces(elin.page)
+    await changePlaceTogether(elin.page)
     await sortStore(elin.page)
 
     const link = await inviteByLink(elin.page, steps.shoot)
@@ -571,6 +654,13 @@ export const walk = async (server: Server) => {
     await getApp(steps, elin.page, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
+    const inPhone = await steps.open(phoneDark, await elin.context.storageState())
+    await seeLongList([elin.page, inPhone.page])
+    await inPhone.context.close()
+    await changeSettingsTogether(elin.page)
+    const olles_id = await idOf(olle.page)
+    await Promise.all([elin, olle].map(({ page }) => page.goto('about:blank')))
+    await deleteForGood(elin.page, olles_id)
 
     for (const { problems } of [elin, olle, sara]) {
       ok(problems.length === 0, `no problems along the way ${problems.join(' | ')}`)

@@ -17,6 +17,7 @@ export const createDb = (file: string): DbHandle => {
   const client = new DatabaseSync(file)
   client.exec('PRAGMA foreign_keys = ON')
   client.exec('PRAGMA busy_timeout = 5000')
+  client.exec('PRAGMA temp_store = MEMORY')
 
   if (file !== IN_MEMORY) {
     client.exec('PRAGMA journal_mode = WAL')
