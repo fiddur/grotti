@@ -70,7 +70,7 @@ private fun List<ItemPart>.inOrder() = inOrder({ it.at }, { it.id })
 
 private fun ItemPart.isKnownBy(made: Made): Boolean = made.knows(seq, Doer(by), at)
 
-private val ItemPart.isTotal: Boolean
+internal val ItemPart.isTotal: Boolean
     get() = kind == ItemPartKind.TOTAL
 
 private fun Item.withAmount(made: Made, deed: ItemDeed.WriteAmount): Item {

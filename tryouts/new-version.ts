@@ -85,6 +85,25 @@ const isThere = (page: Page, times: number) =>
     `grotti-newer-${times}-`,
   )
 
+const loadsByItself = async (page: Page) => {
+  try {
+    await page.locator('meta[name=tried]').waitFor({ state: 'attached', timeout: 30_000 })
+  } catch (failure) {
+    const seen = await page.evaluate(async () => ({
+      path: location.pathname,
+      visible: document.visibilityState,
+      focused: document.activeElement?.outerHTML.slice(0, 200),
+      busy: [...document.querySelectorAll('dialog[open], [aria-busy=true]')].map(
+        ({ className }) => className,
+      ),
+      written: [...document.querySelectorAll('input')].map(({ value }) => value),
+      worker: navigator.serviceWorker.controller?.state,
+      caches: await caches.keys(),
+    }))
+    throw new Error(`The new version was not loaded by itself: ${JSON.stringify(seen)}`, { cause: failure })
+  }
+}
+
 export const loadsNewVersion = async (
   ok: (held: boolean, what: string) => void,
   base: string,
@@ -108,7 +127,7 @@ export const loadsNewVersion = async (
     )
     await field.fill('')
     await page.getByRole('heading', { level: 1 }).click()
-    await page.locator('meta[name=tried]').waitFor({ state: 'attached' })
+    await loadsByItself(page)
     await page.locator('.thing').first().waitFor()
     ok(true, 'the new version is loaded by itself when nobody is writing')
 

@@ -371,7 +371,8 @@
     "merge_no_undo": "Det går inte att ångra.",
     "merge_do": "Slå ihop",
     "merge_back": "Välj en annan",
-    "merge_gone": "En av dem finns inte längre. Gå tillbaka och försök igen."
+    "merge_gone": "En av dem finns inte längre. Gå tillbaka och försök igen.",
+    "merge_waits": "Något du har ändrat på en av dem har inte skickats än. Försök igen om en stund."
   },
   "recipes": {
     "recipes": "Recept",
@@ -1001,7 +1002,7 @@
     "privacy_saved_ways": "Hur du loggar in: för varje passkey en öppen nyckel, namnet du gav den och när den användes. Ditt fingeravtryck eller ansikte lämnar aldrig din enhet.",
     "privacy_saved_written": "Det du skriver och gör: listor, varor, mängder, kommentarer och skafferiet, med ditt namn och tiden.",
     "privacy_saved_bought": "Vad som har köpts och när, så att Grotti kan föreslå det igen.",
-    "privacy_saved_invites": "Inbjudningar du gör, med mottagarens e-postadress om du skickar dem med e-post.",
+    "privacy_saved_invites": "Inbjudningar du gör, med mottagarens e-postadress om du skickar dem med e-post. Gäller inbjudan en enda person sparas också vem som använde den och när.",
     "privacy_saved_apps": "Telefoner, appar och assistenter du ansluter: vad de heter, vad de får göra och när de användes, och vilken version Androidappen har. Skriver en app åt personer utan konto här sparas också namnen som appen ger dem.",
     "privacy_saved_byggvir": "En Byggvir du ansluter: dess adress och en krypterad nyckel som låter Grotti läsa recepten.",
     "privacy_saved_ica": "Loggar du in på ICA: en krypterad nyckel som låter Grotti läsa och ändra dina listor där. Ditt personnummer och ditt lösenord skickas till ICA när du loggar in och sparas inte. För varje lista du kopplar sparas vad listan hos ICA heter och vad som stod på den senast.",
@@ -1016,7 +1017,7 @@
     "privacy_seen": "Vem som ser det",
     "privacy_seen_people": "De som är med i ditt hushåll, eller som ser en lista du är med på, ser ditt namn och vad du gör där, och när du har en lista öppen.",
     "privacy_seen_invites": "Den som öppnar en inbjudan från dig ser ditt namn, namnet på hushållet eller listan och hur många varor listan har. Skickade du den med e-post ser också andra som sköter hushållet, listan eller servern adressen, och appar som de låter göra det.",
-    "privacy_seen_admins": "Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor. En superadmin kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.",
+    "privacy_seen_admins": "Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn och när var och en senast var här. Grotti visar dem inte dina listor. En superadmin ser också vilken version av Androidappen var och en har, och kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.",
     "privacy_seen_runner": "Den som driver servern kan komma åt allt som är sparat på den, eftersom det är deras dator.",
     "privacy_seen_apps": "Appar och assistenter som du ansluter ser det du låter dem se, tills du tar bort dem. Andra som ser samma listor eller skafferi kan också ansluta appar som får läsa dem. Vad en app gör med uppgifterna bestämmer den som gör appen.",
     "privacy_seen_services": "En Byggvir du ansluter får dina sökningar bland recepten och ser vilka recept du öppnar, men får inget om dina listor. Inbjudningar med e-post går genom den mejlserver som servern använder.",

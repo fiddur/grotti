@@ -11,6 +11,7 @@ import { refused } from '../refusal.ts'
 export interface Made {
   at: string
   seen: number | 'everything'
+  joins_seen?: number
 }
 
 export interface Call {

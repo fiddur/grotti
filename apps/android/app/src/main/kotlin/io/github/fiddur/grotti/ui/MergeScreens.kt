@@ -32,15 +32,15 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.AtHome
+import io.github.fiddur.grotti.core.Both
 import io.github.fiddur.grotti.core.MOST_WITHOUT_SEARCH
-import io.github.fiddur.grotti.core.Merged
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ToMerge
 import io.github.fiddur.grotti.core.alike
 import io.github.fiddur.grotti.core.canRemember
 import io.github.fiddur.grotti.core.inTotal
 import io.github.fiddur.grotti.core.inTotalWith
-import io.github.fiddur.grotti.core.leftWith
+import io.github.fiddur.grotti.core.leftOf
 import io.github.fiddur.grotti.core.mergeable
 import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.showQuantities
@@ -52,9 +52,9 @@ private class ToChoose<One>(
     val all: List<One>,
     val toMerge: (One) -> ToMerge,
     val textOf: @Composable (One) -> String,
-    val amountWith: @Composable (One) -> String,
+    val amountOf: @Composable (Both<One>) -> String,
     val canRemember: (One) -> Boolean = { false },
-    val merge: suspend Grotti.(Merged) -> Unit,
+    val merge: suspend Grotti.(Both<One>) -> Unit,
 )
 
 @Composable
@@ -82,9 +82,9 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
                 val section = shown.sections.find { it.id == other.sectionId }?.name.orEmpty()
                 listOf(showQuantities(other.toBuy, showing), section).filter { it.isNotEmpty() }.joinToString()
             },
-            amountWith = { showQuantities(item.leftWith(it), showing) },
+            amountOf = { showQuantities(leftOf(it, open.things), showing) },
             canRemember = { open.things?.canRemember(item, it) == true },
-        ) { items.mergeItems(listId, it.keptId, MergeItemsInput(it.otherId, it.remembers)) },
+        ) { items.mergeItems(listId, it.kept.id, MergeItemsInput(it.gone.id, it.remembers)) },
         onBack,
     )
 }
@@ -116,8 +116,8 @@ fun MergeThingScreen(account: Account, thingId: String, onBack: () -> Unit) {
             textOf = { other ->
                 listOf(known(other.inTotal(), showing), other.otherNames.joinToString()).filter { it.isNotEmpty() }.joinToString()
             },
-            amountWith = { known(thing.inTotalWith(it), showing) },
-        ) { pantry.mergeThings(it.keptId, MergeThingsInput(it.otherId)) },
+            amountOf = { known(it.kept.inTotalWith(it.gone), showing) },
+        ) { pantry.mergeThings(it.kept.id, MergeThingsInput(it.gone.id)) },
         onBack,
     )
 }
@@ -197,9 +197,15 @@ private fun <One> Outcome(account: Account, choose: ToChoose<One>, chosen: One, 
     var keptId by rememberSaveable { mutableStateOf(one.id) }
     var remembers by rememberSaveable { mutableStateOf(true) }
     val merging = asking<Unit>(account, mapOf(RefusalCode.NOT_FOUND to R.string.merge_gone)) { onDone() }
-    val (kept, gone) = if (keptId == other.id) other to one else one to other
+    val isOther = keptId == other.id
     val canRemember = choose.canRemember(chosen)
-    val amount = choose.amountWith(chosen)
+    val both = Both(
+        kept = if (isOther) chosen else choose.one,
+        gone = if (isOther) choose.one else chosen,
+        remembers = remembers && canRemember,
+    )
+    val (kept, gone) = if (isOther) other to one else one to other
+    val amount = choose.amountOf(both)
     val text = mapOf(one.id to choose.textOf(choose.one), other.id to choose.textOf(chosen))
 
     ScrolledPage(stringResource(R.string.merge_title, one.name), onAnother) {
@@ -237,7 +243,12 @@ private fun <One> Outcome(account: Account, choose: ToChoose<One>, chosen: One, 
         NeedsConnection(account)
         MainButton(
             stringResource(R.string.merge_do),
-            { merging.ask { choose.merge(this, Merged(kept.id, gone.id, remembers && canRemember)) } },
+            {
+                merging.ask {
+                    account.sendAbout(one.id, other.id)
+                    choose.merge(this, both)
+                }
+            },
             Modifier.fillMaxWidth(),
             enabled = isOn(account) && !merging.isBusy,
         )

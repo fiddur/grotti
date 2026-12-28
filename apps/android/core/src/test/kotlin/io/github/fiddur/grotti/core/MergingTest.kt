@@ -1,5 +1,8 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPart
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Tick
@@ -54,12 +57,37 @@ class MergingTest {
         assertEquals(listOf("bread"), shown.mergeable(ticked).map { it.id })
     }
 
-    @Test
-    fun `adds up what is left to buy, and keeps what does not go together`() {
-        val milk = item("milk").copy(toBuy = listOf(Quantity(1.0, "l")))
-        val more = item("more").copy(toBuy = listOf(Quantity(5.0, "dl"), Quantity(2.0, "pkt")))
+    private fun part(id: String, kind: ItemPartKind, litres: Double) =
+        ItemPart(id, seq = 1, kind, by = elin, at = NOON, amount = litres, unit = "l", label = null, url = null)
 
-        assertEquals(listOf(Quantity(1.5, "l"), Quantity(2.0, "pkt")), milk.leftWith(more))
+    private fun leftOf(kept: Item, gone: Item, pantry: Things?, remembers: Boolean) =
+        leftOf(Both(kept, gone, remembers), pantry).joinToString { "${it.amount} ${it.unit}" }
+
+    @Test
+    fun `says what is left to buy, with what is at home of the one that stays or of both`() {
+        val things = Things(
+            listOf(
+                thing("a", 1, "Mjölk", stock("larder", StockLevel.SOME, 1.0, "l")),
+                thing("b", 1, "Milk", stock("larder", StockLevel.SOME, 2.0, "l")),
+            ),
+        )
+        val written = item("mjolk").copy(thingId = "a", parts = listOf(part("total", ItemPartKind.TOTAL, 5.0)))
+        val needed = item("milk").copy(thingId = "b", parts = listOf(part("need", ItemPartKind.NEED, 10.0)))
+
+        assertEquals("14.0 l", leftOf(written, needed, things, remembers = false))
+        assertEquals("13.0 l", leftOf(needed, written, things, remembers = false))
+        assertEquals("12.0 l", leftOf(written, needed, things, remembers = true))
+        assertEquals("12.0 l", leftOf(needed, written, things, remembers = true))
+    }
+
+    @Test
+    fun `does not guess when an app needs one of them and nobody here sees the pantry`() {
+        val written = item("mjolk").copy(parts = listOf(part("total", ItemPartKind.TOTAL, 5.0)))
+        val added = item("milk").copy(parts = listOf(part("added", ItemPartKind.ADDED, 1.0)))
+        val needed = item("milk").copy(parts = listOf(part("need", ItemPartKind.NEED, 10.0)))
+
+        assertEquals("6.0 l", leftOf(written, added, null, remembers = false))
+        assertEquals("", leftOf(written, needed, null, remembers = false))
     }
 
     @Test

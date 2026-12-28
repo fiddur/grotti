@@ -1,4 +1,4 @@
-import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
+import type { AtHomeForItem, Bought, Item, ItemPart, Thing, Tick } from '@grotti/shared'
 
 import { nameKey, withTotals } from '@grotti/shared'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -44,6 +44,11 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
 
   return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
 }
+
+export const homeOf = (known: Thing | undefined): AtHomeForItem => ({
+  stock: known?.removed === null ? known.stock : [],
+  grams_per_dl: known?.grams_per_dl ?? null,
+})
 
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
@@ -109,7 +114,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
         touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
       },
-      { stock: known?.removed === null ? known.stock : [], grams_per_dl: known?.grams_per_dl ?? null },
+      homeOf(known),
     )
   })
 }

@@ -149,7 +149,7 @@ const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
   return fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
 }
 
-const withNames = (thing: Thing, names: readonly string[]): string[] => {
+export const withNames = (thing: Thing, names: readonly string[]): string[] => {
   const known = new Set([thing.name, ...thing.other_names].map(nameKey))
   const added = new Map(names.map((name) => [nameKey(name), name]))
 
