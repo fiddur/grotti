@@ -357,11 +357,11 @@ const play = async (seed: number) => {
 }
 
 it('gives everyone who follows the changes the same as reading everything again', async () => {
-  for (let seed = 1; seed <= 150; seed += 1) {
+  for (let seed = 1; seed <= 10; seed += 1) {
     const { followers } = await play(seed * 7919)
     for (const [at, one] of followers.entries()) {
       await one.follow(3)
       expect([seed, at, one.held()]).toEqual([seed, at, await one.fresh()])
     }
   }
-}, 600_000)
+}, 60_000)

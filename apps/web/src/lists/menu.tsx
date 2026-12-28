@@ -1,6 +1,7 @@
-import type { ListSort } from '@grotti/shared'
+import type { ListLang, ListSort } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
+import { langs } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 import { useState } from 'preact/hooks'
 
@@ -16,6 +17,7 @@ import { howManyPeople } from '../household/counts.ts'
 import { IcaDialog } from '../ica/dialog.tsx'
 import { states } from '../ica/words.ts'
 import { Icon } from '../icons.tsx'
+import { langOptions } from '../names-in.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { useDoing } from '../use.ts'
 import { ShareDialog } from './share.tsx'
@@ -169,10 +171,11 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
 }
 
 const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
-  const { say, live, contact } = here
-  const [before] = useState(list)
+  const { say, live, contact, lang: spoken } = here
+  const [before] = useState({ ...list, lang: list.lang ?? 'as_written' })
   const [name, setName] = useState(before.name)
   const [sort, setSort] = useState<ListSort>(before.sort)
+  const [lang, setLang] = useState<ListLang>(before.lang)
   const doing = useDoing(say)
   const save = () =>
     void doing.run(async () => {
@@ -180,6 +183,7 @@ const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
         list_id: list.id,
         ...(name === before.name ? {} : { name }),
         ...(sort === before.sort ? {} : { sort }),
+        ...(lang === before.lang ? {} : { lang }),
       })
       await live.catchUp()
       onClose()
@@ -199,6 +203,13 @@ const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
             { value: 'added', label: say('sort_added') },
           ]}
           onValue={setSort}
+        />
+        <Choice<ListLang>
+          label={say('names_lang')}
+          {...(lang === 'as_written' ? {} : { hint: say('names_lang_text') })}
+          value={lang}
+          options={[{ value: 'as_written', label: say('names_as_written') }, ...langOptions(langs, spoken)]}
+          onValue={setLang}
         />
         <div class="buttons">
           <Button look="main" type="submit" busy={doing.busy} off={contact !== 'good'}>

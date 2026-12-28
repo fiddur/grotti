@@ -11,7 +11,16 @@ import type {
   Thing,
 } from '@grotti/shared'
 
-import { hasId, isPutAwayAlready, mergeItem, nameKey, withTotals } from '@grotti/shared'
+import {
+  hasId,
+  isPutAwayAlready,
+  mergeItem,
+  nameHere,
+  nameIn,
+  nameKey,
+  namesBeside,
+  withTotals,
+} from '@grotti/shared'
 
 import type { Copy, HeldList, HeldPantry } from './copy.ts'
 import type { Building, Doing } from './shown-things.ts'
@@ -79,7 +88,7 @@ const indexOf = (things: readonly Thing[]): NamedThings => {
   const index = {
     by_id: new Map(there.flatMap((thing) => [thing.id, ...thing.also_ids].map((id) => [id, thing] as const))),
     by_name: new Map([
-      ...there.flatMap((thing) => thing.other_names.map((name) => [nameKey(name), thing] as const)),
+      ...there.flatMap((thing) => namesBeside(thing).map((name) => [nameKey(name), thing] as const)),
       ...there.map((thing) => [nameKey(thing.name), thing] as const),
     ]),
   }
@@ -290,12 +299,18 @@ const doneEverywhere = ({ lists, pantries }: Everywhere, doing: Doing): Everywhe
   })),
 })
 
-const withHome = (item: Item, pantry: InPantry | undefined): Item => {
+const withHome = (item: Item, { lang = 'as_written' }: ListSummary, pantry: InPantry | undefined): Item => {
   if (pantry === undefined) return item
   const thing = thingFor(pantry.all, item)
+  const counted = withTotals(item, { stock: thing?.stock ?? [], grams_per_dl: thing?.grams_per_dl ?? null })
 
-  return withTotals(item, { stock: thing?.stock ?? [], grams_per_dl: thing?.grams_per_dl ?? null })
+  return {
+    ...counted,
+    name_here: thing === undefined || lang === 'as_written' ? item.name : nameIn(lang, thing, item.name),
+  }
 }
+
+const asShown = ({ name_here: _, ...item }: Item, name: string): Item => ({ ...item, name })
 
 const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly InPantry[]): ShownList => {
   const pantry = pantryOf(pantries, held)
@@ -303,7 +318,8 @@ const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly 
     unsent.includes(item.id) || (pantry !== undefined && pantry.unsent.length > 0)
   const items = all
     .filter(({ removed }) => removed === null)
-    .map((item) => (isOther(item) ? withHome(item, pantry) : item))
+    .map((item) => (isOther(item) ? withHome(item, held.list, pantry) : item))
+    .map((item) => asShown(item, nameHere(item)))
     .toSorted(compareAdded)
 
   return {
@@ -347,7 +363,7 @@ export const boughtBefore = ({ lists }: Copy, list_id: string): string[] => {
   const held = lists.find(({ list }) => list.id === list_id)
   const names = (held?.items ?? [])
     .filter(({ removed }) => removed?.did === 'cleared' || removed?.did === 'put_away')
-    .map(({ name }) => name)
+    .map(nameHere)
 
   return [...new Map(names.map((name) => [nameKey(name), name])).values()]
 }
