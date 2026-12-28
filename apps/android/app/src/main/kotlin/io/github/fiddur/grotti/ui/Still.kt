@@ -57,11 +57,12 @@ fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifi
     awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
 }
 
-private class Drawn(var order: Any?, var before: LazyListLayoutInfo? = null)
+private class Drawn(var order: Any?, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
 
 /**
  * For a list whose rows can change places by themselves. A finger that comes down on a row that has just moved was on its
  * way to something else, so it does nothing. [order] is what the places come from, and [onTouch] is told how far down.
+ * The flow tells of new places a little after they are drawn, so a finger looks for itself too.
  */
 @Composable
 fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y: Int) -> Unit = {}): Modifier {
@@ -76,21 +77,20 @@ fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y
             drawn.order = order
         }
     }
-    LaunchedEffect(place) {
-        var last = place.layoutInfo
-        snapshotFlow { place.layoutInfo }.collect { now ->
-            val before = drawn.before
-            if (before == null) {
-                moved.lookAtHeights(last.spots(), now.spots(), far)
-            } else if (before !== now) {
-                moved.look(before.spots(), now.spots(), far)
-                drawn.before = null
-            }
-            last = now
+    val look = { now: LazyListLayoutInfo ->
+        val before = drawn.before
+        if (before == null) {
+            drawn.last?.let { moved.lookAtHeights(it.spots(), now.spots(), far) }
+        } else if (before !== now) {
+            moved.look(before.spots(), now.spots(), far)
+            drawn.before = null
         }
+        drawn.last = now
     }
+    LaunchedEffect(place) { snapshotFlow { place.layoutInfo }.collect { look(it) } }
 
     return watchingTouches(place) { event ->
+        look(place.layoutInfo)
         val y = event.changes.first().position.y.toInt() + place.layoutInfo.viewportStartOffset
         val row = place.layoutInfo.spots().find { y in it.top..<it.top + it.height }
         if (event.type == PointerEventType.Press && row != null && row.key in moved) event.changes.forEach { it.consume() }
