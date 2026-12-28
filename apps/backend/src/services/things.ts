@@ -6,7 +6,7 @@ import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { stock, stockAdded, thing, thingAlias, thingName } from '../db/schema.ts'
+import { bought, stock, stockAdded, thing, thingAlias, thingName } from '../db/schema.ts'
 import { newId } from '../tokens.ts'
 import {
   asComment,
@@ -223,4 +223,9 @@ export const saveThing = (db: Database, saved: Thing): void => {
   saveStock(db, id, stocks)
   saveTouches(db, { thing_id: id }, touches)
   saveComments(db, { thing_id: id }, comments)
+}
+
+export const moveThingInto = (db: Database, from: string, thing_id: string): void => {
+  db.update(bought).set({ thing_id }).where(eq(bought.thing_id, from)).run()
+  db.delete(thing).where(eq(thing.id, from)).run()
 }

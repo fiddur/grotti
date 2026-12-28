@@ -119,7 +119,8 @@ const follow = (call: SignedInCall, list_id: string, agreed: Agreed, step: Step)
   }
 
   const item = itemNow(call.deps.db, list_id, step.item_id)
-  if (item === undefined) return agreed
+  const isMerged = item !== undefined && item.id !== step.item_id
+  if (item === undefined || isMerged) return agreed
   if (step.do === 'change') change(withSeen(call, step.seen), list_id, item.id, step.to)
   else if (item.removed === null) {
     removeItem(withSeen(call, seenBefore(call, item, step.seen)), { list_id, item_id: item.id })

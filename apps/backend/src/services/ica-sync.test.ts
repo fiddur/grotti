@@ -163,6 +163,37 @@ describe('later', () => {
     expect(shown()).toEqual(there.shown())
   })
 
+  it('makes two rows one at ICA too when somebody merges them here', async () => {
+    const { ask, add, maja, on, there, sync, shown } = await linked()
+    await add(maja, 'Milk', 5, 'dl')
+    await sync()
+    await ask(maja, 'merge_items', { ...on('Mjölk'), other_id: on('Milk').item_id })
+    await sync()
+
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2.5 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it.each([
+    [
+      'ticked',
+      (there: ReturnType<typeof openLink>['there'], id: string) => there.change(id, { is_ticked: true }),
+    ],
+    ['removed', (there: ReturnType<typeof openLink>['there'], id: string) => there.remove(id)],
+  ])('leaves the merged one alone when the other is %s at ICA', async (_, act) => {
+    const { ask, add, maja, on, there, sync, shown } = await linked()
+    await add(maja, 'Milk', 5, 'dl')
+    await sync()
+    const row = there.idOf('Milk')
+    await ask(maja, 'merge_items', { ...on('Mjölk'), other_id: on('Milk').item_id })
+    act(there, row)
+    await sync()
+    await sync()
+
+    expect(shown()).toEqual(['Bröd', 'Mjölk 2.5 l'])
+    expect(there.shown()).toEqual(shown())
+  })
+
   it('puts a new row at ICA when an amount is taken off, since ICA does not take it off a row', async () => {
     const { ask, maja, on, there, sync, shown } = await linked()
     const before = there.idOf('Mjölk')
@@ -376,22 +407,25 @@ describe('whatever happens', () => {
       const actHere = async () => {
         const who = oneOf([elin, maja, nils]) ?? elin
         const found = oneOf(items())
-        const what = random(8)
+        const what = random(9)
         if (what < 2 || found === undefined) {
           const amount = random(2) === 0 ? undefined : random(5) + 1
 
           return add(who, oneOf(NAMES) ?? 'Mjölk', amount, amount === undefined ? undefined : oneOf(UNITS))
         }
         const on = { list_id, item_id: found.id }
-        if (what === 2) return ask(who, 'tick_item', on)
-        if (what === 3) return ask(who, 'untick_item', on)
-        if (what === 4) return ask(who, 'remove_item', on)
-        if (what === 5) return ask(who, 'add_comment', { item_id: found.id, text: 'Den röda' })
-        if (what === 6) {
-          return ask(who, 'update_item', { ...on, name: `${found.name} ${'abc'.charAt(random(3))}` })
-        }
+        const setAmount = () =>
+          ask(who, 'set_item_amount', { ...on, amount: random(6) || null, unit: oneOf(UNITS) ?? null })
+        const acts = [
+          () => ask(who, 'tick_item', on),
+          () => ask(who, 'untick_item', on),
+          () => ask(who, 'remove_item', on),
+          () => ask(who, 'add_comment', { item_id: found.id, text: 'Den röda' }),
+          () => ask(who, 'update_item', { ...on, name: `${found.name} ${'abc'.charAt(random(3))}` }),
+          () => ask(who, 'merge_items', { ...on, other_id: oneOf(items())?.id ?? found.id }),
+        ]
 
-        return ask(who, 'set_item_amount', { ...on, amount: random(6) || null, unit: oneOf(UNITS) ?? null })
+        return (acts[what - 2] ?? setAmount)()
       }
       const quantityThere = () => {
         const amount = random(6)

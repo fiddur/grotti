@@ -63,13 +63,20 @@ const newThingsFor = (db: Database, saved: Thing, known: readonly OnList[]) =>
         return thing_id === null ? [] : [{ one, thing_id }]
       })
 
-export const changingToBuy = (db: Database, { at, by }: Doing, saved: Thing, save: () => void): void => {
+export const changingToBuy = (
+  db: Database,
+  { at, by }: Doing,
+  saved: Thing,
+  save: () => void,
+  joined_id: string | null = null,
+): void => {
   const known = itemsOf(db, saved.id)
+  const joining = joined_id === null ? [] : itemsOf(db, joined_id)
   const shown = known.filter(({ is_shown }) => is_shown)
   const before = amountsOn(db, shown)
   save()
 
-  const moved = newThingsFor(db, saved, known)
+  const moved = [...newThingsFor(db, saved, known), ...joining.map((one) => ({ one, thing_id: saved.id }))]
   for (const { one, thing_id } of moved) linkToThing(db, one.id, thing_id)
   const after = amountsOn(db, shown)
   const changed = new Map(
