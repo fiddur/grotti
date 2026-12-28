@@ -10,6 +10,7 @@ import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.Pantry
 import io.github.fiddur.grotti.api.models.Person
+import io.github.fiddur.grotti.api.models.Recipe
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.ShoppingList
 import io.github.fiddur.grotti.api.models.Thing
@@ -25,8 +26,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
-/** A THING has its household as its list. SECTIONS and PANTRY also tell that a list and a pantry have been read. */
-private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING }
+/**
+ * A THING has its household as its list, and a RECIPE its source. SECTIONS and PANTRY also tell that a list and a pantry
+ * have been read.
+ */
+private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING, RECIPE }
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
@@ -42,6 +46,7 @@ private const val UNTOLD = "untold"
 private const val KNOWN = "known"
 
 private val often = Duration.ofSeconds(30)
+private const val MOST_RECIPES = 100
 
 class LocalCopy(private val sql: Sql, private val app: String) {
     private val json = apiJson
@@ -130,6 +135,37 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     fun thing(id: String): Thing? = households().firstNotNullOfOrNull { things(it.id)?.all?.thingWithId(id) }
 
     fun household(id: String): Household? = one(Kind.HOUSEHOLD, id, Household.serializer())
+
+    /** The recipes that have been opened here, the latest first. */
+    fun recipes(): List<Recipe> = opened().map { it.recipe }
+
+    fun recipe(sourceId: String, recipeId: String): Recipe? =
+        one(Kind.RECIPE, recipeKey(sourceId, recipeId), OpenedRecipe.serializer())?.recipe
+
+    fun haveOpened(recipe: Recipe, now: Instant) = write {
+        val (id, sourceId) = recipe.recipe
+        val body = json.encodeToString(OpenedRecipe.serializer(), OpenedRecipe(now.toString(), recipe))
+        save(Kind.RECIPE, recipeKey(sourceId, id), sourceId, 0, body)
+        opened().drop(MOST_RECIPES).forEach { (_, old) ->
+            forget(Kind.RECIPE, recipeKey(old.recipe.sourceId, old.recipe.id))
+        }
+    }
+
+    /** It is no longer there, or no longer theirs to see. */
+    fun recipeGone(sourceId: String, recipeId: String) = write { forget(Kind.RECIPE, recipeKey(sourceId, recipeId)) }
+
+    /** What came from other sources than [connected] is forgotten. */
+    fun keepRecipesOf(connected: Set<String>) {
+        val gone = recipes().filterNot { it.recipe.sourceId in connected }
+        if (gone.isNotEmpty()) {
+            write { gone.forEach { forget(Kind.RECIPE, recipeKey(it.recipe.sourceId, it.recipe.id)) } }
+        }
+    }
+
+    private fun opened(): List<OpenedRecipe> =
+        all(Kind.RECIPE, OpenedRecipe.serializer()).sortedByDescending { instantOf(it.at) }
+
+    private fun recipeKey(sourceId: String, recipeId: String): String = "$sourceId $recipeId"
 
     fun sections(listId: String): List<Section> {
         val household = list(listId)?.householdId?.let(::household)
