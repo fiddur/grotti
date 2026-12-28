@@ -2965,7 +2965,7 @@
           "recipes"
         ],
         "summary": "Start connecting a Byggvir",
-        "description": "Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. It has to be opened in the browser that is signed in to Grotti.\n\nNeeds the right account:write.",
+        "description": "Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. When it was started in the browser, it has to be opened in the same one. When it was started in the app, the browser leads back to the app, which then sends finish_recipe_source.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2983,6 +2983,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Approval"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipe-sources/finish": {
+      "post": {
+        "operationId": "finish_recipe_source",
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Finish connecting a Byggvir that was started in the app, with what the browser came back with",
+        "description": "Finish connecting a Byggvir that was started in the app, with what the browser came back with.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishRecipeSourceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinishedRecipeSource"
                 }
               }
             }
@@ -5015,6 +5057,42 @@
         ],
         "description": "An app that keeps what it needs on a list up to date"
       },
+      "FinishRecipeSourceInput": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "iss": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "FinishedRecipeSource": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/RecipeSourceAnswer"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "description": "What came of connecting a Byggvir"
+      },
       "Guest": {
         "type": "object",
         "properties": {
@@ -6686,6 +6764,16 @@
           "connected_at"
         ],
         "description": "A Byggvir that the person has connected"
+      },
+      "RecipeSourceAnswer": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "said_no",
+          "too_late",
+          "other_person"
+        ],
+        "description": "How it went to connect a Byggvir. too_late: it took more than ten minutes, or the answer was used before. other_person: someone else started it"
       },
       "RecipeSourceState": {
         "type": "string",
