@@ -244,6 +244,10 @@ jobs:
         run: pnpm tryout:byggvir ghcr.io/fiddur/byggvir:main
         env:
           SHOTS: ${{ github.workspace }}/shots
+      - name: Link lists to a made-up ICA
+        run: pnpm tryout:ica
+        env:
+          SHOTS: ${{ github.workspace }}/shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

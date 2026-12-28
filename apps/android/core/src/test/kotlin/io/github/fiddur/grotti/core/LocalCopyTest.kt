@@ -125,6 +125,19 @@ class LocalCopyTest {
     }
 
     @Test
+    fun `shows what an older version saved, from before a field was there`() {
+        read()
+        listOf("ica_name", "ica_state", "ica_through").forEach {
+            sql.run("update held set body = json_remove(body, ?) where kind = 'LIST'", "$.$it")
+        }
+
+        val updated = LocalCopy(sql, "0.4.0")
+
+        assertEquals(listOf("tools", "week"), updated.lists().map { it.id })
+        assertNull(updated.list("week")?.icaState)
+    }
+
+    @Test
     fun `has seen what is shown until everything has been read again`() {
         read()
         val updated = LocalCopy(sql, "0.4.0")

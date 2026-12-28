@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -158,6 +159,18 @@ fun <Value> keeping(): MutableState<Value?> {
     val key = rememberSaveable { UUID.randomUUID().toString() }
 
     return viewModel(key = key) { Kept<Value>() }.value
+}
+
+/** The same for a secret that someone writes. */
+private class KeptText : ViewModel() {
+    val written = TextFieldState()
+}
+
+@Composable
+fun keepingText(): TextFieldState {
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+
+    return viewModel(key = key) { KeptText() }.written
 }
 
 /** What only the server has. [put] is for what it answered to a change. */

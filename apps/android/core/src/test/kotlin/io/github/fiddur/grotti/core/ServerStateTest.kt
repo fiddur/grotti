@@ -22,11 +22,11 @@ class ServerStateTest {
     @Test
     fun `reads what it knows, also from a newer server`() = runTest {
         assertEquals(
-            ServerState("Ekbacken", WhoCanJoin.NOBODY, google = true, oidc = "Pocket ID", sendsEmail = true, offersAndroidApp = true),
+            ServerState("Ekbacken", WhoCanJoin.NOBODY, google = true, oidc = "Pocket ID", sendsEmail = true, offersAndroidApp = true, offersIca = true),
             answered(
                 200,
                 """{"name":"Ekbacken","who_can_join":"nobody","google":true,"oidc":"Pocket ID","sends_email":true,""" +
-                    """"offers_android_app":true,"new_field":[1]}""",
+                    """"offers_android_app":true,"offers_ica":true,"new_field":[1]}""",
             ),
         )
         assertEquals(

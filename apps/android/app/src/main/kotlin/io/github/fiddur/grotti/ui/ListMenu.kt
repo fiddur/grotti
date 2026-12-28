@@ -47,6 +47,7 @@ private fun seenBy(open: OpenList, shown: ShownList): String {
 class ListLeads(
     val onSettings: () -> Unit,
     val onShare: () -> Unit,
+    val onIca: () -> Unit,
     val onPutAway: () -> Unit,
     val onRecipes: () -> Unit,
 )
@@ -60,6 +61,7 @@ fun ListMenu(
     onChoose: (InMenu?) -> Unit,
     make: Make,
     lead: ListLeads,
+    offersIca: Boolean,
     onLeft: () -> Unit,
 ) {
     val list = shown.list
@@ -83,7 +85,7 @@ fun ListMenu(
     when (chosen) {
         null -> Unit
 
-        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, lead) }
+        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, lead, offersIca) }
 
         InMenu.CLEAR -> Ask(
             stringResource(R.string.clear_ticked),
@@ -123,6 +125,7 @@ private fun Menu(
     ticked: Int,
     onChoose: (InMenu?) -> Unit,
     lead: ListLeads,
+    offersIca: Boolean,
 ) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isOn = contact == Contact.GOOD
@@ -142,6 +145,13 @@ private fun Menu(
             lead.onShare()
         }
         HorizontalDivider(color = colors.line)
+        if (offersIca || list.icaName != null) {
+            GoTo(Icons.sync, "ICA", icaLine(list)) {
+                onChoose(null)
+                lead.onIca()
+            }
+            HorizontalDivider(color = colors.line)
+        }
         Line(
             Icons.recipes,
             stringResource(R.string.add_from_recipe),

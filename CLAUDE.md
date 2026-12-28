@@ -37,6 +37,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
+- `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
+  to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
+  `ica-accounts.ts` the sign-ins. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to
+  what the real one has been seen to answer. `docs/ICA.md` has the rules.
+- `apps/backend/src/serve.ts` is the server that `server.ts` starts. A tryout gives it other `deps`.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
   been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
@@ -46,6 +51,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
   a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
+- `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
+  `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
   of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
   lists and the pantry, and when nobody is writing.
@@ -185,6 +192,8 @@ When the Android app changed, in `apps/android`:
 
 When anything about recipes changed, `pnpm tryout:byggvir <folder>`, with a folder where Byggvir is checked out and installed, or its image. It
 connects a real Byggvir and shops from it.
+
+When anything about ICA changed, `pnpm tryout:ica`. Nobody but a server in Sweden reaches the real one.
 
 The tryouts use the installed Chrome, or the browser that `CHROMIUM` points at, and save pictures in `shots/`.
 

@@ -278,6 +278,14 @@ A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on thei
 Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
 the person connects it again.
 
+## Lists that follow ICA
+
+A list that is [linked to ICA](ICA.md) has the ICA list's name in `ica_name`, whose account it goes through in `ica_through`
+and how it is doing in `ica_state`: `in_step`, `waiting` when something has not been sent yet, or `sign_in_again`. An app with
+`lists:write` can send and fetch at once with `sync_ica_now`, and take the link away with `unlink_ica_list`. Signing in to
+ICA and linking lists is only for Grotti's own apps, which have `account:write`. Never ask for someone's ICA password in
+another app.
+
 ## Keeping a list up to date
 
 ![A list that Sage Burner keeps up to date, with what is needed, what is at home and what is left to buy](images/needs.png)

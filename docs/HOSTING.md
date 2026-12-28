@@ -127,6 +127,13 @@ A Byggvir on your own network, or without `https`, has to be on that list. Grott
 address as the browsers do, so `http://localhost:3001` does not work from inside Docker. Grotti
 trusts what is on the list, so only add servers that are yours.
 
+## ICA
+
+Under Server and Settings you can let users link their lists to their lists in ICA's app. It is off to begin with, and only
+works from a server in Sweden, since ICA refuses all others. Grotti's container has to reach `ims.icagruppen.se` and
+`apimgw-pub.ica.se`. [Lists that follow ICA](ICA.md) tells what is sent and saved. It is not official, so it
+can stop working. Turning it off stops all sending and fetching, and the links wait until it is turned on again.
+
 ## The Android app
 
 From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the

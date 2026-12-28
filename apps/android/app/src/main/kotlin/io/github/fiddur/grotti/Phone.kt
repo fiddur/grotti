@@ -33,10 +33,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 private const val SERVER = "server"
 private const val NOT_NOW = "not_now"
 private const val ASKED_TO_NOTIFY = "asked_to_notify"
+private const val OFFERS_ICA = "offers_ica"
 private const val PANTRY_BY_THING = "pantry_by_thing"
 private const val INVITED_TO = "invited_to"
 private const val INVITED_BY = "invited_by"
@@ -80,6 +82,8 @@ class Phone(
     private val lastInvited = MutableStateFlow(savedInvitation())
     private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
 
+    private val icaOffered = MutableStateFlow(saved.getBoolean(OFFERS_ICA, false))
+
     private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
 
     val server: StateFlow<String?> = currentServer
@@ -105,6 +109,9 @@ class Phone(
 
     /** The person has answered whether they want notifications, and is not asked again. */
     val hasAskedToNotify: StateFlow<Boolean> = askedToNotify
+
+    /** Whether people may link lists to ICA on the server, as it last said. */
+    val offersIca: StateFlow<Boolean> = icaOffered
 
     /** How the person wants to see the pantry on this phone. Otherwise it is by place. */
     val isPantryByThing: StateFlow<Boolean> = byThing
@@ -236,6 +243,23 @@ class Phone(
 
         val known = lastAsked.value?.update ?: Update.None
         lastAsked.value = if (asked.answer is Answer.Found) asked else asked.copy(update = known)
+        askAboutIca()
+    }
+
+    /** Until there is an answer, what it said before is good enough. */
+    private suspend fun askAboutIca() {
+        val account = currentAccount.value ?: return
+        val state = try {
+            account.askState()
+        } catch (_: IOException) {
+            return
+        }
+        if (currentAccount.value === account) haveHeardOfIca(state.offersIca)
+    }
+
+    fun haveHeardOfIca(isOffered: Boolean) {
+        saved.edit { putBoolean(OFFERS_ICA, isOffered) }
+        icaOffered.value = isOffered
     }
 
     suspend fun news(address: String): List<ReleaseNote>? = askNews(connect(address), BuildConfig.VERSION_NAME)
@@ -284,6 +308,7 @@ class Phone(
 
     private fun useServer(address: String?, account: Account?, asked: Asked?) {
         if (address != null && address != lastInvited.value?.by?.address) forgetInvitation()
+        if (address != currentServer.value) haveHeardOfIca(false)
         saved.edit { putString(SERVER, address) }
         lastAsked.value = asked
         lastSigningIn.value = null

@@ -21,7 +21,7 @@ cookie=$(sed -n 's/^elin *//p' <<< "$people")
 olle=$(sed -n 's/^olle *//p' <<< "$people")
 gun=$(sed -n 's/^gun *//p' <<< "$people")
 
-DATA_DIR="$data" APK_FILE="$data/grotti.apk" APK_ID=io.github.fiddur.grotti.develop PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
+DATA_DIR="$data" APK_FILE="$data/grotti.apk" APK_ID=io.github.fiddur.grotti.develop PORT=3000 node "$root/tryouts/with-made-up-ica.ts" > "$data/server.log" 2>&1 &
 server=$!
 node "$root/tryouts/made-up-byggvir.ts" &
 byggvir=$!
