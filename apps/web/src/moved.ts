@@ -189,6 +189,7 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     'click',
     (event) => {
       if (event.detail === 0 || !(event.target instanceof Element)) return
+      if (state.is_looking) look()
       if (!isMeantForOther(event.target, event)) return
       event.preventDefault()
       event.stopImmediatePropagation()
