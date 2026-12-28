@@ -38,6 +38,7 @@ data class Overview(
     val toLookAt: Map<String, Int>,
     val isComplete: Boolean,
     val personId: String?,
+    val trips: Map<String, Trip> = emptyMap(),
 )
 
 /** By name, as they are shown. */

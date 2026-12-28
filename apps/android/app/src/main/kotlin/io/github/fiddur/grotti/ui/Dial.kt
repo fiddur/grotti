@@ -36,10 +36,10 @@ private fun DrawScope.arc(color: Color, from: Float, sweep: Float) {
 
 /** One step for each thing on the list, with the ticked ones filled in, and how many are left in the middle. */
 @Composable
-fun Dial(left: Int, ticked: Int, modifier: Modifier = Modifier) {
+fun Dial(left: Int, ticked: Int, modifier: Modifier = Modifier, rest: Color = colors.dial) {
     val all = left + ticked
     val about = stringResource(R.string.ticked_of, ticked, all)
-    val (rest, done) = colors.dial to colors.accent
+    val done = colors.accent
 
     Box(
         modifier.size(56.dp).clearAndSetSemantics { contentDescription = about },

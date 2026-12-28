@@ -142,8 +142,9 @@ class Account(
         val chosen = households.chosen(copy.chosenHousehold)
         val groups = overview(all.map { it.list }, households, chosen)
         val toLookAt = all.associate { it.list.id to it.toLookAt }
+        val trips = all.mapNotNull { (list) -> lists.trips.on(list.id)?.let { list.id to it } }.toMap()
 
-        return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id)
+        return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id, trips)
             .also { overview = it }
     }
 

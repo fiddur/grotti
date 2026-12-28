@@ -42,7 +42,7 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
     val asking = asking<Unit>(account) { onDone() }
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val nameBefore = rememberSaveable { list.name }
-    val sortBefore = rememberSaveable { list.sort }
+    val sortBefore = rememberSaveable { list.sort.shown }
     val langBefore = rememberSaveable { list.language?.value ?: ListLang.AS_WRITTEN.value }
     var name by rememberSaveable { mutableStateOf(nameBefore) }
     var sort by rememberSaveable { mutableStateOf(sortBefore) }
@@ -77,6 +77,7 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
             sort,
             onChoose = { sort = it },
         )
+        Hint(stringResource(R.string.sort_store_text))
         Select(
             stringResource(R.string.names_lang),
             listOf(ListLang.AS_WRITTEN.value to stringResource(R.string.names_as_written)) + languageOptions(namesIn),

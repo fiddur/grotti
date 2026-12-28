@@ -99,6 +99,11 @@ fun momentText(at: String, now: Instant): String = momentText(instantOf(at), now
 
 @Composable
 fun textOf(about: AboutList, now: Instant): String? = when (about) {
+    is AboutList.Shopping ->
+        about.other?.let { stringResource(R.string.shopping_too, it) } ?: stringResource(R.string.shopping)
+
+    is AboutList.ShoppingNow -> stringResource(R.string.is_shopping, about.name)
+
     is AboutList.TickingNow -> stringResource(R.string.ticking_now, about.name)
 
     is AboutList.HereNow -> about.names.let { names ->

@@ -41,6 +41,7 @@ data class Colors(
     val bar: Color,
     val barText: Color,
     val barTextSoft: Color,
+    val barLine: Color,
     val people: List<Color> = listOf(
         Color(0xFF27607F),
         Color(0xFF94420E),
@@ -72,6 +73,7 @@ private val light = Colors(
     bar = Color(0xFF1F4D3A),
     barText = Color(0xFFF3F7F0),
     barTextSoft = Color(0xFFB9CFC3),
+    barLine = Color(0xFF3A6654),
 )
 
 private val dark = Colors(
@@ -93,6 +95,7 @@ private val dark = Colors(
     bar = Color(0xFF14291F),
     barText = Color(0xFFF3F7F0),
     barTextSoft = Color(0xFFA9C0B3),
+    barLine = Color(0xFF2C4A3D),
 )
 
 private val LocalColors = staticCompositionLocalOf { light }

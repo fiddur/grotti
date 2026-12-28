@@ -154,11 +154,20 @@ fun MainAction(text: String, modifier: Modifier, onClick: () -> Unit) =
         Text(text, style = Type.button)
     }
 
-/** A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard. */
+/**
+ * A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard, and what is
+ * in [greenTop] is green all the way up.
+ */
 @Composable
-fun FullPage(bottom: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+fun FullPage(
+    modifier: Modifier = Modifier,
+    bottom: (@Composable () -> Unit)? = null,
+    greenTop: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) =
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (greenTop != null) GreenTop(greenTop)
+        val sides = if (greenTop == null) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal
         val all = if (bottom == null) sides + WindowInsetsSides.Bottom else sides
         Column(
             Modifier.weight(1f).windowInsetsPadding(WindowInsets.safeDrawing.only(all)).widthIn(max = 720.dp).fillMaxWidth(),
@@ -179,6 +188,21 @@ fun FullPage(bottom: (@Composable () -> Unit)? = null, content: @Composable Colu
             }
         }
     }
+
+@Composable
+private fun GreenTop(content: @Composable () -> Unit) {
+    LightClock()
+    Surface(color = colors.bar, contentColor = colors.barText) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Box(Modifier.widthIn(max = 720.dp)) { content() }
+        }
+    }
+}
 
 @Composable
 fun GroupName(text: String, modifier: Modifier = Modifier) = Text(
