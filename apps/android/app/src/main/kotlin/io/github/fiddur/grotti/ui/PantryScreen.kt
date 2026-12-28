@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -30,9 +32,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -46,7 +52,7 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.AddPlaceInput
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Household
-import io.github.fiddur.grotti.api.models.StockLevel
+import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.OnList
 import io.github.fiddur.grotti.core.PantryRow
@@ -58,15 +64,17 @@ import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.inTotal
 import io.github.fiddur.grotti.core.isKnownAtHome
 import io.github.fiddur.grotti.core.nameKey
-import io.github.fiddur.grotti.core.placesLike
+import io.github.fiddur.grotti.core.ofHousehold
+import io.github.fiddur.grotti.core.rooms
 import io.github.fiddur.grotti.core.showQuantities
-import io.github.fiddur.grotti.core.thingsLike
 
 private data class PantryNow(
     val shown: ShownPantry?,
     val toBuy: Map<String, List<OnList>>,
     val me: Author?,
     val listToPutAway: String?,
+    val lists: List<ListSummary>,
+    val addsTo: String?,
 )
 
 /** [listToPutAway] is one with something ticked, for a pantry that has nothing in it yet. */
@@ -80,6 +88,8 @@ private fun Account.pantryNow(householdId: String): PantryNow {
         this.lists.pantry.toBuy(householdId),
         me,
         lists.firstOrNull { this.lists.list(it.id)?.clearable?.isNotEmpty() == true }?.id,
+        copy.lists().ofHousehold(householdId),
+        copy.listToAddTo(householdId),
     )
 }
 
@@ -139,11 +149,33 @@ fun InCard(isFirst: Boolean, isLast: Boolean, modifier: Modifier = Modifier, con
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThingRow(name: String, about: List<String>, amount: String, isKnown: Boolean, onOpen: () -> Unit) =
+private fun Where(where: List<Whereabouts>) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        where.forEach { (_, name, spot, howMuch) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = Type.small, color = colors.textSoft)
+                if (spot.isNotEmpty()) SpotMark(spot, Modifier.weight(1f, fill = false))
+                if (howMuch.isNotEmpty()) Text(howMuch, style = Type.small, color = colors.textSoft)
+            }
+        }
+    }
+
+/** What is [beside] the row is not a part of what opens the thing. */
+@Composable
+fun ThingRow(
+    name: String,
+    about: List<String>,
+    amount: String,
+    isKnown: Boolean,
+    where: List<Whereabouts> = emptyList(),
+    beside: @Composable () -> Unit = {},
+    onOpen: () -> Unit,
+) = Row(verticalAlignment = Alignment.CenterVertically) {
     Row(
         Modifier
-            .fillMaxWidth()
+            .weight(1f)
             .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = 60.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
@@ -152,6 +184,7 @@ fun ThingRow(name: String, about: List<String>, amount: String, isKnown: Boolean
     ) {
         Column(Modifier.weight(1f)) {
             Text(name, style = Type.strong)
+            if (where.isNotEmpty()) Where(where)
             about.forEach {
                 Text(it, style = Type.small, color = colors.textSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -164,14 +197,59 @@ fun ThingRow(name: String, about: List<String>, amount: String, isKnown: Boolean
             textAlign = TextAlign.End,
         )
     }
+    beside()
+}
 
 private class InPantry(
     val shown: ShownPantry,
     val now: PantryNow,
     val showing: Showing,
     val isCutOff: Boolean,
+    val adding: AddingTo,
     val onThing: (Thing) -> Unit,
+    val onFold: (placeId: String, spot: String) -> Unit,
+    val onCount: (placeId: String, spot: String) -> Unit,
+    val onPutIn: (placeId: String, spot: String) -> Unit,
 )
+
+/** As wide as the mark of a spot, and what is around it. */
+private val underSpot = Modifier.padding(start = 46.dp)
+
+/** As high when it is open, so that a second tap does not land on what came below. */
+@Composable
+private fun SpotRow(row: PantryRow.OfSpot, onFold: () -> Unit) = Row(
+    Modifier
+        .fillMaxWidth()
+        .clickable(role = Role.Button, onClick = onFold)
+        .semantics {
+            val fold = {
+                onFold()
+                true
+            }
+            if (row.isOpen) collapse(action = fold) else expand(action = fold)
+        }
+        .heightIn(min = 60.dp)
+        .padding(horizontal = 16.dp, vertical = 9.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    SpotMark(row.spot, isBig = true)
+    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        val hidden = Modifier.alpha(0f).clearAndSetSemantics {}
+
+        Text(row.names.joinToString(" · "), if (row.isOpen) hidden else Modifier)
+        if (row.isOpen) Text(thingCount(row.names.size), style = Type.small, color = colors.textSoft)
+    }
+    Drawing(if (row.isOpen) Icons.up else Icons.down)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoreInSpot(spot: String, onCount: () -> Unit, onPutIn: () -> Unit) =
+    FlowRow(underSpot.padding(horizontal = 4.dp, vertical = 4.dp)) {
+        QuietButton(stringResource(R.string.count_exactly, spot), onCount, icon = Icons.check)
+        QuietButton(stringResource(R.string.put_more_in, spot), onPutIn, icon = Icons.plus)
+    }
 
 @Composable
 private fun ByPlaceRow(all: InPantry, row: PantryRow) = when (row) {
@@ -192,32 +270,46 @@ private fun ByPlaceRow(all: InPantry, row: PantryRow) = when (row) {
         }
     }
 
+    is PantryRow.OfSpot -> InCard(isFirst = false, row.isLast, wide) { SpotRow(row) { all.onFold(row.placeId, row.spot) } }
+
+    is PantryRow.MoreInSpot -> InCard(isFirst = false, row.isLast, wide) {
+        MoreInSpot(row.spot, { all.onCount(row.placeId, row.spot) }) { all.onPutIn(row.placeId, row.spot) }
+    }
+
     is PantryRow.OfThing -> InCard(isFirst = false, row.isLast, wide) {
         val (thing, placeId, stock) = row
         val about =
             aboutThing(all.shown, thing, placeId, all.now.toBuy[thing.id].orEmpty(), all.now.me, all.isCutOff)
 
-        ThingRow(thing.name, listOfNotNull(about), textOf(stock.atHome, all.showing), stock.atHome.hasAmount) { all.onThing(thing) }
+        Box(if (row.spot.isEmpty()) Modifier else underSpot) {
+            ThingRow(thing.name, listOfNotNull(about), textOf(stock.atHome, all.showing), stock.atHome.hasAmount) { all.onThing(thing) }
+        }
     }
 }
 
 @Composable
 private fun InAllRow(all: InPantry, thing: Thing) {
     val total = thing.inTotal()
-    val lists = all.now.toBuy[thing.id].orEmpty().map { (list, item) ->
+    val onLists = all.now.toBuy[thing.id].orEmpty()
+    val told = onLists.filterNot { all.adding.canUndo(it.item) }
+    val lists = told.map { (list, item) ->
         listOf(list.name, showQuantities(item.total, all.showing)).filter { it.isNotEmpty() }.joinToString()
     }
-    val about = listOf(
-        whereAll(all.shown, thing, all.showing),
-        if (lists.isEmpty()) "" else stringResource(R.string.on_lists, lists.joinToString(" + ")),
-    ).filter { it.isNotEmpty() }
+    val about = if (lists.isEmpty()) emptyList() else listOf(stringResource(R.string.on_lists, lists.joinToString(" + ")))
     val amount = when {
         thing.alwaysAtHome -> stringResource(R.string.always_at_home)
-        total.level == StockLevel.NOT_COUNTED -> stringResource(R.string.not_at_home_yet)
+        thing.stock.isEmpty() -> stringResource(R.string.not_at_home_yet)
         else -> textOf(total, all.showing)
     }
 
-    ThingRow(thing.name, about, amount, !thing.alwaysAtHome && total.hasAmount) { all.onThing(thing) }
+    ThingRow(
+        thing.name,
+        about,
+        amount,
+        !thing.alwaysAtHome && total.hasAmount,
+        whereabouts(all.shown, thing, all.showing),
+        beside = { AddOrUndo(all.adding, thing, onLists) },
+    ) { all.onThing(thing) }
 }
 
 private fun LazyListScope.things(all: InPantry, things: List<Thing>) =
@@ -227,8 +319,6 @@ private fun LazyListScope.things(all: InPantry, things: List<Thing>) =
 
 private fun LazyListScope.byPlace(all: InPantry, rows: List<PantryRow>) =
     items(rows, key = { it.key }, contentType = { it::class }) { ByPlaceRow(all, it) }
-
-private const val EVERY_PLACE = ""
 
 @Composable
 private fun Filled(
@@ -245,27 +335,26 @@ private fun Filled(
     val focus = LocalFocusManager.current
     val make = making(account)
     var wanted by rememberSaveable(shown.household.id) { mutableStateOf("") }
-    var place by rememberSaveable(shown.household.id) { mutableStateOf(EVERY_PLACE) }
-    var adding by rememberSaveable { mutableStateOf<String?>(null) }
-    val chosen = shown.place(place)
-    val all = InPantry(shown, now, showing, contact.isCutOff) { lead.open(PantryPage.OneThing(it.id)) }
+    var adding by rememberSaveable { mutableStateOf<ToAdd?>(null) }
+    val householdId = shown.household.id
+    val look = pantryLook(householdId)
+    val room = shown.rooms.takeIf { it.size > 1 }?.find { it == look.room }
     val isSearching = nameKey(wanted).isNotEmpty()
-    val rows = remember(shown, wanted, chosen, isByThing) {
-        val like = if (isSearching) shown.placesLike(wanted) else emptyList()
-
-        when {
-            isSearching -> if (like.isEmpty()) emptyList() else shown.byPlace { it in like }
-            isByThing -> emptyList()
-            else -> shown.byPlace { chosen == null || it == chosen }
-        }
+    val seen by remember(shown, wanted, isByThing, room) {
+        derivedStateOf { if (isSearching) found(shown, wanted, look) else allOf(shown, isByThing, look, room) }
     }
-    val things = remember(shown, wanted, isByThing) {
-        when {
-            isSearching -> shown.thingsLike(wanted)
-            isByThing -> shown.things.filter { it.isKnownAtHome }
-            else -> emptyList()
-        }
-    }
+    val (rows, things, spotsFound) = seen
+    val all = InPantry(
+        shown,
+        now,
+        showing,
+        contact.isCutOff,
+        addingTo(account, householdId, now.lists, now.addsTo, make),
+        onThing = { lead.open(PantryPage.OneThing(it.id)) },
+        onFold = { placeId, spot -> look.fold(placeId, spot, placeId in spotsFound) },
+        onCount = { placeId, spot -> lead.open(PantryPage.CountPlace(householdId, placeId, spot)) },
+        onPutIn = { placeId, spot -> adding = ToAdd(placeId = placeId, spot = spot) },
+    )
     val kept = shown.things.filter { it.kept != null }
 
     Box(Modifier.fillMaxSize()) {
@@ -293,19 +382,14 @@ private fun Filled(
                     }
                 }
                 item(key = "view") {
-                    View(shown, isByThing, phone::showPantryByThing, chosen?.id ?: EVERY_PLACE, onPlace = { place = it }) {
-                        lead.open(
-                            if (chosen == null || isByThing) {
-                                PantryPage.CountWhich(shown.household.id)
-                            } else {
-                                PantryPage.CountPlace(shown.household.id, chosen.id)
-                            },
-                        )
+                    View(shown, isByThing, phone::showPantryByThing, room, onRoom = { look.room = it }) {
+                        lead.open(PantryPage.CountWhich(householdId))
                     }
                 }
             } else {
                 item(key = "space") { Box(Modifier.padding(top = 12.dp)) }
             }
+            if (things.isNotEmpty()) item(key = "tools") { PantryTools(all.adding, look.takeIf { !isSearching }) }
             things(all, things)
             byPlace(all, rows)
             if (isSearching && things.isEmpty() && rows.isEmpty()) {
@@ -314,14 +398,14 @@ private fun Filled(
                         Text(stringResource(R.string.nothing_called, wanted.trim()), color = colors.textSoft)
                         PlainButton(
                             stringResource(R.string.add_named, wanted.trim()),
-                            { adding = wanted.trim() },
+                            { adding = ToAdd(wanted.trim()) },
                             icon = Icons.plus,
                         )
                     }
                 }
             }
         }
-        MainAction(stringResource(R.string.add_to_pantry), Modifier.align(Alignment.BottomEnd)) { adding = "" }
+        MainAction(stringResource(R.string.add_to_pantry), Modifier.align(Alignment.BottomEnd)) { adding = ToAdd() }
     }
     adding?.let { AddToPantry(shown, it, showing, make) { adding = null } }
 }
@@ -331,8 +415,8 @@ private fun View(
     shown: ShownPantry,
     isByThing: Boolean,
     onByThing: (Boolean) -> Unit,
-    place: String,
-    onPlace: (String) -> Unit,
+    room: String?,
+    onRoom: (String?) -> Unit,
     onCount: () -> Unit,
 ) = Column(wide.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Segments(
@@ -341,12 +425,10 @@ private fun View(
         Modifier.fillMaxWidth(),
         onChoose = onByThing,
     )
-    if (!isByThing && shown.places.size > 1) {
-        Chips(
-            listOf(EVERY_PLACE to stringResource(R.string.every_place)) + shown.places.map { it.id to it.name },
-            place,
-            onChoose = onPlace,
-        )
+    if (shown.rooms.size > 1) {
+        val rooms = shown.rooms.map { it to it.ifEmpty { stringResource(R.string.no_room) } }
+
+        Chips(listOf(null to stringResource(R.string.every_room)) + rooms, room, onChoose = onRoom)
     }
     PlainButton(stringResource(R.string.count_place), onCount, Modifier.fillMaxWidth(), icon = Icons.check)
 }
@@ -402,7 +484,7 @@ private fun EmptyPantry(
             }
         }
     }
-    if (isAdding) AddToPantry(shown, "", showing, make) { isAdding = false }
+    if (isAdding) AddToPantry(shown, ToAdd(), showing, make) { isAdding = false }
 }
 
 @Composable

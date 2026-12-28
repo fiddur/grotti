@@ -216,6 +216,46 @@ class PantryTest {
     }
 
     @Test
+    fun findsTheRightBox() = using {
+        val list = runBlocking { olle.lists.createList(CreateListInput("Allt till lådorna", home.id)).list }
+        signIn(phoneLink())
+        press(R.string.pantry)
+        press("Källaren")
+        press("Grötris · Vetemjöl")
+        waitFor("Vetemjöl")
+        picture("pantry-spots")
+        press(R.string.count_exactly, "A")
+        press(R.string.next_to_count, "B")
+        waitFor("Krossade tomater")
+        picture("count-spot")
+        press(R.string.done)
+
+        write(R.string.where_is_it, "vetemjöl")
+        putsOnList(list.id, list.name)
+        press("Vetemjöl")
+        press(hasContentDescription(say(R.string.where_in_it_is, "Källarhyllan", "Vetemjöl"), substring = true))
+        waitFor(R.string.put_there)
+        picture("where-in")
+        press("B")
+        waitUntil("the flour is in the other box") { pantry().stock("Vetemjöl", "Källarhyllan")?.spot == "B" }
+        assertEquals(4.0, pantry().stock("Vetemjöl", "Källarhyllan")?.amounts?.single()?.amount)
+
+        runBlocking {
+            val flour = requireNotNull(pantry().thing("Vetemjöl")).id
+            olle.pantry.setStock(flour, SetStockInput(placeId("Källarhyllan"), spot = "A"))
+            olle.lists.deleteList(list.id)
+        }
+    }
+
+    private fun Hands.putsOnList(listId: String, name: String) {
+        pressIcon(R.string.add_thing_to, "Vetemjöl", name)
+        waitUntil("the flour is on the list") { elin.lists.getList(listId).items.singleOrNull()?.name == "Vetemjöl" }
+        picture("pantry-added")
+        pressIcon(R.string.undo_adding, "Vetemjöl", name)
+        waitUntil("the flour is off the list") { elin.lists.getList(listId).items.isEmpty() }
+    }
+
+    @Test
     fun startsAPantry() = using {
         signIn(phoneLink())
         press(heading and hasText("Ekbacken"))

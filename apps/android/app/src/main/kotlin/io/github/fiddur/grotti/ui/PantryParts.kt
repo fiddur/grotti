@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,8 +38,11 @@ import io.github.fiddur.grotti.core.merge.Count
 import io.github.fiddur.grotti.core.read
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.spotIn
+import io.github.fiddur.grotti.core.spotsIn
 import io.github.fiddur.grotti.core.stockAt
 import io.github.fiddur.grotti.core.usualPlaceFor
+import java.io.Serializable
 import java.time.Instant
 import java.util.UUID
 
@@ -48,9 +50,17 @@ import java.util.UUID
 private const val NOWHERE = ""
 
 /** Something that has just been removed would come back when an amount of it is saved, so it has to be there. */
-fun Pantries.countIfThere(thingId: String, placeId: String?, count: Count) {
-    if (with(thingId)?.thing(thingId) != null) count(thingId, placeId, count)
+fun Pantries.countIfThere(thingId: String, placeId: String?, count: Count, spot: String? = null) {
+    if (with(thingId)?.thing(thingId) != null) count(thingId, placeId, count, spot)
 }
+
+/** What there is to choose between in the place, when [spot] is what it is now. */
+@Composable
+fun spotChoice(shown: ShownPantry, placeId: String?, spot: String, onChoose: (String) -> Unit) =
+    SpotChoice(nameOfPlace(shown, placeId), if (placeId == null) emptyList() else shown.spotsIn(placeId), spot, onChoose)
+
+/** Something to add to the pantry, perhaps to a place that someone has chosen already. */
+data class ToAdd(val name: String = "", val placeId: String? = null, val spot: String? = null) : Serializable
 
 @Composable
 fun holdingStock(thingId: String, stock: Stock, showing: Showing, make: Make, onCount: () -> Unit = {}): AmountHeld =
@@ -100,16 +110,20 @@ private fun AmountToFill(text: String, below: String?, onText: (String) -> Unit,
     )
 
 @Composable
-fun AddToPantry(shown: ShownPantry, name: String, showing: Showing, make: Make, onClose: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(name) }
+fun AddToPantry(shown: ShownPantry, first: ToAdd, showing: Showing, make: Make, onClose: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(first.name) }
     var amount by rememberSaveable { mutableStateOf("") }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(first.placeId) }
+    var chosenSpot by rememberSaveable { mutableStateOf(first.spot) }
     var isWrong by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val written = shown.read(text, AmountIn(amount).quantity)
     val places = placesToChoose(shown)
     val placeId = if (chosen == null) shown.usualPlaceFor(written.known) else shown.place(chosen)?.id
     val there = written.known?.stockAt(placeId)?.takeIf { it.isAtHome }
+    val ownSpot = written.known?.spotIn(placeId).orEmpty()
+    val spot = chosenSpot ?: ownSpot
+    val newSpot = spot.takeIf { it != ownSpot && placeId != null }
     val save = {
         when {
             text.isBlank() -> Unit
@@ -117,8 +131,12 @@ fun AddToPantry(shown: ShownPantry, name: String, showing: Showing, make: Make, 
             AmountIn(amount).isWrong -> isWrong = true
 
             else -> {
-                if (there == null || written.quantity != null) {
-                    make { pantry.add(shown.household.id, UUID.randomUUID().toString(), written.name, placeId, countOf(written.quantity)) }
+                val known = written.known
+                if (known == null || there == null || written.quantity != null) {
+                    val id = UUID.randomUUID().toString()
+                    make { pantry.add(shown.household.id, id, written.name, placeId, countOf(written.quantity), newSpot) }
+                } else if (newSpot != null) {
+                    make { pantry.putInSpot(known.id, placeId, newSpot) }
                 }
                 onClose()
             }
@@ -144,14 +162,19 @@ fun AddToPantry(shown: ShownPantry, name: String, showing: Showing, make: Make, 
             },
             save,
         )
-        Select(stringResource(R.string.place), places, placeId, Modifier.fillMaxWidth()) { chosen = it ?: NOWHERE }
+        Select(stringResource(R.string.place), places, placeId, Modifier.fillMaxWidth()) {
+            chosen = it ?: NOWHERE
+            chosenSpot = null
+        }
+        SpotField(written.name, spotChoice(shown, placeId, spot) { chosenSpot = it })
     }
 }
 
 /** Asks for a place, and how much. With [needsSome] nothing is not an amount. */
 @Composable
-fun AskForPlace(
+private fun AskForPlace(
     shown: ShownPantry,
+    thing: Thing,
     title: String,
     label: String,
     action: String,
@@ -159,11 +182,13 @@ fun AskForPlace(
     text: String? = null,
     below: String? = null,
     needsSome: Boolean = false,
-    onChoose: (placeId: String?, amount: Quantity?) -> Unit,
+    onChoose: (placeId: String?, spot: String?, amount: Quantity?) -> Unit,
     onClose: () -> Unit,
 ) {
     val places = placesToChoose(shown).filter { (id) -> id !in notIn }
     var chosen by rememberSaveable { mutableStateOf(places.firstOrNull()?.first ?: NOWHERE) }
+    var spot by rememberSaveable { mutableStateOf<String?>(null) }
+    val placeId = shown.place(chosen)?.id
     var amount by rememberSaveable { mutableStateOf("") }
     var problem by rememberSaveable { mutableStateOf<Int?>(null) }
     val save = {
@@ -174,13 +199,17 @@ fun AskForPlace(
             else -> null
         }
         if (problem == null) {
-            onChoose(shown.place(chosen)?.id, read.quantity)
+            onChoose(placeId, spot.takeIf { placeId != null }, read.quantity)
             onClose()
         }
     }
 
     FillIn(title, action, save, onClose, text, problem?.let { stringResource(it) }) {
-        Select(label, places, chosen.ifEmpty { null }, Modifier.fillMaxWidth()) { chosen = it ?: NOWHERE }
+        Select(label, places, chosen.ifEmpty { null }, Modifier.fillMaxWidth()) {
+            chosen = it ?: NOWHERE
+            spot = null
+        }
+        SpotField(thing.name, spotChoice(shown, placeId, spot ?: thing.spotIn(placeId)) { spot = it })
         AmountToFill(
             amount,
             below,
@@ -201,16 +230,27 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
     val held = holdingStock(thingId, stock, showing, make)
     val placeId = stock.placeId
     val place = nameOfPlace(shown, placeId)
-    val where = listOf(shown.place(placeId)?.room.orEmpty(), stock.spot).filter { it.isNotEmpty() }.joinToString()
+    val room = shown.place(placeId)?.room.orEmpty()
+    val from = listOf(place, stock.spot).filter { it.isNotEmpty() }.joinToString(" ")
     val isOut = stock.level == StockLevel.OUT
     val hasElsewhere = placesToChoose(shown).any { (id) -> id != placeId }
     val label =
         if (placeId == null) stringResource(R.string.how_much_without_place) else stringResource(R.string.how_much_in, place)
 
     Card {
-        Column {
-            Text(place, Modifier.semantics { heading() }, style = Type.heading)
-            if (where.isNotEmpty()) Text(where, style = Type.small, color = colors.textSoft)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(place, Modifier.semantics { heading() }, style = Type.heading)
+                if (room.isNotEmpty()) Text(room, style = Type.small, color = colors.textSoft)
+            }
+            if (placeId != null) {
+                SpotButton(
+                    thing.name,
+                    spotChoice(shown, placeId, stock.spot) { spot -> make { pantry.putInSpot(thingId, placeId, spot) } },
+                    text = stringResource(R.string.amount_stays, thing.name),
+                    isMark = true,
+                )
+            }
         }
         Levels(thingId, stock, held, label, make, Modifier.fillMaxWidth())
         AmountField(held, stringResource(R.string.amount_if_known))
@@ -240,14 +280,15 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
     if (isMoving) {
         AskForPlace(
             shown,
+            thing,
             stringResource(R.string.move_thing, thing.name),
             stringResource(R.string.move_to),
             stringResource(R.string.move_it),
             notIn = listOf(placeId),
-            text = if (placeId == null) stringResource(R.string.move_from_nowhere) else stringResource(R.string.move_from, place),
+            text = if (placeId == null) stringResource(R.string.move_from_nowhere) else stringResource(R.string.move_from, from),
             below = stringResource(R.string.move_all_hint),
             needsSome = true,
-            onChoose = { toPlaceId, amount -> make { pantry.move(thingId, placeId, toPlaceId, amount) } },
+            onChoose = { toPlaceId, spot, amount -> make { pantry.move(thingId, placeId, toPlaceId, amount, spot) } },
             onClose = { isMoving = false },
         )
     }
@@ -269,11 +310,12 @@ fun Stocks(shown: ShownPantry, thing: Thing, me: Author?, now: Instant, showing:
     if (isPutting) {
         AskForPlace(
             shown,
+            thing,
             title,
             stringResource(R.string.place),
             stringResource(R.string.add),
             notIn = taken,
-            onChoose = { placeId, amount -> make { pantry.count(thing.id, placeId, countOf(amount)) } },
+            onChoose = { placeId, spot, amount -> make { pantry.count(thing.id, placeId, countOf(amount), spot) } },
             onClose = { isPutting = false },
         )
     }
