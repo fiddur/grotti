@@ -1,6 +1,6 @@
 import type { Lang, LangName, Thing } from '@grotti/shared'
 
-import { hasId, isSameName, langs, namesBeside, readNumber } from '@grotti/shared'
+import { hasId, isSameName, langs, namesBeside, readNumber, sectionsIn } from '@grotti/shared'
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
@@ -178,7 +178,7 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           value={now.section_id}
           options={[
             { value: '', label: say('no_section') },
-            ...pantry.sections.map(({ id, name }) => ({ value: id, label: name })),
+            ...sectionsIn(here.lang, pantry.sections).map(({ id, name }) => ({ value: id, label: name })),
           ]}
           onValue={(section_id) => put({ section_id })}
         />

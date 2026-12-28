@@ -1,6 +1,6 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
-import { adderOf, doerOf, hasId } from '@grotti/shared'
+import { adderOf, doerOf, hasId, sectionsOn } from '@grotti/shared'
 import { useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -87,10 +87,12 @@ const Parts = ({ here, shown, item }: InItem) =>
     </section>
   )
 
+const sectionOf = ({ lang }: Here, { list, sections }: ShownList, { section_id }: Item): string | undefined =>
+  sectionsOn(list, sections, lang).find(({ id }) => id === section_id)?.name
+
 const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
-  const { list, sections } = shown
+  const { list } = shown
   const pantry = pantryOf(here, list.household_id)
-  const sectionOf = ({ section_id }: Item) => sections.find(({ id }) => id === section_id)?.name
 
   return (
     <MergeDialog
@@ -98,7 +100,7 @@ const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void })
       one={item}
       others={mergeable(shown, item)}
       textOf={(other) =>
-        [amountOf(here, shown, other.to_buy), sectionOf(other)].filter((text) => text).join(', ')
+        [amountOf(here, shown, other.to_buy), sectionOf(here, shown, other)].filter((text) => text).join(', ')
       }
       amountOfBoth={(both) => amountOf(here, shown, leftOfBoth(pantry, both))}
       canRemember={(other) => canRemember(pantry, item, other)}
@@ -119,7 +121,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
   const removed = useRef(false)
   const figures = figuresOf(here, shown, item)
   const adder = adderOf(item.added_by, shown.list.fed_by)
-  const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
+  const section = sectionOf(here, shown, item) ?? say('without_section')
 
   const leaveRemoved = () => {
     removed.current = true

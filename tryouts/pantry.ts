@@ -4,6 +4,7 @@ import type { Shopper } from './shopping.ts'
 
 import {
   add,
+  backToList,
   chooseInMenu,
   chooseToMerge,
   connect,
@@ -389,7 +390,14 @@ const inTwoLanguages = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await openList(olle.page, SUNDAY)
   await openList(page, SUNDAY)
   await add(page, '1 kg porridge rice')
+  await openItem(page, 'porridge rice')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Frozen' })
+  await inGroup(page, 'Frozen', 'porridge rice').waitFor()
+  await backToList(page)
   await chooseLanguage(page, 'Swedish')
+  await inGroup(page, 'Fryst', 'porridge rice').waitFor()
+  await inGroup(olle.page, 'Fryst', 'porridge rice').waitFor()
+  ok(true, 'the usual sections of a list are in its language')
   await openThing(page, 'milk')
   await page.getByRole('button', { name: 'Name and more' }).click()
   await dialog.getByLabel('Name in Swedish').fill('Mjölk')

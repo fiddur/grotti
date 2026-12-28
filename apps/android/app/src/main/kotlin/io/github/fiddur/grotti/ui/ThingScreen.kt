@@ -350,7 +350,7 @@ private fun Details(
     )
     Select(
         stringResource(R.string.section),
-        listOf(NO_SECTION to stringResource(R.string.no_section)) + shown.household.sections.map { it.id to it.name },
+        listOf(NO_SECTION to stringResource(R.string.no_section)) + shownSections(shown.household.sections).map { it.id to it.name },
         section.now,
         Modifier.fillMaxWidth(),
     ) { section.now = it }
