@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { createServer as createTcpServer } from 'node:net'
 import { describe, expect, it } from 'vitest'
 
 import { areAllPublic, askOutside, isPublicAddress } from './outgoing.ts'
@@ -47,6 +48,25 @@ describe('asking other servers', () => {
       )
     },
   )
+
+  it('says what went wrong without what the other server answered', async () => {
+    const server = createTcpServer((socket) => {
+      socket.once('data', () =>
+        socket.end('HTTP/1.1 200 OK\r\nbad header\r\n\r\n{"access_token":"_0XBsecret"}'),
+      )
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const held = server.address()
+    const url = new URL(`http://127.0.0.1:${typeof held === 'object' ? held?.port : ''}/a`)
+    const failure: unknown = await askOutside(url, { limit: 1000, patience: 1000, is_trusted: true }).catch(
+      (problem: unknown) => problem,
+    )
+    server.close()
+
+    expect(failure).toBeInstanceOf(Error)
+    expect(failure).toMatchObject({ code: expect.stringMatching(/^HPE_/) })
+    expect(Object.keys(failure instanceof Error ? failure : {})).toEqual(['code'])
+  })
 
   it('asks an address on the own network that is trusted, and only that', async () => {
     const seen: (string | undefined)[] = []

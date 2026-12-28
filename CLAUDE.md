@@ -114,6 +114,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - What is logged reaches everyone who sees the list or household it names, by itself. Log with `account_id` only
   what is for one person.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
+- A new field in an answer that the apps know may be left out, so that a new app can read an older server. A test
+  checks this.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.
 - `openapi-oldest.json` is `openapi.json` as the oldest supported Android app knows it. CI stops a change that

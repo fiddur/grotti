@@ -1,18 +1,18 @@
 import type { OutputOf, ReadInputOf } from '@grotti/shared/operations'
 
-import { and, eq, max, ne } from 'drizzle-orm'
+import { and, eq, isNull, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Deps } from '../deps.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { Synced } from './ica-sync.ts'
 
-import { account, change, icaLink } from '../db/schema.ts'
+import { account, change, icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
-import { listSeen } from './access.ts'
+import { listSeen, listsSeenBy } from './access.ts'
 import { authorOf } from './authors.ts'
 import { askerFor, mustBeOn } from './ica-accounts.ts'
-import { linkIn, linkOf, startLink, syncLink } from './ica-links.ts'
+import { linkIn, linkOf, startLink, stopLink, syncLink } from './ica-links.ts'
 import { icaListWith, listsAtIca, makeListAtIca } from './ica.ts'
 import { settingsOf } from './settings.ts'
 
@@ -92,7 +92,7 @@ interface Held {
   noted: number
   changed_at: number
   last_at: number
-  is_in_step: boolean
+  has_more: boolean
   failures: number
   is_running: boolean
 }
@@ -104,22 +104,40 @@ const newestOn = (db: Database, list_id: string): number =>
     .where(and(eq(change.list_id, list_id), eq(change.kind, 'item')))
     .get()?.seq ?? 0
 
-const linksToFollow = (db: Database): Link[] =>
+interface Followed {
+  link: Link
+  connected_at: string
+}
+
+const linksToFollow = (db: Database): Followed[] =>
   db
-    .select({ link: icaLink, paused_at: account.paused_at })
+    .select({ link: icaLink, connected_at: icaConnection.connected_at })
     .from(icaLink)
     .innerJoin(account, eq(account.id, icaLink.account_id))
-    .where(ne(icaLink.state, 'sign_in_again'))
+    .innerJoin(icaConnection, eq(icaConnection.account_id, icaLink.account_id))
+    .where(isNull(account.paused_at))
     .all()
-    .flatMap(({ link, paused_at }) => (paused_at === null ? [link] : []))
+
+const forgetUnseen = (db: Database, links: readonly Followed[], at: string): void => {
+  const unseen = links
+    .map(({ link }) => link)
+    .filter(({ account_id, list_id }) => listsSeenBy(db, account_id, list_id).length === 0)
+  if (unseen.length === 0) return
+  db.transaction(
+    () => {
+      for (const { list_id } of unseen) stopLink(db, list_id, { by: null, at })
+    },
+    { behavior: 'immediate' },
+  )
+}
 
 const dueAt = (held: Held, is_open: boolean): number => {
-  const { seen, noted, changed_at, last_at, is_in_step, failures } = held
+  const { seen, noted, changed_at, last_at, has_more, failures } = held
   const rest = is_open ? WHEN_OPEN : OTHERWISE
   if (failures > 0) return last_at + Math.min(LONGEST_REST, WHEN_OPEN * 2 ** Math.min(failures - 1, 10))
   if (noted > seen) return changed_at + AFTER_A_CHANGE
 
-  return last_at + (is_in_step ? rest : AGAIN)
+  return last_at + (has_more ? AGAIN : rest)
 }
 
 export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) => {
@@ -135,7 +153,7 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
       noted: 0,
       changed_at: 0,
       last_at: 0,
-      is_in_step: false,
+      has_more: true,
       failures: 0,
       is_running: false,
     }
@@ -149,7 +167,7 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
     try {
       const synced = await runRound(deps, link)
       held.failures = 0
-      held.is_in_step = typeof synced === 'object' && synced.is_in_step
+      held.has_more = typeof synced !== 'object' || synced.has_more
       if (typeof synced === 'object') held.seen = synced.seen
     } catch (failure) {
       held.failures += 1
@@ -160,20 +178,36 @@ export const createIcaRounds = (deps: Deps, tell: (failure: unknown) => void) =>
     }
   }
 
+  const catchUpWith = (held: Held, { link, connected_at }: Followed): void => {
+    const fetched_at = Date.parse(link.last_fetched_at ?? '')
+    if (fetched_at > held.last_at) {
+      Object.assign(held, { failures: 0, last_at: fetched_at, has_more: link.state !== 'in_step' })
+    }
+    if (held.failures > 0 && Date.parse(connected_at) > held.last_at) {
+      Object.assign(held, { failures: 0, last_at: 0 })
+    }
+  }
+
   const tick = async (): Promise<void> => {
-    if (!settingsOf(deps.db).ica_on) return
-    const links = linksToFollow(deps.db)
-    const linked = new Set(links.map(({ list_id }) => list_id))
+    const { db } = deps
+    if (!settingsOf(db).ica_on) return
+    const every = linksToFollow(db)
+    const followed = every.filter(({ link }) => link.state !== 'sign_in_again')
+    const waiting = every.filter(({ link }) => link.state === 'sign_in_again')
+    forgetUnseen(db, waiting, deps.now().toISOString())
+    const linked = new Set(followed.map(({ link }) => link.list_id))
     for (const list_id of all.keys()) if (!linked.has(list_id)) all.delete(list_id)
 
     const now = deps.now().getTime()
-    const due = links.flatMap((link) => {
+    const due = followed.flatMap((one) => {
+      const { link } = one
       const held = heldFor(link)
-      const newest = newestOn(deps.db, link.list_id)
+      const newest = newestOn(db, link.list_id)
       if (newest !== held.noted) {
         held.noted = newest
         held.changed_at = now
       }
+      if (!held.is_running) catchUpWith(held, one)
 
       return !held.is_running && now >= dueAt(held, deps.live.openOn(link.list_id).length > 0)
         ? [run(link, held)]

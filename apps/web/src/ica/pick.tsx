@@ -41,12 +41,14 @@ const Choosing = ({
   list,
   there,
   onChanged,
+  onLinked,
   onCancel,
 }: {
   here: Here
   list: ListSummary
   there: IcaList[]
   onChanged: () => Promise<unknown>
+  onLinked?: (() => void) | undefined
   onCancel: () => void
 }) => {
   const { say, live } = here
@@ -73,6 +75,7 @@ const Choosing = ({
     )
     if (isLinked) await live.catchUp()
     await onChanged()
+    if (isLinked) onLinked?.()
   }
 
   return (
@@ -118,11 +121,13 @@ export const IcaPick = ({
   here,
   list,
   onChanged,
+  onLinked,
   onCancel,
 }: {
   here: Here
   list: ListSummary
   onChanged: () => Promise<unknown>
+  onLinked?: (() => void) | undefined
   onCancel: () => void
 }) => {
   const asked = useAnswer(() =>
@@ -141,6 +146,7 @@ export const IcaPick = ({
           list={list}
           there={lists}
           onChanged={onChanged}
+          onLinked={onLinked}
           onCancel={onCancel}
         />
       )}

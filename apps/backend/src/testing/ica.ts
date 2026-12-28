@@ -29,6 +29,9 @@ const fieldsIn = (value: unknown): Fields => (isFields(value) ? value : {})
 
 const listIn = (value: unknown): Fields[] => (Array.isArray(value) ? value.filter(isFields) : [])
 
+const asAnswered = (row: Fields, leaves_out: string | null): Fields =>
+  Object.fromEntries(Object.entries(row).filter(([name, value]) => value !== null && name !== leaves_out))
+
 const page = (inside: string, status = 200) =>
   new Response(`<html><body>${inside}</body></html>`, { status, headers: { 'content-type': 'text/html' } })
 
@@ -44,15 +47,30 @@ const LOGIN_FORM = `<form method="post" action="/authn/authenticate/IcaCustomers
   <input type="hidden" name="_csrf" value="a&amp;b">
   <input type="text" name="userName"><input type="password" name="password"></form>`
 
+interface Held {
+  is_in_sweden: boolean
+  is_down: boolean
+  access_seconds: number
+  makes_lists: boolean
+  first_id: number
+  leaves_out: string | null
+  refuses: string | null
+  loses_answer: (() => void) | null
+}
+
 export const makeIca = (now = () => new Date()) => {
-  const held = {
+  const held: Held = {
     is_in_sweden: true,
     is_down: false,
     access_seconds: 900,
     makes_lists: true,
     first_id: 40_000_000,
+    leaves_out: null,
+    refuses: null,
+    loses_answer: null,
   }
   const lists: MadeList[] = []
+  const removed = new Set<unknown>()
   const clients = new Map<string, string>()
   const waiting = new Map<string, string>()
   const codes = new Map<string, { client_id: string; challenge: string }>()
@@ -203,6 +221,7 @@ export const makeIca = (now = () => new Date()) => {
   const sync = (list: MadeList, body: Fields) => {
     const is_same = (one: Fields, id: unknown) => one['offlineId'] === id
     for (const row of listIn(body['createdRows'])) {
+      if (removed.has(row['offlineId']) || row['productName'] === held.refuses) continue
       if (list.rows.some((one) => is_same(one, row['offlineId']))) continue
       list.rows.push({
         articleGroupId: 12,
@@ -227,11 +246,27 @@ export const makeIca = (now = () => new Date()) => {
       )
     }
     const deleted: unknown[] = Array.isArray(body['deletedRows']) ? body['deletedRows'] : []
+    for (const id of deleted) removed.add(id)
     list.rows = list.rows.filter((one) => !deleted.includes(one['offlineId']))
     list.latestChange = `${now().toISOString().slice(0, 19)}Z`
+    if (held.loses_answer !== null) {
+      held.loses_answer()
+      held.loses_answer = null
+      throw new TypeError('fetch failed')
+    }
 
     return Response.json(list)
   }
+
+  const remove = (list: MadeList, id: string) => {
+    removed.add(id)
+    list.rows = list.rows.filter((one) => one['offlineId'] !== id)
+  }
+
+  const answered = ({ rows, ...list }: MadeList) => ({
+    ...list,
+    ...(held.leaves_out === 'rows' ? {} : { rows: rows.map((row) => asAnswered(row, held.leaves_out)) }),
+  })
 
   const make = (body: Fields) => {
     if (!held.makes_lists) {
@@ -250,7 +285,7 @@ export const makeIca = (now = () => new Date()) => {
     }
     const given = fieldsIn(body === '' ? {} : JSON.parse(body))
     if (url.pathname === LISTS) {
-      return method === 'POST' ? make(given) : Response.json({ shoppingLists: lists })
+      return method === 'POST' ? make(given) : Response.json({ shoppingLists: lists.map(answered) })
     }
 
     const [id, deed] = url.pathname.replace(`${LISTS}/`, '').split('/')
@@ -292,5 +327,5 @@ export const makeIca = (now = () => new Date()) => {
     }
   }
 
-  return { ask, ask_outside, add, lists, held, seen, access, refresh, person: PERSON }
+  return { ask, ask_outside, add, remove, lists, held, seen, access, refresh, person: PERSON }
 }

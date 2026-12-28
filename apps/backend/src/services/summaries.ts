@@ -56,7 +56,6 @@ const NOBODY = {
   here: [],
   ticking: null,
   latest: null,
-  ica_through: null,
 } satisfies Partial<ListSummary>
 
 export const summaryOf = (
@@ -76,7 +75,7 @@ export const summaryOf = (
     can_manage,
     ...countOf(db, id),
     ica_name: link?.ica_name ?? null,
-    ica_state: link?.state ?? null,
+    ica_state: link?.state,
     deleted_at,
   }
 
@@ -88,7 +87,7 @@ export const summaryOf = (
         guests: guestsOn(db, id),
         fed_by: feedersOf(db, id),
         latest: latestOn(db, id),
-        ica_through: link === undefined ? null : personById(db, link.account_id),
+        ica_through: (link === undefined ? null : personById(db, link.account_id)) ?? undefined,
         ...presenceOn(deps, list, now),
       }
     : { ...own, ...NOBODY }

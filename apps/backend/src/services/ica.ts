@@ -8,6 +8,7 @@ import type { Asking, OutsideAnswer } from './outgoing.ts'
 
 import { refused } from '../refusal.ts'
 import { rowWith } from './ica-rules.ts'
+import { withoutAnswer } from './outgoing.ts'
 
 type Asker = Pick<Deps, 'ask_outside' | 'now'>
 
@@ -42,10 +43,8 @@ const LIMIT = 8 * 1024 * 1024
 
 const MOST_REDIRECTS = 6
 
-export const icaFailed = (why: string, cause?: unknown) =>
-  Object.assign(refused('other_server_failed', 'ICA does not answer as it should'), {
-    cause: cause ?? new Error(why),
-  })
+export const icaFailed = (why: string, cause = new Error(why)) =>
+  Object.assign(refused('other_server_failed', 'ICA does not answer as it should'), { cause })
 
 const notInSweden = () => refused('other_server_failed', 'ICA only answers servers in Sweden')
 
@@ -58,7 +57,7 @@ const ask = async (
   if (![ICA_SIGN_IN, ICA_SERVICE].includes(to.origin)) throw icaFailed(`ICA pointed to ${to.host}`)
   const answer = await ask_outside(to, { limit: LIMIT, patience: PATIENCE, ...asking }).catch(
     (failure: unknown) => {
-      throw icaFailed('no answer', failure)
+      throw icaFailed('no answer', withoutAnswer(failure))
     },
   )
   if (answer.status === 451) throw notInSweden()
@@ -184,6 +183,7 @@ const walk = async (
   if (status < 300 || status > 399 || location === undefined) return { cookies: held, answer, went_to }
   if (form !== undefined && status > 303) throw icaFailed(`sign-in: a form was answered ${String(status)}`)
 
+  if (!URL.canParse(location, url)) throw icaFailed('sign-in: it sent on to something else than an address')
   const next = new URL(location, url).toString()
   const been = [...went_to, next]
 
@@ -397,11 +397,13 @@ const idOf = (id: string): string => id.toUpperCase()
 const listsIn = (answer: OutsideAnswer): RawList[] =>
   read('the lists', z.object({ shoppingLists: z.array(ListSchema) }), answer).shoppingLists
 
+const titleOf = ({ title }: RawList): string => title?.trim() || '–'
+
 export const listsAtIca = async (ask_ica: AskIca) =>
-  listsIn(await ask_ica(ICA_LISTS)).map(({ offlineId, title, rows }) => ({
-    id: idOf(offlineId),
-    name: title?.trim() || '–',
-    item_count: (rows ?? []).filter(({ isStrikedOver }) => isStrikedOver !== true).length,
+  listsIn(await ask_ica(ICA_LISTS)).map((list) => ({
+    id: idOf(list.offlineId),
+    name: titleOf(list),
+    item_count: (list.rows ?? []).filter(({ isStrikedOver }) => isStrikedOver !== true).length,
   }))
 
 export const makeListAtIca = async (deps: Asker, ask_ica: AskIca, name: string): Promise<string> => {
@@ -434,6 +436,11 @@ const rawOf = ({ name, amount, unit, is_ticked }: IcaRow) => ({
   isStrikedOver: is_ticked,
 })
 
+const canBeRead = (rows: readonly RawRow[]): boolean =>
+  rows.length === 0 ||
+  (rows.some(({ productName }) => (productName ?? '').trim() !== '') &&
+    rows.some(({ isStrikedOver }) => typeof isStrikedOver === 'boolean'))
+
 export const icaListWith = (deps: Asker, ask_ica: AskIca, ica_list_id: string): IcaList => {
   const kept = { rows: new Map<string, RawRow>() }
 
@@ -445,9 +452,10 @@ export const icaListWith = (deps: Asker, ask_ica: AskIca, ica_list_id: string): 
       const list = await listNow()
       if (list === undefined) return 'gone'
       const rows = list.rows ?? []
+      if (!canBeRead(rows)) throw icaFailed('the lists: no row can be read')
       kept.rows = new Map(rows.map((row) => [idOf(row.offlineId), row]))
 
-      return rows.map(asRow)
+      return { name: titleOf(list), rows: list.rows?.map(asRow) }
     },
     send: async ({ created, changed, deleted }) => {
       const latestChange = stampOf(deps)

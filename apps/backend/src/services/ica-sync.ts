@@ -6,28 +6,36 @@ import { eq } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { Deps } from '../deps.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
-import type { Agreed, Face, IcaRow, Sending, Step, Theirs } from './ica-rules.ts'
+import type { Agreed, Face, IcaRow, Ours, Sending, Step, Theirs, ThingNamed } from './ica-rules.ts'
 
-import { account } from '../db/schema.ts'
+import { account, list } from '../db/schema.ts'
 import { listsSeenBy } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { lastSeq } from './changes.ts'
 import {
+  howItStands,
   isForIca,
-  isInStep,
   isNothing,
+  isUnreadable,
   oursOf,
   sendOut,
   settle,
   takeIn,
-  theirsOf,
+  theirsIn,
   withAdded,
 } from './ica-rules.ts'
+import { icaFailed } from './ica.ts'
 import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { addItems, changeItem, removeItem, setItemAmount, updateItem } from './list-items.ts'
+import { thingNamed } from './things.ts'
+
+export interface IcaReading {
+  name: string
+  rows: IcaRow[] | undefined
+}
 
 export interface IcaList {
-  read: () => Promise<IcaRow[] | 'gone'>
+  read: () => Promise<IcaReading | 'gone'>
   send: (sending: Sending) => Promise<void>
 }
 
@@ -43,7 +51,7 @@ export type Synced =
   | 'cannot_see'
   | 'paused'
   | 'stopped'
-  | { is_in_step: boolean; has_sent: boolean; seen: number }
+  | { name: string; is_in_step: boolean; has_more: boolean; has_sent: boolean; seen: number }
 
 const ICA = 'ica'
 
@@ -75,7 +83,11 @@ const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | 
 
 const oursOn = (db: Database, list_id: string) => itemsOn(db, list_id, null).filter(isForIca).map(oursOf)
 
-const theirsIn = (rows: readonly IcaRow[]): Theirs[] => rows.flatMap((row) => theirsOf(row) ?? [])
+const thingNamedOn = (db: Database, list_id: string): ThingNamed => {
+  const household_id = db.select().from(list).where(eq(list.id, list_id)).get()?.household_id ?? null
+
+  return (name) => (household_id === null ? null : thingNamed(db, household_id, name))
+}
 
 const withSeen = (call: SignedInCall, seen: number): SignedInCall => ({
   ...call,
@@ -105,7 +117,12 @@ const itemNow = (db: Database, list_id: string, item_id: string): Item | undefin
 
 const itemIn = ([written]: readonly Change[]): string | undefined => written?.item?.id
 
-const follow = (call: SignedInCall, list_id: string, agreed: Agreed, step: Step): Agreed => {
+const follow = (
+  call: SignedInCall,
+  { list_id, theirs }: { list_id: string; theirs: readonly Theirs[] },
+  agreed: Agreed,
+  step: Step,
+): Agreed => {
   if (step.do === 'add') {
     const { name, quantity } = step.row
     const item = {
@@ -115,7 +132,7 @@ const follow = (call: SignedInCall, list_id: string, agreed: Agreed, step: Step)
     }
     const id = itemIn(addItems(withSeen(call, agreed.seen), { list_id, items: [item] }).changes)
 
-    return id === undefined ? agreed : withAdded(agreed, step.row, id)
+    return id === undefined ? agreed : withAdded(agreed, step.row, { item_id: id, theirs })
   }
 
   const item = itemNow(call.deps.db, list_id, step.item_id)
@@ -123,7 +140,8 @@ const follow = (call: SignedInCall, list_id: string, agreed: Agreed, step: Step)
   if (item === undefined || isMerged) return agreed
   if (step.do === 'change') change(withSeen(call, step.seen), list_id, item.id, step.to)
   else if (item.removed === null) {
-    removeItem(withSeen(call, seenBefore(call, item, step.seen)), { list_id, item_id: item.id })
+    const { made } = withSeen(call, seenBefore(call, item, step.seen))
+    removeItem({ ...call, made: { ...made, at: step.at ?? made.at } }, { list_id, item_id: item.id })
   }
 
   return agreed
@@ -135,35 +153,55 @@ export const syncOnce = async (
   ica: IcaList,
 ): Promise<Synced> => {
   const { db } = deps
-  const first = await ica.read()
+  const read = async () => {
+    const at = deps.now().toISOString()
+    const reading = await ica.read()
+
+    return reading === 'gone' ? reading : { ...reading, at }
+  }
+  const readable = (rows: IcaRow[] | undefined, agreed: Agreed, ours: readonly Ours[]): Theirs[] => {
+    const theirs = rows === undefined ? undefined : theirsIn(rows, agreed, ours)
+    if (isUnreadable(agreed, theirs)) throw icaFailed('the lists: something that was there is left out')
+
+    return theirs ?? []
+  }
+
+  const first = await read()
   if (first === 'gone') return 'gone'
-  const before = theirsIn(first)
   const call = callThrough(deps, account_id, deps.now())
   const takeAndAgree = () => {
     if (call === undefined) return 'paused'
     if (listsSeenBy(db, account_id, list_id).length === 0) return 'cannot_see'
     const known = agreedNow()
     if (known === undefined) return 'stopped'
-    const { agreed, steps } = takeIn(known, { ours: oursOn(db, list_id), theirs: before, now: call.now })
-    const taken = steps.reduce((so_far, step) => follow(call, list_id, so_far, step), agreed)
+    const mine = oursOn(db, list_id)
+    const before = readable(first.rows, known, mine)
+    const { agreed, steps } = takeIn(known, {
+      ours: mine,
+      theirs: before,
+      now: call.now,
+      thingNamed: thingNamedOn(db, list_id),
+    })
+    const on = { list_id, theirs: before }
+    const taken = steps.reduce((so_far, step) => follow(call, on, so_far, step), agreed)
     const ours = oursOn(db, list_id)
     const out = sendOut(taken, { ours, theirs: before })
     save(out.agreed)
 
-    return { ...out, ours, seen: lastSeq(db) }
+    return { ...out, ours, before, seen: lastSeq(db) }
   }
   const ready = db.transaction(takeAndAgree, { behavior: 'immediate' })
   if (typeof ready === 'string') return ready
   deps.live.wake()
 
-  const { ours, sending, agreed, seen } = ready
+  const { ours, before, sending, agreed, seen } = ready
   const has_sent = !isNothing(sending)
   if (has_sent) await ica.send(sending)
-  const last = has_sent ? await ica.read() : first
+  const last = has_sent ? await read() : first
   if (last === 'gone') return 'gone'
-  const after = theirsIn(last)
-  const settled = settle(agreed, { ours, before, after, seen })
+  const after = readable(last.rows, agreed, ours)
+  const settled = settle(agreed, { ours, before, after, seen, read_at: last.at })
   save(settled)
 
-  return { is_in_step: isInStep(settled, { ours, theirs: after }), has_sent, seen }
+  return { name: last.name, ...howItStands(settled, { ours, theirs: after }), has_sent, seen }
 }

@@ -35,15 +35,24 @@ meanwhile is sent then.
 | New names and amounts                         | New names and amounts        | What was ticked before the lists linked |
 | What was removed or put away                  | What was removed             |                                         |
 
-- Things with the same name become one when the lists are linked.
+- Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
+  Each list keeps its own name for it.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
 - ICA has one amount for each thing. "2 dl" and "1 paket" of the same thing become `2 dl + 1 paket`.
 - What is done in ICA shows as done by the person who linked the list, through ICA.
 - If someone else has commented on a thing, removing it in ICA keeps it here with a mark, as when
   [two people do so in Grotti](MERGING.md). Removing it once more in ICA takes it off here too.
-- If five or more things that are not ticked vanish from ICA at once, and they are at least half of the list, Grotti waits three minutes
-  before it believes it.
+- A removal in ICA counts as made when Grotti last saw the row there, since ICA does not tell. What was done here after that
+  goes before it.
+- If five or more things that are not ticked vanish from ICA at once, and they are at least half of the list, Grotti waits three
+  minutes and asks four times before it believes it. What is written there meanwhile with the same name is the same thing.
+- If the answer from ICA lacks something that has to be there, such as the rows, their names or all of their amounts, nothing
+  is changed on either side, and Grotti tries again more and more seldom.
+- A row that ICA does not take is sent three times, then three times more as a new row. After that it rests until the thing
+  changes.
+- ICA takes a whole row at a time. If someone changes a row there in the very moment Grotti sends another change to it,
+  theirs is written over.
 
 ## When
 

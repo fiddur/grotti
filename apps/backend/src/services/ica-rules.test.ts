@@ -2,7 +2,7 @@ import type { Item, Quantity } from '@grotti/shared'
 
 import { describe, expect, it } from 'vitest'
 
-import { isForIca, oursOf, rowWith, theirsOf } from './ica-rules.ts'
+import { isForIca, NOTHING_AGREED, oursOf, rowWith, theirsOf, withAdded } from './ica-rules.ts'
 
 const by = { id: 'elin', name: 'Elin Ek', kind: 'person' as const, account_id: 'elin', through: null }
 
@@ -99,15 +99,48 @@ describe('what ICA has', () => {
     expect(theirsOf(row('2 l mjölk', 3, 'st'))).toMatchObject({ name: '2 l mjölk', quantity: { amount: 3 } })
   })
 
+  it('keeps what is written when nothing but an amount is', () => {
+    expect(theirsOf(row('2 l'))).toMatchObject({ name: '2 l', quantity: null })
+  })
+
+  it('reads a name that Grotti has as that name, also when it starts with a number', () => {
+    expect(theirsOf(row('7 up'))).toMatchObject({ name: 'up', quantity: { amount: 7 } })
+    expect(theirsOf(row('7 up'), new Set(['7 up']))).toMatchObject({ name: '7 up', quantity: null })
+  })
+
   it('passes over a row without a name, and shortens a very long one', () => {
     expect(theirsOf(row('  '))).toBeUndefined()
     expect(theirsOf(row('a'.repeat(300)))?.name).toHaveLength(200)
   })
 })
 
+describe('a row that is added to a thing that has a row already', () => {
+  const face = { name: 'Mjölk', quantity: null, is_ticked: false }
+  const old = { id: 'old', ...face }
+  const added = { id: 'new', ...face, quantity: { amount: 2, unit: 'l' } }
+  const pair = { item_id: 'milk', row_id: 'old', seen: 7, ours: face, theirs: face, tries: 0 }
+  const agreed = { ...NOTHING_AGREED, pairs: [pair] }
+
+  it('leaves when the other one is there', () => {
+    expect(withAdded(agreed, added, { item_id: 'milk', theirs: [old, added] })).toEqual({
+      ...agreed,
+      leaving: ['new'],
+    })
+  })
+
+  it('takes its place when the other one is gone', () => {
+    expect(withAdded(agreed, added, { item_id: 'milk', theirs: [added] })).toMatchObject({
+      leaving: [],
+      pairs: [{ item_id: 'milk', row_id: 'new', ours: face, theirs: { quantity: { amount: 2 } } }],
+    })
+  })
+})
+
 describe('changing a row', () => {
-  it('moves an amount out of the name when the amount changes', () => {
-    expect(rowWith(row('2 l mjölk'), { quantity: { amount: 3, unit: 'l' } })).toEqual(row('mjölk', 3, 'l'))
+  it('takes the name and the amount that are given', () => {
+    const to = { name: 'mjölk', quantity: { amount: 3, unit: 'l' } }
+
+    expect(rowWith(row('2 l mjölk'), to)).toEqual(row('mjölk', 3, 'l'))
   })
 
   it('leaves the name and the amount as they are when only the tick changes', () => {

@@ -1,6 +1,7 @@
 import { operations } from '@grotti/shared/operations'
 
 import { handle, handleAsking } from '../gateway/handler.ts'
+import { keysToGiveBack } from '../services/ica-accounts.ts'
 import { getServerSettings, sendTestEmail, updateServerSettings } from '../services/server-settings.ts'
 import {
   listUsers,
@@ -23,9 +24,13 @@ export const server = {
   resume_user: handle(operations.resume_user, ({ deps, viewer }, { account_id }) =>
     resumeUser(deps.db, viewer, account_id),
   ),
-  remove_user: handle(operations.remove_user, (call, { account_id }) =>
-    removeUser(call.deps.db, call.viewer, account_id, doingOf(call)),
-  ),
+  remove_user: handle(operations.remove_user, (call, { account_id }) => {
+    const giveKeysBack = keysToGiveBack(call.deps, account_id)
+    const removed = removeUser(call.deps.db, call.viewer, account_id, doingOf(call))
+    giveKeysBack()
+
+    return removed
+  }),
   make_sign_in_link: handle(operations.make_sign_in_link, (call, { account_id }) =>
     makeSignInLink(call.deps.db, call.viewer, account_id, call.now, doingOf(call)),
   ),

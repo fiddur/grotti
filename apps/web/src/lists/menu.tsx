@@ -78,7 +78,9 @@ const icaLine = ({ say }: Here, { list: { ica_name, ica_state } }: ShownList): s
   if (ica_name === null) return say('ica_line')
   const goes_with = say('ica_goes_with', { name: ica_name })
 
-  return ica_state === null || ica_state === 'in_step' ? goes_with : `${goes_with}. ${say(states[ica_state])}`
+  return ica_state === undefined || ica_state === 'in_step'
+    ? goes_with
+    : `${goes_with}. ${say(states[ica_state])}`
 }
 
 const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked) => void }) => {
