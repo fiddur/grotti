@@ -87,6 +87,16 @@ server of their own. So the app shows the server's name beside the button, and n
 The address is the one the server was set up at. If it moves, new downloads get the new address. An app that is already
 on a phone gets it with its next update, and until then people choose "Use another server".
 
+## Which language it speaks
+
+The one that the person has chosen on their account, or else the server's default. When there is neither, and before
+someone has signed in, it speaks the language of the phone. The app asks for it each time that it is opened.
+
+From Android 13 on it tells the phone, which keeps a language for each app. What someone chooses for Grotti in the
+phone's settings goes before the server's default, and holds until they choose a language on their account. Before
+Android 13 the app loads its own texts in that language, in `Speaking.kt`: every activity and service with texts has to
+go through `inItsLanguage`.
+
 ## How a Byggvir is connected
 
 The app asks the server for the address where the person says yes, and opens it in the phone's browser. Byggvir sends
@@ -152,12 +162,13 @@ same as the server's.
 
 ## The permanent key
 
-Phones only update an app with one signed by the same key. So there is one key, made once, and never replaced. It is not
-in the repository, and no release carries an app until it exists.
+Phones only update an app with one signed by the same key. So there is one key, made once before 0.2.0, and never replaced.
+It is not in the repository. Whoever builds releases of their own from a copy of the repository makes another:
 
 1. On your own computer, with Java or Docker installed, run `apps/android/new-key.sh ~/grotti-key.p12`.
 2. Save the file and the password that it shows somewhere safe outside of GitHub.
 3. Do what it says about GitHub: an environment named `release` that only `main` can use, with two secrets and a variable.
+   Saving the variable as a third secret works too.
 
 At the next release CI builds the app without the key, and signs it in a job of its own that nothing else runs in. It
 stops if the app was signed by another key than `ANDROID_SIGNER` names.

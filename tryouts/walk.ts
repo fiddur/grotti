@@ -6,6 +6,7 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { answerOf, textIn } from './asking.ts'
+import { chooseLanguages } from './languages.ts'
 import { goShopping } from './lists.ts'
 import { planMeals } from './needs.ts'
 import { loadsNewVersion } from './new-version.ts'
@@ -722,6 +723,7 @@ export const walk = async (server: Server) => {
     await getApp(steps, elin.page, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
     await tellWhoRunsIt(steps, elin.page)
+    await chooseLanguages(ok, () => steps.open(wideLight), elin.page)
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
     const inPhone = await steps.open(phoneDark, await elin.context.storageState())
     await seeLongList([elin.page, inPhone.page])

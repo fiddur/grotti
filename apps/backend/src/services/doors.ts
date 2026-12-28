@@ -1,4 +1,4 @@
-import type { Entered, Lang } from '@grotti/shared'
+import type { Entered, NewLang } from '@grotti/shared'
 
 import type { Database } from '../db/client.ts'
 
@@ -35,7 +35,7 @@ const nowhere: Entered = { household_id: null, list_id: null }
 export const enterThrough = (
   db: Database,
   door: Door,
-  person: { id: string; name: string; lang: Lang; email?: string | null },
+  person: NewLang & { id: string; name: string; email?: string | null },
   now: Date,
 ): Entered => {
   checkDoor(db, door, now)

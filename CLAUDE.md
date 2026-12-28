@@ -121,12 +121,16 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
+- Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
+  `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.
 - A change to a list, its items or a thing in the pantry goes through `here.live.make`, which saves it in the
   queue, so it works without a connection. Everything else uses `call`, then `await here.live.catchUp()`, and its
   buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from
   `here.lists`, `here.pantries` and `here.copy`.
 - `seen` only comes from `get_changes`, never from the answer to a change.
-- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
+- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays. A tab that
+  still runs an older version cannot read the new form, and the two then empty the copy for each other. So give the new
+  form a database of its own at the same time, which takes over the queue from the old one.
 - What one app can do, the other can too. `apps/backend/src/equal-functions.test.ts` finds operations that only one of
   them uses, and each needs a reason there.
 - In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what

@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.ChangeKind
+import io.github.fiddur.grotti.api.models.LangFrom
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
 import kotlin.test.AfterTest
@@ -191,6 +192,40 @@ class LocalCopyTest {
         assertEquals(0, waiting.all().size)
         assertEquals(emptyList(), copy.lists())
         assertFalse(copy.isComplete)
+    }
+
+    @Test
+    fun `knows what language the person wants, for as long as they are signed in`() {
+        copy.clear()
+        assertEquals(asPhone, copy.language)
+
+        copy.belongsTo(me())
+        assertEquals(asPhone, copy.language)
+
+        copy.belongsTo(me().copy(langFrom = LangFrom.PERSON))
+        assertEquals(Language("sv", isTheirOwn = true), copy.language)
+
+        copy.belongsTo(me().copy(langFrom = LangFrom.SERVER))
+        assertEquals(Language("sv", isTheirOwn = false), copy.language)
+
+        sql.run("delete from fact where name = 'language'")
+        assertNull(copy.language)
+
+        copy.belongsTo(me().copy(langFrom = LangFrom.PERSON))
+        copy.clear()
+        assertEquals(asPhone, copy.language)
+    }
+
+    @Test
+    fun `has nothing read again when the same person is told of again`() {
+        copy.belongsTo(me())
+        val before = copy.changed.value
+        copy.belongsTo(me())
+        assertEquals(before, copy.changed.value)
+
+        copy.belongsTo(me().copy(name = "Elin Ek"))
+        assertEquals("Elin Ek", copy.person?.name)
+        assertEquals(before + 1, copy.changed.value)
     }
 
     @Test

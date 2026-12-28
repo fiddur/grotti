@@ -4,6 +4,8 @@ import { useState } from 'preact/hooks'
 import type { Outer } from '../here.ts'
 
 import { Button, Form, Problem, TextField } from '../form.tsx'
+import { LanguagePicker } from '../language-picker.tsx'
+import { newLang } from '../language.ts'
 import { Outside } from '../outside.tsx'
 import { LegalLinks } from '../pages/legal.tsx'
 import { useDoing } from '../use.ts'
@@ -17,7 +19,7 @@ const nextPage = (): string => localPath(new URLSearchParams(location.search).ge
 const hostOf = (address: string | null): string => (address === null ? location.host : new URL(address).host)
 
 const SignInForm = ({ outer }: { outer: Outer }) => {
-  const { say, lang, state } = outer
+  const { say, state } = outer
   const doing = useDoing(say, passkeyProblem)
   const [told] = useState(() => signInProblem(say))
   const signIn = async () => {
@@ -45,17 +47,21 @@ const SignInForm = ({ outer }: { outer: Outer }) => {
           <p class="hint">{say('sign_in_passkey_text')}</p>
         </PasskeyPlace>
       </Form>
-      <Providers outer={outer} doing={doing} door={() => ({ for: 'sign_in', lang, next: nextPage() })} />
+      <Providers
+        outer={outer}
+        doing={doing}
+        door={() => ({ for: 'sign_in', ...newLang(), next: nextPage() })}
+      />
     </>
   )
 }
 
 const NewAccount = ({ outer }: { outer: Outer }) => {
-  const { say, lang } = outer
+  const { say } = outer
   const [name, setName] = useState('')
   const doing = useDoing(say, passkeyProblem)
   const create = async () => {
-    await makePasskey({ for: 'sign_up', name, lang }, deviceName())
+    await makePasskey({ for: 'sign_up', name, ...newLang() }, deviceName())
     location.assign(nextPage())
   }
 
@@ -83,7 +89,12 @@ const NewAccount = ({ outer }: { outer: Outer }) => {
       <Providers
         outer={outer}
         doing={doing}
-        door={() => ({ for: 'sign_up', lang, next: nextPage(), ...(name.trim() === '' ? {} : { name }) })}
+        door={() => ({
+          for: 'sign_up',
+          ...newLang(),
+          next: nextPage(),
+          ...(name.trim() === '' ? {} : { name }),
+        })}
       />
     </>
   )
@@ -99,9 +110,10 @@ export const SignIn = ({ outer }: { outer: Outer }) => {
       below={
         <>
           {is_new ? null : <p>{say('new_here')}</p>}
-          <p class="links">
+          <div class="links">
             <LegalLinks say={say} />
-          </p>
+            <LanguagePicker outer={outer} />
+          </div>
         </>
       }
     >

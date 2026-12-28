@@ -9,6 +9,7 @@ import { sinceOf } from '../dates.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { newLang } from '../language.ts'
 import { Card, Loaded } from '../page.tsx'
 import { PasskeyPlace } from '../sign-in/passkey-place.tsx'
 import { deviceName, makePasskey, passkeyProblem } from '../sign-in/passkey.ts'
@@ -71,7 +72,7 @@ const describe = ({ kind, works, last_used_at, created_at }: Way, here: Here): s
 }
 
 export const Ways = ({ here }: { here: Here }) => {
-  const { say, state, lang } = here
+  const { say, state } = here
   const asked = useAnswer(() => call('list_sign_ins', {}))
   const [isAdding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<Way>()
@@ -85,7 +86,7 @@ export const Ways = ({ here }: { here: Here }) => {
     return asked.load()
   }
   const connect = (key: ProviderKey) =>
-    void doing.run(() => goToProvider(key, { for: 'add', lang }), {
+    void doing.run(() => goToProvider(key, { for: 'add', ...newLang() }), {
       conflict: 'problem_provider_off',
       other_server_failed: 'service_failed',
     })

@@ -1,11 +1,13 @@
-import type { Lang } from '@grotti/shared'
+import type { LangChoice, Me, Say, SignInState } from '@grotti/shared'
 
+import { langNames } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
 import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
+import { knownLang, langOptions } from '../language.ts'
 import { Card, Page } from '../page.tsx'
 import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
@@ -14,16 +16,22 @@ import { ConnectedApps } from './connected-apps.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
 
-const languages: { value: Lang; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'sv', label: 'Svenska' },
-]
+const notChosen = ({ default_lang }: SignInState, say: Say): string => {
+  const lang = knownLang(default_lang)
 
-const You = ({ here: { say, me, refresh } }: { here: Here }) => {
+  return lang === undefined
+    ? say('language_of_device')
+    : say('language_of_server', { language: langNames[lang] })
+}
+
+const ownLang = ({ lang, lang_from }: Me): LangChoice =>
+  lang_from === 'server' || lang_from === 'device' ? 'auto' : (knownLang(lang) ?? 'auto')
+
+const You = ({ here: { say, me, state, refresh } }: { here: Here }) => {
   const [name, setName] = useState(me.name)
   const isSame = name.trim() === me.name
   const doing = useDoing(say)
-  const update = (change: { name?: string; lang?: Lang }) =>
+  const update = (change: { name?: string; lang?: LangChoice }) =>
     void doing.run(async () => {
       await call('update_me', change)
       await refresh()
@@ -50,8 +58,9 @@ const You = ({ here: { say, me, refresh } }: { here: Here }) => {
       </Form>
       <Choice
         label={say('language')}
-        value={me.lang}
-        options={languages}
+        hint={say('language_text')}
+        value={ownLang(me)}
+        options={[{ value: 'auto', label: notChosen(state, say) }, ...langOptions]}
         busy={doing.busy}
         onValue={(lang) => update({ lang })}
       />

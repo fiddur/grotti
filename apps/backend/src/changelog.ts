@@ -10,6 +10,14 @@ export const releases: Release[] = [
         en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
       },
       {
+        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
+        en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
+      },
+      {
+        sv: 'Den som sköter servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
+        en: 'Whoever runs the server can choose a default language under Settings. It is for everyone who hasn’t chosen a language themselves, and for the sign-in page. You can also change the language there before you sign in',
+      },
+      {
         sv: 'Androidappen vet vilken server den hämtades från. Öppna den och tryck på ”Logga in”, så behöver du varken skanna en kod eller skriva en adress. Det går fortfarande att välja en annan server',
         en: 'The Android app knows which server it was downloaded from. Open it and press “Sign in”, and there is no code to scan or address to write. You can still choose another server',
       },
@@ -29,11 +37,15 @@ export const releases: Release[] = [
         sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
         en: 'Invite the whole family to the household with a single link, for example in the family chat. It works for several people for seven days, unless you choose that it is for one person only. It stops working if someone leaves the household or is removed',
       },
+      {
+        sv: 'Det du skriver för att lägga till på en lista tappas inte om du börjar skriva i samma stund som listan öppnas',
+        en: 'What you write to add to a list is not lost if you start writing the moment the list opens',
+      },
     ],
   },
   {
     version: '0.2.0',
-    date: '2026-12-27',
+    date: '2026-12-28',
     notes: [
       {
         sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
@@ -52,8 +64,8 @@ export const releases: Release[] = [
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
       {
-        sv: 'Skafferiet och recepten från Byggvir finns nu också i Androidappen, med samma funktioner som på webben',
-        en: 'The pantry and the recipes from Byggvir are now in the Android app too, with the same functions as on the web',
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och listor och skafferi också utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
       },
       {
         sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
@@ -68,8 +80,12 @@ export const releases: Release[] = [
         en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
       },
       {
-        sv: 'När du inte har några listor kan du ge den första ett namn och välja vem som ser den direkt på Androidappens startsida, som på webben',
-        en: 'When you have no lists, you can name the first one and choose who sees it right on the start page of the Android app, as on the web',
+        sv: 'Om du byter hushåll innan du gör din första lista hamnar den i rätt hushåll',
+        en: 'If you switch household before you make your first list, it is made in the right household',
+      },
+      {
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp också när du har rullat ned på sidan',
+        en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
       },
     ],
   },

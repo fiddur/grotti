@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { DoneSchema, IdSchema, LangSchema, NameSchema, SeqSchema } from '../schemas/common.ts'
+import { DoneSchema, IdSchema, LangChoiceSchema, NameSchema, SeqSchema } from '../schemas/common.ts'
 import { ChangesSchema, NoticesSchema } from '../schemas/lists.ts'
 import {
   AppOptionsSchema,
@@ -40,7 +40,12 @@ export const me = area({
     about: 'Change the person’s name, which others see on what they do, or their language.',
     needs: { all: ['account:write'] },
     reads: false,
-    input: z.object({ name: NameSchema.optional(), lang: LangSchema.optional() }),
+    input: z.object({
+      name: NameSchema.optional(),
+      lang: LangChoiceSchema.optional().describe(
+        'auto: the default of the server, and without one the language of the phone or browser',
+      ),
+    }),
     output: MeSchema,
   },
   list_connected_apps: {

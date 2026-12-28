@@ -177,6 +177,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     }
 
     LifecycleStartEffect(account, signIn) {
+        account.sync.doubt()
         val talking = scope.launch {
             launch { phone.askServer() }
             launch { if (signIn == SignIn.YES) account.live.stay() }

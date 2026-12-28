@@ -10,9 +10,10 @@ import { connection, itemPart, need, needBought, needSet } from '../db/schema.ts
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { appKeyOf } from './authors.ts'
-import { connectionsOf, setsOn } from './feeders.ts'
+import { isFeeding, setsOn } from './feeders.ts'
 import { isSameThing } from './placing.ts'
 import { changingFeeders } from './sight.ts'
+import { changingBought } from './to-buy.ts'
 
 const addressOf = (db: Database, id: string): string | null => {
   const { address = null } =
@@ -40,8 +41,7 @@ type App = ReturnType<typeof feedingApp>
 
 const leftBy = (db: Database, list_id: string, { app_key, app_name }: App): NeedSet[] =>
   setsOn(db, list_id).filter(
-    (set) =>
-      set.app_key !== app_key && set.app_name === app_name && connectionsOf(db, set.app_key).length === 0,
+    (set) => set.app_key !== app_key && set.app_name === app_name && !isFeeding(db, set),
   )
 
 export const setOf = (db: Database, list_id: string, app: App): NeedSet | undefined =>
@@ -78,7 +78,7 @@ export const saveSet = (
   app: App,
   before: NeedSet | undefined,
   doing: Doing,
-): string =>
+): { id: string; item_ids: string[] } =>
   changingFeeders(db, doing, () => {
     const replaced_at = doing.at
     const { id } = db
@@ -87,7 +87,9 @@ export const saveSet = (
       .onConflictDoUpdate({ target: needSet.id, set: { ...app, replaced_at } })
       .returning({ id: needSet.id })
       .get()
-    for (const left of leftBy(db, list_id, app)) takeOver(db, left.id, id)
+    const item_ids = leftBy(db, list_id, app).flatMap((left) =>
+      changingBought(db, doing, [left.id, id], () => takeOver(db, left.id, id)),
+    )
 
-    return id
+    return { id, item_ids }
   })
