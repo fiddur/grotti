@@ -68,11 +68,15 @@ const seenBy = (db: Database, seer: Seer): Sight => {
 export const logHousehold = (db: Database, household_id: string, { by, at }: Doing): number =>
   logChange(db, { at, made_at: at, by, kind: 'household', object_id: household_id, household_id })
 
-export const logList = (db: Database, list_id: string, { by, at }: Doing): void => {
+export const logList = (
+  db: Database,
+  list_id: string,
+  { by, at, made_at = at }: Doing & { made_at?: string },
+): void => {
   const found = db.select().from(list).where(eq(list.id, list_id)).get()
   if (found === undefined) return
   const { household_id } = found
-  const seq = logChange(db, { at, made_at: at, by, kind: 'list', object_id: list_id, list_id, household_id })
+  const seq = logChange(db, { at, made_at, by, kind: 'list', object_id: list_id, list_id, household_id })
   db.update(list).set({ seq }).where(eq(list.id, list_id)).run()
 }
 

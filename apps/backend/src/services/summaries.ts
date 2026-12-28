@@ -60,6 +60,7 @@ const NOBODY = {
   fed_by: [],
   here: [],
   ticking: null,
+  shopping: [],
   latest: null,
 } satisfies Partial<ListSummary>
 
@@ -68,7 +69,7 @@ export const summaryOf = (
   { list, seen_as, can_manage }: SeenList,
 ): ListSummary => {
   const { db } = deps
-  const { id, seq, name, sort, lang, household_id, made_by, deleted_at } = list
+  const { id, seq, name, sort, lang, household_id, made_by, deleted_at, shopped_at } = list
   const link = db.select().from(icaLink).where(eq(icaLink.list_id, id)).get()
   const own = {
     id,
@@ -93,6 +94,7 @@ export const summaryOf = (
         guests: guestsOn(db, id),
         fed_by: feedersOf(db, id),
         latest: latestOn(db, list),
+        shopped_at: shopped_at ?? undefined,
         ica_through: (link === undefined ? null : personById(db, link.account_id)) ?? undefined,
         ...presenceOn(deps, list, now),
       }

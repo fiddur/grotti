@@ -21,7 +21,7 @@ const whoIsHere = ({ deps, viewer, now }: Reading): StreamEvents['here'] => ({
   lists: hasRight(viewer.rights, 'lists:read')
     ? listsSeen(deps.db, viewer)
         .map(({ list }) => ({ list_id: list.id, ...presenceOn(deps, list, now) }))
-        .filter(({ here }) => here.length > 0)
+        .filter(({ here, shopping }) => here.length > 0 || shopping.length > 0)
     : [],
 })
 

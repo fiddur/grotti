@@ -87,6 +87,7 @@ export const createList = (
     created_at: doing.at,
     deleted_at: null,
     deleted_by: null,
+    shopped_at: null,
   }
   changingSight(db, everyoneOn(db, row), doing, () => {
     db.insert(list).values(row).run()

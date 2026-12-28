@@ -27,20 +27,25 @@ const withNeedsOnly = (item: Item): Item => ({
   to_buy: [],
 })
 
-const ticksOfBoth = (sides: Sides<Item>): Tick[] => {
-  const there = [sides.other, sides.one].filter((side) => !isGone(side))
+const whenBoth = (sides: Sides<Item>, ticksOf: (side: Item) => Tick[]): Tick[] => {
+  const there = [sides.other, sides.one].filter((side) => !isGone(side)).map(ticksOf)
 
-  return there.some(({ ticks }) => ticks.length === 0)
+  return there.some((ticks) => ticks.length === 0)
     ? []
-    : [...new Map(there.flatMap(({ ticks }) => ticks).map((tick) => [tick.by.id, tick])).values()]
+    : [...new Map(there.flat().map((tick) => [tick.by.id, tick])).values()]
 }
 
-export const onListOfBoth = ({ one, other }: Sides<Item>): Pick<Item, 'parts' | 'ticks'> => {
+export type OnList = Pick<Item, 'parts' | 'ticks'> & { next_time: Tick[] }
+
+export const nextTimesOf = ({ next_time = [] }: Item): Tick[] => next_time
+
+export const onListOfBoth = ({ one, other }: Sides<Item>): OnList => {
   const [first, second] = [one, other].map((side) => (isGone(side) ? withNeedsOnly(side) : side))
 
   return {
     parts: first === undefined || second === undefined ? [] : joinedParts(first, second),
-    ticks: ticksOfBoth({ one, other }),
+    ticks: whenBoth({ one, other }, ({ ticks }) => ticks),
+    next_time: whenBoth({ one, other }, nextTimesOf),
   }
 }
 

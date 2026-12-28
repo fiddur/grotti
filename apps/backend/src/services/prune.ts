@@ -14,12 +14,15 @@ import {
   needBought,
   notice,
   sentChange,
+  shopping,
 } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
 import { forgetUnfinished } from './oauth.ts'
 
 const KEPT_FOR = 30 * 24 * 60 * 60 * 1000
+
+const SHOPS_FOR = 24 * 60 * 60 * 1000
 
 const pruneChanges = (db: Database, before: string): void => {
   const newest = db
@@ -64,6 +67,9 @@ export const prune = (db: Database, now: Date): void =>
         .where(and(isNotNull(notice.dismissed_at), lt(notice.dismissed_at, before)))
         .run()
       db.delete(invite).where(lt(invite.expires_at, before)).run()
+      db.delete(shopping)
+        .where(lt(shopping.began_at, new Date(now.getTime() - SHOPS_FOR).toISOString()))
+        .run()
       pruneLists(db, before, now)
       pruneChanges(db, before)
       pruneNeeds(db, before)

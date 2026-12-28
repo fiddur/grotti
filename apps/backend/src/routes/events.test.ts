@@ -189,6 +189,18 @@ describe('who is here', () => {
 
     expect((await forElin.nextOf('here')).lists).toMatchObject([{ ticking: { name: 'Nils Berg' } }])
   })
+
+  it('says who is shopping, also when they do not have the list open', async () => {
+    const { address, send, elin, nils, list_id } = await serving()
+    const forElin = await openEvents(address, elin)
+    await send(nils, 'POST', `/api/lists/${list_id}/start-shopping`)
+    expect((await forElin.nextOf('here')).lists).toMatchObject([
+      { list_id, here: [], ticking: null, shopping: [{ name: 'Nils Berg' }] },
+    ])
+
+    await send(nils, 'POST', `/api/lists/${list_id}/stop-shopping`)
+    expect((await forElin.nextOf('here')).lists).toEqual([])
+  })
 })
 
 describe('who may listen', () => {
