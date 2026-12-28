@@ -25,11 +25,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: See if the release pull request has tried exactly these files
+      - name: See if exactly these files have passed every test already
         id: look
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          run=$(.github/tried.sh) || run=
+          run=$(timeout 60 .github/tried.sh) || run=
           if [ -n "$run" ]; then
             echo "::notice::These files passed every test in $run, so they are only built, signed and published here"
             echo "already=true" >> "$GITHUB_OUTPUT"
@@ -94,6 +94,8 @@ jobs:
           if [ "$GITHUB_REF" != refs/heads/main ]; then version="${version%.*}.$GITHUB_RUN_NUMBER"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.event_name != 'push' || needs.tried.outputs.already == 'true' }}
       - name: Test, look for mistakes and build the app
         if: needs.tried.outputs.already != 'true'
         working-directory: apps/android
@@ -209,7 +211,11 @@ jobs:
 
   image:
     needs: [tried, check, android, phone, sign]
-    if: ${{ !failure() && !cancelled() }}
+    if: >-
+      ${{ !cancelled() && needs.tried.result == 'success' && needs.android.result == 'success'
+      && (needs.tried.outputs.already == 'true' || (needs.check.result == 'success' && needs.phone.result == 'success'))
+      && (needs.sign.result == 'success'
+      || (needs.sign.result == 'skipped' && !(github.event_name == 'push' && github.ref == 'refs/heads/main'))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -298,6 +304,7 @@ jobs:
           git rev-parse 'HEAD^{tree}' > tried.txt
           echo "tree=$(cat tried.txt)" >> "$GITHUB_OUTPUT"
       - name: Remember them, so that main does not try them again
+        continue-on-error: true
         if: needs.tried.outputs.already != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
