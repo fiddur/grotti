@@ -14,6 +14,7 @@ import { isOlder } from '../gateway/versions.ts'
 import { refused } from '../refusal.ts'
 import { oldestApp } from '../version.ts'
 import { mustHave } from './access.ts'
+import { markLinks } from './ica-links.ts'
 import {
   forgetSecret,
   mailServerOf,
@@ -159,7 +160,7 @@ const open_to_apps: readonly string[] = [
 const hostOf = ({ address }: Settings): string | null => (address === null ? null : new URL(address).hostname)
 
 export const updateServerSettings = (
-  deps: Kept,
+  deps: Kept & Pick<Deps, 'now'>,
   viewer: Viewer,
   input: ReadInputOf<'update_server_settings'>,
   secrets: Secrets = {},
@@ -175,6 +176,9 @@ export const updateServerSettings = (
   forgetMovedSecrets(db, before, after)
   saveSecrets(deps, viewer, secrets)
   mustBeComplete(deps)
+  if (before.ica_on && !after.ica_on) {
+    markLinks(db, { from: 'in_step', state: 'waiting' }, { by: null, at: deps.now().toISOString() })
+  }
 
   if (could && hostOf(before) === hostOf(after) && !canSignIn(db, after, id)) {
     throw refused(

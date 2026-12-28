@@ -332,15 +332,43 @@ describe('keeping in step', () => {
     expect(await names()).toEqual(['Mjölk'])
   })
 
-  it('rests while it is turned off for the server', async () => {
-    const { db, ica, link, wait } = openServer()
+  it('rests while it is turned off for the server, and does not say that it is in step', async () => {
+    const { ask, sten, ica, link, wait, state } = openServer()
     await link()
     await wait(5000)
-    saveSettings(db, { ica_on: false })
+    const before = await state()
+    await ask(sten, 'update_server_settings', { ica_on: false })
     const asked = ica.seen.length
     await wait(30 * MINUTE)
 
     expect(ica.seen).toHaveLength(asked)
+    expect([before, await state()]).toEqual(['in_step', 'waiting'])
+
+    await ask(sten, 'update_server_settings', { ica_on: true })
+    await wait(MINUTE)
+    expect(await state()).toBe('in_step')
+  })
+
+  it('tells everyone who follows the list how the link is doing, and only when that changes', async () => {
+    const { ask, elin, maja, list_id, link, wait, ica, signIn } = openServer()
+    await link()
+    const following = { seen: (await ask(maja, 'get_list', { list_id })).seen }
+    const news = async () => {
+      const { changes, seen } = await ask(maja, 'get_changes', { after: following.seen })
+      following.seen = seen
+
+      return changes.map(({ list }) => [list?.ica_name, list?.ica_state, list?.ica_through?.id])
+    }
+
+    await wait(5000)
+    expect(await news()).toEqual([['Hemma', 'in_step', elin.id]])
+    await wait(30 * MINUTE)
+    expect(await news()).toEqual([])
+    ica.refresh.clear()
+    await wait(30 * MINUTE)
+    expect(await news()).toEqual([['Hemma', 'sign_in_again', elin.id]])
+    await signIn()
+    expect(await news()).toEqual([['Hemma', 'waiting', elin.id]])
   })
 })
 

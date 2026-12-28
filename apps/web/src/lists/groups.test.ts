@@ -34,6 +34,8 @@ const list: ListSummary = {
   ticking: null,
   latest: null,
   ica_name: null,
+  ica_state: null,
+  ica_through: null,
   deleted_at: null,
 }
 

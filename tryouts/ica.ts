@@ -1,0 +1,225 @@
+import type { Page } from 'playwright-core'
+
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+import type { Deps } from '../apps/backend/src/deps.ts'
+
+import { buildApp } from '../apps/backend/src/app.ts'
+import { readConfig } from '../apps/backend/src/config.ts'
+import { createDb } from '../apps/backend/src/db/client.ts'
+import { runMigrations } from '../apps/backend/src/db/migrate.ts'
+import { SESSION_COOKIE } from '../apps/backend/src/gateway/request.ts'
+import { createAttempts } from '../apps/backend/src/services/attempts.ts'
+import { createIcaRounds } from '../apps/backend/src/services/ica-rounds.ts'
+import { createLive } from '../apps/backend/src/services/live.ts'
+import { createRenewals } from '../apps/backend/src/services/renewals.ts'
+import { readKey } from '../apps/backend/src/services/secrets.ts'
+import { saveSettings } from '../apps/backend/src/services/settings.ts'
+import { seedEkbacken } from '../apps/backend/src/testing/ekbacken.ts'
+import { makeIca } from '../apps/backend/src/testing/ica.ts'
+import { answerOf } from './asking.ts'
+import { add } from './shopping.ts'
+import { looks, ok, openBrowser, press, walking, write } from './walk.ts'
+
+const root = path.join(import.meta.dirname, '..')
+const shots = process.env['SHOTS'] ?? path.join(root, 'shots')
+const folder = mkdtempSync(path.join(tmpdir(), 'grotti-ica-'))
+
+const startGrotti = async () => {
+  const handle = createDb(path.join(folder, 'grotti.sqlite'))
+  runMigrations(handle)
+  const now = () => new Date()
+  const { people, lists } = seedEkbacken({ db: handle.db, now })
+  const ica = makeIca()
+  const deps: Deps = {
+    db: handle.db,
+    config: readConfig({ ...process.env, DATA_DIR: folder }),
+    android_app: null,
+    now,
+    key: readKey(folder),
+    attempts: createAttempts(now),
+    live: createLive(),
+    renewals: createRenewals(),
+    fetch,
+    ask_outside: ica.ask_outside,
+    send_mail: () => Promise.reject(new Error('No mail in this tryout')),
+  }
+  const app = buildApp(deps, { logger: false })
+  const base = await app.listen({ port: 0, host: 'localhost' })
+  saveSettings(handle.db, { address: base })
+  const rounds = createIcaRounds(deps, () => undefined)
+  const every = setInterval(() => void rounds.tick(), 500)
+  const stop = async () => {
+    clearInterval(every)
+    app.server.closeAllConnections()
+    await app.close()
+    handle.close()
+  }
+
+  return { base, ica, people, lists, stop }
+}
+
+const until = async (what: string, isSo: () => boolean) => {
+  const deadline = Date.now() + 15_000
+  while (!isSo()) {
+    if (Date.now() > deadline)
+      {throw new Error(`Tryout failed: ${what}. ICA has ${JSON.stringify(there.rows)}`)}
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  ok(true, what)
+}
+
+const grotti = await startGrotti()
+const { base, ica, people, lists } = grotti
+const there = ica.add('Handla', [
+  { productName: 'Krossade tomater', quantity: 2, unit: 'st' },
+  { productName: 'Knäckebröd' },
+])
+const namesThere = () => there.rows.map((row) => String(row['productName']))
+
+const askIca = async (page: Page, menu: string) => {
+  await press(page, menu)
+  await page.getByRole('dialog').getByRole('button', { name: /^ICA/ }).click()
+}
+
+const signIn = async (page: Page, password: string) => {
+  await write(page, 'Personnummer', ica.person.number)
+  await write(page, 'ICA password', password)
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign in to ICA' }).click()
+}
+
+const browser = await openBrowser()
+try {
+  mkdirSync(shots, { recursive: true })
+  const { shoot, open } = walking(browser, { base, shots })
+  const [first] = looks
+  const at_list = `/lists/${lists.veckohandling}`
+  const signedIn = async (look: (typeof looks)[number], token: string) => {
+    const opened = await open(look)
+    await opened.context.addCookies([{ name: SESSION_COOKIE, value: token, url: base }])
+
+    return opened
+  }
+  const inEveryLook = async (what: string, address: string, act: (page: Page) => Promise<unknown>) => {
+    for (const look of looks) {
+      const lang = look.locale === 'sv-SE' ? 'sv' : 'en'
+      const own = await signedIn(look, people.elin.token)
+      await answerOf(own.page, 'PATCH', '/api/me', { lang })
+      await own.page.goto(address)
+      await act(own.page)
+      await shoot(own.page, what, look, { whole: true })
+      ok(own.problems.length === 0, `${look.look}: ${what} ${own.problems.join(' | ')}`)
+      await own.context.close()
+    }
+  }
+  const menu = /^(More about the list|Mer om listan)$/
+  const openMenu = async (page: Page) => {
+    await page.getByRole('button', { name: menu }).click()
+    const line = page.getByRole('dialog').getByRole('button', { name: /^ICA/ })
+    await line.waitFor()
+
+    return line
+  }
+
+  const { page, problems } = await signedIn(first, people.elin.token)
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.goto(at_list)
+  await press(page, 'More about the list')
+  ok((await page.getByRole('button', { name: /^ICA/ }).count()) === 0, 'ICA is hidden until it is turned on')
+  await page.goto('/server/settings')
+  await page.getByRole('switch', { name: 'Let users link lists to ICA' }).click()
+  await page.getByRole('switch', { name: 'Let users link lists to ICA', checked: true }).waitFor()
+
+  await inEveryLook('ica-sign-in', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByLabel('Personnummer').waitFor()
+  })
+  await page.goto(at_list)
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.reload()
+  await askIca(page, 'More about the list')
+  await signIn(page, 'fel')
+  await page.getByText('ICA did not take that personnummer and password.').waitFor()
+  problems.length = 0
+  await signIn(page, ica.person.password)
+  await page.getByRole('radio', { name: /Handla/ }).waitFor()
+  ok(true, 'someone signs in to ICA, after a wrong password')
+
+  await inEveryLook('ica-pick', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByRole('radio', { name: /Handla/ }).check()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.getByRole('radio', { name: /Handla/ }).check()
+  await press(page, 'Link the lists')
+  await page.getByRole('heading', { name: 'Goes with Handla in ICA' }).waitFor()
+  await press(page, 'Close')
+  await page.getByRole('button', { name: 'In step with ICA' }).waitFor()
+  await page.getByText('Knäckebröd').waitFor()
+  await until('what was on the list in Grotti is on the one in ICA', () =>
+    namesThere().some((name) => name.toLowerCase().includes('mjölk')),
+  )
+
+  await add(page, '3 dl grädde')
+  await until('something new gets there by itself', () =>
+    there.rows.some((row) => /^grädde$/i.test(String(row['productName'])) && row['quantity'] === 3),
+  )
+  there.rows = there.rows.map((row) =>
+    row['productName'] === 'Knäckebröd' ? { ...row, isStrikedOver: true } : row,
+  )
+  await askIca(page, 'More about the list')
+  await press(page, 'Send and fetch now')
+  await page.getByText(/Last sent .*, last fetched/).waitFor()
+  await press(page, 'Close')
+  await page.getByRole('checkbox', { name: 'Tick off Knäckebröd', checked: true }).waitFor()
+  ok(true, 'what is ticked off in ICA is ticked off here')
+
+  await inEveryLook('ica-list', at_list, (own) => own.getByText('Knäckebröd').waitFor())
+  await inEveryLook('ica-menu', at_list, openMenu)
+  await inEveryLook('ica-linked', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByRole('heading', { name: /Handla/ }).waitFor()
+  })
+  await inEveryLook('account-ica', '/account', (own) => own.getByRole('link', { name: /Handla/ }).waitFor())
+  await inEveryLook('settings-ica', '/server/settings', (own) =>
+    own.getByRole('heading', { name: 'ICA' }).waitFor(),
+  )
+
+  ica.refresh.clear()
+  ica.access.clear()
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.getByText('ICA wants you to sign in again').waitFor({ timeout: 45_000 })
+  ok(true, 'the list says when ICA wants a new sign-in')
+  await inEveryLook('ica-again', at_list, (own) => own.locator('.notice .button').waitFor())
+  await inEveryLook('ica-again-start', '/', (own) => own.locator('.notice').waitFor())
+  await inEveryLook('ica-again-account', '/account', (own) => own.getByText(/Handla/).waitFor())
+  const maja = await signedIn(first, people.maja.token)
+  await maja.page.goto(at_list)
+  await maja.page.locator('.notice', { hasText: 'Elin' }).waitFor()
+  ok((await maja.page.locator('.notice .button').count()) === 0, 'only Elin can sign in again')
+  await maja.context.close()
+
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.reload()
+  await press(page, 'Sign in to ICA')
+  await signIn(page, ica.person.password)
+  await page.getByRole('button', { name: 'Send and fetch now' }).waitFor()
+  await press(page, 'Close')
+  await page.getByRole('button', { name: 'In step with ICA' }).waitFor()
+  ok(true, 'it carries on after that')
+
+  const before = [namesThere().join(), await page.locator('.open-it').count()]
+  await askIca(page, 'More about the list')
+  await press(page, 'Remove the link to ICA')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'In step with ICA' }).waitFor({ state: 'detached' })
+  const after = [namesThere().join(), await page.locator('.open-it').count()]
+  ok(before.join() === after.join(), 'both lists keep what they have when the link is removed')
+  ok(problems.length === 0, `no problems ${problems.join(' | ')}`)
+} finally {
+  await browser.close()
+  await grotti.stop()
+  rmSync(folder, { recursive: true, force: true })
+}

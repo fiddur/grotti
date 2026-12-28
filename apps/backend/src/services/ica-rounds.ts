@@ -101,7 +101,7 @@ const newestOn = (db: Database, list_id: string): number =>
   db
     .select({ seq: max(change.seq) })
     .from(change)
-    .where(eq(change.list_id, list_id))
+    .where(and(eq(change.list_id, list_id), eq(change.kind, 'item')))
     .get()?.seq ?? 0
 
 const linksToFollow = (db: Database): Link[] =>
@@ -109,7 +109,7 @@ const linksToFollow = (db: Database): Link[] =>
     .select({ link: icaLink, paused_at: account.paused_at })
     .from(icaLink)
     .innerJoin(account, eq(account.id, icaLink.account_id))
-    .where(and(ne(icaLink.state, 'sign_in_again')))
+    .where(ne(icaLink.state, 'sign_in_again'))
     .all()
     .flatMap(({ link, paused_at }) => (paused_at === null ? [link] : []))
 

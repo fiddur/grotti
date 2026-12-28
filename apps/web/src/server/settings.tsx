@@ -11,6 +11,7 @@ import { AndroidApp } from './android-app.tsx'
 import { AssistantsAndApps } from './assistants-and-apps.tsx'
 import { ByggvirServers } from './byggvir.tsx'
 import { Email } from './email.tsx'
+import { IcaOnServer } from './ica.tsx'
 import { ServerTabs } from './tabs.tsx'
 import { ThisServer } from './this-server.tsx'
 import { WaysToSignIn } from './ways.tsx'
@@ -90,6 +91,7 @@ const Settings = ({ here }: { here: Here }) => {
                 <WhoJoins {...all} />
                 <WaysToSignIn {...all} />
                 <ByggvirServers {...all} />
+                <IcaOnServer {...all} />
               </div>
               <div>
                 <Email {...all} />

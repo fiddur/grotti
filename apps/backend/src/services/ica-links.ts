@@ -1,7 +1,7 @@
 import type { IcaLink } from '@grotti/shared'
 import type { OutputOf } from '@grotti/shared/operations'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 
 import type { Database } from '../db/client.ts'
@@ -105,6 +105,25 @@ export const startLink = (
   logList(db, to.list_id, doing)
 }
 
+export const markLinks = (
+  db: Database,
+  { account_id, from, state }: { account_id?: string; from?: Row['state']; state: Row['state'] },
+  doing: Doing,
+): void => {
+  const marked = db
+    .update(icaLink)
+    .set({ state })
+    .where(
+      and(
+        from === undefined ? ne(icaLink.state, state) : eq(icaLink.state, from),
+        account_id === undefined ? undefined : eq(icaLink.account_id, account_id),
+      ),
+    )
+    .returning()
+    .all()
+  for (const { list_id } of marked) logList(db, list_id, doing)
+}
+
 export const stopLink = (db: Database, list_id: string, doing: Doing): void => {
   const { changes } = db.delete(icaLink).where(eq(icaLink.list_id, list_id)).run()
   if (changes > 0) logList(db, list_id, doing)
@@ -142,6 +161,17 @@ export const syncLink = async (
   const update = (to: Partial<Row>): void => {
     db.update(icaLink).set(to).where(isThis).run()
   }
+  const mark = (to: Partial<Row> & Pick<Row, 'state'>): void =>
+    db.transaction(
+      () => {
+        const before = db.select().from(icaLink).where(isThis).get()
+        update(to)
+        if (before !== undefined && before.state !== to.state) {
+          logList(db, list_id, { by: null, at: deps.now().toISOString() })
+        }
+      },
+      { behavior: 'immediate' },
+    )
   const agreed = (): Agreed | undefined => {
     const now = db.select().from(icaLink).where(isThis).get()
 
@@ -170,9 +200,9 @@ export const syncLink = async (
       const known = agreed()
       const gone_since = known?.gone_since ?? at
       if (now.getTime() - Date.parse(gone_since) >= GONE_FOR) stop(at, true)
-      else if (known !== undefined) update({ state: 'waiting', agreed: { ...known, gone_since } })
+      else if (known !== undefined) mark({ state: 'waiting', agreed: { ...known, gone_since } })
     } else if (typeof synced !== 'string') {
-      update({
+      mark({
         state: synced.is_in_step ? 'in_step' : 'waiting',
         last_fetched_at: at,
         ...(synced.has_sent ? { last_sent_at: at } : {}),
@@ -181,7 +211,7 @@ export const syncLink = async (
 
     return synced
   } catch (failure) {
-    update({ state: isSignedInAtIca(db, account_id) ? 'waiting' : 'sign_in_again' })
+    mark({ state: isSignedInAtIca(db, account_id) ? 'waiting' : 'sign_in_again' })
     throw failure
   }
 }

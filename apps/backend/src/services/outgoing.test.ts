@@ -64,7 +64,7 @@ describe('asking other servers', () => {
     await expect(askOutside(url, asking)).rejects.toThrow('is not a public address')
     expect(
       await askOutside(url, { ...asking, is_trusted: true, headers: { authorization: 'Bearer a' } }),
-    ).toEqual({ status: 302, body: 'there' })
+    ).toEqual({ status: 302, body: 'there', location: 'http://example.org' })
     expect(seen).toEqual(['POST', 'Bearer a', 'åä'])
     server.close()
   })

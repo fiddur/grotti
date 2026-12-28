@@ -162,7 +162,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
 
   app.get('/api/auth/state', (request, reply): SignInState => {
     void reply.header('cache-control', 'no-store')
-    const { name, address, who_can_join, oidc_name, offers_android_app } = settingsOf(db)
+    const { name, address, who_can_join, oidc_name, ica_on, offers_android_app } = settingsOf(db)
 
     return {
       needs_setup: !hasAccounts(db),
@@ -173,6 +173,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
       google: providerOf(deps, 'google') !== undefined,
       oidc: providerOf(deps, 'oidc') === undefined ? null : oidc_name,
       sends_email: mailServerOf(deps) !== undefined,
+      offers_ica: ica_on,
       offers_android_app: offers_android_app && deps.android_app !== null,
       android_app_id: deps.config.apk_id,
     }

@@ -292,5 +292,5 @@ export const makeIca = (now = () => new Date()) => {
     }
   }
 
-  return { ask, ask_outside, add, lists, held, seen, refresh, person: PERSON }
+  return { ask, ask_outside, add, lists, held, seen, access, refresh, person: PERSON }
 }

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { AuthorSchema, PersonSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
 import { HouseholdSchema, SectionSchema } from './households.ts'
+import { IcaLinkStateSchema } from './ica.ts'
 import { DeedSchema, ItemSchema, KeptSchema, StockLevelSchema, ThingSchema } from './items.ts'
 import { named } from './named.ts'
 
@@ -60,12 +61,14 @@ const summary = {
   ticking: PersonSchema.nullable().describe('Who is ticking things off right now'),
   latest: LatestSchema.nullable(),
   ica_name: z.string().nullable().describe('The ICA list it goes with'),
+  ica_state: IcaLinkStateSchema.nullable().describe('How the link to ICA is doing'),
+  ica_through: PersonSchema.nullable().describe('Whose ICA account the link uses'),
   deleted_at: TimeSchema.nullable(),
 }
 
 export const ListSummarySchema = named(
   'ListSummary',
-  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking and latest are null',
+  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking, latest and ica_through are null',
   z.object(summary),
 )
 

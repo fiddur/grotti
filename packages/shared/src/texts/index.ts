@@ -6,6 +6,7 @@ import { apps } from './apps.ts'
 import { forms } from './forms.ts'
 import { home } from './home.ts'
 import { household } from './household.ts'
+import { ica } from './ica.ts'
 import { join } from './join.ts'
 import { lists } from './lists.ts'
 import { mails } from './mails.ts'
@@ -24,6 +25,7 @@ const texts = {
     ...forms.sv,
     ...home.sv,
     ...household.sv,
+    ...ica.sv,
     ...join.sv,
     ...lists.sv,
     ...mails.sv,
@@ -41,6 +43,7 @@ const texts = {
     ...forms.en,
     ...home.en,
     ...household.en,
+    ...ica.en,
     ...join.en,
     ...lists.en,
     ...mails.en,

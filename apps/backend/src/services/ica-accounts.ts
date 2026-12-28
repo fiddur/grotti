@@ -9,7 +9,7 @@ import type { AskIca, IcaKeys } from './ica.ts'
 
 import { icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
-import { icaStatus, isSignedInAtIca, stopLink } from './ica-links.ts'
+import { icaStatus, isSignedInAtIca, markLinks, stopLink } from './ica-links.ts'
 import {
   askIcaWith,
   giveBackIcaKeys,
@@ -61,7 +61,7 @@ const loseKeys = ({ db }: Pick<Deps, 'db'>, account_id: string, at: string): voi
     .where(eq(icaConnection.account_id, account_id))
     .run()
   if (lost.changes === 0) return
-  db.update(icaLink).set({ state: 'sign_in_again' }).where(eq(icaLink.account_id, account_id)).run()
+  markLinks(db, { account_id, state: 'sign_in_again' }, { by: null, at })
   giveNotice(db, { account_id, kind: 'app_stopped', name: ICA }, { by: null, at })
 }
 
@@ -136,7 +136,7 @@ export const connectIca = async (
       .values({ account_id, ...held })
       .onConflictDoUpdate({ target: icaConnection.account_id, set: held })
       .run()
-    db.update(icaLink).set({ state: 'waiting' }).where(eq(icaLink.account_id, account_id)).run()
+    markLinks(db, { account_id, state: 'waiting' }, { by: null, at })
     dropNotices(db, { app_stopped: ICA, account_id }, { by: null, at })
     giveBack(deps, before)
 
