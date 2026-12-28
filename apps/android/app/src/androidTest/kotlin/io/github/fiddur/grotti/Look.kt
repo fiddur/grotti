@@ -12,10 +12,13 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.junit.rules.ExternalResource
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import java.io.File
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 
 private const val TIME_TO_DRAW = 700L
 
@@ -30,11 +33,30 @@ fun shell(command: String): String =
 
 val server: String = arguments.getString("server", "http://10.0.2.2:3000")
 
+private const val TRIES = 5
+
+private fun SocketTimeoutException.isBeforeConnecting() = message.orEmpty().startsWith("failed to connect")
+
+/** The emulator now and then never answers a new connection, but does answer the next one. */
+val toServer: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(3, TimeUnit.SECONDS)
+    .addInterceptor { chain ->
+        fun reach(triesLeft: Int): Response = try {
+            chain.proceed(chain.request())
+        } catch (failure: SocketTimeoutException) {
+            if (triesLeft == 0 || !failure.isBeforeConnecting()) throw failure
+            reach(triesLeft - 1)
+        }
+
+        reach(TRIES - 1)
+    }
+    .build()
+
 /** Asks the server as the person whose cookie the argument [name] has, as if from another phone. */
 fun browserOf(name: String): OkHttpClient {
     val cookie = requireNotNull(arguments.getString(name)) { "Say whose cookie to use as $name" }
 
-    return OkHttpClient.Builder()
+    return toServer.newBuilder()
         .addInterceptor { it.proceed(it.request().newBuilder().header("cookie", cookie).build()) }
         .build()
 }

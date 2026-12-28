@@ -46,6 +46,7 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
     .where(inArray(thing.id, wanted))
     .orderBy(thing.name_key, thing.id)
     .all()
+  if (rows.length === 0) return []
   const names = db
     .select()
     .from(thingName)

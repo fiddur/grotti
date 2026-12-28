@@ -12,6 +12,7 @@ import { call } from '../api.ts'
 import { clearable } from '../copy/shown.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
+import { howManyPeople } from '../household/counts.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { useDoing } from '../use.ts'
@@ -60,7 +61,13 @@ const Line = ({
 
 const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
   const household = households.find(({ id }) => id === list.household_id)
-  if (household !== undefined) return say('people_in', { name: household.name, count: list.people.length })
+  if (household !== undefined) {
+    const guests = list.guests
+      .filter(({ person }) => !household.people.some(({ id }) => id === person.id))
+      .map(({ person }) => person.name)
+
+    return [household.name, howManyPeople(household, say), ...guests].join(', ')
+  }
 
   return list.people.length < 2 ? say('nobody_else') : list.people.map(({ name }) => name).join(', ')
 }

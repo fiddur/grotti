@@ -7461,6 +7461,14 @@
             "items": {
               "$ref": "#/components/schemas/SectionInput"
             }
+          },
+          "before": {
+            "description": "The sections as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionInput"
+            }
           }
         },
         "required": [

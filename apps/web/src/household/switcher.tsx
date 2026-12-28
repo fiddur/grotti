@@ -76,7 +76,11 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
         type="button"
         class="chosen"
         aria-expanded={isOpen}
-        aria-label={household === undefined ? undefined : `${household.name}. ${say('choose_household')}`}
+        aria-label={
+          household === undefined
+            ? undefined
+            : `${household.name} ${householdOf(household, say)}. ${say('choose_household')}`
+        }
         onClick={() => setOpen(!isOpen)}
       >
         <Icon name="home" />

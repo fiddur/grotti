@@ -26,7 +26,6 @@ import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.TickItemInput
 import io.github.fiddur.grotti.api.models.UpdateThingInput
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -319,7 +318,7 @@ class PantryTest {
     }
 
     private fun redirectFrom(address: String): String =
-        OkHttpClient.Builder().followRedirects(false).build()
+        toServer.newBuilder().followRedirects(false).build()
             .newCall(Request.Builder().url(address).build()).execute()
             .use { requireNotNull(it.header("Location")) { "$address answers ${it.code}" } }
             .let { if (it.startsWith("/")) "$server$it" else it }

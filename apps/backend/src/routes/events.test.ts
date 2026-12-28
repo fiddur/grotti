@@ -159,7 +159,7 @@ describe('who is here', () => {
     await openEvents(address, nils, { query: `?open=${list_id}` })
     const events = await openEvents(address, app, { by: 'app' })
     await add(elin, 'Mjölk')
-    vi.advanceTimersByTime(25_000)
+    vi.advanceTimersByTime(5000)
 
     expect((await events.next()).kind).toBe('hello')
     expect((await events.next()).kind).toBe('seen')
@@ -169,7 +169,7 @@ describe('who is here', () => {
     const clock = { ahead: 0 }
     const { deps, live, ask, elin, nils, list_id } = tickingHouse(clock)
     const ticking = async () => (await ask(elin, 'get_list', { list_id })).list.ticking?.name ?? null
-    live.join({ account_id: nils.id, list_id, look: () => {}, end: () => {} })
+    live.join({ id: null, account_id: nils.id, list_id, look: () => {}, end: () => {} })
     const { changes } = await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
     await ask(nils, 'tick_item', { list_id, item_id: changes[0]?.id ?? '' })
 
@@ -237,11 +237,40 @@ describe('who may listen', () => {
   })
 })
 
-it('says something every 25 seconds, so that no proxy hangs up', async () => {
+it('ends the stream that its own person says they have left, and no other', async () => {
+  const { address, elin, nils } = await serving()
+  const [left, other] = ['a'.repeat(16), 'b'.repeat(16)]
+  const [first, second, ofNils] = [
+    await openEvents(address, elin, { query: `?stream=${left}` }),
+    await openEvents(address, elin, { query: `?stream=${other}` }),
+    await openEvents(address, nils, { query: `?stream=${left}` }),
+  ]
+  const leave = async (headers: Record<string, string>, stream = left) =>
+    (await fetch(`${address}/api/events/end?stream=${stream}`, { method: 'POST', headers })).status
+  const cookie = `grotti_session=${elin.token}`
+
+  expect(await leave({})).toBe(204)
+  expect(await leave({ cookie, 'sec-fetch-site': 'cross-site' })).toBe(204)
+  expect(await leave({ cookie }, '')).toBe(400)
+  expect((await first.next()).kind).toBe('hello')
+  expect(first.left).toEqual([])
+  expect(await leave({ cookie })).toBe(204)
+  await first.ended
+
+  await fetch(`${address}/api/lists`, {
+    method: 'POST',
+    headers: { cookie: `grotti_session=${nils.token}`, 'content-type': 'application/json' },
+    body: '{"name":"Ny","household_id":null}',
+  })
+  expect((await ofNils.nextOf('change')).kind).toBe('list_added')
+  expect((await second.next()).kind).toBe('hello')
+})
+
+it('says something every 5 seconds, so that a proxy notices who has left and nobody hangs up', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const { address, nils } = await serving()
   const events = await openEvents(address, nils)
   expect((await events.next()).kind).toBe('hello')
-  vi.advanceTimersByTime(25_000)
+  vi.advanceTimersByTime(5000)
   expect(await events.next()).toEqual({ kind: 'seen', id: 0, data: { seen: 0 } })
 })

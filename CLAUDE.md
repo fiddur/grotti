@@ -40,8 +40,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
   been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
-  rules, `sync.ts` sends and reads, and `live.ts` decides when. `offline.test.ts` and `pantry.test.ts` try what two
-  people do to the same thing without a connection.
+  rules, `sync.ts` sends and reads, and `live.ts` decides when. `made.ts` notes each change in `localStorage` until it is
+  in IndexedDB, which does not finish when the page is left. A page takes over what
+  another one left there. When nothing can be saved, the note stays until the change is sent. `offline.test.ts` and
+  `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
   a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
@@ -140,8 +142,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
-- A proxy closes a connection that has been silent for a minute, so `/api/events` has to send something more
-  often than that.
+- A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream
+  when it has something to pass on. So `/api/events` sends `seen` every 5 seconds, and the web app says when it leaves one.
+- A page that is left must let go of IndexedDB (`rest` in `shelf.ts`). WebKit otherwise lets the next page wait for it.
 
 ## Versions
 

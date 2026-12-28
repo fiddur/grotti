@@ -48,6 +48,7 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
   const rows = db.select().from(item).where(inArray(item.id, wanted)).orderBy(item.added_at, item.id).all()
+  if (rows.length === 0) return []
   const parts = db
     .select()
     .from(itemPart)
