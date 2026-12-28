@@ -26,7 +26,7 @@ import {
 } from './access.ts'
 import { authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING, writtenOf } from './changes.ts'
-import { sectionsOf } from './households.ts'
+import { sectionsOf, stopLinksForMany } from './households.ts'
 import { itemsOn } from './items.ts'
 import { dropNotices, giveNotice } from './notices.ts'
 import { peopleOn } from './people.ts'
@@ -257,6 +257,7 @@ export const removeGuest = (
     throw refused('conflict', 'To take yourself off the list, use leave_list')
   }
   takeGuestOff(db, list_id, account_id, doing)
+  if (seen.list.household_id !== null) stopLinksForMany(db, seen.list.household_id)
 
   return summaryOf(call, listSeen(db, call.viewer, list_id))
 }
