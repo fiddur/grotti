@@ -105,12 +105,14 @@ describe('signing in with another service', () => {
     }
   })
 
-  it('never shows the email address as the name, when the service gives no name', async () => {
-    const { service, asElin, go, who } = started('google')
-    const { token } = (await asElin.post('/api/invites', { to: 'server' })).body
-    service.knows({ sub: 'olle', email: 'olle@example.org' })
+  it('never shows the email address as the name, when the service gives no other name', async () => {
+    for (const names of [{}, { preferred_username: 'olle@example.org' }, { name: 'olle@example.org' }]) {
+      const { service, asElin, go, who } = started()
+      const { token } = (await asElin.post('/api/invites', { to: 'server' })).body
+      service.knows({ sub: 'olle', email: 'olle@example.org', ...names })
 
-    expect(await who((await go({ for: 'join', token, lang: 'sv' })).browser)).toBe('Grotti')
+      expect(await who((await go({ for: 'join', token, lang: 'sv' })).browser)).toBe('Grotti')
+    }
   })
 
   it('makes an account from an invitation', async () => {

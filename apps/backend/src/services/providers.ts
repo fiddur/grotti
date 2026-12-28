@@ -110,6 +110,12 @@ export const addressToAsk = async (
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim().slice(0, 200) : null
 
+const nameIn = (claim: unknown): string | null => {
+  const name = text(claim)
+
+  return name?.includes('@') ? null : name
+}
+
 interface Claims {
   sub: string
   email?: unknown
@@ -122,7 +128,7 @@ const profileIn = (provider: Provider, { sub, email, email_verified, ...claims }
   provider: provider.provider,
   subject: sub,
   email: email_verified === false ? null : text(email),
-  name: text(claims.name) ?? text(claims.preferred_username),
+  name: nameIn(claims.name) ?? nameIn(claims.preferred_username),
 })
 
 const REFUSED_CLIENT = 401

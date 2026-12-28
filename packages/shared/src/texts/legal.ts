@@ -60,7 +60,7 @@ export const legal = area({
     privacy_seen_invites:
       'Den som öppnar en inbjudan från dig ser ditt namn, namnet på hushållet eller listan och hur många varor listan har. Skickade du den med e-post ser också andra som sköter hushållet, listan eller servern adressen, och appar som de låter göra det.',
     privacy_seen_admins:
-      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor. Serverns ägare (superadmin) kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.',
+      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor. En superadmin kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.',
     privacy_seen_runner:
       'Den som driver servern kan komma åt allt som är sparat på den, eftersom det är deras dator.',
     privacy_seen_apps:
@@ -78,14 +78,14 @@ export const legal = area({
 
     privacy_kept: 'Hur länge det sparas',
     privacy_kept_written:
-      'Det du skriver finns kvar tills någon tar bort det, eller tills hushållet eller listan tas bort. En borttagen lista går att få tillbaka i 30 dagar och raderas sedan. En borttagen vara raderas från servern efter 30 dagar, eller senare om en app har bett om den. Spår av andra ändringar, som en borttagen kommentar, finns också kvar i 30 dagar.',
+      'Det du skriver finns kvar tills någon tar bort det, eller tills hushållet eller listan tas bort. En borttagen lista går att få tillbaka i 30 dagar och raderas sedan. En borttagen vara raderas från servern efter ungefär 30 dagar. Har en app bett om den kan den finnas kvar tills listan raderas. Spår av andra ändringar, som en borttagen kommentar, försvinner också efter ungefär 30 dagar. Det allra sista som ändrades på servern finns kvar tills något annat ändras.',
     privacy_kept_pantry:
       'Det som tas bort ur skafferiet finns kvar på servern, med anteckningar och kommentarer, tills hushållet tas bort.',
     privacy_kept_bought:
       'Vad som har köpts finns kvar också när listan är borta, tills hushållet tas bort. För listor utanför ett hushåll finns det kvar tills kontot för den som gjorde listan tas bort.',
     privacy_kept_invites: 'En inbjudan gäller i 7 dagar och tas bort 30 dagar senare.',
     privacy_kept_account:
-      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn. Spår av dina senaste ändringar försvinner inom 30 dagar, men ditt namn finns kvar på servern också om du bara hade egna listor.',
+      'Ditt konto finns tills det tas bort. Be den som driver servern, eller en admin, att göra det. Då försvinner dina sätt att logga in, din e-postadress, dina anslutna appar, listor som bara du ser och hushåll där ingen annan är med. Det du har gjort på delade listor och i delade hushåll finns kvar där, med ditt namn. Spår av dina senaste ändringar försvinner efter ungefär 30 dagar, men ditt namn finns kvar på servern också om du bara hade egna listor.',
     privacy_kept_log:
       'Den som driver servern bestämmer hur länge loggen och eventuella säkerhetskopior sparas. Det du har tagit bort kan finnas kvar i dem en tid.',
 
@@ -193,7 +193,7 @@ export const legal = area({
     privacy_seen_invites:
       'Whoever opens an invitation from you sees your name, the name of the household or list and how many items the list has. If you sent it by email, others who run the household, the list or the server see the address too, and so do apps that they let do it.',
     privacy_seen_admins:
-      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households, the version of their Android app and when they were last here. Grotti does not show them your lists. The server’s owner (superadmin) can make a link that signs in to your account, for example if you have lost your passkey. You then get a message about it.',
+      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households, the version of their Android app and when they were last here. Grotti does not show them your lists. A superadmin can make a link that signs in to your account, for example if you have lost your passkey. You then get a message about it.',
     privacy_seen_runner:
       'Whoever runs the server can reach everything that is saved on it, since it is their computer.',
     privacy_seen_apps:
@@ -211,14 +211,14 @@ export const legal = area({
 
     privacy_kept: 'How long it is kept',
     privacy_kept_written:
-      'What you write stays until someone removes it, or until the household or the list is deleted. A deleted list can be brought back for 30 days, and is then erased. A removed item is erased from the server after 30 days, or later if an app has asked for it. Traces of other changes, such as a deleted comment, also stay for 30 days.',
+      'What you write stays until someone removes it, or until the household or the list is deleted. A deleted list can be brought back for 30 days, and is then erased. A removed item is erased from the server after about 30 days. If an app has asked for it, it can stay until the list is erased. Traces of other changes, such as a deleted comment, also disappear after about 30 days. The very last change on the server stays until something else is changed.',
     privacy_kept_pantry:
       'What is removed from the pantry stays on the server, with its notes and comments, until the household is deleted.',
     privacy_kept_bought:
       'What has been bought stays also when the list is gone, until the household is deleted. For lists outside a household it stays until the account of whoever made the list is deleted.',
     privacy_kept_invites: 'An invitation works for 7 days and is deleted 30 days later.',
     privacy_kept_account:
-      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name. Traces of your latest changes disappear within 30 days, but your name stays on the server even if you only had lists of your own.',
+      'Your account stays until it is deleted. Ask whoever runs the server, or an admin, to do that. Then your ways to sign in, your email address, your connected apps, the lists that only you see and the households that nobody else is in are deleted. What you have done on shared lists and in shared households stays there, with your name. Traces of your latest changes disappear after about 30 days, but your name stays on the server even if you only had lists of your own.',
     privacy_kept_log:
       'Whoever runs the server decides how long the log and any backups are kept. What you have deleted can stay in them for some time.',
 
