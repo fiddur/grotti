@@ -56,6 +56,7 @@ export const seesItLand = async (
   await thing(page, 'juice').waitFor()
   ok(true, 'on a phone, the list is there while things are added')
   await shoot(page, 'adding')
+  await page.setViewportSize({ width: 390, height: 440 })
   await write(page, 'juice')
   await inGroup(page, JUST_ADDED, 'juice').waitFor()
   const top = await topOfField(page)
