@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks'
 
 import type { InHousehold } from './page.tsx'
 
-import { call, gone } from '../api.ts'
+import { call, gone, insisting } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Card } from '../page.tsx'
@@ -103,11 +103,12 @@ export const StoreOrder = (all: InHousehold) => {
   const [chosen, setChosen] = useState<Section | 'new'>()
   const doing = useDoing(say)
   const canChange = role === 'runs'
-  const save: Save = async (change) => {
+  const tryToSave = async (change: Change) => {
     const now = await call('get_household', { household_id })
     put(now)
-    put(await call('set_store_order', { household_id, sections: change(now.sections) }))
+    put(await call('set_store_order', { household_id, sections: change(now.sections), before: now.sections }))
   }
+  const save: Save = (change) => insisting(() => tryToSave(change))
 
   return (
     <Card

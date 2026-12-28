@@ -196,6 +196,29 @@ const changed = async (ok: Ok, { page }: Shopper) => {
   await page.getByLabel('Add to the list', { exact: true }).fill('')
 }
 
+const leftWhileWriting = async (ok: Ok, { page }: Shopper) => {
+  await openList(page, FOOD)
+  await openItem(page, 'milk')
+  const amount = page.getByLabel('Amount', { exact: true })
+  await amount.fill('5 l')
+  await page.waitForTimeout(200)
+  await page.reload()
+  await thing(page, 'milk').getByText('5 l').waitFor()
+  await amount.fill('6 l')
+  await page.waitForTimeout(200)
+  await page.goto('/changelog')
+  await openList(page, FOOD)
+  await thing(page, 'milk').getByText('6 l').waitFor()
+  const closed = await page.context().newPage()
+  await openList(closed, FOOD)
+  await openItem(closed, 'milk')
+  await closed.getByLabel('Amount', { exact: true }).fill('7 l')
+  await closed.waitForTimeout(200)
+  await closed.close()
+  await thing(page, 'milk').getByText('7 l').waitFor()
+  ok(true, 'an amount is saved when the page is loaded again, left or closed while it is written')
+}
+
 const inTwoTabs = async (ok: Ok, { page }: Shopper) => {
   await openList(page, FOOD)
   const other = await page.context().newPage()
@@ -271,4 +294,5 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await withoutAPlaceToKeep(ok, people[0])
   await twoDialogs(ok, ...people)
   await changed(ok, people[0])
+  await leftWhileWriting(ok, people[0])
 }

@@ -197,13 +197,13 @@ everything first, since what an earlier one was told is not told again:
 curl -N -H "Authorization: Bearer grotti_key_…" "https://grotti.example.org/api/events?after=1234"
 ```
 
-| Event        | What it has                                                                                                 |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                      |
-| `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now              |
-| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`     |
-| `seen`       | How far the stream has come. Sent every 25 seconds, so if nothing comes for a minute the connection is gone |
-| `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                  |
+| Event        | What it has                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                       |
+| `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now               |
+| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`      |
+| `seen`       | How far the stream has come. Sent every 5 seconds, so if nothing comes for 20 seconds the connection is gone |
+| `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                   |
 
 `hello`, `change`, `seen` and `start_over` have the change number as their `id`. A browser sends the last one back when it connects
 again, and other apps can do the same with `after` or the header `Last-Event-ID`. Then nothing is lost and nothing comes
@@ -226,6 +226,9 @@ Items and things have the name they were read with until they are read again.
 
 The stream ends when the access token does, so connect again with a new one. One person can have 50 open at a time.
 Grotti’s own apps add `open=` with the id of the list on the screen, so that others see who is there.
+
+A proxy may not notice at once that an app has gone. An app that opens and leaves many streams can give each one an id
+of its own with `stream=`, and end it with `POST /api/events/end?stream=<the id>`. The web app does.
 
 ## A whole pantry at once
 

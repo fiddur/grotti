@@ -6,6 +6,7 @@ import { inOneTab } from './alone.ts'
 import { clockAfter } from './clock.ts'
 import { listenTo } from './events.ts'
 import { createLive } from './live.ts'
+import { isNote, notesIn } from './made.ts'
 import { newId } from './new-id.ts'
 import { databaseShelf } from './shelf.ts'
 import { createStore } from './store.ts'
@@ -26,10 +27,15 @@ const later = (act: () => void, wait: number) => {
   return () => clearTimeout(timer)
 }
 
+const TIME_TO_SAVE = 1000
+
 const isSeen = (): boolean => document.visibilityState === 'visible'
 
 export const startLive = async (version: string, onHello: () => void): Promise<Live> => {
   const shelf = databaseShelf(version, newId)
+  globalThis.addEventListener('pagehide', shelf.rest)
+  globalThis.addEventListener('pageshow', shelf.wake)
+  const notes = notesIn(() => localStorage)
   const first = await shelf.change((copy) => copy)
   const store = createStore(shelf, first, neighbours())
   const sync = createSync({
@@ -47,9 +53,14 @@ export const startLive = async (version: string, onHello: () => void): Promise<L
     stamp: () => ({ id: newId(), at: Date.now(), version }),
     isSeen,
     onHello,
+    notes,
   })
+  await live.takeNoted()
 
   document.addEventListener('visibilitychange', live.lookAgain)
+  globalThis.addEventListener('storage', ({ key, newValue }) => {
+    if (isNote(key) && newValue !== null) later(() => void live.takeLeft(), TIME_TO_SAVE)
+  })
   globalThis.addEventListener('online', live.lookAgain)
   globalThis.addEventListener('offline', live.loseConnection)
   globalThis.addEventListener(SIGNED_OUT, () => void live.refresh())

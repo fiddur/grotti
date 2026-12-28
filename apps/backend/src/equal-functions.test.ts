@@ -28,6 +28,8 @@ const onlyBrowser: Record<string, string> = {
   '/api/auth/recover': 'The first start and a lost superadmin are taken care of in the browser.',
   '/api/auth/sign-out': 'The app takes back its own connection instead.',
   '/api/auth/{}/start': signedOut,
+  '/api/events/end':
+    'A browser opens a new stream for each page. The app opens few, and the server notices soon enough.',
   '/api/server/settings-and-secrets': 'Secrets of other services are never given to an app.',
   '/oauth/decision': answer,
   '/oauth/request': answer,

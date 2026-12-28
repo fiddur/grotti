@@ -162,6 +162,14 @@ describe('who may change what is on a list', () => {
 })
 
 describe('adding', () => {
+  it('shows what was added together in the order it was given', async () => {
+    const { ask, elin, list_id } = openHouse()
+    const names = ['Te', 'Bröd', 'Ost', 'Äpplen', 'Kaffe', 'Mjölk', 'Dill', 'Smör']
+    await ask(elin, 'add_items', { list_id, items: names.map((name) => ({ name })) })
+
+    expect((await ask(elin, 'get_list', { list_id })).items.map(({ name }) => name)).toEqual(names)
+  })
+
   it('adds up the same thing and keeps each reason', async () => {
     const house = openHouse()
     const { ask, nils, list_id } = house

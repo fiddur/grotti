@@ -84,8 +84,14 @@ export const addItem = (call: SignedInCall, { list: into }: SeenList, wanted: Ne
   )
 }
 
+export const withIdsInOrder = (items: readonly NewItem[]): NewItem[] => {
+  const ids = items.map(newId).toSorted()
+
+  return items.map((one, at) => ({ ...one, id: one.id ?? ids[at] }))
+}
+
 export const addItems = (call: SignedInCall, { list_id, items }: ReadInputOf<'add_items'>): Written =>
-  changingList(call, list_id, (seen) => items.map((one) => addItem(call, seen, one)))
+  changingList(call, list_id, (seen) => withIdsInOrder(items).map((one) => addItem(call, seen, one)))
 
 export const changeItem = (
   call: SignedInCall,

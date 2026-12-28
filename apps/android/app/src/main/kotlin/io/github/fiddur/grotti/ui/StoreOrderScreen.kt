@@ -19,6 +19,7 @@ import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SectionInput
 import io.github.fiddur.grotti.api.models.SetStoreOrderInput
 import io.github.fiddur.grotti.core.indexAmong
+import io.github.fiddur.grotti.core.insisting
 
 /** What the sections become, from those that the server has now. Null when what it is about is gone. */
 private typealias Change = (List<SectionInput>) -> List<SectionInput>?
@@ -48,12 +49,15 @@ private fun ordering(account: Account, householdId: String, onDone: () -> Unit =
     return Ordering(asking.isBusy, asking.problem ?: problem) { change ->
         problem = null
         asking.ask {
-            val now = households.getHousehold(householdId)
-            val sections = change(now.sections.map { it.asInput() })
-            val saved = sections?.let { households.setStoreOrder(householdId, SetStoreOrderInput(it)) }
-            account.sync.put { show(saved ?: now) }
+            insisting {
+                val now = households.getHousehold(householdId)
+                val before = now.sections.map { it.asInput() }
+                val sections = change(before)
+                val saved = sections?.let { households.setStoreOrder(householdId, SetStoreOrderInput(it, before)) }
+                account.sync.put { show(saved ?: now) }
 
-            saved != null
+                saved != null
+            }
         }
     }
 }
