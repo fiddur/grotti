@@ -16,6 +16,7 @@ import { mustHave, pantrySeen } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { noteBought, settleNeeds } from './bought.ts'
 import { lastSeq, NOTHING, writtenOf } from './changes.ts'
+import { sectionNamed } from './households.ts'
 import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { changingList } from './lists.ts'
 import { readThings, sectionOfThing, thingIdOf, thingNamed } from './things.ts'
@@ -100,18 +101,52 @@ export const changeItem = (
 ): Written =>
   changingList(call, list_id, (seen) => [writeItem(call.deps.db, call, seen.list, { item_id, deed })])
 
+interface SectionWanted {
+  section_id: string | null | undefined
+  made: Change[]
+}
+
+const sectionNamedOn = (
+  call: SignedInCall,
+  { household_id }: Pick<SeenList['list'], 'household_id'>,
+  name: string,
+): SectionWanted => {
+  const { deps, viewer, made, now } = call
+  if (household_id === null) {
+    if (made.seen === 'everything') throw refused('not_found', 'The list has no sections')
+
+    return { section_id: undefined, made: [] }
+  }
+  const by = authorOf(deps.db, call)
+  const found = sectionNamed(deps.db, viewer, household_id, name, { by: by.id, at: made.at })
+  if (found.made === null) return { section_id: found.id, made: [] }
+  const about = { kind: 'household' as const, id: household_id, list_id: null, household_id }
+
+  return {
+    section_id: found.id,
+    made: [{ at: now.toISOString(), by: asAuthor(by), ...about, ...NOTHING, ...found.made }],
+  }
+}
+
 export const updateItem = (
   call: SignedInCall,
-  { name, section_id, ...which }: ReadInputOf<'update_item'>,
+  { name, section_id, section_name, ...which }: ReadInputOf<'update_item'>,
 ): Written => {
-  if (name === undefined && section_id === undefined) {
-    throw refused('bad_request', 'Give a name or a section_id')
+  if (name === undefined && section_id === undefined && section_name === undefined) {
+    throw refused('bad_request', 'Give a name, a section_id or a section_name')
+  }
+  if (section_id !== undefined && section_name !== undefined) {
+    throw refused('bad_request', 'Give either section_id or section_name')
   }
 
-  return changeItem(call, which, {
-    did: 'details',
-    name,
-    section_id: section_id === '' ? null : section_id,
+  return changingList(call, which.list_id, ({ list: on }) => {
+    const section =
+      section_name === undefined
+        ? { section_id: section_id === '' ? null : section_id, made: [] }
+        : sectionNamedOn(call, on, section_name)
+    const deed = { did: 'details' as const, name, section_id: section.section_id }
+
+    return [writeItem(call.deps.db, call, on, { item_id: which.item_id, deed }), ...section.made]
   })
 }
 

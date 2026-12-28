@@ -9,11 +9,11 @@ import type { Here } from '../here.ts'
 import { AmountField } from '../amount-field.tsx'
 import { Avatar } from '../avatar.tsx'
 import { Comments } from '../comments.tsx'
-import { Choice } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { figuresIn, figuresOf } from './figures.ts'
 import { NameField } from './name-field.tsx'
+import { SectionField } from './section-field.tsx'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
 interface InItem {
@@ -82,23 +82,6 @@ const Parts = ({ here, shown, item }: InItem) =>
     </section>
   )
 
-const Where = ({ here, shown, item }: InItem) => (
-  <Choice
-    label={here.say('section')}
-    value={shown.sections.find(({ id }) => id === item.section_id)?.id ?? ''}
-    options={[
-      { value: '', label: here.say('no_section') },
-      ...shown.sections.map(({ id, name }) => ({ value: id, label: name })),
-    ]}
-    onValue={(section_id) =>
-      void here.live.make({
-        operation: 'update_item',
-        input: { list_id: item.list_id, item_id: item.id, section_id },
-      })
-    }
-  />
-)
-
 export const findItem = ({ items }: ShownList, id: string): Item | undefined =>
   items.find((item) => hasId(item, id))
 
@@ -166,7 +149,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           ) : null}
         </p>
       )}
-      <Where here={here} shown={shown} item={item} />
+      <SectionField here={here} shown={shown} item={item} />
       <Parts here={here} shown={shown} item={item} />
       <section class="comments">
         <h3>{say('comments')}</h3>

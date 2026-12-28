@@ -68,13 +68,17 @@ export const items = area({
   update_item: {
     method: 'PATCH',
     path: '/api/lists/{list_id}/items/{item_id}',
-    about: 'Change the name of an item, or the section of the store it is in.',
+    about:
+      'Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.',
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({
       ...item,
       name: NameSchema.optional(),
       section_id: OptionalIdSchema.optional().describe('An empty text: no section'),
+      section_name: NameSchema.optional().describe(
+        'The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too',
+      ),
       ...sent,
     }),
     output: WrittenSchema,
