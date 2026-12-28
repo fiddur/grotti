@@ -391,6 +391,12 @@ export const shownIn = (copy: Copy): Shown => {
   }
 }
 
+export const isWaiting = (copy: Copy, ids: readonly string[]): boolean => {
+  const { lists, pantries } = shownIn(copy)
+
+  return [...lists, ...pantries].some(({ unsent }) => ids.some((id) => unsent.has(id)))
+}
+
 export const boughtBefore = ({ lists }: Copy, list_id: string): string[] => {
   const held = lists.find(({ list }) => list.id === list_id)
   const names = (held?.items ?? [])

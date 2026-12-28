@@ -178,6 +178,10 @@
     "name",
     "count"
   ],
+  "merge_becomes": [
+    "name",
+    "amount"
+  ],
   "notice_deleted_changed": [
     "who",
     "name"

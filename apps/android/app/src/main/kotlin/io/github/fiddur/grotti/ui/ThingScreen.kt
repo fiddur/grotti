@@ -62,7 +62,7 @@ private fun Account.openThing(thingId: String): OpenThing {
 }
 
 /** Where a thing leads. */
-class FromThing(val onDetails: () -> Unit, val onItem: (ToOpen) -> Unit, val onBack: () -> Unit)
+class FromThing(val onDetails: () -> Unit, val onMerge: () -> Unit, val onItem: (ToOpen) -> Unit, val onBack: () -> Unit)
 
 @Composable
 fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
@@ -127,6 +127,7 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
                     PlainButton(stringResource(R.string.add_to_a_list), { isAdding = true }, Modifier.weight(1f), icon = Icons.plus)
                 }
             }
+            PlainButton(stringResource(R.string.merge), lead.onMerge, Modifier.fillMaxWidth())
             if (open.onLists.isNotEmpty()) {
                 Rows(
                     open.onLists.map { (list, item) ->

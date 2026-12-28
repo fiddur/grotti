@@ -18,9 +18,10 @@ import { noteBought, settleNeeds } from './bought.ts'
 import { lastSeq, NOTHING, writtenOf } from './changes.ts'
 import { sectionNamed } from './households.ts'
 import { itemIdsNamed, itemsOn, readItems } from './items.ts'
+import { halfSeen, halvesSeen, joinsSeen } from './joined.ts'
 import { changingList } from './lists.ts'
 import { readThings, sectionOfThing, thingIdOf, thingNamed } from './things.ts'
-import { afterWhatWasSeen, changeThing, writeItem } from './writes.ts'
+import { afterWhatWasSeen, changeThing, takeItem, writeItem } from './writes.ts'
 
 export const listOfItem = (db: Database, item_id: string): string => {
   const [alias] = db.select({ id: itemAlias.item_id }).from(itemAlias).where(eq(itemAlias.id, item_id)).all()
@@ -168,17 +169,14 @@ const takeOff = (
   did: 'removed' | 'cleared',
 ): Change => {
   const { db } = call.deps
-  const [before] = readItems(db, itemIdsNamed(db, from.id, item_id), null)
-  const written = writeItem(db, call, from, { item_id, deed: { did } })
-  if (before !== undefined && before.removed === null && written.item?.removed) {
-    if (before.ticks.length > 0) noteBought(db, call, from, before, { settles_needs: true })
-    else settleNeeds(db, call, before)
-    const [settled = null] = readItems(db, [written.id], call.viewer.account)
+  const { change: written, taken } = takeItem(db, call, from, { item_id, deed: { did } })
+  if (taken === null) return written
 
-    return { ...written, item: settled }
-  }
+  if (taken.ticks.length > 0) noteBought(db, call, from, taken, { settles_needs: true })
+  else settleNeeds(db, call, taken)
+  const [settled = null] = readItems(db, [written.id], call.viewer.account)
 
-  return written
+  return { ...written, item: settled }
 }
 
 export const removeItem = (call: SignedInCall, { list_id, item_id }: ReadInputOf<'remove_item'>): Written =>
@@ -202,13 +200,20 @@ const isMeant = (call: SignedInCall): ((one: Item) => boolean) => {
 
 const pickedOn = (call: SignedInCall, list_id: string, item_ids: readonly string[]): Item[] => {
   const { deps, viewer } = call
+  const { db } = deps
   const seen = whatWasSeen(call)
-  const ids = new Set(item_ids.flatMap((id) => itemIdsNamed(deps.db, list_id, id)))
+  const picked = item_ids
+    .flatMap((id) =>
+      readItems(db, itemIdsNamed(db, list_id, id), viewer.account).map((one) =>
+        halfSeen(db, one, id, joinsSeen(db, call)),
+      ),
+    )
+    .filter(
+      ({ ticks, removed, seq }) =>
+        (ticks.length > 0 && removed === null) || (seen !== 'everything' && seq > seen),
+    )
 
-  return readItems(deps.db, [...ids], viewer.account).filter(
-    ({ ticks, removed, seq }) =>
-      (ticks.length > 0 && removed === null) || (seen !== 'everything' && seq > seen),
-  )
+  return [...new Map(picked.map((one) => [one.id, one])).values()]
 }
 
 export const clearTicked = (
@@ -219,7 +224,9 @@ export const clearTicked = (
     const { db } = call.deps
     const meant =
       item_ids === undefined
-        ? itemsOn(db, list_id, call.viewer.account).filter(isMeant(call))
+        ? itemsOn(db, list_id, call.viewer.account)
+            .flatMap((one) => halvesSeen(db, one, joinsSeen(db, call)))
+            .filter(isMeant(call))
         : pickedOn(call, list_id, item_ids)
 
     return meant.map(({ id }) => takeOff(call, from, id, 'cleared'))
@@ -261,7 +268,7 @@ export const changingEither = (
   if (found === undefined) throw refused('not_found')
   pantrySeen(db, call.viewer, found.household_id, 'pantry:write')
 
-  return writtenOf([onThing(found.id)])
+  return writtenOf([onThing(target.thing_id)])
 }
 
 const isSettled = (
@@ -327,7 +334,7 @@ const asItIs = (
 
 const resolveThing = (call: SignedInCall, id: string, keep: boolean): Change => {
   const { db } = call.deps
-  const [thingNow] = readThings(db, [id])
+  const [thingNow] = readThings(db, [thingIdOf(db, id)])
   if (thingNow === undefined) throw refused('not_found')
   const deed = thingChoice(db, thingNow, whatWasSeen(call), keep)
 

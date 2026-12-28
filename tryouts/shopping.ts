@@ -107,6 +107,17 @@ export const remove = async (page: Page, name: string) => {
   await thing(page, name).waitFor({ state: 'detached' })
 }
 
+export const chooseToMerge = async (page: Page, other: string) => {
+  await page.getByRole('button', { name: 'Merge with another' }).click()
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: other }).click()
+  await page.getByRole('dialog').getByText('Which name stays?').waitFor()
+}
+
+export const merge = async (page: Page) => {
+  await page.getByRole('dialog').getByRole('button', { name: 'Merge', exact: true }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+}
+
 export const chooseInMenu = async (page: Page, what: string) => {
   await page.getByRole('button', { name: 'More about the list' }).click()
   await page.getByRole('dialog').getByRole('button').filter({ hasText: what }).click()

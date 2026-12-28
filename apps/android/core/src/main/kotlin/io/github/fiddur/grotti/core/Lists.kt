@@ -84,6 +84,14 @@ class Lists(
 
     fun waitingCount(): Int = waiting.unsent().size
 
+    /** Whether something about any of them waits on this phone. */
+    fun isWaiting(ids: Set<String>): Boolean = copy.together {
+        val items = onTop.lists(copy.lists().map { it.id }.filter(copy::hasRead)).values.map { it.unsent }
+        val things = copy.households().mapNotNull { onTop.pantry(it.id)?.unsent }
+
+        (items + things).any { unsent -> unsent.any { it in ids } }
+    }
+
     fun refused(): RefusedChanges? = copy.together {
         val changes = waiting.all().filter { it.refused != null }
         if (changes.isEmpty()) return@together null

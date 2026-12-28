@@ -23,6 +23,9 @@ is called. The one who linked it and those who may manage the list can take the 
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
 server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
+The key is renewed every few minutes, and ICA takes each one only once. ICA has no way to take a key back, so signing out
+of ICA deletes it here and nothing more.
+
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.
 
@@ -37,6 +40,7 @@ meanwhile is sent then.
 
 - Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
   Each list keeps its own name for it.
+- Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
 - ICA has one amount for each thing. "2 dl" and "1 paket" of the same thing become `2 dl + 1 paket`.
