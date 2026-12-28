@@ -102,7 +102,7 @@ fun IcaScreen(account: Account, listId: String, onBack: () -> Unit) {
     val link = now?.links?.find { it.listId == listId }
 
     when {
-        list == null -> ScrolledPage("ICA", onBack) { Intro(stringResource(R.string.list_gone)) }
+        list == null -> ScrolledPage("ICA", onBack) { Intro(stringResource(R.string.list_gone_or_hidden)) }
 
         now != null && link == null && now.available && now.signedIn ->
             Choosing(account, list, onBack, onSignedOut = status.again) { status.put(now.copy(links = now.links + it)) }

@@ -1,11 +1,11 @@
 import type { Lang, LangFrom, NewLang } from '@grotti/shared'
 
-import { langNames, langs, pickLang } from '@grotti/shared'
+import { langs, nameOfLang, pickLang } from '@grotti/shared'
 
 const KEPT = 'grotti_lang'
 
 export const langOptions = langs
-  .map((value) => ({ value, label: langNames[value] }))
+  .map((value) => ({ value, label: nameOfLang(value) }))
   .toSorted((one, other) => one.label.localeCompare(other.label))
 
 export const knownLang = (tag: string | null | undefined): Lang | undefined =>

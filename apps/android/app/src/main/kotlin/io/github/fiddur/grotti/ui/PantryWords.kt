@@ -55,7 +55,7 @@ fun textOf(atHome: AtHome, showing: Showing): String =
 
 @Composable
 fun thingCount(count: Int): String =
-    if (count == 0) stringResource(R.string.things_none) else pluralStringResource(R.plurals.things_here, count, count)
+    if (count == 0) stringResource(R.string.things_none) else pluralStringResource(R.plurals.things_count, count, count)
 
 /** Every place where the thing is, with how much there is when it is in several. */
 @Composable
@@ -136,7 +136,7 @@ fun howItIs(shown: ShownPantry, thing: Thing, showing: Showing): String {
 
     return when {
         first == null -> stringResource(if (thing.stock.isEmpty()) R.string.never_there else R.string.not_there)
-        there.size > 1 -> stringResource(R.string.at_home_in_many, amount, there.size)
+        there.size > 1 -> pluralStringResource(R.plurals.at_home_in_many, there.size, amount, there.size)
         shown.place(first.placeId) == null -> stringResource(R.string.at_home_nowhere, amount)
         else -> stringResource(R.string.at_home_in_one, amount, nameOfPlace(shown, first.placeId))
     }

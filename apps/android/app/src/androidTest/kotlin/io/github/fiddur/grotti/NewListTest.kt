@@ -74,7 +74,7 @@ class NewListTest {
         signIn(phoneLink("gun"))
         press(heading and hasText("Ekbacken"))
         press(HOME)
-        waitFor(R.string.no_lists)
+        waitFor(R.string.what_to_buy)
         rule.onNodeWithText(everyone).assertIsSelected()
         rule.onNodeWithText(say(R.string.make_list)).assertIsNotEnabled()
         rule.onAllNodesWithText(say(R.string.new_list)).assertCountEquals(0)
@@ -98,7 +98,7 @@ class NewListTest {
         goBack()
         waitFor(R.string.new_list)
         runBlocking { gun.lists.deleteList(made.id) }
-        waitFor(R.string.no_lists)
+        waitFor(R.string.what_to_buy)
         rule.onNodeWithText(everyone).assertIsSelected()
         rule.onAllNodes(named).assertCountEquals(0)
 

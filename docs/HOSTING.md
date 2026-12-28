@@ -119,7 +119,7 @@ passkeys work again.
 Grotti speaks English and Swedish. Everyone can choose a language on their account page, and it goes for the web and the
 Android app. For those who have not, you can choose a default language under Server and Settings. It is also what people
 meet on the sign-in page, where they can change it. Without a default, Grotti speaks the language of the browser or the
-phone.
+phone. If yours is missing, you can [add it](TRANSLATING.md).
 
 ## Email
 

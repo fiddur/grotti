@@ -2,6 +2,7 @@ import type { Showing } from './shown.ts'
 import type { Say } from './texts/index.ts'
 import type { Compared } from './types.ts'
 
+import { localeOf } from './lang.ts'
 import { showQuantities, showQuantity } from './shown.ts'
 
 export const isShort = ({ state }: Compared): boolean => state === 'short' || state === 'missing'
@@ -19,7 +20,7 @@ export const statusOf = (
   showing: Showing,
 ): string => {
   const amount = showQuantities(at_home, showing)
-  const where = places.join(say('recipe_and'))
+  const where = new Intl.ListFormat(localeOf(showing.lang)).format(places)
   const is_somewhere = where !== ''
 
   switch (state) {

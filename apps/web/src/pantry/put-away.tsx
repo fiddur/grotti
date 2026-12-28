@@ -175,7 +175,7 @@ const Putting = (all: InPutAway) => {
           <p class="soft">
             {items.length === 0
               ? say('put_away_nothing', { list: list.name })
-              : say(items.length === 1 ? 'put_away_text_one' : 'put_away_text_many', {
+              : say('put_away_text', {
                   count: items.length,
                   list: list.name,
                 })}
@@ -214,11 +214,7 @@ const Putting = (all: InPutAway) => {
           <div class="buttons at-end">
             <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
             <Button look="main" type="submit">
-              {kept === 0
-                ? say('take_off_list')
-                : kept === 1
-                  ? say('put_in_one')
-                  : say('put_in_many', { count: kept })}
+              {kept === 0 ? say('take_off_list') : say('put_in', { count: kept })}
             </Button>
           </div>
         </form>

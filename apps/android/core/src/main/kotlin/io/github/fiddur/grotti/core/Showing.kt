@@ -4,10 +4,13 @@ import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
 import io.github.fiddur.grotti.api.models.Quantity
 import java.math.BigDecimal
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 
-data class Showing(val lang: Lang, val measures: Measures)
+/** [formFor] tells which form of a plural an amount takes, which only the phone knows for every language. */
+data class Showing(val lang: Lang, val measures: Measures, val formFor: (Double) -> String = ::oneOrOther)
 
 private val ranges = mapOf(
     "kg" to (1.0 to Double.POSITIVE_INFINITY),
@@ -86,9 +89,9 @@ private fun inGoodUnit(amount: Double, unit: MeasuringUnit, measures: Measures):
 }
 
 private fun asDecimal(amount: Double, lang: Lang): String {
-    val text = plainNumber(rounded(amount))
+    val locale = Locale.forLanguageTag(langNamed(lang.value).value)
 
-    return if (lang == Lang.SV) text.replace('.', ',') else text
+    return plainNumber(rounded(amount)).replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
 }
 
 fun showNumber(amount: Double, unit: String?, lang: Lang): String {
@@ -104,7 +107,7 @@ fun showQuantity(quantity: Quantity, showing: Showing): String {
     val (amount, unit) = if (known == null) quantity.copy(amount = size) else inGoodUnit(size, known, showing.measures)
     val number = showNumber(if (quantity.amount < 0) -amount else amount, unit, showing.lang)
 
-    return listOf(number, unitLabel(unit, rounded(amount), showing.lang)).filter(String::isNotEmpty).joinToString(" ")
+    return listOf(number, unitLabel(unit, rounded(amount), showing)).filter(String::isNotEmpty).joinToString(" ")
 }
 
 fun showQuantities(quantities: List<Quantity>, showing: Showing): String =

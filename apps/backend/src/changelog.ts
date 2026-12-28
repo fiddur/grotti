@@ -9,6 +9,10 @@ export const releases: Release[] = [
         sv: 'Koppla en lista till en av dina listor hos ICA, så hålls de lika: saker, mängder och vad som är avbockat går åt båda hållen. Du kopplar under ICA i listans meny. Den som sköter servern slår på det under Inställningar, och servern måste stå i Sverige',
         en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
       },
+      {
+        sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
+        en: 'Grotti can now be translated into more languages. docs/TRANSLATING.md on GitHub tells how',
+      },
     ],
   },
   {

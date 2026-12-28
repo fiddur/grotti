@@ -1,16 +1,16 @@
 import type { Lang, Say } from '@grotti/shared'
 
-const places: Record<Lang, string> = { sv: 'sv-SE', en: 'en-GB' }
+import { localeOf } from '@grotti/shared'
 
 export const dayOf = (time: string, lang: Lang): string => {
   const day = new Date(time)
   const year = day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
 
-  return new Intl.DateTimeFormat(places[lang], { day: 'numeric', month: 'long', ...year }).format(day)
+  return new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long', ...year }).format(day)
 }
 
 export const clockOf = (time: string, lang: Lang): string =>
-  new Intl.DateTimeFormat(places[lang], { hour: '2-digit', minute: '2-digit' }).format(new Date(time))
+  new Intl.DateTimeFormat(localeOf(lang), { hour: '2-digit', minute: '2-digit' }).format(new Date(time))
 
 const isYesterday = (then: Date, now: Date): boolean =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString() === then.toDateString()
