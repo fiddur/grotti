@@ -43,6 +43,16 @@ describe('suggestions', () => {
     ])
   })
 
+  it('that come late and are called what was written take the row of that', () => {
+    const typed = matchingAfter(undefined, 'mjölk', [])
+    const milk = { ...named('Mjölk'), bought_every_days: 7 }
+    const answered = matchingAfter(typed, 'mjölk', [milk, named('Mjölkchoklad')])
+    expect(typed.same).toBeUndefined()
+    expect(answered.same).toBe(milk)
+    expect(answered.later.map(({ name }) => name)).toEqual(['Mjölkchoklad'])
+    expect(matchingAfter(matchingAfter(undefined, 'mjölk', [milk]), 'mjölk', [milk]).same).toBeUndefined()
+  })
+
   it('of what is often bought stay until all of them are on the list', () => {
     const [milk, bread, eggs] = [named('Mjölk'), named('Bröd'), named('Ägg')]
     const on_list = new Set<string>()

@@ -367,7 +367,11 @@ private fun stillRows(
         still.leave()
         looks++
     }
-    LaunchedEffect(isElsewhere) { leave() }
+    var wasElsewhere by remember { mutableStateOf(isElsewhere) }
+    LaunchedEffect(isElsewhere) {
+        if (isElsewhere != wasElsewhere) leave()
+        wasElsewhere = isElsewhere
+    }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { leave() } }
     LaunchedEffect(place) { snapshotFlow { place.isScrollInProgress }.collect { if (it) still.scroll() } }
     LaunchedEffect(next, looks) {

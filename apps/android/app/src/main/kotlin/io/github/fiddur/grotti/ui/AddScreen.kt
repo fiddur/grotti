@@ -209,21 +209,19 @@ private fun Offers(
         shown.matching(written.name, asked, before[0]).also { before[0] = it }
     }
     val amount = written.amount?.let { showQuantities(listOf(Quantity(it, written.unit)), showing) }.orEmpty()
-    fun offers(all: List<Suggestion>) = all.map<Suggestion, @Composable () -> Unit> { known ->
-        {
-            Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
-                onAdd(written.copy(name = known.name), known.thingId)
-            }
+    fun offer(known: Suggestion): @Composable () -> Unit = {
+        Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
+            onAdd(written.copy(name = known.name), known.thingId)
         }
     }
     val isThere = matching.first.any { nameKey(it.name) == nameKey(written.name) }
-    val asWritten: @Composable () -> Unit = {
+    val asWritten = matching.same?.let(::offer) ?: {
         Offer(stringResource(R.string.quoted, written.name), stringResource(R.string.add_as_written), amount) {
             onAdd(written, null)
         }
     }
 
-    Rows(offers(matching.first) + (if (isThere) emptyList() else listOf(asWritten)) + offers(matching.later))
+    Rows(matching.first.map(::offer) + (if (isThere) emptyList() else listOf(asWritten)) + matching.later.map(::offer))
 }
 
 /** Beside each other in one row, so that there is room for the list. */

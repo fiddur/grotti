@@ -61,6 +61,7 @@ const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }
 
 const Offer = ({
   name,
+  still = nameKey(name),
   about,
   amount,
   unseen = '',
@@ -68,13 +69,14 @@ const Offer = ({
   onAdd,
 }: {
   name: string
+  still?: string
   about: string
   amount: string
   unseen?: string
   isAdded?: boolean
   onAdd: () => void
 }) => (
-  <li data-still={`offer ${nameKey(name)}`}>
+  <li data-still={`offer ${still}`}>
     <button
       type="button"
       class="row"
@@ -105,33 +107,32 @@ const Offers = ({
   written: WrittenItem
   onAdd: (item: WrittenItem, thing_id?: string | null) => void
 }) => {
-  const { first, later } = useMatching(here, shown, written)
+  const { first, later, same } = useMatching(here, shown, written)
   const amount =
     written.amount === null ? '' : amountOf(here, shown, [{ amount: written.amount, unit: written.unit }])
   const isThere = first.some(({ name }) => nameKey(name) === nameKey(written.name))
+  const offer = (known: Known) => ({
+    name: known.name,
+    about: aboutMatch(here, shown, known, written),
+    amount,
+    onAdd: () => onAdd({ ...written, name: known.name }, known.thing_id),
+  })
+  const as_written =
+    same === undefined
+      ? {
+          name: here.say('quoted', { text: written.name }),
+          about: here.say('add_as_written'),
+          amount,
+          onAdd: () => onAdd(written),
+        }
+      : offer(same)
   const offers = (all: readonly Known[]) =>
-    all.map((known) => (
-      <Offer
-        key={nameKey(known.name)}
-        name={known.name}
-        about={aboutMatch(here, shown, known, written)}
-        amount={amount}
-        onAdd={() => onAdd({ ...written, name: known.name }, known.thing_id)}
-      />
-    ))
+    all.map((known) => <Offer key={nameKey(known.name)} {...offer(known)} />)
 
   return (
     <ul class="rows offers" aria-label={here.say('suggestions')}>
       {offers(first)}
-      {isThere ? null : (
-        <Offer
-          key="as written"
-          name={here.say('quoted', { text: written.name })}
-          about={here.say('add_as_written')}
-          amount={amount}
-          onAdd={() => onAdd(written)}
-        />
-      )}
+      {isThere ? null : <Offer key="as written" still="as written" {...as_written} />}
       {offers(later)}
     </ul>
   )
