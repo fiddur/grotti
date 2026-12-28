@@ -5,7 +5,7 @@ import { localPath, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 
-import type { Known } from './copy/copy.ts'
+import type { Copy, Known } from './copy/copy.ts'
 import type { Live, LiveNow } from './copy/live.ts'
 import type { Here, Outer } from './here.ts'
 
@@ -43,7 +43,7 @@ import { Setup } from './sign-in/setup.tsx'
 import { SignIn } from './sign-in/sign-in.tsx'
 import { useAnswer } from './use.ts'
 
-const useLanguage = (known: Known | null, live: Live): Pick<Outer, 'lang' | 'chooseLang'> => {
+const useLanguage = ({ known, read_at }: Copy, live: Live): Pick<Outer, 'lang' | 'chooseLang'> => {
   const me = known?.me ?? null
   const [chosen, setChosen] = useState(chosenHere)
   const lang = langFor({ me, chosen, server: known?.state.default_lang, device: langHere() })
@@ -65,7 +65,7 @@ const useLanguage = (known: Known | null, live: Live): Pick<Outer, 'lang' | 'cho
         .then(live.refresh)
         .catch(() => undefined)
     }
-  }, [chosen, lang_from])
+  }, [chosen, lang_from, read_at])
 
   const choose = (wanted: Lang) => {
     keepChosen(wanted)
@@ -224,7 +224,7 @@ const useLive = (live: Live): LiveNow => {
 export const App = ({ live }: { live: Live }) => {
   const now = useLive(live)
   const { known } = now.copy
-  const { lang, chooseLang } = useLanguage(known, live)
+  const { lang, chooseLang } = useLanguage(now.copy, live)
   const say = sayIn(lang)
   const isAsking = now.contact === 'asking'
   if (known === null && !isAsking) {

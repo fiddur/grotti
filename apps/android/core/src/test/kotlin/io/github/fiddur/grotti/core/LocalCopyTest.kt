@@ -197,20 +197,23 @@ class LocalCopyTest {
     @Test
     fun `knows what language the person wants, for as long as they are signed in`() {
         copy.clear()
-        assertEquals(AS_PHONE, copy.language)
+        assertEquals(asPhone, copy.language)
 
         copy.belongsTo(me())
-        assertEquals(AS_PHONE, copy.language)
+        assertEquals(asPhone, copy.language)
 
         copy.belongsTo(me().copy(langFrom = LangFrom.PERSON))
-        assertEquals("sv", copy.language)
+        assertEquals(Language("sv", isTheirOwn = true), copy.language)
+
+        copy.belongsTo(me().copy(langFrom = LangFrom.SERVER))
+        assertEquals(Language("sv", isTheirOwn = false), copy.language)
 
         sql.run("delete from fact where name = 'language'")
         assertNull(copy.language)
 
         copy.belongsTo(me().copy(langFrom = LangFrom.PERSON))
         copy.clear()
-        assertEquals(AS_PHONE, copy.language)
+        assertEquals(asPhone, copy.language)
     }
 
     @Test

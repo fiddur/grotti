@@ -1,4 +1,4 @@
-import type { Lang, LangChoice, Me, NewLang } from '@grotti/shared'
+import type { Lang, LangFrom, NewLang } from '@grotti/shared'
 
 import { langNames, langs, pickLang } from '@grotti/shared'
 
@@ -8,15 +8,12 @@ export const langOptions = langs
   .map((value) => ({ value, label: langNames[value] }))
   .toSorted((one, other) => one.label.localeCompare(other.label))
 
-const isLang = (value: string | null): value is Lang => langs.some((lang) => lang === value)
+export const knownLang = (tag: string | null | undefined): Lang | undefined =>
+  langs.find((lang) => lang === tag)
 
 export const langHere = (): Lang => pickLang(navigator.languages)
 
-export const chosenHere = (): Lang | undefined => {
-  const kept = sessionStorage.getItem(KEPT)
-
-  return isLang(kept) ? kept : undefined
-}
+export const chosenHere = (): Lang | undefined => knownLang(sessionStorage.getItem(KEPT))
 
 export const keepChosen = (lang: Lang): void => sessionStorage.setItem(KEPT, lang)
 
@@ -31,17 +28,16 @@ export const newLang = (): NewLang => {
 export const langFor = ({
   me,
   chosen,
-  server = 'auto',
+  server,
   device,
 }: {
-  me: Pick<Me, 'lang' | 'lang_from'> | null
+  me: { lang: string; lang_from?: LangFrom | undefined } | null
   chosen: Lang | undefined
-  server: LangChoice | undefined
+  server: string | undefined
   device: Lang
 }): Lang => {
-  if (me !== null && me.lang_from === 'person') return me.lang
-  if (chosen !== undefined) return chosen
-  if (me !== null) return me.lang_from === 'device' ? device : me.lang
+  const theirs = me === null || me.lang_from === 'device' ? undefined : knownLang(me.lang)
+  if (me?.lang_from === 'person') return theirs ?? device
 
-  return server === 'auto' ? device : server
+  return chosen ?? (me === null ? knownLang(server) : theirs) ?? device
 }

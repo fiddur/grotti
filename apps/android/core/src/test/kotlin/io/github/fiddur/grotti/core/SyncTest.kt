@@ -300,11 +300,33 @@ class SyncTest {
         catchUp()
         answer("GET /api/me", me().copy(langFrom = LangFrom.PERSON))
         catchUp()
-        assertEquals(AS_PHONE, copy.language)
+        assertEquals(asPhone, copy.language)
 
         sync.doubt()
         catchUp()
-        assertEquals("sv", copy.language)
+        assertEquals("sv", copy.language?.tag)
+    }
+
+    @Test
+    fun `asks once more when the doubt came while it was asking`() {
+        answer("GET /api/me", me())
+        val first = answers.getValue("GET /api/me")
+        answers["GET /api/me"] = { request -> first(request).also { sync.doubt() } }
+        catchUp()
+
+        answer("GET /api/me", me().copy(langFrom = LangFrom.PERSON))
+        catchUp()
+        assertEquals("sv", copy.language?.tag)
+    }
+
+    @Test
+    fun `asks again when nobody answered`() {
+        answers["GET /api/me"] = { refusal(500, "failed") }
+        assertEquals(Contact.SERVER_TROUBLE, catchUp())
+
+        answer("GET /api/me", me())
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals("elin", copy.person?.id)
     }
 
     @Test

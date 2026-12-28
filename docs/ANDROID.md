@@ -43,17 +43,22 @@ It starts a server and a made-up Byggvir with two recipes (`tryouts/made-up-bygg
 
 With `update` it instead installs an older build, signs in and ticks something while the server refuses the old app.
 Then it updates the app from the server, looks for the tick on the server, stops the server and checks that the lists
-are still there.
+are still there. Last it disconnects, and checks that the updated app offers to sign in to the server it came from.
 
 CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
 wide. They are saved with each run as `phone-26` and `phone-36`.
 
 ## How people sign in
 
-They scan the QR code on their account page, or press "Open in the app" on `/app` or the account page in the phone's own
-browser. That button is a link, `grotti://connect?address=<the server>`, which only tells the app of the server. People
-then sign in on the server's own page, since another app could take a link that signs someone in. They can also write
-the address, or scan the code on `/app`.
+The app knows the server that it was downloaded from, so its first screen has "Sign in", which opens that server's own
+page in the browser. There is also a button for using another server. An app that did not come from a server, such as one
+that you build yourself, asks for the server at once.
+
+To choose another server, or to sign in without the browser, people scan the QR code on their account page, or press
+"Open in the app" on `/app` or the account page in the phone's own browser. That button is a link,
+`grotti://connect?address=<the server>`, which only tells the app of the server. People then sign in on the server's own
+page, since another app could take a link that signs someone in. They can also write the address, or scan the code on
+`/app`.
 
 The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
 new refresh token before it uses the access token that came with it, since the old one stops working.
@@ -67,13 +72,30 @@ phone too. The phone keeps the invitation until it is used or turned down.
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
 phone without them.
 
+### How the app knows its server
+
+Every server hands out the same signed app, and none of them has the key. When a server sends `/app/grotti.apk`, it
+writes its address into the file's [signing block](https://source.android.com/docs/security/apksigning/v2), as an entry
+of its own beside the signatures (`signing-block.ts` in the backend). The signatures cover everything in the file except
+that block, and Android ignores entries that it does not know, so the file is still signed by the same key. The app
+reads the entry from its own file (`CameFrom.kt`). `/api/version` tells the size and the hash of the file with the
+address in it, so an update brings the address along.
+
+Since no signature covers the address, anyone who passes the file on can change it, just as they can send a link to a
+server of their own. So the app shows the server's name beside the button, and never connects before someone presses it.
+
+The address is the one the server was set up at. If it moves, new downloads get the new address. An app that is already
+on a phone gets it with its next update, and until then people choose "Use another server".
+
 ## Which language it speaks
 
 The one that the person has chosen on their account, or else the server's default. When there is neither, and before
-someone has signed in, it speaks the language of the phone. The app asks for it each time that it is opened. From
-Android 13 on it tells the phone, which keeps a language for each app, so what someone then chooses in the phone's
-settings holds until the account changes. Before Android 13 it loads its own texts in that language, in `Speaking.kt`:
-every activity and service with texts has to go through `inItsLanguage`.
+someone has signed in, it speaks the language of the phone. The app asks for it each time that it is opened.
+
+From Android 13 on it tells the phone, which keeps a language for each app. What someone chooses for Grotti in the
+phone's settings goes before the server's default, and holds until they choose a language on their account. Before
+Android 13 the app loads its own texts in that language, in `Speaking.kt`: every activity and service with texts has to
+go through `inItsLanguage`.
 
 ## How a Byggvir is connected
 
@@ -134,8 +156,9 @@ of. Android then installs it, and only if it has the same id and is signed with 
 The first time, people have to allow Grotti to install apps.
 
 Every build of `develop` in CI has a higher version than the one before, so the test app is offered each of them. Builds
-that you make yourself all have the version in `package.json`. The test app is therefore also offered another build of
-its own version.
+that you make yourself all have the version in `package.json`. A test app that was downloaded from a server is therefore
+also offered another build of its own version. One that was installed from a computer is not, since its file never is the
+same as the server's.
 
 ## The permanent key
 

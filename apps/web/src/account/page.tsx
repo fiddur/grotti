@@ -1,4 +1,4 @@
-import type { LangChoice, Say, SignInState } from '@grotti/shared'
+import type { LangChoice, Me, Say, SignInState } from '@grotti/shared'
 
 import { langNames } from '@grotti/shared'
 import { useState } from 'preact/hooks'
@@ -7,7 +7,7 @@ import type { Here } from '../here.ts'
 
 import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
-import { langOptions } from '../language.ts'
+import { knownLang, langOptions } from '../language.ts'
 import { Card, Page } from '../page.tsx'
 import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
@@ -16,10 +16,16 @@ import { ConnectedApps } from './connected-apps.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
 
-const notChosen = ({ default_lang = 'auto' }: SignInState, say: Say): string =>
-  default_lang === 'auto'
+const notChosen = ({ default_lang }: SignInState, say: Say): string => {
+  const lang = knownLang(default_lang)
+
+  return lang === undefined
     ? say('language_of_device')
-    : say('language_of_server', { language: langNames[default_lang] })
+    : say('language_of_server', { language: langNames[lang] })
+}
+
+const ownLang = ({ lang, lang_from }: Me): LangChoice =>
+  lang_from === 'server' || lang_from === 'device' ? 'auto' : (knownLang(lang) ?? 'auto')
 
 const You = ({ here: { say, me, state, refresh } }: { here: Here }) => {
   const [name, setName] = useState(me.name)
@@ -53,7 +59,7 @@ const You = ({ here: { say, me, state, refresh } }: { here: Here }) => {
       <Choice
         label={say('language')}
         hint={say('language_text')}
-        value={me.lang_from === 'server' || me.lang_from === 'device' ? 'auto' : me.lang}
+        value={ownLang(me)}
         options={[{ value: 'auto', label: notChosen(state, say) }, ...langOptions]}
         busy={doing.busy}
         onValue={(lang) => update({ lang })}

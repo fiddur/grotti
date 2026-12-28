@@ -55,7 +55,10 @@ run() {
     mkdir -p "$root/shots"
     cp "$picture" "$root/shots/$(basename "$picture" .png)-android-$look.png"
   done
-  if [ "$result" != 0 ]; then what_failed "$here/$module/build/outputs/androidTest-results"; fi
+  if [ "$result" != 0 ]; then
+    what_failed "$here/$module/build/outputs/androidTest-results"
+    adb logcat -d | grep -E 'io\.github\.fiddur\.grotti|AndroidRuntime' | tail -n 200 || true
+  fi
   return "$result"
 }
 

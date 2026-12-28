@@ -1,8 +1,10 @@
 package io.github.fiddur.grotti
 
+import android.app.LocaleManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.LocaleList
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -29,7 +31,6 @@ import io.github.fiddur.grotti.api.models.InviteTarget
 import io.github.fiddur.grotti.api.models.LangFrom
 import io.github.fiddur.grotti.api.models.Right
 import io.github.fiddur.grotti.api.models.ServerSettings
-import io.github.fiddur.grotti.core.AS_PHONE
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -65,6 +66,13 @@ class SettingsTest {
 
         return rule.activity.createConfigurationContext(spoken).getString(id)
     }
+
+    private fun toldToSpeak(): String =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            rule.activity.phone.language.tag
+        } else {
+            rule.activity.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
+        }
 
     private fun waitFor(what: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(what, WAIT)
 
@@ -211,12 +219,12 @@ class SettingsTest {
         press(name)
         waitFor(sayIn(language, R.string.language_text))
         waitOnServer("The language is") { me.getMe().run { lang.value == language && langFrom == LangFrom.PERSON } }
-        assertEquals(language, rule.activity.phone.language)
+        assertEquals(language, toldToSpeak())
         picture("language-chosen")
 
         press(sayIn(language, R.string.language_of_device))
         waitOnServer("No language is") { me.getMe().langFrom == LangFrom.DEVICE }
-        rule.waitUntil("The app speaks as the phone", WAIT) { rule.activity.phone.language == AS_PHONE }
+        rule.waitUntil("The app speaks as the phone", WAIT) { toldToSpeak() == "" }
     }
 
     @Test

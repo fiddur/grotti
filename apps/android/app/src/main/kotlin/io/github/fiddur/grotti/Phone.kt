@@ -12,14 +12,15 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.ReleaseNote
 import io.github.fiddur.grotti.api.models.VersionInfo
 import io.github.fiddur.grotti.api.refusalIn
-import io.github.fiddur.grotti.core.AS_PHONE
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
+import io.github.fiddur.grotti.core.Language
 import io.github.fiddur.grotti.core.Update
-import io.github.fiddur.grotti.core.byggvirAnswerIn
+import io.github.fiddur.grotti.core.asPhone
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
+import io.github.fiddur.grotti.core.byggvirAnswerIn
 import io.github.fiddur.grotti.core.invitationIn
 import io.github.fiddur.grotti.core.invitationToOpenIn
 import io.github.fiddur.grotti.core.isServerCode
@@ -47,6 +48,8 @@ private const val NOT_NOW = "not_now"
 private const val ASKED_TO_NOTIFY = "asked_to_notify"
 private const val PANTRY_BY_THING = "pantry_by_thing"
 private const val LANGUAGE = "language"
+private const val TOLD_ANDROID = "told_android"
+private const val IS_OWN = "_is_own"
 private const val INVITED_TO = "invited_to"
 private const val INVITED_BY = "invited_by"
 private const val INVITED_IN_BROWSER = "invited_in_browser"
@@ -76,6 +79,8 @@ class Phone(
     private val installed: () -> InstalledApp,
     private val connect: (address: String) -> Grotti,
     private val accountOn: (address: String) -> Account,
+    /** The server that the app was downloaded from, which people can sign in to without saying where it is. */
+    val cameFrom: String?,
 ) {
     private val currentServer = MutableStateFlow(saved.getString(SERVER, null))
     private val currentAccount = MutableStateFlow(currentServer.value?.let(accountOn))
@@ -88,6 +93,8 @@ class Phone(
     private val lastByggvirAnswer = MutableStateFlow<FinishRecipeSourceInput?>(null)
     private val lastInvited = MutableStateFlow(savedInvitation())
     private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
+
+    private val lookingElsewhere = MutableStateFlow(false)
 
     private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
 
@@ -102,6 +109,9 @@ class Phone(
 
     /** The server that someone wants to connect to, by a button on its web pages. */
     val wanted: StateFlow<String?> = wantedServer
+
+    /** The person wants another server than the one in [cameFrom]. */
+    val isLookingElsewhere: StateFlow<Boolean> = lookingElsewhere
 
     /** Kept until the person has answered it, also while they connect and sign in. */
     val invited: StateFlow<Invited?> = lastInvited
@@ -118,15 +128,28 @@ class Phone(
     /** How the person wants to see the pantry on this phone. Otherwise it is by place. */
     val isPantryByThing: StateFlow<Boolean> = byThing
 
-    /** The language that the app was last told to speak. */
-    var language: String
-        get() = saved.getString(LANGUAGE, null) ?: AS_PHONE
-        set(value) = saved.edit { putString(LANGUAGE, value) }
+    /** What the app speaks by itself, before Android 13. */
+    var language: Language
+        get() = languageIn(LANGUAGE)
+        set(value) = keep(LANGUAGE, value)
+
+    /** What Android was last told to speak in the app, from Android 13 on. A phone may be updated from the one to the other. */
+    var toldAndroid: Language
+        get() = languageIn(TOLD_ANDROID)
+        set(value) = keep(TOLD_ANDROID, value)
+
+    private fun languageIn(name: String) =
+        Language(saved.getString(name, null).orEmpty(), saved.getBoolean("$name$IS_OWN", false))
+
+    private fun keep(name: String, language: Language) = saved.edit {
+        putString(name, language.tag)
+        putBoolean("$name$IS_OWN", language.isTheirOwn)
+    }
 
     /** The language that the person wants, or null while that is not known. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val wantedLanguage: Flow<String?> = currentAccount
-        .flatMapLatest { account -> account?.copy?.run { changed.map { language } } ?: flowOf(AS_PHONE) }
+    val wantedLanguage: Flow<Language?> = currentAccount
+        .flatMapLatest { account -> account?.copy?.run { changed.map { language } } ?: flowOf(asPhone) }
         .flowOn(Dispatchers.IO)
         .distinctUntilChanged()
 
@@ -152,6 +175,7 @@ class Phone(
         val signedIn = link?.let { account.signInWith(it) }
         isNewServer = link == null && invitation == null && !isFromPage
         useServer(address, account, asked)
+        lookElsewhere(false)
         invitation?.let { keep(Invited(it)) }
         lastSigningIn.value = signedIn
 
@@ -229,6 +253,10 @@ class Phone(
         byThing.value = isWanted
     }
 
+    fun lookElsewhere(isWanted: Boolean) {
+        lookingElsewhere.value = isWanted
+    }
+
     fun forgetWanted() {
         wantedServer.value = null
     }
@@ -266,7 +294,7 @@ class Phone(
         saidNotNow.value = update.app.sha256
     }
 
-    suspend fun leaveServer() {
+    suspend fun leaveServer(isForAnother: Boolean = false) {
         val account = currentAccount.value
         val tokens = try {
             account?.signOut()
@@ -274,6 +302,7 @@ class Phone(
             lastSigningIn.value = SigningIn.NOT_SAVED
             return
         }
+        lookElsewhere(isForAnother)
         useServer(null, null, null)
         if (tokens != null) account?.giveBack(tokens)
     }

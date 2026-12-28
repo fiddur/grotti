@@ -5,6 +5,7 @@ import { readConfig } from './config.ts'
 import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
+import { carryApp } from './services/android-app.ts'
 import { createAttempts } from './services/attempts.ts'
 import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
@@ -13,7 +14,6 @@ import { prune } from './services/prune.ts'
 import { createRenewals } from './services/renewals.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
-import { readAndroidApp } from './services/versions.ts'
 
 const config = readConfig(process.env)
 
@@ -31,7 +31,7 @@ const openDb = () => {
 const handle = openDb()
 runMigrations(handle)
 
-const android_app = readAndroidApp(config.apk_file)
+const android_app = carryApp(config.apk_file)
 const now = () => new Date()
 const app = buildApp(
   {

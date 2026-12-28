@@ -43,7 +43,7 @@ class Sync(
 
     suspend fun catchUp(): Contact = alone { if (isOver) Contact.SIGNED_OUT else talk() }
 
-    /** Asks who it is once more before the next catching up, since they may have changed their language elsewhere. */
+    /** Asks who it is once more before the next catching up, also when that is being asked right now. */
     fun doubt() {
         isChecked = false
     }
@@ -99,8 +99,8 @@ class Sync(
 
     private suspend fun checkWhose() {
         if (isChecked) return
-        copy.belongsTo(grotti.me.getMe())
         isChecked = true
+        runCatching { copy.belongsTo(grotti.me.getMe()) }.onFailure { isChecked = false }.getOrThrow()
     }
 
     private suspend fun sendAll(): Contact {

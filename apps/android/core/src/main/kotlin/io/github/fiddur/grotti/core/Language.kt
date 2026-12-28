@@ -4,11 +4,23 @@ import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.LangFrom
 import io.github.fiddur.grotti.api.models.Me
 
-/** No language of its own, which Android writes as an empty tag too. */
-const val AS_PHONE = ""
+/** An empty [tag] is what Android calls no language of its own. [isTheirOwn] when they have chosen it on their account. */
+data class Language(val tag: String, val isTheirOwn: Boolean)
 
-private val chosen = setOf(LangFrom.PERSON, LangFrom.SERVER)
+val asPhone = Language("", isTheirOwn = false)
 
 /** What the app speaks to them. A language that only a newer version of the app knows is none here. */
-val Me.language: String
-    get() = if (langFrom in chosen && lang != Lang.UNKNOWN_DEFAULT_OPEN_API) lang.value else AS_PHONE
+val Me.language: Language
+    get() = when {
+        lang == Lang.UNKNOWN_DEFAULT_OPEN_API -> asPhone
+        langFrom == LangFrom.PERSON -> Language(lang.value, isTheirOwn = true)
+        langFrom == LangFrom.SERVER -> Language(lang.value, isTheirOwn = false)
+        else -> asPhone
+    }
+
+/**
+ * If a phone that keeps a language for each app should be told what is [wanted]. When it has another one, [onPhone], than
+ * it was [told] here, the person has chosen that in its settings, which only a choice on their account replaces.
+ */
+fun shouldTell(wanted: Language, told: Language, onPhone: String): Boolean =
+    wanted != told && (wanted.isTheirOwn || onPhone == told.tag)
