@@ -3667,8 +3667,8 @@
         "tags": [
           "server"
         ],
-        "summary": "Sign someone out everywhere and stop them from signing in, without deleting anything",
-        "description": "Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.\n\nNeeds the right server:write.",
+        "summary": "Sign someone out everywhere and stop them from signing in, without deleting what they have done",
+        "description": "Sign someone out everywhere and stop them from signing in, without deleting what they have done. Links for many to households that they are in, or see a list of, stop working. For admins. Only a superadmin can pause another admin.\n\nNeeds the right server:write.",
         "parameters": [
           {
             "name": "account_id",
@@ -5413,7 +5413,7 @@
             ]
           },
           "for_many": {
-            "description": "Everyone with the link can join, until it expires or someone in the household leaves, is removed or is paused",
+            "description": "Everyone with the link can join, until it expires, someone leaves the household, or a member or a guest on its lists is removed or paused",
             "type": "boolean"
           }
         },

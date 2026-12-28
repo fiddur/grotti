@@ -33,7 +33,7 @@ export const server = area({
     method: 'POST',
     path: '/api/server/users/{account_id}/pause',
     about:
-      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.',
+      'Sign someone out everywhere and stop them from signing in, without deleting what they have done. Links for many to households that they are in, or see a list of, stop working. For admins. Only a superadmin can pause another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),

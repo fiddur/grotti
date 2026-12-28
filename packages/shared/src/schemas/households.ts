@@ -95,7 +95,7 @@ export const InviteSchema = named(
       .boolean()
       .optional()
       .describe(
-        'Everyone with the link can join, until it expires or someone in the household leaves, is removed or is paused',
+        'Everyone with the link can join, until it expires, someone leaves the household, or a member or a guest on its lists is removed or paused',
       ),
   }),
 )
