@@ -1,13 +1,12 @@
 import type { Quantity } from '@grotti/shared'
 
 import { readQuantity } from '@grotti/shared'
-import { useEffect, useId, useState } from 'preact/hooks'
+import { useId, useState } from 'preact/hooks'
 
 import type { Here } from './here.ts'
-import type { Typing } from './typed.ts'
 
 import { Problem, TextField } from './form.tsx'
-import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
+import { useTyped } from './use-typed.ts'
 
 export const AmountField = ({
   here: { say },
@@ -22,36 +21,19 @@ export const AmountField = ({
   small?: boolean
   onAmount: (quantity: Quantity | null) => void
 }) => {
-  const [typing, setTyping] = useState<Typing>()
   const [isWrong, setWrong] = useState(false)
   const problem = useId()
-  const value = textIn(typing, now)
-  const write = (text: string) => setTyping((typed) => typedInto(typed, text, now))
+  const { value, write, save } = useTyped({
+    now,
+    send: (text) => {
+      const quantity = text === '' ? null : readQuantity(text)
+      setWrong(quantity === undefined)
+      if (quantity === undefined) return false
+      onAmount(quantity)
 
-  useEffect(() => setTyping((typed) => afterChange(typed, now)), [now])
-
-  const save = () => {
-    const text = toSend(typing, now)
-    if (text === undefined) {
-      setWrong(false)
-
-      return typing?.is_sent === true ? undefined : setTyping(undefined)
-    }
-    const quantity = text === '' ? null : readQuantity(text)
-    setWrong(quantity === undefined)
-    if (quantity === undefined) return undefined
-    setTyping(asSent(text, now))
-
-    return onAmount(quantity)
-  }
-
-  useEffect(() => {
-    const saveHidden = () => {
-      if (document.visibilityState === 'hidden') save()
-    }
-    document.addEventListener('visibilitychange', saveHidden)
-
-    return () => document.removeEventListener('visibilitychange', saveHidden)
+      return true
+    },
+    onSame: () => setWrong(false),
   })
 
   return (

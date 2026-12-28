@@ -13,10 +13,12 @@ import {
   inGroup,
   makeList,
   merge,
+  nameField,
   openedList,
   openItem,
   openList,
   remove,
+  rename,
   setAmount,
   thing,
   tick,
@@ -169,10 +171,8 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
 const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
-  await page.getByRole('button', { name: 'Name and section' }).click()
-  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('dark coffee')
-  await page.getByRole('dialog').getByLabel('Section').selectOption({ label: 'Drinks' })
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await rename(page, 'dark coffee')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
 
@@ -273,21 +273,55 @@ const withoutAPlaceToKeep = async (ok: Ok, { page }: Shopper) => {
   ok(true, 'the lists work in a browser that keeps nothing')
 }
 
-const twoDialogs = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+const renamedMeanwhile = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await openList(elin.page, FOOD)
   await openItem(elin.page, 'tea')
-  await elin.page.getByRole('button', { name: 'Name and section' }).click()
+  await nameField(elin.page).fill('black tea')
   await openList(olle.page, FOOD)
   await openItem(olle.page, 'tea')
-  await olle.page.getByRole('button', { name: 'Name and section' }).click()
-  await olle.page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('green tea')
-  await olle.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await rename(olle.page, 'green tea')
   await thing(elin.page, 'green tea').waitFor({ state: 'attached' })
-  await elin.page.getByRole('dialog').getByLabel('Section').selectOption({ label: 'Drinks' })
-  await elin.page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  ok((await nameField(elin.page).inputValue()) === 'black tea', 'a name that is being written stays')
+  await nameField(elin.page).fill('tea')
+  await elin.page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await backToList(olle.page)
   await inGroup(olle.page, 'Drinks', 'green tea').waitFor()
   ok(true, 'one renames while another picks a section: both count')
+}
+
+const clickWithoutFocus = (element: HTMLElement | SVGElement) => {
+  if (element instanceof HTMLElement) element.click()
+}
+
+const renamedAndLeft = async (ok: Ok, { page }: Shopper) => {
+  await openList(page, FOOD)
+  await add(page, 'vingar')
+  await openItem(page, 'vingar')
+  await nameField(page).fill(' ')
+  await nameField(page).press('Enter')
+  ok((await nameField(page).inputValue()) === 'vingar', 'without a name, a thing keeps the one it had')
+
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') sent.push(request.url())
+  })
+  await nameField(page).fill('vinegar')
+  await thing(page, 'milk').locator('.open-it').evaluate(clickWithoutFocus)
+  await page.getByRole('heading', { level: 2, name: 'milk', exact: true }).waitFor()
+  await thing(page, 'vinegar').waitFor()
+  await page.waitForTimeout(500)
+  ok(sent.length === 1, 'a new name is saved once when another thing is opened while it is written')
+
+  await openItem(page, 'vinegar')
+  await nameField(page).fill('white vinegar')
+  await page.getByRole('button', { name: 'Remove vinegar from the list' }).evaluate(clickWithoutFocus)
+  await page.getByRole('heading', { level: 2 }).filter({ hasText: 'vinegar' }).waitFor({ state: 'detached' })
+  await page.waitForTimeout(500)
+  await openList(page, FOOD)
+  ok(
+    (await page.locator('.thing').filter({ hasText: 'vinegar' }).count()) === 0,
+    'what is removed while its name is written stays removed',
+  )
 }
 
 export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) => {
@@ -307,7 +341,8 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await deletedMeanwhile(ok, shoot, ...people)
   await inTwoTabs(ok, people[0])
   await withoutAPlaceToKeep(ok, people[0])
-  await twoDialogs(ok, ...people)
+  await renamedMeanwhile(ok, ...people)
+  await renamedAndLeft(ok, people[0])
   await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
 }

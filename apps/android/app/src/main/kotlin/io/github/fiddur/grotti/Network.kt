@@ -52,6 +52,8 @@ private fun newsIn(account: Account) = News(account.copy.notices(), account.copy
 class SendJob : JobService() {
     private var sending: Job? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inItsLanguage())
+
     override fun onStartJob(params: JobParameters): Boolean {
         val account = phone.account.value ?: return false
         sending = scope.launch {

@@ -1,0 +1,50 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+
+import type { Typing } from './typed.ts'
+
+import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
+
+export const useTyped = ({
+  now,
+  send,
+  onSame,
+}: {
+  now: string
+  send: (text: string) => boolean
+  onSame?: () => void
+}) => {
+  const [typing, show] = useState<Typing>()
+  const latest = useRef<Typing>(typing)
+  const put = (typed: Typing) => {
+    latest.current = typed
+    show(typed)
+  }
+
+  useEffect(() => put(afterChange(latest.current, now)), [now])
+
+  const save = () => {
+    const text = toSend(latest.current, now)
+    if (text === undefined) {
+      onSame?.()
+      if (latest.current?.is_sent !== true) put(undefined)
+    } else if (send(text)) {
+      put(asSent(text, now))
+    }
+  }
+
+  useEffect(() => {
+    const saveHidden = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    document.addEventListener('visibilitychange', saveHidden)
+
+    return () => document.removeEventListener('visibilitychange', saveHidden)
+  })
+
+  return {
+    value: textIn(typing, now),
+    write: (text: string) => put(typedInto(latest.current, text, now)),
+    drop: () => put(undefined),
+    save,
+  }
+}

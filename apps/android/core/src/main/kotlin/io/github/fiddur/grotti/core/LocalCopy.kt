@@ -35,6 +35,9 @@ private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
+private const val LANGUAGE = "language"
+private const val IS_OWN_LANGUAGE = "is_own_language"
+private const val YES = "yes"
 private const val SEEN = "seen"
 private const val READING_FROM = "reading_from"
 private const val READING_BY = "reading_by"
@@ -68,6 +71,10 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     /** Saved as plain texts, so that every version of the app can tell whose the waiting changes are. */
     val person: Person?
         get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty()) }
+
+    /** What the app speaks to them. Null when an older version of the app was told who they are. */
+    val language: Language?
+        get() = if (person == null) asPhone else fact(LANGUAGE)?.let { Language(it, fact(IS_OWN_LANGUAGE) == YES) }
 
     val seen: Long
         get() = fact(SEEN)?.toLong() ?: 0
@@ -181,10 +188,19 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         if (chosenHousehold != id) write { setFact(CHOSEN, id) }
     }
 
-    fun belongsTo(me: Me) = write {
-        if (person?.id != me.id) forget()
-        setFact(PERSON_ID, me.id)
-        setFact(PERSON_NAME, me.name)
+    /** Written down only when it is new, since that has every screen read again. */
+    fun belongsTo(me: Me) {
+        val told = mapOf(
+            PERSON_ID to me.id,
+            PERSON_NAME to me.name,
+            LANGUAGE to me.language.tag,
+            IS_OWN_LANGUAGE to if (me.language.isTheirOwn) YES else "",
+        )
+        if (told.all { (name, value) -> fact(name) == value }) return
+        write {
+            if (person?.id != me.id) forget()
+            told.forEach(::setFact)
+        }
     }
 
     fun clear() = write { forget() }

@@ -2,7 +2,7 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
-    version: '0.3.0',
+    version: '0.4.0',
     date: '2026-12-28',
     notes: [
       {
@@ -12,6 +12,24 @@ export const releases: Release[] = [
       {
         sv: 'Slå ihop två rader som är samma sak, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
+      },
+    ],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
+        en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
+      },
+      {
+        sv: 'Den som sköter servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
+        en: 'Whoever runs the server can choose a default language under Settings. It is for everyone who hasn’t chosen a language themselves, and for the sign-in page. You can also change the language there before you sign in',
+      },
+      {
+        sv: 'Klicka på en sak på listan för att ändra vad den heter. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
+        en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
       },
       {
         sv: 'Androidappen vet vilken server den hämtades från. Öppna den och tryck på ”Logga in”, så behöver du varken skanna en kod eller skriva en adress. Det går fortfarande att välja en annan server',

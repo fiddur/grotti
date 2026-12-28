@@ -22,7 +22,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.BuildConfig
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
-import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.LangChoice
 import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.OneTimeLink
 import io.github.fiddur.grotti.api.models.RefusalCode
@@ -121,25 +121,25 @@ fun AccountScreen(phone: Phone, account: Account, ways: Ways, onThisPhone: () ->
 
 @Composable
 fun YouScreen(account: Account, onBack: () -> Unit) {
-    val me = reading(account) { me.getMe() }
-    val changing = asking<Me>(account) { me.put(it) }
+    val found = reading(account) { me.getMe() to account.askState() }
+    val changing = asking<Me>(account) { changed -> found.value?.let { (_, state) -> found.put(changed to state) } }
     val canChange = isOn(account) && !changing.isBusy
     val change = { input: UpdateMeInput ->
         changing.ask { this.me.updateMe(input).also { account.sync.put { belongsTo(it) } } }
     }
 
     ScrolledPage(stringResource(R.string.you_name), onBack, hostIn(account.address)) {
-        Loaded(account, me) { now ->
+        Loaded(account, found) { (now, state) ->
             Column {
                 NameField(stringResource(R.string.name), now.name, canChange, below = stringResource(R.string.name_text)) {
                     change(UpdateMeInput(name = it))
                 }
                 Choice(
                     stringResource(R.string.language),
-                    listOf(Lang.EN to "English", Lang.SV to "Svenska"),
-                    now.lang,
+                    listOf(LangChoice.AUTO to nameOfNone(state.defaultLang)) + languages,
+                    now.ownLanguage,
                     enabled = canChange,
-                ) { if (it != now.lang) change(UpdateMeInput(lang = it)) }
+                ) { if (it != now.ownLanguage) change(UpdateMeInput(lang = it)) }
             }
         }
         Hint(stringResource(R.string.language_text))

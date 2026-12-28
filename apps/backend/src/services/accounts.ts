@@ -1,4 +1,4 @@
-import type { Lang, Me, ServerRole } from '@grotti/shared'
+import type { Me, NewLang, ServerRole } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { and, count, eq, isNull, lt, or } from 'drizzle-orm'
@@ -27,12 +27,13 @@ export const openAccount = (
     id = newId(),
     name,
     lang,
+    own_lang,
     email = null,
     role = 'user',
-  }: { id?: string; name: string; lang: Lang; email?: string | null; role?: ServerRole },
+  }: NewLang & { id?: string; name: string; email?: string | null; role?: ServerRole },
   at: string,
 ): string => {
-  db.insert(account).values({ id, name, email, role, lang, created_at: at, last_here_at: at }).run()
+  db.insert(account).values({ id, name, email, role, lang, own_lang, created_at: at, last_here_at: at }).run()
 
   return id
 }
@@ -67,8 +68,9 @@ export const updateMe = (
   doing: Doing,
 ): Me => {
   const { id } = viewer.account
-  if (name !== undefined || lang !== undefined) {
-    db.update(account).set({ name, lang }).where(eq(account.id, id)).run()
+  const own_lang = lang === 'auto' ? null : lang
+  if (name !== undefined || own_lang !== undefined) {
+    db.update(account).set({ name, own_lang }).where(eq(account.id, id)).run()
   }
   if (name !== undefined && name !== viewer.account.name) {
     db.update(author)
@@ -78,8 +80,5 @@ export const updateMe = (
     tellWhereSeen(db, id, doing)
   }
 
-  return getMe({
-    ...viewer,
-    account: { ...viewer.account, name: name ?? viewer.account.name, lang: lang ?? viewer.account.lang },
-  })
+  return getMe(db, { ...viewer, account: accountById(db, id) ?? viewer.account })
 }

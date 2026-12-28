@@ -1,7 +1,7 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
 import { adderOf, doerOf, hasId } from '@grotti/shared'
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -10,14 +10,14 @@ import { AmountField } from '../amount-field.tsx'
 import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Comments } from '../comments.tsx'
-import { Dialog } from '../dialog.tsx'
-import { Button, Choice, Form, TextField } from '../form.tsx'
+import { Button, Choice } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { MergeDialog } from '../merge.tsx'
 import { amountsOf, canRemember, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
+import { NameField } from './name-field.tsx'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
 interface InItem {
@@ -86,55 +86,22 @@ const Parts = ({ here, shown, item }: InItem) =>
     </section>
   )
 
-const Details = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
-  const { say, live } = here
-  const [before] = useState({ name: item.name, section_id: item.section_id ?? '' })
-  const [name, setName] = useState(before.name)
-  const [section_id, setSection] = useState(before.section_id)
-  const change = {
-    ...(name.trim() === before.name ? {} : { name: name.trim() }),
-    ...(section_id === before.section_id ? {} : { section_id }),
-  }
-  const save = () => {
-    if (Object.keys(change).length > 0) {
-      void live.make({
+const Where = ({ here, shown, item }: InItem) => (
+  <Choice
+    label={here.say('section')}
+    value={shown.sections.find(({ id }) => id === item.section_id)?.id ?? ''}
+    options={[
+      { value: '', label: here.say('no_section') },
+      ...shown.sections.map(({ id, name }) => ({ value: id, label: name })),
+    ]}
+    onValue={(section_id) =>
+      void here.live.make({
         operation: 'update_item',
-        input: { list_id: item.list_id, item_id: item.id, ...change },
+        input: { list_id: item.list_id, item_id: item.id, section_id },
       })
     }
-    onClose()
-  }
-
-  return (
-    <Dialog title={say('name_and_section')} say={say} onClose={onClose}>
-      <Form doing={{ problem: undefined }} onSubmit={save}>
-        <TextField
-          label={say('name')}
-          value={name}
-          onValue={setName}
-          required
-          pattern=".*\S.*"
-          autocomplete="off"
-        />
-        <Choice
-          label={say('section')}
-          value={section_id}
-          options={[
-            { value: '', label: say('no_section') },
-            ...shown.sections.map((section) => ({ value: section.id, label: section.name })),
-          ]}
-          onValue={setSection}
-        />
-        <div class="buttons">
-          <Button look="main" type="submit">
-            {say('save')}
-          </Button>
-          <Button onClick={onClose}>{say('cancel')}</Button>
-        </div>
-      </Form>
-    </Dialog>
-  )
-}
+  />
+)
 
 const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
   const { list, sections } = shown
@@ -164,11 +131,16 @@ export const findItem = ({ items }: ShownList, id: string): Item | undefined =>
 
 export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: () => void }) => {
   const { say, live } = here
-  const [asked, setAsked] = useState<'details' | 'merge'>()
-  const close = () => setAsked(undefined)
+  const [isMerging, setMerging] = useState(false)
+  const removed = useRef(false)
   const figures = figuresOf(here, shown, item)
   const adder = adderOf(item.added_by, shown.list.fed_by)
   const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
+
+  const leaveRemoved = () => {
+    removed.current = true
+    onLeave()
+  }
 
   return (
     <>
@@ -193,7 +165,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
               operation: 'remove_item',
               input: { list_id: item.list_id, item_id: item.id },
             })
-            onLeave()
+            leaveRemoved()
           }}
         >
           <Icon name="trash" />
@@ -206,9 +178,10 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           on={{ item_id: item.id }}
           tell={(deed) => deedOf(here, shown, deed, item.name)}
           who_sees={say('kept_everyone')}
-          onRemoved={onLeave}
+          onRemoved={leaveRemoved}
         />
       )}
+      <NameField here={here} item={item} removed={removed} />
       <Amount here={here} shown={shown} item={item} />
       {figures === undefined ? null : (
         <p class="soft">
@@ -221,12 +194,12 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           ) : null}
         </p>
       )}
-      <div class="buttons">
-        <Button onClick={() => setAsked('details')}>{say('name_and_section')}</Button>
-        {mergeable(shown, item).length > 1 ? (
-          <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
-        ) : null}
-      </div>
+      <Where here={here} shown={shown} item={item} />
+      {mergeable(shown, item).length > 1 ? (
+        <div class="buttons">
+          <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
+        </div>
+      ) : null}
       <Parts here={here} shown={shown} item={item} />
       <section class="comments">
         <h3>{say('comments')}</h3>
@@ -237,8 +210,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           none={say('no_comments')}
         />
       </section>
-      {asked === 'details' ? <Details here={here} shown={shown} item={item} onClose={close} /> : null}
-      {asked === 'merge' ? <Merge here={here} shown={shown} item={item} onClose={close} /> : null}
+      {isMerging ? <Merge here={here} shown={shown} item={item} onClose={() => setMerging(false)} /> : null}
     </>
   )
 }
