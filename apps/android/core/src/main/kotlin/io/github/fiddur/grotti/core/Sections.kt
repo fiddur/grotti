@@ -7,6 +7,8 @@ private const val NOT_MADE_YET = "new "
 /** The server gives a new section its id, so until then it has one made of its name. */
 private fun idUntilMade(name: String) = "$NOT_MADE_YET${nameKey(name)}"
 
+internal fun isMade(sectionId: String) = !sectionId.startsWith(NOT_MADE_YET)
+
 internal fun List<Section>.named(name: String): Section =
     find { nameKey(it.name) == nameKey(name) } ?: Section(idUntilMade(name), name)
 
@@ -29,4 +31,4 @@ fun ShownList.intoSection(id: String): NewDetails {
 fun ShownList.intoNewSection(name: String): NewDetails = into(sections.named(name.trim()))
 
 private fun into(section: Section) =
-    if (section.id.startsWith(NOT_MADE_YET)) NewDetails(sectionName = section.name) else NewDetails(sectionId = section.id)
+    if (isMade(section.id)) NewDetails(sectionId = section.id) else NewDetails(sectionName = section.name)

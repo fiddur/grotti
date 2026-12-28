@@ -465,6 +465,20 @@ export const halfSeen = (db: Database, item: Item, id: string, seen: number): It
   return half === undefined ? item : halfNow(item, half.row)
 }
 
+export const thingHalfOf = (
+  db: Database,
+  id: string,
+  { name, thing_id }: Pick<Item, 'name' | 'thing_id'>,
+  seen: number,
+): string => {
+  const half = readThings(db, [id])
+    .flatMap((now) => halvesOf(thingJoinsNow(db, now, seen)))
+    .find(({ row }) => hasName(row, name))
+  if (half !== undefined) return half.row.id
+
+  return thing_id !== null && thingIdOf(db, thing_id) === id ? thing_id : id
+}
+
 export interface Taken {
   item: Item
   taken: Item | null

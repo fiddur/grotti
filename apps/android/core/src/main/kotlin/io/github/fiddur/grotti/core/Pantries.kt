@@ -226,7 +226,7 @@ class Pantries internal constructor(
                         addJsonObject {
                             put("id", newId())
                             put("name", item.name)
-                            item.sectionId?.let { put("section_id", it) }
+                            item.sectionId?.takeIf(::isMade)?.let { put("section_id", it) }
                         }
                     }
                 }

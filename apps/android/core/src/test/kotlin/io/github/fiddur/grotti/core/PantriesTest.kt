@@ -187,6 +187,17 @@ class PantriesTest {
     }
 
     @Test
+    fun `leaves out a section that the server has not made when new things are put away`() {
+        buy("Flour")
+        val flour = onList("Flour").id
+        wait("update_item", """{"list_id":"week","item_id":"$flour","section_name":"Baking"}""")
+        pantry.putAway("home", "week", listOf(ToPutAway(onList("Flour"), Goes.In("larder"), emptyList())))
+
+        val added = sent().single { it.startsWith("add_things") }
+        assertEquals("""add_things {"household_id":"home","things":[{"id":"${thingNamed("Flour").id}","name":"Flour"}]}""", added)
+    }
+
+    @Test
     fun `puts the shopping away, new things first`() {
         buy("Lentils", sectionId = "grains")
         buy("Soap")

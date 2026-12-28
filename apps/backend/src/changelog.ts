@@ -10,8 +10,8 @@ export const releases: Release[] = [
         en: 'The rows of a list stay where they are while you use it, so that you do not press the wrong thing. What is ticked off, by you or someone else, only moves to “In the cart” when nobody has touched the list for four seconds. Messages that come while a page is open lie at the bottom instead of pushing away what you were about to press',
       },
       {
-        sv: 'Slå ihop två rader som är samma vara, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
-        en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
+        sv: 'Slå ihop två rader som är samma vara, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kan komma ihåg båda namnen',
+        en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry can remember both names',
       },
       {
         sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',

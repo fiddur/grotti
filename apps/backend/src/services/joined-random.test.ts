@@ -58,7 +58,12 @@ const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): C
       () => ask(who, 'remove_thing', there),
       () => ask(who, 'add_comment', { item_id, text: 'x', change: on.change }),
       () => ask(who, 'remove_item', on),
-      () => ask(who, 'clear_ticked', { ...on, item_ids: [item_id] }),
+      async () => {
+        await ask(who, 'tick_item', on)
+        const clear = { id: crypto.randomUUID(), made_at: later(minutes + 0.5), seen }
+
+        return ask(who, 'clear_ticked', { list_id, item_ids: [item_id], change: clear })
+      },
       () => ask(who, 'put_away', { ...on, items: [{ item_id, ...some }] }),
       () => ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...some }),
     ]
@@ -67,55 +72,68 @@ const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): C
   }
 }
 
-const mergeWhatIsThere = async ({ ask, elin, list_id, items, things }: ReturnType<typeof openHome>) => {
-  const [item, other_item] = await items()
-  if (item !== undefined && other_item !== undefined) {
-    await ask(elin, 'merge_items', { list_id, item_id: item.id, other_id: other_item.id })
+const ways = ['rows before things', 'things before rows', 'rows and things'] as const
+
+const mergeWhatIsThere = async (
+  { ask, elin, list_id, items, things }: ReturnType<typeof openHome>,
+  way: (typeof ways)[number],
+) => {
+  const mergeRows = async () => {
+    const [item, other_item] = await items()
+    if (item === undefined || other_item === undefined) return
+    const both = { list_id, item_id: item.id, other_id: other_item.id }
+    await ask(elin, 'merge_items', { ...both, in_pantry_too: way === 'rows and things' })
   }
+  if (way !== 'things before rows') await mergeRows()
   const [thing, other_thing] = await things()
   if (thing !== undefined && other_thing !== undefined) {
     await ask(elin, 'merge_things', { thing_id: thing.id, other_id: other_thing.id })
   }
+  if (way === 'things before rows') await mergeRows()
 }
 
-it('gives the same as when they are made one after all of it', async () => {
-  for (const seed of Array.from({ length: 40 }, (_, at) => at + 1)) {
-    const random = randomFrom(seed)
-    const changes = Array.from({ length: 6 }, (_, at) => randomChange(random, at + 1))
-    const [mjolk, milk] = [random(9) + 1, random(9) + 1]
+it.each(ways)(
+  'gives the same as when they are made one after all of it, %s',
+  async (way) => {
+    for (const seed of Array.from({ length: 40 }, (_, at) => at + 1)) {
+      const random = randomFrom(seed)
+      const changes = Array.from({ length: 6 }, (_, at) => randomChange(random, at + 1))
+      const [mjolk, milk] = [random(9) + 1, random(9) + 1]
 
-    const after = async (order: 'merged first' | 'merged last') => {
-      const home = openHome()
-      const { ask, maja, list_id, add, have, items, things, itemCalled, thingCalled, shown, stockOf } = home
-      await have({ name: 'Mjölk', stock: [litres(mjolk)] }, { name: 'Milk', stock: [litres(milk)] })
-      await add({ name: 'Mjölk', ...litres(mjolk) }, { name: 'Milk', ...litres(milk) })
-      const ids = Object.fromEntries(
-        await Promise.all(
-          ['Mjölk', 'Milk'].flatMap((name) => [
-            itemCalled(name).then(({ id }) => [name, id]),
-            thingCalled(name).then(({ id }) => [`${name} at home`, id]),
-          ]),
-        ),
-      )
-      const { seen } = await ask(maja, 'get_list', { list_id })
-      const run = async () => {
-        for (const change of changes) await change(home, seen, ids)
-      }
-      if (order === 'merged last') await run()
-      const marked = (await items()).some(({ kept }) => kept !== null)
-      await mergeWhatIsThere(home)
-      if (order === 'merged first') await run()
+      const after = async (order: 'merged first' | 'merged last') => {
+        const home = openHome()
+        const { ask, maja, list_id, add, have, items, things, itemCalled, thingCalled, shown, stockOf } = home
+        await have({ name: 'Mjölk', stock: [litres(mjolk)] }, { name: 'Milk', stock: [litres(milk)] })
+        await add({ name: 'Mjölk', ...litres(mjolk) }, { name: 'Milk', ...litres(milk) })
+        const ids = Object.fromEntries(
+          await Promise.all(
+            ['Mjölk', 'Milk'].flatMap((name) => [
+              itemCalled(name).then(({ id }) => [name, id]),
+              thingCalled(name).then(({ id }) => [`${name} at home`, id]),
+            ]),
+          ),
+        )
+        const { seen } = await ask(maja, 'get_list', { list_id })
+        const run = async () => {
+          for (const change of changes) await change(home, seen, ids)
+        }
+        if (order === 'merged last') await run()
+        const marked = (await items()).some(({ kept }) => kept !== null)
+        await mergeWhatIsThere(home, way)
+        if (order === 'merged first') await run()
 
-      return {
-        amounts: (await shown()).map((one) => one.replace('Milk', 'Mjölk')),
-        is_marked: marked || (await items()).some(({ kept }) => kept !== null),
-        stock: (await things()).map((one) => stockOf(one)),
+        return {
+          amounts: (await shown()).map((one) => one.replace('Milk', 'Mjölk')),
+          is_marked: marked || (await items()).some(({ kept }) => kept !== null),
+          stock: (await things()).map((one) => stockOf(one)),
+        }
       }
+
+      expect({ seed, ...(await after('merged first')) }).toEqual({ seed, ...(await after('merged last')) })
     }
-
-    expect({ seed, ...(await after('merged first')) }).toEqual({ seed, ...(await after('merged last')) })
-  }
-}, 60_000)
+  },
+  60_000,
+)
 
 type Name = 'Mjölk' | 'Milk'
 
