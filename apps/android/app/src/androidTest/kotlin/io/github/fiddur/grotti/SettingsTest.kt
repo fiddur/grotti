@@ -214,7 +214,7 @@ class SettingsTest {
         write(R.string.run_by, "Elin Ek")
         press(R.string.save)
         waitOnServer("Who runs the server") { server.getServerSettings().runBy == "Elin Ek" }
-        waitUntilGone(say(R.string.save))
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
         write(R.string.contact_email, "elin@example.org")
         press(R.string.save)
         waitOnServer("The email for questions") { server.getServerSettings().contactEmail == "elin@example.org" }
