@@ -21,6 +21,7 @@ import {
   thing,
   tick,
 } from './shopping.ts'
+import { rowsStay } from './still.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -42,11 +43,14 @@ const tickedAtOnce = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   const started = Date.now()
   await tick(olle.page, 'flour')
-  await inGroup(elin.page, 'In the cart', 'flour').getByText('Ticked off by Olle').waitFor()
+  await thing(elin.page, 'flour').getByText('Ticked off by Olle').waitFor()
   const took = Date.now() - started
   ok(took < 2000, `a tick shows in the other browser at once, after ${took} ms`)
   await elin.page.getByText('Olle is ticking things off right now').waitFor()
   ok(true, 'one sees that the other is ticking things off')
+
+  await inGroup(elin.page, 'In the cart', 'flour').waitFor()
+  ok(true, 'what is ticked goes to the cart when nobody has touched the list for a while')
 
   await tick(olle.page, 'flour')
   await inGroup(elin.page, 'In the cart', 'flour').waitFor({ state: 'detached' })
@@ -330,4 +334,5 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await renamedAndLeft(ok, people[0])
   await changed(ok, people[0])
   await leftWhileWriting(ok, people[0])
+  await rowsStay(ok, ...people)
 }

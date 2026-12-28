@@ -65,7 +65,7 @@ const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']
   }, [sent])
 
   return (
-    <section class="sent-now" role="status">
+    <section class="sent-now" role="status" data-still="sent now">
       <Icon name="tick" />
       <p class="grow">
         <span>
@@ -106,7 +106,7 @@ const Refused = ({ here, refused }: { here: Here; refused: Waiting[] }) => {
   const what = [...new Set(refused.flatMap((one) => namesIn(here, one)))].join(', ')
 
   return (
-    <section class="notice" role="alert">
+    <section class="notice" role="alert" data-still="refused">
       <Icon name="cross" />
       <div class="grow">
         <strong>{say('refused', { count: refused.length })}</strong>

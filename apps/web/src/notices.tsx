@@ -2,6 +2,7 @@ import type { Notice, Say } from '@grotti/shared'
 
 import { doerOf } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
+import { useRef } from 'preact/hooks'
 
 import type { Here } from './here.ts'
 import type { IconName } from './icons.tsx'
@@ -92,12 +93,24 @@ const toldBy = (here: Here, notice: Notice): Told | undefined => {
   }
 }
 
-const Shown = ({ here: { say, live, contact }, id, told }: { here: Here; id: string; told: Told }) => {
+const Shown = ({
+  here: { say, live, contact },
+  notice: { id, kind },
+  told,
+}: {
+  here: Here
+  notice: Notice
+  told: Told
+}) => {
   const doing = useDoing(say)
   const { icon, title, text, link } = told
 
   return (
-    <section class="notice for-later" role="status">
+    <section
+      class={kind === 'app_stopped' ? 'notice' : 'notice for-later'}
+      role="status"
+      data-still={`notice ${id}`}
+    >
       <Icon name={icon} />
       <div class="grow">
         <strong>{title}</strong>
@@ -127,30 +140,43 @@ const Shown = ({ here: { say, live, contact }, id, told }: { here: Here; id: str
   )
 }
 
-export const Notices = ({ here }: { here: Here }) => {
+interface AtOpening {
+  path: string
+  ids: ReadonlySet<string>
+}
+
+export const useNotices = ({ copy, lists }: Here): { first: Notice[]; later: Notice[] } => {
   const { path } = useLocation()
+  const at_opening = useRef<AtOpening>()
+  if (at_opening.current?.path !== path || copy.read_by === null) {
+    at_opening.current = { path, ids: new Set(copy.notices.map(({ id }) => id)) }
+  }
+  const { ids } = at_opening.current
   const isListOpen = (id: string) => `${path}/`.startsWith(`/lists/${id}/`)
   const saysSignInAgain = () =>
-    path === '/account' ||
-    here.lists.some(({ list }) => list.ica_state === 'sign_in_again' && isListOpen(list.id))
-  const isOnItsPage = ({ kind, list_id, thing_id }: Notice) => {
-    if (kind === 'app_stopped') return list_id === null && saysSignInAgain()
+    path === '/account' || lists.some(({ list }) => list.ica_state === 'sign_in_again' && isListOpen(list.id))
+  const isOnItsPage = ({ id, kind, list_id, thing_id }: Notice) => {
+    if (kind === 'app_stopped') return list_id === null && ids.has(id) && saysSignInAgain()
 
     return (
       (list_id !== null && isListOpen(list_id)) ||
       (thing_id !== null && path === `/pantry/things/${thing_id}`)
     )
   }
+  const shown = copy.notices.filter((notice) => !isOnItsPage(notice))
 
-  return (
-    <>
-      {here.copy.notices
-        .filter((notice) => !isOnItsPage(notice))
-        .map((notice) => {
-          const told = toldBy(here, notice)
-
-          return told === undefined ? null : <Shown key={notice.id} here={here} id={notice.id} told={told} />
-        })}
-    </>
-  )
+  return {
+    first: shown.filter(({ id }) => ids.has(id)),
+    later: shown.filter(({ id }) => !ids.has(id)),
+  }
 }
+
+export const Notices = ({ here, notices }: { here: Here; notices: readonly Notice[] }) => (
+  <>
+    {notices.map((notice) => {
+      const told = toldBy(here, notice)
+
+      return told === undefined ? null : <Shown key={notice.id} here={here} notice={notice} told={told} />
+    })}
+  </>
+)

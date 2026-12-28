@@ -207,6 +207,23 @@ nav a[aria-current] .count {
   gap: 6px 10px;
 }
 
+.list-head .who {
+  flex-wrap: nowrap;
+  min-height: 27px;
+}
+
+.list-head .who > .soft,
+.list-card small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-head .who > .chip {
+  flex: none;
+}
+
 .to-lists,
 .to-list,
 .adding-head {
@@ -227,6 +244,7 @@ nav a[aria-current] .count {
 .list-main,
 .add,
 .all-things,
+.all-rows,
 .often {
   display: flex;
   flex-direction: column;
@@ -240,6 +258,14 @@ nav a[aria-current] .count {
 
 .add form {
   gap: 8px;
+}
+
+.add > .hint {
+  min-height: 1.4em;
+}
+
+.all-rows {
+  overflow-anchor: none;
 }
 
 .offers {
@@ -293,7 +319,7 @@ nav a[aria-current] .count {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 60px;
+  min-height: 65px;
   padding: 9px 8px 9px 14px;
   border-top: 1px solid var(--line);
 }
@@ -319,6 +345,19 @@ nav a[aria-current] .count {
 .thing.ticked strong {
   color: var(--text-soft);
   text-decoration: line-through;
+}
+
+.no-tick {
+  flex: none;
+  width: 32px;
+}
+
+.thing.gone {
+  color: var(--text-soft);
+}
+
+.thing.gone:hover {
+  background: none;
 }
 
 .kept > ul,
@@ -732,6 +771,19 @@ nav a[aria-current] .count {
 
   .list-head .faces {
     display: none;
+  }
+
+  .list-head .who {
+    align-items: flex-start;
+    height: 2.8em;
+    font-size: 14px;
+  }
+
+  .list-head .who > .soft {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
   }
 
   .thing {

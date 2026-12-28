@@ -4,14 +4,13 @@ import { adderOf } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { Group } from './groups.ts'
+import type { PlacedGroup } from './places.ts'
 
 import { isTicked } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
-import { groupsOf } from './groups.ts'
 import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
 
 export type OpenItem = (event: MouseEvent, item_id: string) => void
@@ -126,15 +125,11 @@ const Columns = ({ say }: Here) => (
   </div>
 )
 
-const focusAgain = (item_id: string) => {
-  if (document.activeElement !== document.body) return
-  document.querySelector<HTMLElement>(`#thing-${item_id} .tick-off`)?.focus({ preventScroll: true })
-}
-
 const Row = ({
   here,
   shown,
   item,
+  place,
   inColumns,
   isOpen,
   onOpen,
@@ -142,6 +137,7 @@ const Row = ({
   here: Here
   shown: ShownList
   item: Item
+  place: string
   inColumns: boolean
   isOpen: boolean
   onOpen: OpenItem
@@ -149,21 +145,24 @@ const Row = ({
   const { say, live } = here
   const ticked = isTicked(item)
   const isAllThere = item.enough || (ticked && item.to_buy.length === 0)
-  const tick = async () => {
+  const tick = () => {
     const input = { list_id: item.list_id, item_id: item.id }
-    await live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
-    setTimeout(() => focusAgain(item.id))
+    void live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
   }
 
   return (
-    <li id={`thing-${item.id}`} class={`thing${ticked ? ' ticked' : ''}${isOpen ? ' open' : ''}`}>
+    <li
+      id={`thing-${item.id}`}
+      class={`thing${ticked ? ' ticked' : ''}${isOpen ? ' open' : ''}`}
+      data-still={place}
+    >
       <button
         type="button"
         class="tick-off"
         role="checkbox"
         aria-checked={ticked}
         aria-label={say('tick_off', { name: item.name })}
-        onClick={() => void tick()}
+        onClick={tick}
       >
         <span>{ticked ? <Icon name="tick" /> : null}</span>
       </button>
@@ -197,7 +196,17 @@ const Row = ({
   )
 }
 
-const titleOf = ({ say }: Here, { kind, name }: Group): string | undefined => {
+const Gone = ({ here: { say }, item, place }: { here: Here; item: Item; place: string }) => (
+  <li class="thing gone" data-still={place}>
+    <span class="no-tick" />
+    <div class="grow">
+      <strong>{item.name}</strong>
+      <span class="sub">{say('item_gone')}</span>
+    </div>
+  </li>
+)
+
+const titleOf = ({ say }: Here, { kind, name }: PlacedGroup): string | undefined => {
   switch (kind) {
     case 'kept':
       return say('needs_a_look')
@@ -217,18 +226,19 @@ const titleOf = ({ say }: Here, { kind, name }: Group): string | undefined => {
 export const Rows = ({
   here,
   shown,
+  groups,
   open,
   onOpen,
   onClear,
 }: {
   here: Here
   shown: ShownList
+  groups: readonly PlacedGroup[]
   open: string | undefined
   onOpen: OpenItem
   onClear: () => void
 }) => {
   const inColumns = shown.items.some((item) => isNeeded(item))
-  const groups = groupsOf(shown, here.lang)
   const first = groups.find(({ kind }) => kind !== 'enough' && kind !== 'cart')
 
   return groups.map((group) => {
@@ -253,17 +263,24 @@ export const Rows = ({
         )}
         {inColumns && group === first ? <Columns {...here} /> : null}
         <ul>
-          {group.items.map((item) => (
-            <Row
-              key={item.id}
-              here={here}
-              shown={shown}
-              item={item}
-              inColumns={inColumns}
-              isOpen={item.id === open || item.also_ids.some((id) => id === open)}
-              onOpen={onOpen}
-            />
-          ))}
+          {group.rows.map(({ item, is_gone }) => {
+            const place = `${group.id} ${item.id}`
+
+            return is_gone ? (
+              <Gone key={item.id} here={here} item={item} place={place} />
+            ) : (
+              <Row
+                key={item.id}
+                here={here}
+                shown={shown}
+                item={item}
+                place={place}
+                inColumns={inColumns}
+                isOpen={item.id === open || item.also_ids.some((id) => id === open)}
+                onOpen={onOpen}
+              />
+            )
+          })}
         </ul>
       </section>
     )

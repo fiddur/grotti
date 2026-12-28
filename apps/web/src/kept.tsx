@@ -36,7 +36,7 @@ export const KeptChoice = ({
   }
 
   return (
-    <section class="kept-choice">
+    <section class="kept-choice" data-still="kept choice">
       <p>
         <strong>{say('kept_because')}</strong>
       </p>
