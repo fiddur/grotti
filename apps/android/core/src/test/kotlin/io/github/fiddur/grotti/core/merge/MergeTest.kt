@@ -141,7 +141,8 @@ private fun itemDeedIn(deed: JsonObject): ItemDeed = when (val did = deed.text("
     "put_away" -> ItemDeed.PutAway
     "commented" -> ItemDeed.AddComment(deed.text("comment_id"), deed.text("text"))
     "comment_deleted" -> ItemDeed.DeleteComment(deed.text("comment_id"))
-    "needs" -> ItemDeed.ChangeNeeds(deed.read<List<ItemPart>>("parts"), deed.read("drops"))
+    "needs" -> ItemDeed.ChangeNeeds(deed.read<List<ItemPart>>("parts"), deed.read("drops"), deed.read("needs_more"))
+    "not_needed" -> ItemDeed.NeedNoMore
     else -> error("There is no $did")
 }
 

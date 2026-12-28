@@ -8,9 +8,9 @@ import type { Did } from '../kept.tsx'
 
 import { isTicked, thingFor } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
-import { amountIn, isMe, whoIs } from '../lists/words.ts'
+import { amountIn, isMe, nameOf, whoIs } from '../lists/words.ts'
 
-export const pantryOf = ({ pantries }: Here, household_id: string | null | undefined) =>
+export const pantryOf = ({ pantries }: Pick<Here, 'pantries'>, household_id: string | null | undefined) =>
   pantries.find((pantry) => pantry.household_id === household_id)
 
 export const isAtHome = ({ level }: Pick<Stock, 'level'>): boolean => level === 'some' || level === 'plenty'
@@ -28,7 +28,7 @@ const levels = {
 export const levelName = (level: Stock['level'], say: Say): string => say(levels[level])
 
 export const howMuch = (
-  here: Here,
+  here: Pick<Here, 'lang' | 'copy' | 'say'>,
   household_id: string,
   { level, amounts }: Pick<Stock, 'level' | 'amounts'>,
 ): string =>
@@ -137,7 +137,7 @@ export const whoDid = (here: Here, stock: Stock): string => {
   const when = momentOf(last.at, here)
   const { you, other } = lastTexts[last.how]
 
-  return isMe(here, last.by) ? say(you, { when }) : say(other, { who: last.by.name, when })
+  return isMe(here, last.by) ? say(you, { when }) : say(other, { who: nameOf(here, last.by), when })
 }
 
 const plainDeeds: Partial<Record<Did['did'], { there: TextKey; nowhere: TextKey }>> = {

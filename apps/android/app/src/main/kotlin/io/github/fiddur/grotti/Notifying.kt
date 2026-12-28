@@ -49,6 +49,9 @@ val Context.mayNotify: Boolean
     get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+private fun Context.nameOf(other: Between.Other): String? =
+    other.name?.let { name -> other.through?.let { getString(R.string.through_app, name, it) } ?: name }
+
 fun Context.titleOf(notice: Notice, me: Author?): String {
     val (remover, changer) = notice.kept?.between(me) ?: return notice.name
     val someone = getString(R.string.someone)
@@ -57,13 +60,13 @@ fun Context.titleOf(notice: Notice, me: Author?): String {
     return when (remover) {
         Between.Me -> getString(
             if (isUsedUp) R.string.notice_used_up_theirs else R.string.notice_kept_theirs,
-            (changer as? Between.Other)?.name ?: someone,
+            (changer as? Between.Other)?.let(::nameOf) ?: someone,
             notice.name,
         )
 
         is Between.Other -> getString(
             if (isUsedUp) R.string.notice_used_up_yours else R.string.notice_kept_yours,
-            remover.name ?: someone,
+            nameOf(remover) ?: someone,
             notice.name,
         )
     }

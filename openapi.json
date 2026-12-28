@@ -2125,7 +2125,7 @@
           "items"
         ],
         "summary": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes",
-        "description": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off.\n\nNeeds the right lists:write.",
+        "description": "For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off. What the app stops sending goes off the list, unless it is in the cart or somebody has written on it. The answer has the items that changed. Not for people, only for a connected app.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -5043,6 +5043,7 @@
           },
           "address": {
             "nullable": true,
+            "description": "Its site, to open in a browser, when Grotti knows it",
             "type": "string"
           },
           "last_sent_at": {
@@ -6105,7 +6106,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "What the app calls this need. The same key next time is the same need"
+            "description": "What the app calls this need, such as a meal and an ingredient. The same key next time is the same need, and what was bought for it still counts. A new key is a new need, which nothing has been bought for"
           },
           "name": {
             "type": "string",
@@ -6113,6 +6114,7 @@
             "maxLength": 200
           },
           "thing_id": {
+            "description": "The thing in the pantry. Without it, or when the household does not have it, the name decides",
             "type": "string",
             "pattern": "^[\\w-]{1,60}$"
           },

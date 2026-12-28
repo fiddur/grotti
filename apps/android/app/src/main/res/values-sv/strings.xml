@@ -105,6 +105,8 @@
     <string name="add_example">2 dl vispgrädde</string>
     <string name="add_hint">Skriv mängden först om du vill ha en. Prova 2 l mjölk eller 3 äpplen.</string>
     <string name="add_to_list">Lägg till på %1$s</string>
+    <string name="added_by">Tillagd av %1$s</string>
+    <string name="added_by_you">Tillagd av dig</string>
     <string name="added_from">Hopräknat av</string>
     <string name="added_now">%1$s är på listan</string>
     <string name="all_done">Allt är klart</string>
@@ -117,7 +119,9 @@
     <string name="ask_not_allowed">Det får du inte göra.</string>
     <string name="at_home">%1$s hemma</string>
     <string name="back_online">Anslutningen är tillbaka.</string>
+    <string name="bought_amount">%1$s köpt</string>
     <string name="bought_before">Köpt förut</string>
+    <string name="bought_plain">köpt</string>
     <string name="bring_back">Ta tillbaka</string>
     <string name="building_supplies">Byggvaror</string>
     <string name="cancel">Avbryt</string>
@@ -127,6 +131,7 @@
     <string name="clear_ticked">Rensa det avbockade</string>
     <string name="close">Stäng</string>
     <string name="comments">Kommentarer</string>
+    <string name="count_first">Räkna först?</string>
     <string name="delete_comment">Ta bort din kommentar</string>
     <string name="delete_list">Ta bort listan</string>
     <string name="delete_list_ask">Ingen ser %1$s längre. Du kan få tillbaka den i 30 dagar, under Borttagna listor på sidan med alla listor.</string>
@@ -142,6 +147,8 @@
     <string name="did_commented_gone">%1$s skrev en kommentar</string>
     <string name="did_details">%1$s ändrade namn eller avdelning</string>
     <string name="did_kept">%1$s valde att behålla %2$s</string>
+    <string name="did_need">%1$s behöver %2$s</string>
+    <string name="did_need_no_more">%1$s behöver inte %2$s längre</string>
     <string name="did_no_amount">%1$s tog bort mängden</string>
     <string name="did_other">%1$s ändrade %2$s</string>
     <string name="did_put_away">%1$s ställde undan %2$s</string>
@@ -155,6 +162,7 @@
     <string name="every_other_week">Varannan vecka</string>
     <string name="every_week">Varje vecka</string>
     <string name="everyone_in">Alla i %1$s</string>
+    <string name="fed_by">%1$s håller listan uppdaterad.</string>
     <string name="first_list_alone">Gör den första listan. Bara du ser den.</string>
     <string name="first_list_text">Gör den första listan. Alla i %1$s ser den, om du inte väljer ”Bara jag”.</string>
     <string name="here_too">%1$s är också här</string>
@@ -178,9 +186,12 @@
     <string name="list_name">Listans namn</string>
     <string name="look_at_it">Titta på den</string>
     <string name="make_list">Skapa listan</string>
+    <string name="missing_at_home">finns inte i skafferiet</string>
     <string name="name">Namn</string>
     <string name="name_and_section">Namn och avdelning</string>
     <string name="name_and_sorting">Namn och sortering</string>
+    <string name="needed_amount">%1$s behövs</string>
+    <string name="needed_plain">Behövs</string>
     <string name="needs_a_look">Behöver ses över</string>
     <string name="needs_connection">Går när anslutningen är tillbaka</string>
     <string name="new_list">Ny lista</string>
@@ -189,6 +200,7 @@
     <string name="no_deleted_lists">Du har inga borttagna listor.</string>
     <string name="no_section">Ingen avdelning</string>
     <string name="not_at_home">slut hemma</string>
+    <string name="not_counted_at_home">inte räknat hemma än</string>
     <string name="not_sent_yet">Väntar på att skickas</string>
     <string name="notice_deleted_changed">%1$s ändrade något på %2$s, som du har tagit bort</string>
     <string name="notice_deleted_changed_text">Du kan ta tillbaka listan om den behövs.</string>
@@ -203,6 +215,7 @@
     <string name="on_list_becomes">På listan med %1$s. Blir %2$s.</string>
     <string name="on_list_with">På listan med %1$s</string>
     <string name="only_yours_in_all">Listor som bara du ser och listor som delas med dig syns i alla hushåll.</string>
+    <string name="open_app">Öppna %1$s</string>
     <string name="pharmacy">Apoteket</string>
     <string name="plenty_at_home">gott om det hemma</string>
     <string name="quoted">”%1$s”</string>
@@ -219,12 +232,14 @@
     <string name="send">Skicka</string>
     <string name="server_away">Servern svarar inte.</string>
     <string name="signed_out">Du är utloggad.</string>
+    <string name="some_at_home">finns hemma</string>
     <string name="someone">Någon</string>
     <string name="sort_added">I den ordning saker lades till</string>
     <string name="sort_name">Efter namn</string>
     <string name="sort_store">Som i affären</string>
     <string name="sorting">Sortera</string>
     <string name="start_with">Eller börja med</string>
+    <string name="through_app">%1$s via %2$s</string>
     <string name="tick_off">Bocka av %1$s</string>
     <string name="ticked_by">Avbockad av %1$s, %2$s</string>
     <string name="ticked_by_you">Avbockad av dig, %1$s</string>

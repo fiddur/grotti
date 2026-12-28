@@ -298,6 +298,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 listId,
                 itemId,
                 onDetails = dropUnlessResumed { navigation.navigate(ItemDetails(listId, itemId)) },
+                onThing = { thingId -> pantryWaysFrom(it).open(PantryPage.OneThing(thingId)) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }

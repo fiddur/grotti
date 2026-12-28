@@ -1,5 +1,7 @@
 import type { Item, Kept, Thing } from '@grotti/shared'
 
+import { doerOf } from '@grotti/shared'
+
 import type { Database } from '../db/client.ts'
 import type { Doing } from './sight.ts'
 
@@ -17,9 +19,9 @@ const sees = (db: Database, about: About, id: string): boolean =>
 
 const involvedIn = ({ removal, because }: Kept): string[] => [
   ...new Set(
-    [removal.by, ...because.map(({ by }) => by)].flatMap(({ kind, account_id }) =>
-      kind === 'person' && account_id !== null ? [account_id] : [],
-    ),
+    [removal, ...because]
+      .map(doerOf)
+      .flatMap(({ kind, account_id }) => (kind === 'person' && account_id !== null ? [account_id] : [])),
   ),
 ]
 

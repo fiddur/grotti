@@ -17,9 +17,13 @@ const NeedSchema = named(
       .string()
       .min(1)
       .max(200)
-      .describe('What the app calls this need. The same key next time is the same need'),
+      .describe(
+        'What the app calls this need, such as a meal and an ingredient. The same key next time is the same need, and what was bought for it still counts. A new key is a new need, which nothing has been bought for',
+      ),
     name: NameSchema,
-    thing_id: IdSchema.optional(),
+    thing_id: IdSchema.optional().describe(
+      'The thing in the pantry. Without it, or when the household does not have it, the name decides',
+    ),
     amount: AmountSchema.optional(),
     unit: UnitSchema.optional(),
     label: z
@@ -161,7 +165,7 @@ export const items = area({
     method: 'PUT',
     path: '/api/lists/{list_id}/needs',
     about:
-      'For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off.',
+      'For an app that plans, such as a meal planner: send everything it needs on a list, every time something changes. It replaces what the same app sent before, and leaves what people added. What has been bought stays bought, and what is at home is taken off. What the app stops sending goes off the list, unless it is in the cart or somebody has written on it. The answer has the items that changed. Not for people, only for a connected app.',
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({ list_id: IdSchema, needs: z.array(NeedSchema).max(2000), ...sent }),

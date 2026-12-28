@@ -29,6 +29,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
   `deps.ask_outside`, which stops at anything that is not on the open internet. Only a Byggvir that the superadmin has
   listed may be elsewhere (`is_trusted`).
+- `apps/backend/src/services/needs.ts` puts what another app needs on a list, `placing.ts` decides on which item, and
+  `feeders.ts` knows which apps do. Whatever changes a connection runs inside `changingFeeders`, which tells them who
+  see the list.
+  `bought.ts` notes what was bought for each need. An item with needs is kept after it is removed, so that it does
+  not come back.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
@@ -122,6 +127,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   them uses, and each needs a reason there.
 - In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what
   only the server has, `asking` changes it, and `keeping` holds what must not be written to the phone, such as a new key.
+- What a row says about what an app needs is worked out in `lists/figures.ts` on the web and in `core/Figures.kt` in the
+  Android app. Name people with `nameOf`, which also tells the app that someone without an account acted through.
 - `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
   what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
   are tested without a phone.

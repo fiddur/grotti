@@ -8,7 +8,8 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-import { answerOf, heading, looks, ok, openBrowser, press, textIn, walking, write } from './walk.ts'
+import { answerOf, textIn } from './asking.ts'
+import { heading, looks, ok, openBrowser, press, walking, write } from './walk.ts'
 
 const asked_for = process.argv.at(2)
 if (asked_for === undefined) {

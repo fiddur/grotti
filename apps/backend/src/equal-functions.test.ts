@@ -11,6 +11,7 @@ const onlyAndroid: Reasons = {
 
 const neither: Reasons = {
   find_things: 'Both apps have the whole pantry, and look in it themselves. It is for other apps.',
+  replace_needs: 'For other apps that plan, such as Sage Burner. The apps show what they send.',
 }
 
 const signedOut = 'Signing in happens in the browser, also for the app, which never sees a passkey.'

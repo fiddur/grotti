@@ -44,7 +44,8 @@ sealed interface ItemDeed {
     data object PutAway : ItemDeed
     data class AddComment(val commentId: String, val text: String) : ItemDeed
     data class DeleteComment(val commentId: String) : ItemDeed
-    data class ChangeNeeds(val parts: List<ItemPart>, val drops: List<String>) : ItemDeed
+    data class ChangeNeeds(val parts: List<ItemPart>, val drops: List<String>, val needsMore: Boolean) : ItemDeed
+    data object NeedNoMore : ItemDeed
 }
 
 private fun Item.held(change: Held.() -> Held): Item {
@@ -56,8 +57,8 @@ private fun Item.held(change: Held.() -> Held): Item {
 private fun Item.touched(made: Made, did: Deed, amount: Double? = null, unit: String? = null, text: String? = null) =
     held { withTouch(made, touchOf(made, did, amount, unit, text)) }
 
-private fun Item.withoutKnownTicks(made: Made): Item =
-    copy(ticks = ticks.filterNot { made.knows(it.seq, it.by, it.at) })
+private fun Item.withoutKnownTicks(made: Made, forNeeds: Boolean = false): Item =
+    copy(ticks = ticks.filterNot { made.knows(it.seq, Doer(it.by), it.at, forNeeds) })
 
 private fun Item.ticked(made: Made): Item {
     val others = ticks.filterNot { it.by.isSamePersonAs(made.by) }
@@ -67,7 +68,7 @@ private fun Item.ticked(made: Made): Item {
 
 private fun List<ItemPart>.inOrder() = inOrder({ it.at }, { it.id })
 
-private fun ItemPart.isKnownBy(made: Made): Boolean = made.knows(seq, by, at)
+private fun ItemPart.isKnownBy(made: Made): Boolean = made.knows(seq, Doer(by), at)
 
 private val ItemPart.isTotal: Boolean
     get() = kind == ItemPartKind.TOTAL
@@ -109,17 +110,15 @@ private fun Item.kept(made: Made): Item {
     return (if (wasBought) withoutKnownTicks(made) else this).held { withKept(made) }
 }
 
-private fun Item.needsMoreIn(part: ItemPart): Boolean {
-    val before = parts.find { it.id == part.id }
-
-    return before == null || before.unit != part.unit || (part.amount ?: 0.0) > (before.amount ?: 0.0)
-}
-
 private fun Item.withNeeds(made: Made, deed: ItemDeed.ChangeNeeds): Item {
     val gone = deed.drops + deed.parts.map { it.id }
     val changed = copy(parts = (parts.filter { it.id !in gone } + deed.parts).inOrder())
 
-    return if (deed.parts.any(::needsMoreIn)) changed.touched(made, Deed.NEEDS) else changed
+    return if (deed.needsMore) {
+        changed.withoutKnownTicks(made, forNeeds = true).touched(made, Deed.NEEDS)
+    } else {
+        changed
+    }
 }
 
 private fun Item.changed(made: Made, deed: ItemDeed): Item = when (deed) {
@@ -137,6 +136,8 @@ private fun Item.changed(made: Made, deed: ItemDeed): Item = when (deed) {
     is ItemDeed.DeleteComment -> withoutComment(deed.commentId)
 
     is ItemDeed.ChangeNeeds -> withNeeds(made, deed)
+
+    ItemDeed.NeedNoMore -> held { withRemoval(removalOf(made, Deed.NEEDS)) }
 
     ItemDeed.Keep -> kept(made)
 
@@ -175,16 +176,17 @@ fun Item.hasId(id: String): Boolean = this.id == id || id in alsoIds
 
 private fun Item.withAdded(made: Made, deed: AddedItem): Item {
     val isFirst = compareTimes(made.at, addedAt) < 0
+    val isNeed = deed.part.kind == ItemPartKind.NEED
     val part = deed.part.run { ItemPart(id, made.seq, kind, made.by, made.at, amount, unit, label, url) }
 
-    return withoutKnownTicks(made).copy(
+    return withoutKnownTicks(made, isNeed).copy(
         parts = (parts.filter { it.id != part.id } + part).inOrder(),
         thingId = thingId ?: deed.thingId,
         sectionId = if ("section_id" in written) sectionId else sectionId ?: deed.sectionId,
         addedBy = if (isFirst) made.by else addedBy,
         addedAt = if (isFirst) made.at else addedAt,
         alsoIds = if (hasId(deed.id)) alsoIds else (alsoIds + deed.id).sorted(),
-    ).touched(made, Deed.ADDED, part.amount, part.unit, part.label)
+    ).touched(made, if (isNeed) Deed.NEEDS else Deed.ADDED, part.amount, part.unit, part.label)
 }
 
 private fun itemToAddTo(all: List<Item>, made: Made, deed: AddedItem): Item? {

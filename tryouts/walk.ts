@@ -5,7 +5,9 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 
+import { answerOf, textIn } from './asking.ts'
 import { goShopping } from './lists.ts'
+import { planMeals } from './needs.ts'
 import { loadsNewVersion } from './new-version.ts'
 import { lookAfterPantry } from './pantry.ts'
 
@@ -64,26 +66,6 @@ export const press = (page: Page, name: string | RegExp) =>
 
 export const write = (page: Page, label: string, text: string) =>
   page.getByLabel(label, { exact: true }).fill(text)
-
-export const answerOf = async (page: Page, method: string, url: string, data?: object): Promise<unknown> => {
-  const answer = await page.request.fetch(url, { method, ...(data === undefined ? {} : { data }) })
-  if (!answer.ok()) throw new Error(`${method} ${url} answered ${answer.status()}: ${await answer.text()}`)
-
-  return answer.json()
-}
-
-export const textIn = (value: unknown, ...keys: string[]): string => {
-  const found = keys.reduce<unknown>(
-    (inside, key) =>
-      typeof inside === 'object' && inside !== null
-        ? Object.entries(inside).find(([one]) => one === key)?.[1]
-        : null,
-    value,
-  )
-  if (typeof found !== 'string') throw new Error(`No ${keys.join('.')} in ${JSON.stringify(value)}`)
-
-  return found
-}
 
 export const walking = (browser: Browser, { base, shots }: Pick<Server, 'base' | 'shots'>) => {
   const shoot = async (
@@ -677,6 +659,7 @@ export const walk = async (server: Server) => {
     await goShopping(ok, shootTry, elin.page, olle.page)
     await lookAtEmptyPantry(steps, elin.page)
     await lookAfterPantry(ok, shootTry, elin.page, olle.page)
+    await planMeals(ok, shootTry, elin.page, olle.page)
     const other = await steps.open(wideLight, await elin.context.storageState())
     await loadsNewVersion(ok, server.base, other.page)
     await other.context.close()

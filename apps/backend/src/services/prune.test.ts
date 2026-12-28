@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { change, item, list, notice, sentChange } from '../db/schema.ts'
+import { change, connection, item, list, notice, sentChange } from '../db/schema.ts'
 import { openHouse } from '../testing/house.ts'
+import { makeApp } from '../testing/people.ts'
 import { prune } from './prune.ts'
 
 const openedOn = (day: number) => {
@@ -115,6 +116,28 @@ describe('what is older than 30 days', () => {
     expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
     expect((await ask(elin, 'get_changes', { after: seen })).changes).toEqual([
       expect.objectContaining({ kind: 'notice', notice: null }),
+    ])
+  })
+
+  it('tells who sees a list when an app that kept it up to date has not been heard from for too long', async () => {
+    const { ask, db, deps, elin, nils, list_id, goTo, pruned } = openedOn(1)
+    const app = makeApp(deps, elin, { rights: ['lists:write'], lists: 'every', name: 'Sage Burner' })
+    db.update(connection)
+      .set({ refresh_hash: 'a', refresh_expires_at: '2026-01-20T00:00:00.000Z' })
+      .where(eq(connection.id, app.id))
+      .run()
+    await ask(app, 'replace_needs', { list_id, needs: [] })
+    const fedBy = async () => (await ask(nils, 'list_lists', {})).lists.flatMap(({ fed_by }) => fed_by)
+    goTo(15)
+    pruned()
+    expect(await fedBy()).toMatchObject([{ name: 'Sage Burner' }])
+    const { seen } = await ask(nils, 'get_list', { list_id })
+    goTo(25)
+    pruned()
+
+    expect(await fedBy()).toEqual([])
+    expect((await ask(nils, 'get_changes', { after: seen })).changes).toMatchObject([
+      { kind: 'list', id: list_id },
     ])
   })
 

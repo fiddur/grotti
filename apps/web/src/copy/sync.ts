@@ -11,7 +11,7 @@ import type {
   Written,
 } from '@grotti/shared'
 
-import { isSamePerson } from '@grotti/shared'
+import { doerOf, isSamePerson } from '@grotti/shared'
 
 import type { Copy, Known, ReadHousehold } from './copy.ts'
 import type { Store } from './store.ts'
@@ -100,12 +100,12 @@ const keptIn = (copy: Copy, { operation }: Waiting, changes: readonly Change[]):
   if (me === null || !removing.includes(operation)) return []
 
   return changes.flatMap(placeOf).flatMap(({ path, name, kept }) =>
-    kept !== null && isSamePerson(kept.removal.by, me)
+    kept !== null && isSamePerson(doerOf(kept.removal), me)
       ? [
           {
             path,
             name,
-            who: kept.because.find(({ by }) => !isSamePerson(by, me))?.by.name ?? null,
+            who: kept.because.map(doerOf).find((by) => !isSamePerson(by, me))?.name ?? null,
             is_used_up: kept.removal.did === 'used_up',
           },
         ]

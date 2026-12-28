@@ -106,6 +106,8 @@
     <string name="add_example">2 dl whipping cream</string>
     <string name="add_hint">Write the amount first if you want one. Try 2 l milk or 3 apples.</string>
     <string name="add_to_list">Add to %1$s</string>
+    <string name="added_by">Added by %1$s</string>
+    <string name="added_by_you">Added by you</string>
     <string name="added_from">Added up from</string>
     <string name="added_now">%1$s is on the list</string>
     <string name="all_done">All done</string>
@@ -118,7 +120,9 @@
     <string name="ask_not_allowed">You are not allowed to do that.</string>
     <string name="at_home">%1$s at home</string>
     <string name="back_online">You are back online.</string>
+    <string name="bought_amount">%1$s bought</string>
     <string name="bought_before">Bought before</string>
+    <string name="bought_plain">bought</string>
     <string name="bring_back">Bring it back</string>
     <string name="building_supplies">Building supplies</string>
     <string name="cancel">Cancel</string>
@@ -128,6 +132,7 @@
     <string name="clear_ticked">Clear what is ticked</string>
     <string name="close">Close</string>
     <string name="comments">Comments</string>
+    <string name="count_first">Count it first?</string>
     <string name="delete_comment">Delete your comment</string>
     <string name="delete_list">Delete the list</string>
     <string name="delete_list_ask">Nobody sees %1$s any more. You can bring it back for 30 days, under Deleted lists on the page with all the lists.</string>
@@ -143,6 +148,8 @@
     <string name="did_commented_gone">%1$s wrote a comment</string>
     <string name="did_details">%1$s changed the name or the section</string>
     <string name="did_kept">%1$s chose to keep %2$s</string>
+    <string name="did_need">%1$s needs %2$s</string>
+    <string name="did_need_no_more">%1$s does not need %2$s any more</string>
     <string name="did_no_amount">%1$s took the amount away</string>
     <string name="did_other">%1$s changed %2$s</string>
     <string name="did_put_away">%1$s put %2$s away</string>
@@ -156,6 +163,7 @@
     <string name="every_other_week">Every other week</string>
     <string name="every_week">Every week</string>
     <string name="everyone_in">Everyone in %1$s</string>
+    <string name="fed_by">%1$s keeps this list up to date.</string>
     <string name="first_list_alone">Make the first list. Only you see it.</string>
     <string name="first_list_text">Make the first list. Everyone in %1$s sees it, unless you choose “Only me”.</string>
     <string name="here_too">%1$s is here too</string>
@@ -179,9 +187,12 @@
     <string name="list_name">Name of the list</string>
     <string name="look_at_it">Take a look</string>
     <string name="make_list">Make the list</string>
+    <string name="missing_at_home">not in the pantry</string>
     <string name="name">Name</string>
     <string name="name_and_section">Name and section</string>
     <string name="name_and_sorting">Name and sorting</string>
+    <string name="needed_amount">%1$s needed</string>
+    <string name="needed_plain">Needed</string>
     <string name="needs_a_look">Needs a look</string>
     <string name="needs_connection">Works when the connection is back</string>
     <string name="new_list">New list</string>
@@ -190,6 +201,7 @@
     <string name="no_deleted_lists">You have no deleted lists.</string>
     <string name="no_section">No section</string>
     <string name="not_at_home">not at home</string>
+    <string name="not_counted_at_home">not counted at home yet</string>
     <string name="not_sent_yet">Waiting to be sent</string>
     <string name="notice_deleted_changed">%1$s changed something on %2$s, which you deleted</string>
     <string name="notice_deleted_changed_text">You can bring the list back if it is needed.</string>
@@ -204,6 +216,7 @@
     <string name="on_list_becomes">On the list with %1$s. Becomes %2$s.</string>
     <string name="on_list_with">On the list with %1$s</string>
     <string name="only_yours_in_all">Lists that only you see and lists that are shared with you show in every household.</string>
+    <string name="open_app">Open %1$s</string>
     <string name="pharmacy">Pharmacy</string>
     <string name="plenty_at_home">plenty at home</string>
     <string name="quoted">“%1$s”</string>
@@ -220,12 +233,14 @@
     <string name="send">Send</string>
     <string name="server_away">The server does not answer.</string>
     <string name="signed_out">You are signed out.</string>
+    <string name="some_at_home">some at home</string>
     <string name="someone">Someone</string>
     <string name="sort_added">The order things were added</string>
     <string name="sort_name">Name</string>
     <string name="sort_store">The store order</string>
     <string name="sorting">Sort by</string>
     <string name="start_with">Or start with</string>
+    <string name="through_app">%1$s through %2$s</string>
     <string name="tick_off">Tick off %1$s</string>
     <string name="ticked_by">Ticked off by %1$s, %2$s</string>
     <string name="ticked_by_you">Ticked off by you, %1$s</string>

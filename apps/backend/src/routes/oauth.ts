@@ -110,7 +110,7 @@ const oauthRoutes = (app: FastifyInstance, deps: Deps): void => {
   })
 
   app.post('/oauth/revoke', (request, reply) => {
-    revokeToken(db, formOf(request.body).token ?? '')
+    revokeToken(deps, formOf(request.body).token ?? '')
 
     return openToAll(reply).send({})
   })

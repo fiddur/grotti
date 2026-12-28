@@ -14,6 +14,7 @@ import { Page, useTitle } from '../page.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { Add } from './add.tsx'
 import { Dial } from './dial.tsx'
+import { FedBy } from './fed.tsx'
 import { findItem, ItemPanel } from './item.tsx'
 import { type Asked, ListDialogs } from './menu.tsx'
 import { type OpenItem, Rows } from './rows.tsx'
@@ -232,6 +233,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
             }}
           />
           <div class="all-things">
+            <FedBy here={here} list={list} />
             <Empty here={here} shown={shown} />
             <Rows here={here} shown={shown} open={open} onOpen={openItem} onClear={() => setAsked('clear')} />
           </div>

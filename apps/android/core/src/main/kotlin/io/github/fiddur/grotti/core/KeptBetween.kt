@@ -13,6 +13,7 @@ data class DoneTo(
     val amount: Quantity?,
     val text: String?,
     val placeId: String? = null,
+    val isRemoval: Boolean = false,
 )
 
 /** Whoever removed it, and someone who changed it meanwhile. */
@@ -22,7 +23,7 @@ sealed interface Between {
     data object Me : Between
 
     /** Without a name when it is not known. */
-    data class Other(val name: String?) : Between
+    data class Other(val name: String?, val through: String? = null) : Between
 }
 
 /** Somebody said that there is no more of it, rather than removing it. */
@@ -31,9 +32,9 @@ val Kept.isUsedUp: Boolean
 
 /** In the order that it happened. */
 fun Kept.deeds(): List<DoneTo> {
-    val removed = DoneTo(removal.by, removal.at, removal.did, null, null, removal.placeId)
+    val removed = DoneTo(removal.doneBy, removal.at, removal.did, null, null, removal.placeId, isRemoval = true)
     val done = because.map { touch ->
-        DoneTo(touch.by, touch.at, touch.did, touch.amount?.let { Quantity(it, touch.unit) }, touch.text, touch.placeId)
+        DoneTo(touch.doneBy, touch.at, touch.did, touch.amount?.let { Quantity(it, touch.unit) }, touch.text, touch.placeId)
     }
 
     return (listOf(removed) + done).sortedBy { instantOf(it.at) }
@@ -42,11 +43,12 @@ fun Kept.deeds(): List<DoneTo> {
 /** The person who looks is named before others, so that they see that it is about them. */
 fun Kept.between(me: Author?): KeptBetween {
     fun Author.isMe() = me != null && isSamePersonAs(me)
-    val others = because.map { it.by }.filterNot { it.isSamePersonAs(removal.by) }
+    val remover = removal.doneBy
+    val others = because.map { it.doneBy }.filterNot { it.isSamePersonAs(remover) }
     val changer = others.find { it.isMe() } ?: others.firstOrNull()
 
     return KeptBetween(
-        if (removal.by.isMe()) Between.Me else Between.Other(removal.by.name),
-        if (changer?.isMe() == true) Between.Me else Between.Other(changer?.name),
+        if (remover.isMe()) Between.Me else Between.Other(remover.name, remover.actingThrough),
+        if (changer?.isMe() == true) Between.Me else Between.Other(changer?.name, changer?.actingThrough),
     )
 }

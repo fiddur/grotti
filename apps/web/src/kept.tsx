@@ -1,5 +1,7 @@
 import type { Kept, Touch } from '@grotti/shared'
 
+import { doerOf } from '@grotti/shared'
+
 import type { Here } from './here.ts'
 
 import { Avatar } from './avatar.tsx'
@@ -41,7 +43,7 @@ export const KeptChoice = ({
       <ol class="deeds">
         {deedsIn(kept).map((deed) => (
           <li key={`${deed.seq} ${deed.by.id} ${deed.did} ${deed.place_id ?? ''}`}>
-            <Avatar person={deed.by} />
+            <Avatar person={doerOf(deed)} />
             <span class="grow">
               <small>{momentOf(deed.at, here)}</small>
               <span>{tell(deed)}</span>

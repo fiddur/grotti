@@ -42,8 +42,8 @@ private val removing = setOf("remove_item", "clear_ticked", "put_away", "remove_
 
 internal fun sentWith(change: WaitingChange, answer: List<Change>, me: Author?, nameOf: (String) -> String?): Sent {
     fun keptIn(kept: Kept?, found: (who: String?) -> KeptThing): KeptThing? =
-        kept?.takeIf { me != null && it.removal.by.isSamePersonAs(me) }?.let { mine ->
-            found(mine.because.find { !it.by.isSamePersonAs(mine.removal.by) }?.by?.name)
+        kept?.takeIf { me != null && it.removal.doneBy.isSamePersonAs(me) }?.let { mine ->
+            found(mine.because.map { it.doneBy }.find { !it.isSamePersonAs(mine.removal.doneBy) }?.name)
         }
 
     val kept = if (change.operation !in removing) {
