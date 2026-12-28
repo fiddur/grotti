@@ -5,6 +5,8 @@ import { useId, useState } from 'preact/hooks'
 
 import type { Here } from './here.ts'
 
+import { problemIn } from './api.ts'
+import { isWaiting } from './copy/shown.ts'
 import { Dialog } from './dialog.tsx'
 import { focusNow } from './focus-now.ts'
 import { Button, Form, Switch, TextField } from './form.tsx'
@@ -19,11 +21,13 @@ export interface Merged {
   remembers: boolean
 }
 
+const NOT_SENT = new Error('Something about one of them has not been sent')
+
 interface Merging<One> {
   here: Here
   one: One
   textOf: (one: One) => string
-  amountWith: (other: One) => string
+  amountOfBoth: (both: { kept: One; gone: One; remembers: boolean }) => string
   canRemember?: (other: One) => boolean
   onMerge: (merged: Merged) => Promise<unknown>
   onClose: () => void
@@ -114,7 +118,7 @@ const Outcome = <One extends Named>({
   one,
   other,
   textOf,
-  amountWith,
+  amountOfBoth,
   canRemember = () => false,
   onMerge,
   onClose,
@@ -123,14 +127,22 @@ const Outcome = <One extends Named>({
   const { say, live, contact } = here
   const [kept_id, setKept] = useState(one.id)
   const [remembers, setRemembers] = useState(true)
-  const doing = useDoing(say)
+  const doing = useDoing(say, (failure, ...told) =>
+    failure === NOT_SENT ? say('merge_waits') : problemIn(failure, ...told),
+  )
   const [kept, gone] = kept_id === other.id ? [other, one] : [one, other]
   const isSameName = nameKey(one.name) === nameKey(other.name)
-  const amount = amountWith(other)
+  const isRemembered = remembers && canRemember(other)
+  const amount = amountOfBoth({ kept, gone, remembers: isRemembered })
+
+  const sendAndMerge = async () => {
+    await live.catchUp()
+    if (isWaiting(live.now().copy, [one.id, other.id])) throw NOT_SENT
+    await onMerge({ id: kept.id, other_id: gone.id, remembers: isRemembered })
+  }
 
   const merge = async () => {
-    const input = { id: kept.id, other_id: gone.id, remembers: remembers && canRemember(other) }
-    if (!(await doing.run(() => onMerge(input), { not_found: 'merge_gone' }))) return
+    if (!(await doing.run(sendAndMerge, { not_found: 'merge_gone' }))) return
     await live.catchUp()
     onClose()
   }

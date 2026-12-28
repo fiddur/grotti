@@ -125,7 +125,7 @@ const touchPlace = (thing: Thing, made: Made, touch: Touch): Thing => {
   return withStock(touched, over.reduce(emptied, stockIn(touched, touch.place_id)))
 }
 
-const withNames = (thing: Thing, names: readonly string[]): string[] => {
+export const withNames = (thing: Thing, names: readonly string[]): string[] => {
   const known = new Set([thing.name, ...thing.other_names].map(nameKey))
   const added = new Map(names.map((name) => [nameKey(name), name]))
 
@@ -146,13 +146,13 @@ const withLangName = (thing: Thing, { lang, name }: LangName): Thing => {
 const nameFor = ({ lang_names = [] }: Thing, lang: string): string =>
   lang_names.find((one) => one.lang === lang)?.name ?? ''
 
-const fieldOf = ({ lang }: LangName): string => `lang_names.${lang}`
+export const langNameField = ({ lang }: Pick<LangName, 'lang'>): string => `lang_names.${lang}`
 
 const writeLangName =
   (before: Thing, made: Made) =>
   (thing: Thing, named: LangName): Thing =>
-    mayWrite(before, made, fieldOf(named), named.name, nameFor(before, named.lang))
-      ? { ...withLangName(thing, named), written: { ...thing.written, [fieldOf(named)]: made.at } }
+    mayWrite(before, made, langNameField(named), named.name, nameFor(before, named.lang))
+      ? { ...withLangName(thing, named), written: { ...thing.written, [langNameField(named)]: made.at } }
       : thing
 
 const writeField = <Field extends Exclude<keyof ThingDetails, 'lang_names'>>(
@@ -186,7 +186,7 @@ const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
 const addAgain = (thing: Thing, made: Made, { id, name, details }: AddedThing): Thing => {
   const { note, section_id, grams_per_dl, skips_pantry, always_at_home, lang_names = [] } = details
   const isUnwritten = (field: string) => thing.written[field] === undefined
-  const isNew = (named: LangName) => isUnwritten(fieldOf(named)) && nameFor(thing, named.lang) === ''
+  const isNew = (named: LangName) => isUnwritten(langNameField(named)) && nameFor(thing, named.lang) === ''
   const known_already = lang_names.filter((named) => !isNew(named))
   const filled = {
     ...lang_names.filter(isNew).reduce(withLangName, thing),

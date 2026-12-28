@@ -110,22 +110,45 @@ Removing, clearing and putting away are the same here.
 ## Making two rows one
 
 Someone can say that two rows on a list, or two things in the pantry, are the same. Only the server does this, in
-`services/joining.ts`, so it needs a connection. It cannot be undone. One of them keeps its name and its id. The other's
-id goes in `also_ids`, so what somebody did to it without a connection still counts, on the one that is left.
+`services/joining.ts`, so it needs a connection. The apps first send what is waiting about the two, and wait with the
+merge if that does not work. It cannot be undone. One of them keeps its name and its id, and the other's id goes in
+`also_ids`.
 
-- **On a list** the amounts are added up, and every recipe and need comes along. If somebody had written the whole amount
-  of either, what is left to buy of both is the whole amount from then on.
+- **On a list** the amounts are added up, and every recipe and need comes along. A whole amount that somebody had written
+  of one row counts beside what the other has. So a need from another app goes on counting when it changes. Only when both
+  rows have a need, and one of them also has a whole amount, what is left to buy of the other is written as it is then.
+  `merge-cases/joined.json` has the cases, which the Android app has to pass too, since the apps say what comes out of it
+  before it is done.
 - What is at home counts for a need from another app. So a guest on the list cannot make a row with a need one with a row
   that is something else in the pantry, or they would find out how much of that there is.
 - It is ticked if both were. The apps only offer to merge what is ticked with what is ticked, and what is left with what
   is left.
+- The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
   of them is in stays as it is. All names are kept, and one note comes after the other.
+- It is always at home if either was, and does not go into the pantry if either did not.
 - What the one that is left lacks, such as a section, a density or a name in a language, comes from the other. Comments are
   kept from both.
+- A mark on either, because somebody removed it, is taken away. Whoever merges them wants to have it.
 - Merging on a list can **remember that they are the same**: the names then belong to one thing in the pantry. It takes
   that at least one of them is there. Merging in the pantry leaves the rows on the lists as they are, but they
   become the same thing, so what is at home counts for both.
+
+### What was done without knowing of it
+
+A change to one of the two, made by someone who did not know that they had become one, is only about that one.
+`services/joined.ts` remembers how both were for as long as changes are kept, 30 days. It makes the change to the one it
+was about, and passes on what that alters. The result is the same as if the change had come before the merge:
+
+- A new amount or count replaces only what that one had, and the other's stays.
+- Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, the
+  row stays as it was, with a mark.
+- The row is ticked when both have been ticked, and what is left is ticked when the other is gone.
+- Changing a name, a section or a note is about the row that is left. New other names do not take away the name of the one
+  that is gone.
+
+What somebody who knew writes after the merge stands. A count of the thing is not changed by a count of one of the two, and
+an amount for the whole row only gets more beside it if the other was written later.
 
 ## The same moment
 
@@ -152,6 +175,8 @@ server decides:
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved.
 - Two people put the same item away with different amounts or places. The first one counts.
+- Two rows become one while somebody else adds more under the name that is gone. It becomes a row of its own, unless the
+  name is remembered in the pantry. If they add it with the same id as before, it counts again.
 - Someone clears an item that another app needs while somebody else puts it away. If it is cleared first, it counts
   both as bought and as at home.
 - One person uses two apps, and one of them is offline. What they put away with both is counted once.

@@ -1,73 +1,12 @@
-import type { InputOf, Item, NewItem, NewThing, OutputOf, Quantity, Right, Thing } from '@grotti/shared'
+import type { Item, NewThing, OutputOf, Right } from '@grotti/shared'
 
 import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
 
-import { openHouse, whoMay } from '../testing/house.ts'
+import { only, openHome } from '../testing/home.ts'
+import { whoMay } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
-
-const amounts = (all: readonly Quantity[]) =>
-  all.map(({ amount, unit }) => `${amount} ${unit ?? 'st'}`).join(' + ')
-
-const only = <One>(all: readonly One[]): One => {
-  const [one] = all
-  if (one === undefined || all.length > 1) throw new Error(`Expected one, not ${all.length}`)
-
-  return one
-}
-
-const openHome = () => {
-  const house = openHouse()
-  const { ask, elin, household_id, list_id } = house
-  const items = async () => (await ask(elin, 'get_list', { list_id })).items
-  const itemCalled = async (name: string): Promise<Item> =>
-    only((await items()).filter((one) => one.name === name))
-  const things = async () => (await ask(elin, 'get_pantry', { household_id })).things
-  const thingCalled = async (name: string): Promise<Thing> =>
-    only((await things()).filter((one) => one.name === name))
-  const add = async (...all: NewItem[]) => ask(elin, 'add_items', { list_id, items: all })
-  const have = async (...all: NewThing[]) => ask(elin, 'add_things', { household_id, things: all })
-  const place = async (name: string) =>
-    only((await ask(elin, 'add_place', { household_id, name })).places.filter((one) => one.name === name)).id
-  const merge = async (
-    [name, other]: [string, string],
-    more: Partial<InputOf<'merge_items'>> = {},
-    who = elin,
-  ) =>
-    ask(who, 'merge_items', {
-      list_id,
-      item_id: (await itemCalled(name)).id,
-      other_id: (await itemCalled(other)).id,
-      ...more,
-    })
-  const mergeInPantry = async ([name, other]: [string, string]) =>
-    ask(elin, 'merge_things', {
-      thing_id: (await thingCalled(name)).id,
-      other_id: (await thingCalled(other)).id,
-    })
-  const shown = async () =>
-    (await items())
-      .map(({ name, to_buy, ticks }) => `${ticks.length > 0 ? 'x ' : ''}${name} ${amounts(to_buy)}`.trim())
-      .toSorted()
-  const stockOf = ({ stock }: Thing) =>
-    Object.fromEntries(stock.map((one) => [one.place_id ?? 'nowhere', amounts(one.amounts) || one.level]))
-
-  return {
-    ...house,
-    items,
-    itemCalled,
-    things,
-    thingCalled,
-    add,
-    have,
-    place,
-    merge,
-    mergeInPantry,
-    shown,
-    stockOf,
-  }
-}
 
 const itemIn = ({ changes }: Pick<OutputOf<'merge_items'>, 'changes'>): Item => {
   const found = changes.flatMap(({ item }) => item ?? [])
@@ -156,23 +95,14 @@ describe('merging two items on a list', () => {
     await ask(maja, 'tick_item', { list_id, item_id: leche.id, change: late })
 
     expect(item.also_ids).toEqual([milk.id, leche.id].toSorted())
-    expect(await shown()).toEqual(['x Mjölk'])
+    expect(await shown()).toEqual(['Mjölk'])
+    expect((await itemCalled('Mjölk')).touches.at(-1)).toMatchObject({
+      did: 'ticked',
+      by: { name: 'Maja Ek' },
+    })
     expect(await ask(elin, 'merge_items', { list_id, item_id: item.id, other_id: milk.id })).toMatchObject({
       changes: [],
     })
-  })
-
-  it('keeps it with a mark when somebody who did not know removes the other', async () => {
-    const { ask, add, merge, maja, list_id, itemCalled } = openHome()
-    await add({ name: 'Mjölk' }, { name: 'Milk' })
-    const { id: item_id } = await itemCalled('Milk')
-    const { seen } = await ask(maja, 'get_list', { list_id })
-    await merge(['Mjölk', 'Milk'])
-    const change = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
-
-    await ask(maja, 'remove_item', { list_id, item_id, change })
-
-    expect((await itemCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
   })
 
   it('takes away the notices about the other, and tells everyone who sees the list', async () => {
@@ -227,6 +157,58 @@ describe('merging two items on a list', () => {
 
     await need(5)
     expect(await shown()).toEqual(['Mjölk 6 l'])
+  })
+
+  it.each([
+    ['Mjölk', 'Milk'],
+    ['Milk', 'Mjölk'],
+  ])('goes on counting it beside a whole amount of the other, when %s stays', async (kept, gone) => {
+    const { ask, deps, elin, list_id, add, merge, itemCalled, shown } = openHome()
+    const rights: Right[] = ['lists:write', 'pantry:write']
+    const app = makeApp(deps, elin, { rights, lists: 'every', households: 'every' })
+    const need = async (amount: number) =>
+      ask(app, 'replace_needs', { list_id, needs: [{ key: 'a', name: 'Milk', amount, unit: 'l' }] })
+    await add({ name: 'Mjölk' })
+    const { id: item_id } = await itemCalled('Mjölk')
+    await ask(elin, 'set_item_amount', { list_id, item_id, amount: 2, unit: 'l' })
+    await need(3)
+    await merge([kept, gone])
+    expect(await shown()).toEqual([`${kept} 5 l`])
+
+    await need(10)
+    expect(await shown()).toEqual([`${kept} 12 l`])
+  })
+
+  it.each([
+    ['Mjölk', 'Milk'],
+    ['Milk', 'Mjölk'],
+  ])('takes the mark away that one of them had, when %s stays', async (kept, gone) => {
+    const { ask, add, merge, elin, maja, list_id, itemCalled } = openHome()
+    await add({ name: 'Mjölk' }, { name: 'Milk' })
+    const { id: item_id } = await itemCalled('Milk')
+    const { seen } = await ask(maja, 'get_list', { list_id })
+    await ask(elin, 'add_comment', { item_id, text: 'Laktosfri' })
+    const change = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(maja, 'remove_item', { list_id, item_id, change })
+    expect((await itemCalled('Milk')).kept).not.toBe(null)
+
+    await merge([kept, gone])
+
+    expect((await itemCalled(kept)).kept).toBe(null)
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+    expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
+  })
+
+  it('goes with the thing that is still in the pantry', async () => {
+    const { ask, elin, have, add, merge, itemCalled, thingCalled } = openHome()
+    await have({ name: 'Mjölk' }, { name: 'Milk' })
+    const [old, there] = [await thingCalled('Mjölk'), await thingCalled('Milk')]
+    await add({ name: 'Mjölk' }, { name: 'Milk' })
+    await ask(elin, 'remove_thing', { thing_id: old.id })
+
+    await merge(['Mjölk', 'Milk'])
+
+    expect((await itemCalled('Mjölk')).thing_id).toBe(there.id)
   })
 
   it('does not tell a guest what is at home by moving a need to something else', async () => {
@@ -449,6 +431,34 @@ describe('merging two things in the pantry', () => {
       grams_per_dl: 103,
       comments: [{ text: 'Den blå' }],
     })
+  })
+
+  it.each([
+    ['Salt', 'Salt till burnen'],
+    ['Salt till burnen', 'Salt'],
+  ])('is always at home, and not kept in the pantry, if either was, when %s stays', async (kept, gone) => {
+    const { have, mergeInPantry, thingCalled } = openHome()
+    await have({ name: 'Salt', always_at_home: true }, { name: 'Salt till burnen', skips_pantry: true })
+
+    await mergeInPantry([kept, gone])
+
+    expect(await thingCalled(kept)).toMatchObject({ always_at_home: true, skips_pantry: true })
+  })
+
+  it('takes the mark away that one of them had', async () => {
+    const { ask, elin, maja, household_id, have, mergeInPantry, thingCalled } = openHome()
+    await have({ name: 'Mjölk' }, { name: 'Milk' })
+    const { id: thing_id } = await thingCalled('Mjölk')
+    const { seen } = await ask(maja, 'get_pantry', { household_id })
+    await ask(elin, 'add_comment', { thing_id, text: 'Laktosfri' })
+    const change = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(maja, 'remove_thing', { thing_id, change })
+    expect((await thingCalled('Mjölk')).kept).not.toBe(null)
+
+    await mergeInPantry(['Mjölk', 'Milk'])
+
+    expect((await thingCalled('Mjölk')).kept).toBe(null)
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
   })
 
   it('moves what is on the lists to it, and tells those who follow them', async () => {

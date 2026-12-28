@@ -1,4 +1,4 @@
-import type { Bought, Item, ItemPart, ListLang, Thing, Tick } from '@grotti/shared'
+import type { AtHomeForItem, Bought, Item, ItemPart, ListLang, Thing, Tick } from '@grotti/shared'
 
 import { nameIn, nameKey, withTotals } from '@grotti/shared'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -49,6 +49,11 @@ type Named = Pick<Thing, 'name' | 'lang_names' | 'removed'>
 
 export const nameOn = ({ lang }: { lang: ListLang }, name: string, thing: Named | null | undefined): string =>
   lang === 'as_written' || thing?.removed !== null ? name : nameIn(lang, thing, name)
+
+export const homeOf = (known: Thing | undefined): AtHomeForItem => ({
+  stock: known?.removed === null ? known.stock : [],
+  grams_per_dl: known?.grams_per_dl ?? null,
+})
 
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
@@ -123,7 +128,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
         touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
       },
-      { stock: known?.removed === null ? known.stock : [], grams_per_dl: known?.grams_per_dl ?? null },
+      homeOf(known),
     )
   })
 }

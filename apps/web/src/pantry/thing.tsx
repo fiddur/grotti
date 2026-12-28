@@ -249,8 +249,8 @@ const Merge = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void
           .filter((text) => text !== '')
           .join(', ')
       }
-      amountWith={(other) =>
-        inAll([...thing.stock, ...other.stock], thing.grams_per_dl ?? other.grams_per_dl)
+      amountOfBoth={({ kept, gone }) =>
+        inAll([...kept.stock, ...gone.stock], kept.grams_per_dl ?? gone.grams_per_dl)
       }
       onMerge={({ id: thing_id, other_id }) => call('merge_things', { thing_id, other_id })}
       onClose={onClose}

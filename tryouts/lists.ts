@@ -168,6 +168,20 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   ok(true, 'whoever made the list brings it back, with what was on it')
 }
 
+const answeringLate = async (page: Page, slow: string): Promise<string[]> => {
+  const asked: string[] = []
+  await page.route('**/api/lists/*/items/**', async (route) => {
+    const what = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
+    asked.push(what)
+    const response = await route.fetch()
+    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 1500))
+    asked.push(`${what} answered`)
+    await route.fulfill({ response })
+  })
+
+  return asked
+}
+
 const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
@@ -177,8 +191,11 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   ok(true, 'a thing gets another name and section')
 
   await backToList(page)
-  await add(page, '1 packet coffee')
+  await add(page, '3 packets coffee')
   await openItem(page, 'coffee')
+  const asked = await answeringLate(page, 'amount')
+  await page.getByLabel('Amount', { exact: true }).fill('1 packet')
+  await page.getByLabel('Amount', { exact: true }).press('Enter')
   await chooseToMerge(page, 'dark coffee')
   await page.getByRole('dialog').getByRole('radio', { name: 'dark coffee' }).check()
   await page.getByText('It becomes dark coffee, 4 packets.').waitFor()
@@ -188,6 +205,11 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await inGroup(page, 'Drinks', 'dark coffee').getByText('4 packets').waitFor()
   await thing(page, 'coffee').waitFor({ state: 'detached' })
   ok(true, 'two rows that are the same thing are made one, with the amounts added up')
+  ok(
+    asked.join() === 'amount,amount answered,merge,merge answered',
+    'what was just changed about one of them is sent before they are made one',
+  )
+  await page.unrouteAll({ behavior: 'wait' })
 
   await chooseInMenu(page, 'Add from a recipe')
   await page.getByRole('heading', { level: 1, name: 'Recipes' }).waitFor()

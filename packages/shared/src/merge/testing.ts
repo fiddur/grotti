@@ -4,6 +4,7 @@ import {
   AuthorSchema,
   ItemPartSchema,
   LangNameSchema,
+  QuantitySchema,
   StockLevelSchema,
   TimeSchema,
 } from '../schemas/index.ts'
@@ -181,6 +182,19 @@ export const PutAwayCasesSchema = z.array(
     seen: z.int(),
     off_the_list: z.boolean(),
     already: z.boolean(),
+  }),
+)
+
+const PartsSchema = z.array(z.strictObject({ id: z.string(), kind: ItemPartSchema.shape.kind, ...amount }))
+
+export const JoinedCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    one: PartsSchema,
+    other: PartsSchema,
+    at_home: z.array(QuantitySchema),
+    parts: z.array(z.string()),
+    to_buy: z.array(QuantitySchema),
   }),
 )
 

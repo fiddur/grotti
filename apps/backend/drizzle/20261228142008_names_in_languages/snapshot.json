@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "83893bc2-d610-4ae8-996f-728551194037",
-  "prevIds": ["03837f22-3af2-4182-95dd-33b1f449c9f0", "cf862352-2a09-407a-8b7d-9d7b2f95c2a8"],
+  "id": "15faf28d-78bd-45d6-ae6c-2a14c8ff9248",
+  "prevIds": ["51a76523-0eb9-4ad3-b970-76e7c0e54e16"],
   "ddl": [
     {
       "name": "account",
@@ -78,6 +78,14 @@
     },
     {
       "name": "item_tick",
+      "entityType": "tables"
+    },
+    {
+      "name": "joined_items",
+      "entityType": "tables"
+    },
+    {
+      "name": "joined_things",
       "entityType": "tables"
     },
     {
@@ -1691,6 +1699,86 @@
       "name": "seq",
       "entityType": "columns",
       "table": "item_tick"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "seq",
+      "entityType": "columns",
+      "table": "joined_items"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "item_id",
+      "entityType": "columns",
+      "table": "joined_items"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "one",
+      "entityType": "columns",
+      "table": "joined_items"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "other",
+      "entityType": "columns",
+      "table": "joined_items"
+    },
+    {
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "seq",
+      "entityType": "columns",
+      "table": "joined_things"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "thing_id",
+      "entityType": "columns",
+      "table": "joined_things"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "one",
+      "entityType": "columns",
+      "table": "joined_things"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "other",
+      "entityType": "columns",
+      "table": "joined_things"
     },
     {
       "type": "text",
@@ -3621,6 +3709,28 @@
       "table": "item_tick"
     },
     {
+      "columns": ["item_id"],
+      "tableTo": "item",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_joined_items_item_id_item_id_fk",
+      "entityType": "fks",
+      "table": "joined_items"
+    },
+    {
+      "columns": ["thing_id"],
+      "tableTo": "thing",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_joined_things_thing_id_thing_id_fk",
+      "entityType": "fks",
+      "table": "joined_things"
+    },
+    {
       "columns": ["household_id"],
       "tableTo": "household",
       "columnsTo": ["id"],
@@ -4207,6 +4317,20 @@
       "entityType": "pks"
     },
     {
+      "columns": ["seq"],
+      "nameExplicit": false,
+      "name": "joined_items_pk",
+      "table": "joined_items",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["seq"],
+      "nameExplicit": false,
+      "name": "joined_things_pk",
+      "table": "joined_things",
+      "entityType": "pks"
+    },
+    {
       "columns": ["id"],
       "nameExplicit": false,
       "name": "list_pk",
@@ -4655,6 +4779,34 @@
       "name": "item_part_idx",
       "entityType": "indexes",
       "table": "item_part"
+    },
+    {
+      "columns": [
+        {
+          "value": "item_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "joined_items_idx",
+      "entityType": "indexes",
+      "table": "joined_items"
+    },
+    {
+      "columns": [
+        {
+          "value": "thing_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "name": "joined_things_idx",
+      "entityType": "indexes",
+      "table": "joined_things"
     },
     {
       "columns": [

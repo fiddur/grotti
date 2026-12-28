@@ -3,6 +3,7 @@ import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { isSameName, namesBeside } from '@grotti/shared'
 
+import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
@@ -25,9 +26,15 @@ const mustSeePantry = ({ deps, viewer }: SignedInCall, { list }: SeenList): void
   }
 }
 
-const mustNotTellWhatIsAtHome = (seen: SeenList, item: Item, other: Item): void => {
-  const thing_id = item.thing_id ?? other.thing_id
-  const isNewToNeeds = [item, other].some(
+const thingOfBoth = (db: Database, item: Item, other: Item): string | null => {
+  const ids = [item, other].flatMap(({ thing_id }) => thing_id ?? [])
+  const there = readThings(db, ids).filter(({ removed }) => removed === null)
+
+  return ids.find((id) => there.some((thing) => thing.id === id)) ?? ids.at(0) ?? null
+}
+
+const mustNotTellWhatIsAtHome = (seen: SeenList, thing_id: string | null, both: readonly Item[]): void => {
+  const isNewToNeeds = both.some(
     (one) => one.thing_id !== thing_id && one.parts.some(({ kind }) => kind === 'need'),
   )
   if (isNewToNeeds && isOutsider(seen)) {
@@ -85,10 +92,11 @@ export const mergeItems = (
     const [item, other] = [itemWith(item_id), itemWith(other_id)]
     if (in_pantry_too) mustSeePantry(call, seen)
     if (item.id === other.id) return []
-    mustNotTellWhatIsAtHome(seen, item, other)
+    mustNotTellWhatIsAtHome(seen, thingOfBoth(db, item, other), [item, other])
     const remembered = in_pantry_too ? rememberSame(call, seen.list, item, other) : []
+    const [one, two] = [itemWith(item.id), itemWith(other.id)]
 
-    return [...remembered, joinItems(db, call, seen.list, [itemWith(item.id), itemWith(other.id)])]
+    return [...remembered, joinItems(db, call, seen.list, [one, two], thingOfBoth(db, one, two))]
   })
 
 export const mergeThings = (

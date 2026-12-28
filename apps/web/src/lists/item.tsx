@@ -14,7 +14,7 @@ import { Button, Choice } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { MergeDialog } from '../merge.tsx'
-import { amountsOf, canRemember, mergeable } from '../merging.ts'
+import { canRemember, leftOfBoth, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
 import { NameField } from './name-field.tsx'
@@ -116,7 +116,7 @@ const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void })
       textOf={(other) =>
         [amountOf(here, shown, other.to_buy), sectionOf(other)].filter((text) => text).join(', ')
       }
-      amountWith={(other) => amountOf(here, shown, amountsOf(item, other))}
+      amountOfBoth={(both) => amountOf(here, shown, leftOfBoth(pantry, both))}
       canRemember={(other) => canRemember(pantry, item, other)}
       onMerge={({ id: item_id, other_id, remembers: in_pantry_too }) =>
         call('merge_items', { list_id: list.id, item_id, other_id, in_pantry_too })
