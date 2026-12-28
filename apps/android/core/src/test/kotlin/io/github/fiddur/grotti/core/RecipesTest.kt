@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Compared
 import io.github.fiddur.grotti.api.models.Comparison
 import io.github.fiddur.grotti.api.models.Enough
+import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Recipe
 import io.github.fiddur.grotti.api.models.RecipeIngredient
@@ -128,5 +129,21 @@ class RecipesTest {
         assertEquals("r104", titles().first())
         copy.clear()
         assertEquals(emptyList(), titles())
+    }
+
+    @Test
+    fun `reads what the browser led back with from Byggvir`() {
+        val here = "address=https%3A%2F%2Fgrotti.example.org"
+        val said = byggvirAnswerIn("grotti://byggvir?$here&state=s&code=c&iss=https%3A%2F%2Fbyggvir.example.org")
+
+        assertEquals(
+            ByggvirAnswer("https://grotti.example.org", FinishRecipeSourceInput("s", "c", "https://byggvir.example.org")),
+            said,
+        )
+        assertEquals("access_denied", byggvirAnswerIn("grotti://byggvir?$here&state=s&error=access_denied")?.input?.error)
+        assertEquals(null, byggvirAnswerIn("grotti://byggvir?$here&code=c"))
+        assertEquals(null, byggvirAnswerIn("grotti://byggvir?state=s&code=c"))
+        assertEquals(null, byggvirAnswerIn("grotti://join?$here&state=s"))
+        assertEquals(null, byggvirAnswerIn("https://grotti.example.org/app/byggvir?$here&state=s"))
     }
 }

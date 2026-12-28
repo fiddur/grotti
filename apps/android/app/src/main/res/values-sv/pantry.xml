@@ -81,6 +81,7 @@
     <string name="move_from">Från %1$s</string>
     <string name="move_from_nowhere">Det som är utan plats</string>
     <string name="move_nothing">Skriv mer än 0, eller lämna tomt för att flytta allt.</string>
+    <string name="move_some">Flytta</string>
     <string name="move_thing">Flytta %1$s</string>
     <string name="move_to">Till</string>
     <string name="name_and_more">Namn och mer</string>

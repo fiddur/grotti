@@ -123,7 +123,7 @@ fun <One> Select(
         ) {
             Column(Modifier.weight(1f)) {
                 if (isLabelShown) Text(label, style = Type.small, color = colors.textSoft)
-                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, style = Type.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Drawing(Icons.down)
         }

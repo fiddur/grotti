@@ -529,6 +529,7 @@ private fun HaveIt(account: Account, householdId: String, name: String, onClose:
                 if (shown != null && found.isEmpty()) {
                     Text(
                         stringResource(if (all.isEmpty()) R.string.recipe_no_things else R.string.recipe_no_such_thing),
+                        style = Type.body,
                         color = colors.textSoft,
                     )
                 }

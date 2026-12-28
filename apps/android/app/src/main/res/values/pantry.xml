@@ -81,6 +81,7 @@
     <string name="move_from">From %1$s</string>
     <string name="move_from_nowhere">What is without a place</string>
     <string name="move_nothing">Write more than 0, or leave it empty to move everything.</string>
+    <string name="move_some">Move</string>
     <string name="move_thing">Move %1$s</string>
     <string name="move_to">To</string>
     <string name="name_and_more">Name and more</string>
