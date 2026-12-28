@@ -84,9 +84,7 @@ it('finds what the apps use', () => {
 it('offers the same functions in both apps, except for a reason that is written here', () => {
   const given = (reasons: Reasons) => Object.keys(reasons).toSorted()
 
-  expect(operationNames.filter((name) => isOnWeb(name) && !isOnAndroid(name)).toSorted()).toEqual(
-    [],
-  )
+  expect(operationNames.filter((name) => isOnWeb(name) && !isOnAndroid(name)).toSorted()).toEqual([])
   expect(operationNames.filter((name) => isOnAndroid(name) && !isOnWeb(name)).toSorted()).toEqual(
     given(onlyAndroid),
   )

@@ -528,6 +528,7 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
       { what: 'sign-in-link', url: link },
       { what: 'app', url: '/app' },
       { what: 'app-link', url: '/app/link#code' },
+      { what: 'app-byggvir', url: '/app/byggvir#state=made-up&code=made-up' },
     ]) {
       await stranger.page.goto(url)
       await stranger.page.getByRole('heading', { level: 1 }).waitFor()

@@ -5,7 +5,9 @@ import { text } from 'node:stream/consumers'
 import { makeByggvir } from '../apps/backend/src/testing/byggvir.ts'
 
 const [address, back] = [process.env['BYGGVIR'], process.env['ADDRESS']]
-if (address === undefined || back === undefined) throw new Error('Say where it is as BYGGVIR, and Grotti as ADDRESS')
+if (address === undefined || back === undefined) {
+  throw new Error('Say where it is as BYGGVIR, and Grotti as ADDRESS')
+}
 
 const byggvir = makeByggvir(address)
 byggvir.add({
@@ -38,9 +40,11 @@ const server = createServer(async (request, response) => {
   }
   const { authorization } = request.headers
   const answer = await byggvir.ask_outside(url, {
-    method: request.method,
+    method: request.method === 'POST' ? 'POST' : 'GET',
     headers: authorization === undefined ? {} : { authorization },
     body: await text(request),
+    limit: 1_000_000,
+    patience: 10_000,
   })
   response.writeHead(answer.status, { 'content-type': 'application/json' }).end(answer.body)
 })

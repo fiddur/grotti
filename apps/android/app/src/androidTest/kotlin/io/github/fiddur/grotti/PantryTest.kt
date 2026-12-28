@@ -171,6 +171,7 @@ class PantryTest {
     private fun putsBack() = runBlocking {
         val now = pantry()
         olle.pantry.setStock(requireNotNull(now.thing("Senap")).id, SetStockInput(placeId("Kylskåpet"), StockLevel.SOME))
+        olle.pantry.setStock(requireNotNull(now.thing("Ägg")).id, SetStockInput(placeId("Kylskåpet"), StockLevel.SOME, amount = 8.0))
         olle.pantry.removeThing(requireNotNull(now.thing("ost")).id)
     }
 
@@ -273,6 +274,7 @@ class PantryTest {
         waitFor(R.string.recipe_short_ones)
 
         press(hasContentDescription("${say(R.string.recipe_have_it)}: Kanelstång"))
+        write(R.string.recipe_find_thing, "stänger")
         press(hasText("Kanelstänger") and hasAnyAncestor(isDialog()))
         waitUntil("the name is remembered") { "Kanelstång" in pantry().thing("Kanelstänger")?.otherNames.orEmpty() }
         val add = rule.activity.resources.getQuantityString(R.plurals.recipe_add, 1, 1)

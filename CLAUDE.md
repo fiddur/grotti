@@ -122,6 +122,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   them uses, and each needs a reason there.
 - In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what
   only the server has, `asking` changes it, and `keeping` holds what must not be written to the phone, such as a new key.
+- `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
+  what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
+  are tested without a phone.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in

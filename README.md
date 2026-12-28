@@ -7,8 +7,7 @@ Shopping lists that stay in step between everyone who shops, and a pantry that k
 Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
 
 > **Still growing.** Households, shared lists, the pantry and recipes from [Byggvir](https://github.com/fiddur/byggvir)
-> work on the web, and all but the pantry and the recipes in the Android app, where they come next. Assistants and other
-> apps can use all of it too.
+> work on the web and in the Android app. Assistants and other apps can use all of it too.
 
 <p>
   <img src="docs/images/list.png" alt="A shopping list in store order, with one thing open that shows its amount, recipe and comments" height="300">
