@@ -37,6 +37,10 @@ export const releases: Release[] = [
         sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
         en: 'See one room at a time in the pantry, and sort by name or by where the things are',
       },
+      {
+        sv: 'I Safari öppnar ett klick i skafferiet rätt vara också när fönstret är brett',
+        en: 'In Safari, a click in the pantry opens the right thing in a wide window too',
+      },
     ],
   },
   {
