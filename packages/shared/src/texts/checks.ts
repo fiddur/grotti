@@ -1,11 +1,23 @@
 import type { Areas } from './areas.ts'
+import type { Names } from './message.ts'
 
-import { categoriesIn, namesIn, readMessage } from './message.ts'
+import { categoriesIn, namesIn, readMessage, shownBy } from './message.ts'
 
 const without = (all: readonly string[], those: readonly string[]): string[] =>
   all.filter((one) => !those.includes(one))
 
 const isWritten = (text: string | undefined): text is string => text !== undefined && text !== ''
+
+const leftOut = (text: string, { shown, counted }: Names): string[] => {
+  const forms = categoriesIn(text)
+  if (forms.length === 0) return without(shown, shownBy(text, 'other')).map((name) => `leaves out {${name}}`)
+
+  return forms.flatMap((form) =>
+    without(shown, [...shownBy(text, form), ...(form === 'other' ? [] : counted)]).map(
+      (name) => `leaves out {${name}} in the form ${form}`,
+    ),
+  )
+}
 
 const wrongIn = (text: string, english: string, categories: readonly string[]): string[] => {
   if (readMessage(text) === undefined) return ['has a { or } that does not belong, or a plural without other']
@@ -15,7 +27,7 @@ const wrongIn = (text: string, english: string, categories: readonly string[]): 
     ...(text.trim() === text ? [] : ['starts or ends with a space']),
     ...(text.includes("'") ? ['has a straight apostrophe, which other tools read as a sign. Write ’'] : []),
     ...without(own.shown, theirs.shown).map((name) => `has {${name}}, which is not given to it`),
-    ...without(theirs.shown, own.shown).map((name) => `leaves out {${name}}`),
+    ...leftOut(text, theirs),
     ...without(own.counted, theirs.counted).map((name) => `has a plural for {${name}}, but English has none`),
     ...(own.counted.length > 1 ? ['has more than one plural'] : []),
     ...without(categoriesIn(text), categories).map(

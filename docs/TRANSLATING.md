@@ -78,11 +78,13 @@ several. Capitals and full stops do not matter.
 American ones. If your language has no word of its own, use the most common short name.
 
 `written_about`, `written_to` and `written_of` are the small words around an amount: "about 2", "2 to 3", "3 slices of
-bread". Use commas here too, if there are several.
+bread". Use commas here too, if there are several. `written_of` only counts in small letters, so that "de" in Spanish does
+not take the first word of De Cecco.
 
 Grotti understands the words of every language at once, since a Swedish recipe can be added by someone who reads English.
-So a word may not mean one unit in your language and another one in another. A test tells when it does, and then you leave
-the word out.
+So a word may not mean one unit in your language and another one in another, and two units may not have the same name.
+`pnpm languages de` tells when they do. Leave the word out of `written`. In `units`, use another word, such as Schachtel
+for a box when Packung is a packet, or leave it empty.
 
 ### Privacy and terms
 

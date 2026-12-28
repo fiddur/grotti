@@ -104,6 +104,12 @@ export const formsOf = (text: string): string[] => {
     : [text]
 }
 
+export const wordsOf = (text: string | undefined): string[] =>
+  (text ?? '')
+    .split(',')
+    .map((word) => word.trim())
+    .filter((word) => word !== '')
+
 export interface Names {
   shown: readonly string[]
   counted: readonly string[]
@@ -129,6 +135,14 @@ export const namesIn = (text: string): Names => {
 
   return { shown: [...new Set(shown)], counted }
 }
+
+export const shownBy = (text: string, category: string): string[] =>
+  (readMessage(text) ?? []).flatMap((part) => {
+    if ('text' in part) return []
+    if ('name' in part) return [part.name]
+
+    return namesOf(part.forms.get(category) ?? []).shown
+  })
 
 export const categoriesIn = (text: string): string[] =>
   (readMessage(text) ?? []).flatMap((part) => ('forms' in part ? [...part.forms.keys()] : []))

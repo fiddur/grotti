@@ -3,7 +3,7 @@ import type { Areas } from './areas.ts'
 import type { Values } from './message.ts'
 
 import { langs, languages } from '../generated/languages.ts'
-import { writeMessage } from './message.ts'
+import { wordsOf, writeMessage } from './message.ts'
 
 type English = typeof languages.en
 
@@ -36,10 +36,6 @@ export const sayIn =
   (key, values = {}) =>
     sayOnly(lang)(key, values) ?? sayOnly('en')(key, values) ?? key
 
-export const wordsIn = (lang: Lang, key: TextKey): string[] =>
-  (ownText(lang, key) ?? '')
-    .split(',')
-    .map((word) => word.trim())
-    .filter((word) => word !== '')
+export const wordsIn = (lang: Lang, key: TextKey): string[] => wordsOf(ownText(lang, key))
 
 export const nameOfLang = (lang: Lang): string => sayIn(lang)('language_name')

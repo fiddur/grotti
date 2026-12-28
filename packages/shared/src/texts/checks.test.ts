@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { langs, languages } from '../generated/languages.ts'
-import { findUnit, units } from '../units.ts'
+import { mixedUpUnits } from '../unit-words.ts'
 import { checkLanguage, withMissing } from './checks.ts'
-import { wordsIn } from './index.ts'
 
 const TAKEN = new Set(
   'abstract as assert boolean break byte case catch char class const continue default do double else enum extends false final finally float for fun goto if implements import in instanceof int interface is long native new null object package private protected public return short static strictfp super switch synchronized this throw throws transient true try typealias typeof val var void volatile when while'.split(
@@ -28,12 +27,8 @@ describe('the languages', () => {
     expect(keys.filter((key) => !/^[a-z][a-z0-9_]*$/.test(key) || TAKEN.has(key))).toEqual([])
   })
 
-  it.each(langs)('has no word for a unit in %s.json that means another one elsewhere', (lang) => {
-    const others = units.flatMap(({ name }) =>
-      wordsIn(lang, `written_${name}`).filter((word) => findUnit(word)?.name !== name),
-    )
-
-    expect(others).toEqual([])
+  it.each(langs)('has no word for a unit in %s.json that means another one', (lang) => {
+    expect(mixedUpUnits(languages[lang], Object.values(languages))).toEqual([])
   })
 })
 
@@ -43,15 +38,18 @@ const english = {
     left_of: '{left} left on {list}',
     things: '{count, plural, one {# thing} other {# things}}',
     saved: 'Saved',
+    shared: '{count, plural, one {The list {name}} other {# lists, also {name}}}',
   },
 }
 const inPolish = (lists: Record<string, string>) =>
   checkLanguage('pl', { language: { language_name: 'Polski' }, lists }, english)
 const things = '{count, plural, one {# rzecz} few {# rzeczy} many {# rzeczy} other {# rzeczy}}'
+const shared =
+  '{count, plural, one {Lista {name}} few {# listy, też {name}} many {# list, też {name}} other {# listy, też {name}}}'
 
 describe('checking a language', () => {
   it('is satisfied with one that has everything', () => {
-    expect(inPolish({ left_of: 'Na {list}: {left}', things, saved: 'Zapisano' })).toEqual({
+    expect(inPolish({ left_of: 'Na {list}: {left}', things, saved: 'Zapisano', shared })).toEqual({
       wrong: [],
       missing: [],
     })
@@ -63,7 +61,7 @@ describe('checking a language', () => {
       things: '{count, plural, one {# rzecz} other {# rzeczy}}',
     })
 
-    expect(missing).toEqual(['left_of', 'things (few)', 'things (many)', 'saved'])
+    expect(missing).toEqual(['left_of', 'things (few)', 'things (many)', 'saved', 'shared'])
     expect(wrong).toEqual([])
   })
 
@@ -79,6 +77,14 @@ describe('checking a language', () => {
     [{ things: '{count, plural, one {rzecz} two {# rzeczy} other {# rzeczy}}' }, ['things has the form two']],
     [{ saved: "Zapisano' " }, ['saved starts or ends', 'saved has a straight']],
     [{ left_of: '{left, plural, other {# na {list}}}' }, ['left_of has a plural for {left}']],
+    [
+      { shared: '{count, plural, one {Lista {name}} few {# listy} many {# list} other {# listy {name}}}' },
+      ['shared leaves out {name} in the form few', 'shared leaves out {name} in the form many'],
+    ],
+    [
+      { shared: '{count, plural, one {Lista {name}} other {Listy {name}}}' },
+      ['shared leaves out {count} in the form other'],
+    ],
     [{ gone: 'Nie ma' }, ['lists.gone is not in en.json']],
   ])('finds what is wrong in %o', (lists, wrong) => {
     const found = inPolish(lists).wrong
@@ -96,7 +102,35 @@ describe('checking a language', () => {
   it('makes a file to fill in, in the order of the English one', () => {
     expect(withMissing({ lists: { saved: 'Zapisano', gone: 'Nie ma' } }, english)).toEqual({
       language: { language_name: '' },
-      lists: { left_of: '', things: '', saved: 'Zapisano' },
+      lists: { left_of: '', things: '', saved: 'Zapisano', shared: '' },
     })
+  })
+})
+
+describe('checking the units of a language', () => {
+  const mixedUp = (units: Record<string, string>, written: Record<string, string> = {}) => {
+    const german = { units, written }
+
+    return mixedUpUnits(german, [languages.sv, languages.en, german])
+  }
+
+  it('finds one word for two units', () => {
+    const unit_box = '{count, plural, one {Packung} other {Packungen}}'
+
+    expect(mixedUp({ unit_packet: 'Packung', unit_box })).toEqual([
+      'unit_box has Packung, which already means packet',
+    ])
+  })
+
+  it('finds a word that means something else in another language', () => {
+    expect(mixedUp({ unit_tube: 'Pack' }, { written_can: 'Dose, Box' })).toEqual([
+      'written_can has Box, which already means box',
+      'unit_tube has Pack, which already means packet',
+    ])
+  })
+
+  it('lets two units that are as much share a word', () => {
+    expect(mixedUp({ unit_tsk: 'TL', unit_tsp: 'TL', unit_krm: 'ml' })).toEqual([])
+    expect(mixedUp({ unit_tsk: 'TL', unit_msk: 'TL' })).toHaveLength(1)
   })
 })

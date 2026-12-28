@@ -25,7 +25,7 @@ const START = new RegExp(
   String.raw`^(?:(?:${eitherOf('written_about')}) )?(${NUMBER})(?: ?(-|–|—|${eitherOf('written_to')}) ?(${NUMBER}))?( ?)`,
   'iu',
 )
-const OF = new RegExp(String.raw`^(?:${eitherOf('written_of')}) (?=.)`, 'iu')
+const OF = new RegExp(String.raw`^(?:${eitherOf('written_of')}) (?=.)`, 'u')
 const UNIT = new RegExp(String.raw`^\p{L}[^\d+${GLYPHS}]*$`, 'u')
 const LARGEST = 1_000_000
 const LARGEST_PART = 16

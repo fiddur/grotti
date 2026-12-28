@@ -16,7 +16,7 @@ private val start = Regex(
 private val number = Regex("^(?:$NUMBER)$")
 private val whole = Regex("^([0-9 ]*[0-9](?:[.,][0-9]+)?)?(?: ?([$GLYPHS])| ([0-9]+/[0-9]+))?$")
 private val firstWords = listOf(Regex("^([^ ]+ [^ ]+)(?: (.*))?$"), Regex("^([^ ]+)(?: (.*))?$"))
-private val of = Regex("^(?:${eitherOf("of")}) (?=.)", RegexOption.IGNORE_CASE)
+private val of = Regex("^(?:${eitherOf("of")}) (?=.)")
 private val times = Regex("^[x×] (.+)$", RegexOption.IGNORE_CASE)
 private val startsName = Regex("^[\\p{L}\"'(]")
 private val ownUnit = Regex("^\\p{L}[^0-9+$GLYPHS]*$")

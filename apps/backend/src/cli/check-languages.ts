@@ -1,4 +1,4 @@
-import { checkLanguage, isTag, withMissing } from '@grotti/shared/languages'
+import { checkLanguage, isTag, mixedUpUnits, withMissing } from '@grotti/shared/languages'
 import { writeFileSync } from 'node:fs'
 
 import { fileOf, langsThere, readLanguage } from './languages.ts'
@@ -12,7 +12,9 @@ const tell = (lang: string, isAsked: boolean): boolean => {
 
     return false
   }
-  const { wrong, missing } = checkLanguage(lang, readLanguage(lang), english)
+  const own = readLanguage(lang)
+  const { wrong: wrongTexts, missing } = checkLanguage(lang, own, english)
+  const wrong = [...wrongTexts, ...mixedUpUnits(own, langsThere().map(readLanguage))]
 
   console.info(`${lang}: ${missing.length === 0 ? 'has every text' : `${missing.length} left to translate`}`)
   for (const key of isAsked ? missing : []) console.info(`  ${key}`)
