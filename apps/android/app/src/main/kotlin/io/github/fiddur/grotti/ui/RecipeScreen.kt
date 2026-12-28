@@ -71,6 +71,7 @@ import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.isShort
 import io.github.fiddur.grotti.core.moreThan
 import io.github.fiddur.grotti.core.nameKey
+import io.github.fiddur.grotti.core.namesBeside
 import io.github.fiddur.grotti.core.neededFor
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.servingsWritten
@@ -538,7 +539,7 @@ private fun HaveIt(account: Account, householdId: String, name: String, onClose:
     val asking = asking<Unit>(account) { onDone() }
     val all = shown.orEmpty()
     val wanted = nameKey(text)
-    val found = all.filter { thing -> (thing.otherNames + thing.name).any { wanted in nameKey(it) } }
+    val found = all.filter { thing -> (thing.namesBeside + thing.name).any { wanted in nameKey(it) } }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -580,8 +581,8 @@ private fun HaveIt(account: Account, householdId: String, name: String, onClose:
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text(thing.name, style = Type.strong)
-                            if (thing.otherNames.isNotEmpty()) {
-                                Text(thing.otherNames.joinToString(), style = Type.small, color = colors.textSoft)
+                            if (thing.namesBeside.isNotEmpty()) {
+                                Text(thing.namesBeside.joinToString(), style = Type.small, color = colors.textSoft)
                             }
                         }
                     }

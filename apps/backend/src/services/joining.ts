@@ -1,12 +1,15 @@
-import type { Author, Item, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
+import type { Author, Item, LangName, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
 
 import {
   addUp,
   emptied,
   isThere,
   joinedParts,
+  langNameField,
   nameKey,
+  namesBeside,
   usedUpIn,
+  withFormerNames,
   withLevels,
   withNames,
 } from '@grotti/shared'
@@ -153,13 +156,28 @@ export const stockOfBoth = (sides: Sides<Thing>): Stock[] => {
   ]
 }
 
+const langNamesOfBoth = ({ lang_names: own = [] }: Thing, { lang_names: theirs = [] }: Thing): LangName[] =>
+  [...own, ...theirs.filter(({ lang }) => !own.some((one) => one.lang === lang))].toSorted((one, other) =>
+    one.lang < other.lang ? -1 : 1,
+  )
+
+const namesOfBoth = ({ one, other }: Sides<Thing>): Required<Pick<Thing, 'other_names' | 'lang_names'>> => {
+  const lang_names = langNamesOfBoth(one, other)
+  const inLang = new Set(lang_names.map(({ name }) => nameKey(name)))
+  const theirs = [other.name, ...namesBeside(other)].filter((name) => !inLang.has(nameKey(name)))
+
+  return { other_names: withNames(one, theirs), lang_names }
+}
+
 export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
   const sides = { one: thing, other }
+  const names = namesOfBoth(sides)
+  const fields = ['name', 'other_names', ...names.lang_names.map(langNameField)]
 
-  return withLevels({
+  const joined = {
     ...thing,
+    ...names,
     seq: made.seq,
-    other_names: withNames(thing, [other.name, ...other.other_names]),
     note: [...new Set([thing.note, other.note])].filter((note) => note !== '').join('\n'),
     section_id: thing.section_id ?? other.section_id,
     usual_place_id: thing.usual_place_id ?? other.usual_place_id,
@@ -172,6 +190,12 @@ export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
     also_ids: idsOfBoth(sides),
     touches: [...thing.touches, ...other.touches],
     removals: [],
-    written: { ...thing.written, name: made.at, other_names: made.at },
-  })
+    written: { ...thing.written, ...Object.fromEntries(fields.map((field) => [field, made.at])) },
+  }
+
+  return withFormerNames(withLevels(joined), [
+    { name: other.name },
+    ...(other.lang_names ?? []),
+    ...(other.former_names ?? []),
+  ])
 }

@@ -65,7 +65,7 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(gone))
+            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone))
         }
     }
 
@@ -95,7 +95,7 @@ class Lists(
     fun refused(): RefusedChanges? = copy.together {
         val changes = waiting.all().filter { it.refused != null }
         if (changes.isEmpty()) return@together null
-        val items = copy.lists().flatMap { copy.items(it.id) }
+        val items = copy.lists().flatMap { copy.items(it.id) }.map { it.asShown }
         val things = copy.households().flatMap { copy.things(it.id)?.all.orEmpty() }
         val names = changes.flatMap { change ->
             val itemIds = listOfNotNull(change.text("item_id")) + putAwayIn(change).map { it.itemId }
@@ -171,10 +171,14 @@ class Lists(
         put("item_id", itemId)
     }
 
-    private fun boughtIn(gone: List<Item>): List<String> =
-        gone.filter { it.removed?.did == Deed.CLEARED || it.removed?.did == Deed.PUT_AWAY }
-            .map { it.name }
+    /** A thing may have got another name since it was bought, which the server does not tell of each item. */
+    private fun boughtIn(list: ListSummary, gone: List<Item>): List<String> {
+        val things = list.householdId?.let(copy::things)
+
+        return gone.filter { it.removed?.did == Deed.CLEARED || it.removed?.did == Deed.PUT_AWAY }
+            .map { item -> list.language?.let { things?.of(item)?.nameIn(it, item.name) } ?: item.name }
             .distinctBy(::nameKey)
+    }
 
     private fun counted(list: ListSummary, items: List<Item>): ListSummary {
         val there = items.filter { it.removed == null }

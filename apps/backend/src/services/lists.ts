@@ -1,7 +1,7 @@
 import type { Change, ListSummary, ShoppingList, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { hasRight, sectionWith } from '@grotti/shared'
+import { hasRight, nameHere, sectionWith } from '@grotti/shared'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -81,6 +81,7 @@ export const createList = (
     seq: 0,
     name,
     sort: 'store' as const,
+    lang: 'as_written' as const,
     household_id: household_id === null ? null : householdForLists(db, viewer, household_id),
     made_by: viewer.account.id,
     created_at: doing.at,
@@ -107,15 +108,34 @@ export const createList = (
   )
 }
 
+const changingNames = (
+  db: Database,
+  { id: list_id, household_id }: SeenList['list'],
+  { by, at }: Doing,
+  rename: () => void,
+): void => {
+  const before = new Map(itemsOn(db, list_id, null).map((one) => [one.id, nameHere(one)]))
+  rename()
+  for (const one of itemsOn(db, list_id, null)) {
+    if (before.get(one.id) !== nameHere(one)) {
+      const about = { object_id: one.id, list_id, household_id }
+      const seq = logChange(db, { at, made_at: at, by, kind: 'item', ...about })
+      db.update(item).set({ seq }).where(eq(item.id, one.id)).run()
+    }
+  }
+}
+
 export const updateList = (
   call: Reading,
-  { list_id, name, sort }: ReadInputOf<'update_list'>,
+  { list_id, name, sort, lang }: ReadInputOf<'update_list'>,
   doing: Doing,
 ): ListSummary => {
   const { db } = call.deps
-  listSeen(db, call.viewer, list_id)
-  if (name !== undefined || sort !== undefined) {
-    db.update(list).set({ name, sort }).where(eq(list.id, list_id)).run()
+  const { list: before } = listSeen(db, call.viewer, list_id)
+  if (name !== undefined || sort !== undefined || lang !== undefined) {
+    const save = () => db.update(list).set({ name, sort, lang }).where(eq(list.id, list_id)).run()
+    if (lang === undefined || lang === before.lang) save()
+    else changingNames(db, before, doing, save)
     logList(db, list_id, doing)
   }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { listLangs } from '../lang.ts'
 import { AuthorSchema, PersonSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
 import { HouseholdSchema, SectionSchema } from './households.ts'
 import { IcaLinkStateSchema } from './ica.ts'
@@ -10,6 +11,12 @@ export const ListSortSchema = named(
   'ListSort',
   'store: by the order you walk through the store. added: in the order things were added',
   z.enum(['store', 'name', 'added']),
+)
+
+export const ListLangSchema = named(
+  'ListLang',
+  'as_written: each thing is called what someone wrote. Otherwise things are shown by their name in that language, when the pantry knows it',
+  z.enum(listLangs),
 )
 
 export const SeenAsSchema = named(
@@ -45,6 +52,7 @@ const summary = {
   seq: SeqSchema.describe('The number of its last change'),
   name: z.string(),
   sort: ListSortSchema,
+  lang: ListLangSchema.optional().describe('The language that things on the list are shown in'),
   household_id: z
     .string()
     .nullable()
@@ -97,6 +105,12 @@ export const SuggestionSchema = named(
   z.object({
     name: z.string(),
     thing_id: z.string().nullable(),
+    thing_name: z
+      .string()
+      .optional()
+      .describe(
+        'What the pantry calls it, when the list calls it something else. Two things can have the same name in a language',
+      ),
     item_id: z.string().nullable().describe('The item, when it is on the list already'),
     on_list: z.array(QuantitySchema),
     bought_every_days: z.number().nullable().describe('How often the household buys it'),

@@ -1,11 +1,14 @@
-import type { Item, Stock, Thing, Touch } from '../types.ts'
+import type { FormerName, Item, LangName, Stock, Thing, Touch } from '../types.ts'
 import type { Made } from './held.ts'
+import type { ItemWrite } from './items.ts'
 import type { Count } from './stock.ts'
 
-import { nameKey } from '../names.ts'
+import { isFormerName, isSameName, nameKey, namesBeside } from '../names.ts'
 import {
+  compareTimes,
   hasId,
   isTakenByOther,
+  knows,
   mayWrite,
   removalOf,
   touchOf,
@@ -34,22 +37,24 @@ export type ThingDetails = Partial<
     | 'always_at_home'
     | 'grams_per_dl'
   >
->
+> & { lang_names?: readonly LangName[] }
 
 type WrittenDetails = Partial<
   Record<'name' | 'note' | 'section_id', string | undefined> &
     Record<'skips_pantry' | 'always_at_home', boolean | undefined> & {
       other_names: string[] | undefined
+      lang_names: LangName[] | undefined
       grams_per_dl: number | undefined
     }
 >
 
 export const detailsToWrite = ({ section_id, grams_per_dl, ...others }: WrittenDetails): ThingDetails => {
-  const { name, other_names, note, skips_pantry, always_at_home } = others
+  const { name, other_names, lang_names, note, skips_pantry, always_at_home } = others
 
   return {
     ...(name === undefined ? {} : { name }),
     ...(other_names === undefined ? {} : { other_names }),
+    ...(lang_names === undefined ? {} : { lang_names }),
     ...(note === undefined ? {} : { note }),
     ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
     ...(skips_pantry === undefined ? {} : { skips_pantry }),
@@ -125,7 +130,59 @@ const touchPlace = (thing: Thing, made: Made, touch: Touch): Thing => {
   return withStock(touched, over.reduce(emptied, stockIn(touched, touch.place_id)))
 }
 
-const writeField = <Field extends keyof ThingDetails>(
+export const withNames = (thing: Thing, names: readonly string[]): string[] => {
+  const known = new Set([thing.name, ...thing.other_names].map(nameKey))
+  const added = new Map(names.map((name) => [nameKey(name), name]))
+
+  return [...thing.other_names, ...[...added].flatMap(([key, name]) => (known.has(key) ? [] : [name]))]
+}
+
+const withLangName = (thing: Thing, { lang, name }: LangName): Thing => {
+  const others = (thing.lang_names ?? []).filter((one) => one.lang !== lang)
+
+  return {
+    ...thing,
+    lang_names: (name === '' ? others : [...others, { lang, name }]).toSorted((one, other) =>
+      one.lang < other.lang ? -1 : 1,
+    ),
+  }
+}
+
+const nameFor = ({ lang_names = [] }: Thing, lang: string): string =>
+  lang_names.find((one) => one.lang === lang)?.name ?? ''
+
+export const langNameField = ({ lang }: Pick<LangName, 'lang'>): string => `lang_names.${lang}`
+
+export const withFormerNames = (thing: Thing, names: readonly FormerName[]): Thing => {
+  const isNow = ({ lang, name }: FormerName) =>
+    isSameName(name, lang === undefined ? thing.name : nameFor(thing, lang))
+  const textOf = ({ lang, name }: FormerName) => `${lang ?? ''} ${nameKey(name)}`
+  const orderOf = (one: FormerName) => `${textOf(one)} ${one.name}`
+  const former = [...(thing.former_names ?? []), ...names]
+    .filter((one) => one.name !== '' && !isNow(one))
+    .toSorted((one, other) => (orderOf(one) < orderOf(other) ? -1 : 1))
+
+  return { ...thing, former_names: [...new Map(former.map((one) => [textOf(one), one])).values()] }
+}
+
+const wasCalledThen = ({ former_names = [], written, touches }: Thing, name: string, made: Made): boolean =>
+  former_names
+    .filter((one) => isSameName(one.name, name))
+    .flatMap(({ lang }) => written[lang === undefined ? 'name' : langNameField({ lang })] ?? [])
+    .some(
+      (changed_at) =>
+        compareTimes(changed_at, made.at) > 0 ||
+        touches.some((touch) => touch.did === 'details' && !knows(made, touch)),
+    )
+
+const writeLangName =
+  (before: Thing, made: Made) =>
+  (thing: Thing, named: LangName): Thing =>
+    mayWrite(before, made, langNameField(named), named.name, nameFor(before, named.lang))
+      ? { ...withLangName(thing, named), written: { ...thing.written, [langNameField(named)]: made.at } }
+      : thing
+
+const writeField = <Field extends Exclude<keyof ThingDetails, 'lang_names'>>(
   thing: Thing,
   before: Thing,
   made: Made,
@@ -148,23 +205,27 @@ const write = (thing: Thing, made: Made, details: ThingDetails): Thing => {
     'grams_per_dl',
   ] as const
 
-  return fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
-}
+  const { name = thing.name, lang_names = [] } = details
+  const written = fields.reduce((one, field) => writeField(one, thing, made, field, details[field]), thing)
 
-export const withNames = (thing: Thing, names: readonly string[]): string[] => {
-  const known = new Set([thing.name, ...thing.other_names].map(nameKey))
-  const added = new Map(names.map((name) => [nameKey(name), name]))
-
-  return [...thing.other_names, ...[...added].flatMap(([key, name]) => (known.has(key) ? [] : [name]))]
+  return withFormerNames(lang_names.reduce(writeLangName(thing, made), written), [
+    { name: thing.name },
+    { name },
+    ...lang_names.flatMap((named) => [{ ...named, name: nameFor(thing, named.lang) }, named]),
+  ])
 }
 
 const addAgain = (thing: Thing, made: Made, { id, name, details }: AddedThing): Thing => {
-  const { note, section_id, grams_per_dl, skips_pantry, always_at_home } = details
-  const isUnwritten = (field: keyof ThingDetails) => thing.written[field] === undefined
+  const { note, section_id, grams_per_dl, skips_pantry, always_at_home, lang_names = [] } = details
+  const isUnwritten = (field: string) => thing.written[field] === undefined
+  const isNew = (named: LangName) => isUnwritten(langNameField(named)) && nameFor(thing, named.lang) === ''
+  const known_already = lang_names.filter(
+    (named) => !isNew(named) && !isSameName(named.name, nameFor(thing, named.lang)),
+  )
   const filled = {
-    ...thing,
+    ...lang_names.filter(isNew).reduce(withLangName, thing),
     also_ids: hasId(thing, id) ? thing.also_ids : [...thing.also_ids, id].toSorted(),
-    other_names: withNames(thing, [name, ...(details.other_names ?? [])]),
+    other_names: withNames(thing, [name, ...namesBeside({ ...details, lang_names: known_already })]),
     note: isUnwritten('note') ? thing.note || (note ?? '') : thing.note,
     section_id: isUnwritten('section_id') ? (thing.section_id ?? section_id ?? null) : thing.section_id,
     grams_per_dl: isUnwritten('grams_per_dl')
@@ -328,35 +389,43 @@ export const mergeThing = (thing: Thing, made: Made, deed: ThingDeed): Thing => 
 export const newThing = (
   household_id: string,
   made: Made,
-  { id, name, ...details }: { id: string; name: string } & ThingDetails,
-): Thing => ({
-  id,
-  household_id,
-  seq: made.seq,
-  name,
-  other_names: [],
-  note: '',
-  skips_pantry: false,
-  always_at_home: false,
-  grams_per_dl: null,
-  ...details,
-  section_id: details.section_id ?? null,
-  usual_place_id: details.usual_place_id ?? null,
-  stock: [],
-  comments: [],
-  kept: null,
-  removed: null,
-  also_ids: [],
-  touches: [touchOf(made, 'added')],
-  removals: [],
-  written: Object.fromEntries(
-    (['skips_pantry', 'always_at_home'] as const)
-      .filter((field) => details[field] !== undefined)
-      .map((field) => [field, made.at]),
-  ),
-})
+  { id, name, lang_names = [], ...details }: { id: string; name: string } & ThingDetails,
+): Thing => {
+  const thing: Thing = {
+    id,
+    household_id,
+    seq: made.seq,
+    name,
+    other_names: [],
+    lang_names: [],
+    former_names: [],
+    note: '',
+    skips_pantry: false,
+    always_at_home: false,
+    grams_per_dl: null,
+    ...details,
+    section_id: details.section_id ?? null,
+    usual_place_id: details.usual_place_id ?? null,
+    stock: [],
+    comments: [],
+    kept: null,
+    removed: null,
+    also_ids: [],
+    touches: [touchOf(made, 'added')],
+    removals: [],
+    written: Object.fromEntries(
+      (['skips_pantry', 'always_at_home'] as const)
+        .filter((field) => details[field] !== undefined)
+        .map((field) => [field, made.at]),
+    ),
+  }
 
-type NewNames = Pick<AddedThing, 'id' | 'name'> & { details?: Pick<ThingDetails, 'other_names'> }
+  return lang_names.reduce(withLangName, thing)
+}
+
+type NewNames = Pick<AddedThing, 'id' | 'name'> & {
+  details?: Pick<ThingDetails, 'other_names' | 'lang_names'>
+}
 
 export const thingToAddTo = (
   things: readonly Thing[],
@@ -364,11 +433,11 @@ export const thingToAddTo = (
   { id, name, details }: NewNames,
 ): Thing | undefined => {
   const key = nameKey(name)
-  const others = new Set((details?.other_names ?? []).map(nameKey))
+  const others = new Set(namesBeside(details ?? {}).map(nameKey))
   const inOrder = things.toSorted((one, other) => (one.id < other.id ? -1 : 1))
   const same = [
     ...inOrder.filter((thing) => nameKey(thing.name) === key),
-    ...inOrder.filter(({ other_names }) => other_names.some((other) => nameKey(other) === key)),
+    ...inOrder.filter((thing) => namesBeside(thing).some((other) => nameKey(other) === key)),
     ...inOrder.filter((thing) => others.has(nameKey(thing.name))),
   ]
 
@@ -377,6 +446,22 @@ export const thingToAddTo = (
     same.find(({ removed }) => removed === null) ??
     same.find((thing) => isTakenByOther(thing, made))
   )
+}
+
+export const isNamedIn = (deed: ItemWrite['deed'], { name }: Pick<Item, 'name'>): boolean =>
+  deed.did === 'details' && deed.name !== undefined && isSameName(deed.name, name)
+
+export const thingIdAfter = (
+  { before, after, deed, made }: { before: Item; after: Item; deed: ItemWrite['deed']; made: Made },
+  { known, named }: { known: Thing | undefined; named: string | null },
+): string | null => {
+  const { name, thing_id, parts } = after
+  const isReplaced = known !== undefined && isFormerName(known, name)
+  if (isSameName(before.name, name) && !(isReplaced && isNamedIn(deed, after))) return thing_id
+  const isStillIt =
+    parts.some(({ kind }) => kind === 'need') || (known !== undefined && wasCalledThen(known, name, made))
+
+  return named ?? (isStillIt ? thing_id : null)
 }
 
 export const thingToPutIn = (

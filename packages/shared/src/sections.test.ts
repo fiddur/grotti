@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Lang } from './lang.ts'
 
-import { sectionsIn, sectionWith } from './sections.ts'
+import { sectionsIn, sectionsOn, sectionWith } from './sections.ts'
 
 const shown = (lang: Lang, ...names: string[]): string[] =>
   sectionsIn(
@@ -15,6 +15,13 @@ describe('sections', () => {
     expect(shown('sv', 'Dairy and eggs', 'Frozen')).toEqual(['Mejeri och ägg', 'Fryst'])
     expect(shown('en', 'mejeri och  ägg')).toEqual(['Dairy and eggs'])
     expect(shown('sv', 'Mejeri och ägg')).toEqual(['Mejeri och ägg'])
+  })
+
+  it('shows them in the language of the list, when it has one', () => {
+    const frozen = [{ name: 'Frozen' }]
+    expect(sectionsOn({ lang: 'sv' }, frozen, 'en')).toEqual([{ name: 'Fryst' }])
+    expect(sectionsOn({ lang: 'as_written' }, frozen, 'sv')).toEqual([{ name: 'Fryst' }])
+    expect(sectionsOn({}, frozen, 'sv')).toEqual([{ name: 'Fryst' }])
   })
 
   it('leaves a name that somebody has written as it is', () => {

@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.StockLevel
@@ -44,8 +45,8 @@ fun showing(measures: Measures?): Showing {
 }
 
 @Composable
-fun shownSections(sections: List<Section>): List<Section> =
-    sectionsIn(langNamed(stringResource(R.string.language_tag)), sections)
+fun shownSections(sections: List<Section>, listLang: Lang? = null): List<Section> =
+    sectionsIn(listLang ?: langNamed(stringResource(R.string.language_tag)), sections)
 
 /** Half a bottle is one bottle in a language that only tells one from many. */
 private fun showingIn(tag: String, measures: Measures): Showing {
@@ -62,6 +63,17 @@ private fun locale(): Locale = Locale.forLanguageTag(stringResource(R.string.lan
 /** Such as "the fridge, the freezer and the cellar". */
 @Composable
 fun together(names: List<String>): String = ListFormatter.getInstance(locale()).format(names)
+
+/** What [lang] is called, in the language of the app. */
+@Composable
+fun languageName(lang: Lang): String = Locale.forLanguageTag(lang.value).getDisplayLanguage(locale())
+
+@Composable
+fun languageOptions(langs: List<Lang>): List<Pair<String, String>> {
+    val locale = locale()
+
+    return langs.map { lang -> lang.value to languageName(lang).replaceFirstChar { it.titlecase(locale) } }
+}
 
 @Composable
 private fun inWords(day: LocalDate, format: DateTimeFormatter): String = day.format(format.withLocale(locale()))

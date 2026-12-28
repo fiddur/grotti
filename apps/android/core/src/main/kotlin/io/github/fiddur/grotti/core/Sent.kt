@@ -50,7 +50,7 @@ internal fun sentWith(change: WaitingChange, answer: List<Change>, me: Author?, 
         emptyList()
     } else {
         answer.mapNotNull { it.item }.mapNotNull { item ->
-            keptIn(item.kept) { who -> KeptThing(item.id, item.listId, item.name, who) }
+            keptIn(item.kept) { who -> KeptThing(item.id, item.listId, item.asShown.name, who) }
         } +
             answer.mapNotNull { it.thing }.mapNotNull { thing ->
                 keptIn(thing.kept) { who ->

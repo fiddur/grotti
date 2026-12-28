@@ -1,4 +1,4 @@
-import type { Lang } from './lang.ts'
+import type { Lang, ListLang } from './lang.ts'
 
 import { langs } from './lang.ts'
 import { nameKey } from './names.ts'
@@ -41,6 +41,12 @@ export const sectionsIn = <Named extends { name: string }>(
     return nameKey(name) === nameKey(section.name) ? section : { ...section, name }
   })
 }
+
+export const sectionsOn = <Named extends { name: string }>(
+  { lang }: { lang?: ListLang | undefined },
+  sections: readonly Named[],
+  reader: Lang,
+): Named[] => sectionsIn(langs.find((one) => one === lang) ?? reader, sections)
 
 export const sectionWith = <Named extends { name: string }>(
   sections: readonly Named[],

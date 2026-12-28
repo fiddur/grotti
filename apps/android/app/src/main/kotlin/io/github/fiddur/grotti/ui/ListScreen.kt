@@ -98,6 +98,7 @@ import io.github.fiddur.grotti.core.icaWaitsFor
 import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.isTicked
+import io.github.fiddur.grotti.core.language
 import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.rowToKeep
 import io.github.fiddur.grotti.core.rows
@@ -291,7 +292,7 @@ fun ItemsOnList(
     val place = rememberLazyListState()
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
-    val sections = shownSections(shown.sections)
+    val sections = shownSections(shown.sections, shown.list.language)
     val sorted = remember(shown, sections, added) { shown.copy(sections = sections).sorted(added.orEmpty()).rows() }
     val placed = stillRows(still, sorted, shown.items, added.orEmpty(), place, isElsewhere)
     val rows = placed.rows

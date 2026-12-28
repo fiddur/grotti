@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   AuthorSchema,
   ItemPartSchema,
+  LangNameSchema,
   QuantitySchema,
   StockLevelSchema,
   TimeSchema,
@@ -48,6 +49,8 @@ const ItemDeedSchema = z.discriminatedUnion('did', [
   z.strictObject({ did: z.literal('not_needed') }),
 ])
 
+const langNames = z.array(LangNameSchema)
+
 const ThingDeedSchema = z.discriminatedUnion('did', [
   z.strictObject({
     did: z.literal('added'),
@@ -55,6 +58,7 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
     name: z.string(),
     details: z.strictObject({
       other_names: z.array(z.string()).optional(),
+      lang_names: langNames.optional(),
       note: z.string().optional(),
       section_id: z.string().nullable().optional(),
       skips_pantry: z.boolean().optional(),
@@ -66,6 +70,8 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
     did: z.literal('details'),
     details: z.strictObject({
       name: z.string().optional(),
+      other_names: z.array(z.string()).optional(),
+      lang_names: langNames.optional(),
       note: z.string().optional(),
       always_at_home: z.boolean().optional(),
       usual_place_id: z.string().nullable().optional(),
@@ -134,6 +140,7 @@ const some = {
     z.strictObject({
       name: z.string(),
       other_names: z.array(z.string()).optional(),
+      lang_names: langNames.optional(),
       also_ids: z.array(z.string()).optional(),
       removed: z.strictObject(made).optional(),
     }),
@@ -148,7 +155,12 @@ export const SameThingCasesSchema = z.strictObject({
       about: z.string(),
       ...made,
       ...some,
-      added: z.strictObject({ id: z.string(), name: z.string(), other_names: z.array(z.string()) }),
+      added: z.strictObject({
+        id: z.string(),
+        name: z.string(),
+        other_names: z.array(z.string()),
+        lang_names: langNames.optional(),
+      }),
     }),
   ),
   putting_away: z.array(
@@ -200,3 +212,16 @@ export const JoinedCasesSchema = z.array(
 export const ThingCasesSchema = casesOf(z.strictObject({ ...made, deed: ThingDeedSchema }), {
   thing: z.record(z.string(), z.unknown()),
 })
+
+export const NameCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    lang: z.string(),
+    name: z.string(),
+    lang_names: z.array(z.strictObject({ lang: z.string(), name: z.string() })),
+    other_names: z.array(z.string()).optional(),
+    former_names: z.array(z.strictObject({ lang: z.string().optional(), name: z.string() })).optional(),
+    written: z.string(),
+    shown: z.string(),
+  }),
+)

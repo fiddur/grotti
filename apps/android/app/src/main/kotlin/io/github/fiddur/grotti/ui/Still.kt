@@ -36,6 +36,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -216,4 +217,11 @@ fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modi
             }
         }
     }
+}
+
+/** Neither seen nor pressed, but what is around it stays where it is. */
+fun Modifier.onlyRoom(): Modifier = layout { measurable, constraints ->
+    val room = measurable.measure(constraints)
+
+    layout(room.width, room.height) {}
 }

@@ -12,7 +12,7 @@ class Things(val all: List<Thing>) {
     private val byId by lazy { there.flatMap { thing -> (thing.alsoIds + thing.id).map { it to thing } }.toMap() }
 
     private val byName by lazy {
-        val others = there.flatMap { thing -> thing.otherNames.map { nameKey(it) to thing } }
+        val others = there.flatMap { thing -> thing.namesBeside.map { nameKey(it) to thing } }
 
         (others + there.map { nameKey(it.name) to it }).toMap()
     }

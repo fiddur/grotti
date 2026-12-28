@@ -12,7 +12,17 @@ import type {
   ThingDetails,
 } from '@grotti/shared'
 
-import { mergeItem, mergeThing, nameKey, newThing, thingToAddTo, thingToPutIn } from '@grotti/shared'
+import {
+  isNamedIn,
+  isSameName,
+  mergeItem,
+  mergeThing,
+  namesBeside,
+  newThing,
+  thingIdAfter,
+  thingToAddTo,
+  thingToPutIn,
+} from '@grotti/shared'
 import { and, eq, gt, inArray, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -335,7 +345,7 @@ export const takeItem = (
     )
   }
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
-  saveItem(db, linkedByName(call, earlier, merged), extras)
+  saveItem(db, linkedByName(call, { before: earlier, after: merged, deed, made }), extras)
   tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
     by: by.id,
     at: call.now.toISOString(),
@@ -350,17 +360,22 @@ export const writeItem = (...which: Parameters<typeof takeItem>): Change => take
 
 const linkedByName = (
   { deps: { db }, viewer }: SignedInCall,
-  before: Item | undefined,
-  after: Item,
+  {
+    before,
+    after,
+    deed,
+    made,
+  }: { before: Item | undefined; after: Item; deed: ItemWrite['deed']; made: Made },
 ): Item => {
-  if (before === undefined || nameKey(before.name) === nameKey(after.name)) return after
+  if (before === undefined || (isSameName(before.name, after.name) && !isNamedIn(deed, after))) return after
   const seen = listSeenOrDeleted(db, viewer, after.list_id)
   const { household_id } = seen.list
   const isNeeded = after.parts.some(({ kind }) => kind === 'need')
   if (isNeeded && isOutsider(seen)) return after
   const named = household_id === null ? null : thingNamed(db, household_id, after.name)
+  const [known] = readThings(db, after.thing_id === null ? [] : [after.thing_id])
 
-  return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
+  return { ...after, thing_id: thingIdAfter({ before, after, deed, made }, { known, named }) }
 }
 
 const writeThing = (
@@ -405,7 +420,7 @@ export const findThing = (
   household_id: string,
   { id, name, details }: NewNames,
 ): Thing | undefined => {
-  const ids = thingIdsLike(db, household_id, { id, name, other_names: details?.other_names })
+  const ids = thingIdsLike(db, household_id, { id, name, other_names: namesBeside(details ?? {}) })
 
   return thingToAddTo(readThings(db, ids), madeNext(db, call), { id, name, details })
 }

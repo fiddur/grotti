@@ -71,9 +71,9 @@ and `apps/android/app/src/main` finds the place.
 | `units`, `written`                                                           | [Units](#units)                                                                            |
 
 A household gets the names in `sections` when it is made, in the language of whoever makes it. Everyone then sees them in
-their own language, since Grotti knows them by these names. So do not change one that is in use without need: a section
-that has the old name is shown with it to everyone. When a household has the same one in two languages, both are shown as
-they are saved.
+their own language, or in that of the list if it has one, since Grotti knows them by these names. So do not change one
+that is in use without need: a section that has the old name is shown with it to everyone. When a household has the same
+one in two languages, both are shown as they are saved.
 
 ### Units
 

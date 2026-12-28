@@ -1,6 +1,6 @@
-import type { Suggestion, WrittenItem } from '@grotti/shared'
+import type { Item, Suggestion, WrittenItem } from '@grotti/shared'
 
-import { nameKey } from '@grotti/shared'
+import { isSameName, nameKey } from '@grotti/shared'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -11,7 +11,7 @@ import { boughtBefore } from '../copy/shown.ts'
 
 export type Known = Pick<
   Suggestion,
-  'name' | 'thing_id' | 'item_id' | 'bought_every_days' | 'level' | 'at_home'
+  'name' | 'thing_id' | 'thing_name' | 'item_id' | 'bought_every_days' | 'level' | 'at_home'
 >
 
 const MOST = 6
@@ -36,10 +36,30 @@ export const isNamed = (name: string, wanted: string): boolean => {
     .some((_, at, words) => words.slice(at).join(' ').startsWith(looked_for))
 }
 
+const isSameKnown = (one: Known, other: Known): boolean =>
+  one.thing_id !== null && other.thing_id !== null
+    ? one.thing_id === other.thing_id
+    : isSameName(one.name, other.name)
+
+export const itemOf = (items: readonly Item[], { name, thing_id }: Known): Item | undefined =>
+  items.find((item) => thing_id !== null && item.thing_id === thing_id) ??
+  items.find((item) => (thing_id === null || item.thing_id === null) && isSameName(item.name, name))
+
+const calledTheSame = (all: readonly Known[], { name }: Known): Known[] =>
+  all.filter((one) => isSameName(one.name, name))
+
+export const toldApart = (all: readonly Known[], known: Known): string[] =>
+  known.thing_name !== undefined && calledTheSame(all, known).length > 1 ? [known.thing_name] : []
+
+export const keyAmong = (all: readonly Known[], known: Known): string =>
+  [nameKey(known.name), calledTheSame(all, known).indexOf(known)].join(' ')
+
 export const knownHere = ({ copy }: Pick<Here, 'copy'>, shown: ShownList, name: string): Known[] => {
   const wanted = nameKey(name)
   if (wanted === '') return []
-  const on_list = shown.items.map((item) => justNamed(item.name, item.id))
+  const on_list = [
+    ...new Map(shown.items.map((item) => [nameKey(item.name), justNamed(item.name, item.id)])).values(),
+  ]
   const before = boughtBefore(copy, shown.list.id)
     .filter((one) => !on_list.some((other) => nameKey(other.name) === nameKey(one)))
     .map((one) => justNamed(one, null))
@@ -59,18 +79,31 @@ export interface Matching {
   others: Known[]
 }
 
-export const matchingAfter = (before: Matching | undefined, q: string, known: readonly Known[]): Matching => {
-  const same = known.find(({ name }) => nameKey(name) === q)
-  const now = new Map(known.filter((one) => one !== same).map((one) => [nameKey(one.name), one]))
-  const there = before?.q === q ? before.others : []
-  const names = new Set(there.map(({ name }) => nameKey(name)))
-  const more = [...now].filter(([name]) => !names.has(name)).map(([, one]) => one)
+interface Newest {
+  newest: Known[]
+  left: readonly Known[]
+}
 
-  return {
-    q,
-    same,
-    others: [...there.map((one) => now.get(nameKey(one.name)) ?? one), ...more].slice(0, MOST),
-  }
+const withNewest = (there: readonly Known[], known: readonly Known[]): Newest =>
+  there.reduce<Newest>(
+    ({ newest, left }, one) => {
+      const now = left.find((other) => isSameKnown(one, other))
+
+      return { newest: [...newest, now ?? one], left: left.filter((other) => other !== now) }
+    },
+    { newest: [], left: known },
+  )
+
+export const matchingAfter = (before: Matching | undefined, q: string, known: readonly Known[]): Matching => {
+  const there = before?.q === q ? before : undefined
+  const named = known.filter(({ name }) => nameKey(name) === q)
+  const same = named.find((one) => there?.same !== undefined && isSameKnown(one, there.same)) ?? named[0]
+  const { newest, left } = withNewest(
+    there?.others ?? [],
+    known.filter((one) => one !== same),
+  )
+
+  return { q, same, others: [...newest, ...left].slice(0, MOST) }
 }
 
 interface Suggested {
@@ -140,8 +173,7 @@ export const oftenAfter = (
 
 export const useOften = (here: Here, shown: ShownList): Often[] => {
   const before = useRef<Suggestion[]>([])
-  const on_list = new Set(shown.items.map(({ name }) => nameKey(name)))
-  const isOnList = ({ name }: Suggestion) => on_list.has(nameKey(name))
+  const isOnList = (known: Suggestion) => itemOf(shown.items, known) !== undefined
   const asked = useAsked(here, shown, '', shown.items.length)
   before.current = oftenAfter(before.current, asked?.suggestions ?? [], isOnList)
 

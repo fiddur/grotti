@@ -137,6 +137,21 @@ describe('suggestions', () => {
     ])
   })
 
+  it('are one for each thing, also when they are called the same in the language of the list', async () => {
+    const { ask, elin, list_id, household_id } = openHouse()
+    const milk = [{ lang: 'en' as const, name: 'Milk' }]
+    const things = ['Lättmjölk', 'Mellanmjölk'].map((name) => ({ name, lang_names: milk }))
+    await ask(elin, 'add_things', { household_id, things })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    const suggested = async (q: string) =>
+      (await ask(elin, 'suggest_things', { list_id, q })).suggestions.map(({ name, thing_name }) =>
+        [name, thing_name ?? ''].join(' '),
+      )
+
+    expect(await suggested('mellan')).toEqual(['Milk Mellanmjölk'])
+    expect((await suggested('milk')).toSorted()).toEqual(['Milk Lättmjölk', 'Milk Mellanmjölk'])
+  })
+
   it('on a list of one’s own come from what was bought there', async () => {
     const house = openHouse()
     const { ask, deps, elin, nils } = house

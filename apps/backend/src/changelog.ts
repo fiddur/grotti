@@ -6,12 +6,16 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
+        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+      {
         sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
         en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
       },
       {
-        sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
-        en: 'The usual sections, such as Dairy and eggs, are shown in your language, also when the household was made in another one. Sections that you have named yourselves keep their names',
+        sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk, eller på listans om den har ett eget, även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
+        en: 'The usual sections, such as Dairy and eggs, are shown in your language, or in that of the list if it has one, also when the household was made in another. Sections that you have named yourselves keep their names',
       },
     ],
   },
