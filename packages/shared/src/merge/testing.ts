@@ -92,7 +92,9 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
     to_place_id: place,
     added_id: z.string(),
     ...amount,
+    spot: z.string().optional(),
   }),
+  z.strictObject({ did: z.literal('spot'), place_id: place, spot: z.string() }),
   z.strictObject({ did: z.enum(['used_up', 'kept_there']), place_id: place }),
   commented,
   commentDeleted,
@@ -158,6 +160,15 @@ export const SameThingCasesSchema = z.strictObject({
     }),
   ),
 })
+
+export const SpotCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    written: z.array(z.string()),
+    spots: z.array(z.string()),
+    holding: z.record(z.string(), z.array(z.string())),
+  }),
+)
 
 export const PutAwayCasesSchema = z.array(
   z.strictObject({

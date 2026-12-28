@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -115,5 +116,11 @@ private fun box(x: Float, y: Float, width: Float, height: Float): String {
 }
 
 @Composable
-fun Drawing(icon: ImageVector, modifier: Modifier = Modifier, label: String? = null, size: Dp = 22.dp) =
-    Icon(icon, contentDescription = label, modifier = modifier.size(size))
+fun Drawing(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    size: Dp = 22.dp,
+    tint: Color = LocalContentColor.current,
+) =
+    Icon(icon, contentDescription = label, modifier = modifier.size(size), tint = tint)

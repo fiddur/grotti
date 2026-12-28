@@ -108,11 +108,11 @@ class Lists(
 
     fun forget(refused: RefusedChanges) = waiting.drop(*refused.changes.toTypedArray())
 
-    fun add(listId: String, item: WrittenItem, thingId: String? = null) = make("add_items") {
+    fun add(listId: String, item: WrittenItem, thingId: String? = null, id: String = newId()) = make("add_items") {
         put("list_id", listId)
         putJsonArray("items") {
             addJsonObject {
-                put("id", newId())
+                put("id", id)
                 put("name", item.name)
                 item.amount?.let { put("amount", it) }
                 if (item.amount != null) item.unit?.let { put("unit", it) }

@@ -1,4 +1,4 @@
-import type { Stock, Thing } from '@grotti/shared'
+import type { Thing } from '@grotti/shared'
 
 import { nameKey } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
@@ -6,205 +6,27 @@ import { useMemo, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { OnList } from './words.ts'
+import type { InPantry, PutIn } from './by-place.tsx'
+import type { Sorting } from './sorting.ts'
+import type { ToList } from './to-list.ts'
 
 import { Button, TextField } from '../form.tsx'
 import { WithoutHousehold } from '../household/without.tsx'
 import { Icon } from '../icons.tsx'
+import { useKeptHere } from '../kept-here.ts'
 import { isNamed } from '../lists/suggestions.ts'
-import { amountIn, isCutOff, keptBetween, nameOf } from '../lists/words.ts'
+import { keptBetween } from '../lists/words.ts'
 import { Page } from '../page.tsx'
 import { Segmented } from '../segmented.tsx'
 import { AddDialog } from './add.tsx'
+import { ByPlace, PlaceCard } from './by-place.tsx'
+import { ThingTable } from './by-thing.tsx'
 import { EmptyPantry } from './empty.tsx'
 import { PantryNotHere } from './not-here.tsx'
-import {
-  alsoIn,
-  howMany,
-  howMuch,
-  inTotal,
-  isAtHome,
-  onListsOf,
-  pantryOf,
-  placeName,
-  stockHere,
-  whereAll,
-} from './words.ts'
-
-interface InPantry {
-  here: Here
-  pantry: ShownPantry
-  lists: ReadonlyMap<string, OnList[]>
-}
-
-const listNames = (on_lists: readonly OnList[] | undefined): string =>
-  [...new Set((on_lists ?? []).map(({ list }) => list.name))].join(', ')
-
-const About = ({
-  here,
-  pantry,
-  lists,
-  thing,
-  place_id,
-}: InPantry & { thing: Thing; place_id: string | null }) => {
-  const { say } = here
-  if (thing.kept !== null) return <span class="sub">{keptBetween(here, thing.kept)}</span>
-  if (pantry.unsent.has(thing.id) && isCutOff(here)) {
-    return (
-      <span class="sub">
-        <Icon name="clock" />
-        {say('not_sent_yet')}
-      </span>
-    )
-  }
-  const others = stockHere(thing, pantry).filter((stock) => stock.place_id !== place_id)
-  if (others.length > 0) return <span class="sub">{alsoIn(pantry, others, say)}</span>
-  const names = listNames(lists.get(thing.id))
-  if (names !== '') return <span class="sub">{say('on_lists', { lists: names })}</span>
-  const comment = thing.comments.at(-1)
-
-  return comment === undefined ? null : (
-    <span class="sub">
-      <Icon name="comment" />
-      <span class="one-line">
-        {nameOf(here, comment.by)}: {comment.text}
-      </span>
-    </span>
-  )
-}
-
-const Amount = ({
-  here,
-  household_id,
-  stock,
-}: {
-  here: Here
-  household_id: string
-  stock: Pick<Stock, 'level' | 'amounts'>
-}) => (
-  <span class={stock.amounts.length > 0 ? 'how-much' : 'how-much soft'}>
-    {howMuch(here, household_id, stock)}
-  </span>
-)
-
-const PlaceCard = ({ place_id, ...all }: InPantry & { place_id: string | null }) => {
-  const { here, pantry } = all
-  const { say } = here
-  const there = pantry.things.flatMap((thing) =>
-    thing.stock
-      .filter((stock) => stock.place_id === place_id && isAtHome(stock))
-      .map((stock) => ({ thing, stock })),
-  )
-
-  return (
-    <section class="card in-place">
-      <header>
-        <h3>{placeName(pantry, place_id, say)}</h3>
-        <small>{howMany(there.length, say)}</small>
-      </header>
-      {there.length === 0 ? null : (
-        <ul class="rows">
-          {there.map(({ thing, stock }) => (
-            <li key={thing.id}>
-              <a class="row" href={`/pantry/things/${thing.id}`}>
-                <span class="grow">
-                  <strong>{thing.name}</strong>
-                  <About {...all} thing={thing} place_id={place_id} />
-                </span>
-                <Amount here={here} household_id={pantry.household_id} stock={stock} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  )
-}
-
-const ByPlace = (all: InPantry) => {
-  const { here, pantry } = all
-  const { places, things } = pantry
-  const rooms = [...new Set(places.map(({ room }) => room))]
-  const hasLoose = things.some(({ stock }) => stock.some((one) => one.place_id === null && isAtHome(one)))
-
-  return (
-    <>
-      {rooms.map((room) => (
-        <section key={room} class="room">
-          {rooms.length === 1 && room === '' ? null : <h2>{room === '' ? here.say('no_room') : room}</h2>}
-          <div class="places">
-            {places
-              .filter((place) => place.room === room)
-              .map(({ id }) => (
-                <PlaceCard key={id} {...all} place_id={id} />
-              ))}
-          </div>
-        </section>
-      ))}
-      {hasLoose ? (
-        <section class="room">
-          <div class="places">
-            <PlaceCard {...all} place_id={null} />
-          </div>
-        </section>
-      ) : null}
-    </>
-  )
-}
-
-const Total = ({ here, pantry, thing }: Omit<InPantry, 'lists'> & { thing: Thing }) => {
-  const { say } = here
-  if (thing.always_at_home) return <span class="soft">{say('always_at_home')}</span>
-  const total = inTotal(thing)
-  if (total.level === 'not_counted') return <span class="soft">{say('not_at_home_yet')}</span>
-
-  return <Amount here={here} household_id={pantry.household_id} stock={total} />
-}
-
-const onListText = (here: Here, { household_id }: ShownPantry, { list, item }: OnList): string =>
-  [list.name, amountIn(here, household_id, item.total)].filter((one) => one !== '').join(', ')
-
-const ThingTable = ({
-  things,
-  onOpen,
-  ...all
-}: InPantry & { things: readonly Thing[]; onOpen?: () => void }) => {
-  const { here, pantry, lists } = all
-  const { say } = here
-
-  return (
-    <div class="card">
-      <table class="all-in-pantry">
-        <thead>
-          <tr>
-            <th scope="col">{say('thing')}</th>
-            <th scope="col">{say('in_total')}</th>
-            <th scope="col">{say('where')}</th>
-            <th scope="col">{say('on_a_list')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {things.map((thing) => (
-            <tr key={thing.id}>
-              <th scope="row">
-                <a href={`/pantry/things/${thing.id}`} onClick={onOpen}>
-                  {thing.name}
-                </a>
-              </th>
-              <td>
-                <Total here={here} pantry={pantry} thing={thing} />
-              </td>
-              <td class="soft">{whereAll(here, pantry, thing)}</td>
-              <td class="soft">
-                {(lists.get(thing.id) ?? []).map((one) => onListText(here, pantry, one)).join(' + ')}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
+import { byWhere, isInRoom, roomsOf } from './sorting.ts'
+import { spotsNamed } from './spotted.ts'
+import { useToList } from './to-list.ts'
+import { onListsOf, pantryOf } from './words.ts'
 
 const NeedsALook = ({ here, pantry }: InPantry) => {
   const kept = pantry.things.filter((thing) => thing.kept !== null)
@@ -235,24 +57,36 @@ const NeedsALook = ({ here, pantry }: InPantry) => {
 const isCalled = ({ name, other_names, note }: Thing, wanted: string): boolean =>
   [name, ...other_names, note].some((one) => isNamed(one, wanted))
 
-const Found = ({ wanted, onAdd, ...all }: InPantry & { wanted: string; onAdd: () => void }) => {
+const Found = ({
+  wanted,
+  to,
+  onAdd,
+  onPutIn,
+  ...all
+}: InPantry & { wanted: string; to: ToList; onAdd: () => void; onPutIn: (where: PutIn) => void }) => {
   const { here, pantry } = all
   const things = pantry.things.filter((thing) => isCalled(thing, wanted))
   const places = pantry.places.filter(({ name, room }) => isNamed(name, wanted) || isNamed(room, wanted))
+  const inside = spotsNamed(pantry, wanted).filter(
+    ({ place_id }) => !places.some(({ id }) => id === place_id),
+  )
   const remember = () =>
     history.replaceState(history.state, '', `/pantry?q=${encodeURIComponent(wanted.trim())}`)
 
   return (
     <>
-      {things.length === 0 ? null : <ThingTable {...all} things={things} onOpen={remember} />}
-      {places.length === 0 ? null : (
+      {things.length === 0 ? null : <ThingTable {...all} things={things} to={to} onOpen={remember} />}
+      {places.length + inside.length === 0 ? null : (
         <div class="places">
           {places.map(({ id }) => (
-            <PlaceCard key={id} {...all} place_id={id} />
+            <PlaceCard key={id} {...all} place_id={id} onPutIn={onPutIn} />
+          ))}
+          {inside.map(({ place_id, spots }) => (
+            <PlaceCard key={place_id} {...all} place_id={place_id} only={spots} onPutIn={onPutIn} />
           ))}
         </div>
       )}
-      {things.length + places.length > 0 ? null : (
+      {things.length + places.length + inside.length > 0 ? null : (
         <div class="stack">
           <p>{here.say('nothing_called', { name: wanted.trim() })}</p>
           <div class="buttons">
@@ -270,12 +104,52 @@ const VIEW = 'grotti_pantry_view'
 
 const isKnownAtHome = ({ stock, always_at_home }: Thing): boolean => stock.length > 0 || always_at_home
 
+const Rooms = ({
+  here: { say },
+  rooms,
+  room,
+  onRoom,
+}: {
+  here: Here
+  rooms: readonly string[]
+  room: string | undefined
+  onRoom: (room: string | undefined) => void
+}) => (
+  <div class="choose-chips" role="group" aria-label={say('room')}>
+    {[undefined, ...rooms].map((one) => (
+      <button key={one ?? 'all'} type="button" aria-pressed={one === room} onClick={() => onRoom(one)}>
+        {one === undefined ? say('every_room') : one === '' ? say('no_room') : one}
+      </button>
+    ))}
+  </div>
+)
+
+const Things = ({ to, room, ...all }: InPantry & { to: ToList; room: string | undefined }) => {
+  const { pantry } = all
+  const [[chosen], keep] = useKeptHere('grotti_pantry_sorting')
+  const sorting: Sorting =
+    chosen === 'name' || chosen === 'where' ? chosen : room === undefined ? 'name' : 'where'
+  const things = useMemo(() => {
+    const known = pantry.things.filter(
+      (thing) => isKnownAtHome(thing) && (room === undefined || isInRoom(thing, pantry, room)),
+    )
+
+    return sorting === 'where' ? byWhere(known, pantry, room) : known
+  }, [pantry, room, sorting])
+
+  return <ThingTable {...all} things={things} to={to} sorts={{ sorting, onSort: (one) => keep([one]) }} />
+}
+
 const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
   const { say } = here
   const { query, route } = useLocation()
   const [wanted, setWanted] = useState(query['q'] ?? '')
   const [view, setView] = useState(localStorage.getItem(VIEW) === 'thing' ? 'thing' : 'place')
-  const [adding, setAdding] = useState<string>()
+  const [adding, setAdding] = useState<{ name: string; where?: PutIn }>()
+  const [[kept_room], keepRoom] = useKeptHere(`grotti_pantry_room_${pantry.household_id}`)
+  const rooms = roomsOf(pantry)
+  const room = rooms.length > 1 ? rooms.find((one) => one === kept_room) : undefined
+  const to = useToList(here, pantry.household_id)
   const lists = useMemo(() => onListsOf(here, pantry), [here.lists, pantry])
   const all = { here, pantry, lists }
   const isSearching = nameKey(wanted) !== ''
@@ -299,36 +173,52 @@ const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
             }}
           />
           <Button onClick={() => route('/pantry/count')}>{say('count_place')}</Button>
-          <Button look="main" icon="plus" onClick={() => setAdding('')}>
+          <Button look="main" icon="plus" onClick={() => setAdding({ name: '' })}>
             {say('add_to_pantry')}
           </Button>
         </>
       }
     >
-      <search class="where-is-it">
-        <TextField
-          label={say('where_is_it')}
-          type="search"
-          value={wanted}
-          onValue={setWanted}
-          placeholder={say('search_pantry')}
-          autocomplete="off"
-        />
-      </search>
+      <div class="find-in-pantry">
+        <search class="where-is-it">
+          <TextField
+            label={say('where_is_it')}
+            type="search"
+            value={wanted}
+            onValue={setWanted}
+            placeholder={say('search_pantry')}
+            autocomplete="off"
+          />
+        </search>
+        {isSearching || rooms.length < 2 ? null : (
+          <Rooms
+            here={here}
+            rooms={rooms}
+            room={room}
+            onRoom={(one) => keepRoom(one === undefined ? [] : [one])}
+          />
+        )}
+      </div>
       {isSearching ? (
-        <Found {...all} wanted={wanted} onAdd={() => setAdding(wanted.trim())} />
+        <Found
+          {...all}
+          wanted={wanted}
+          to={to}
+          onAdd={() => setAdding({ name: wanted.trim() })}
+          onPutIn={(where) => setAdding({ name: '', where })}
+        />
       ) : (
         <>
           <NeedsALook {...all} />
           {view === 'thing' ? (
-            <ThingTable {...all} things={pantry.things.filter(isKnownAtHome)} />
+            <Things {...all} to={to} room={room} />
           ) : (
-            <ByPlace {...all} />
+            <ByPlace {...all} room={room} onPutIn={(where) => setAdding({ name: '', where })} />
           )}
         </>
       )}
       {adding === undefined ? null : (
-        <AddDialog here={here} pantry={pantry} name={adding} onClose={() => setAdding(undefined)} />
+        <AddDialog here={here} pantry={pantry} {...adding} onClose={() => setAdding(undefined)} />
       )}
     </Page>
   )

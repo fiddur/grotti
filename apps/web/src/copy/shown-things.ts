@@ -1,4 +1,4 @@
-import type { Item, Made, NewThing, PutAway, Thing, ThingDeed } from '@grotti/shared'
+import type { InputOf, Item, Made, NewThing, PutAway, Thing, ThingDeed } from '@grotti/shared'
 
 import {
   countedAs,
@@ -76,6 +76,37 @@ const resolved = (thing: Thing | undefined, keep: boolean): ThingDeed[] => {
   return [{ did: keep ? 'kept' : 'removed' }]
 }
 
+const counting = ({
+  place_id,
+  spot,
+  level,
+  amount,
+  unit,
+}: Pick<InputOf<'set_stock'>, 'place_id' | 'spot' | 'level' | 'amount' | 'unit'>): ThingDeed[] => {
+  if (level !== undefined) {
+    return [{ did: 'counted', place_id, spot, ...countedAs({ level, amount, unit }) }]
+  }
+
+  return spot === undefined ? [] : [{ did: 'spot', place_id, spot }]
+}
+
+const moving = (
+  added_id: string,
+  wanted: Pick<InputOf<'move_stock'>, 'from_place_id' | 'to_place_id' | 'amount' | 'unit' | 'spot'>,
+): ThingDeed => {
+  const { from_place_id, to_place_id, amount, unit, spot } = wanted
+
+  return {
+    did: 'moved',
+    from_place_id,
+    to_place_id,
+    added_id,
+    amount: amount ?? null,
+    unit: amount === undefined ? null : (unit ?? null),
+    spot,
+  }
+}
+
 const deedOn = (
   { waiting }: Doing,
   find: (thing_id: string) => Thing | undefined,
@@ -87,31 +118,10 @@ const deedOn = (
 
       return { thing_id, deeds: Object.keys(details).length === 0 ? [] : [{ did: 'details', details }] }
     }
-    case 'set_stock': {
-      const { thing_id, place_id, spot, level, amount, unit } = waiting.input
-
-      return {
-        thing_id,
-        deeds: [{ did: 'counted', place_id, spot, ...countedAs({ level, amount, unit }) }],
-      }
-    }
-    case 'move_stock': {
-      const { thing_id, from_place_id, to_place_id, amount = null, unit = null } = waiting.input
-
-      return {
-        thing_id,
-        deeds: [
-          {
-            did: 'moved',
-            from_place_id,
-            to_place_id,
-            added_id: waiting.id,
-            amount,
-            unit: amount === null ? null : unit,
-          },
-        ],
-      }
-    }
+    case 'set_stock':
+      return { thing_id: waiting.input.thing_id, deeds: counting(waiting.input) }
+    case 'move_stock':
+      return { thing_id: waiting.input.thing_id, deeds: [moving(waiting.id, waiting.input)] }
     case 'use_up': {
       const { thing_id, place_id } = waiting.input
 

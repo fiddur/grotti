@@ -30,6 +30,10 @@ internal fun emptyStock(placeId: String?) = Stock(
     spotAt = null,
 )
 
+/** Also when nobody has counted it, if someone has said that it is there. */
+val Stock.isThere: Boolean
+    get() = if (level == StockLevel.NOT_COUNTED) countedAt != null || spot.isNotEmpty() else level != StockLevel.OUT
+
 private fun Stock.whatWasPutIn(): List<Quantity?> {
     val counted = listOf(quantityOf(countedAmount, countedUnit)).filter { countedLevel == StockLevel.SOME }
 

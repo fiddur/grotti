@@ -90,6 +90,10 @@ Removing, clearing and putting away are the same here.
   that is sent. What comes after it is added. The last count wins.
 - **Moving** takes from one place and puts in another. More than there is cannot be taken out, so what is put in
   later is all there.
+- **Where in a place** a thing is, such as a box, is by itself: what was said last wins, and saying it does not change
+  what was counted. Something with such a spot is there, also when nobody has counted it.
+- **Moving everything** that is there but not counted moves it as not counted. The spot in the new place is the one that is
+  given with the move, or else the one it had there.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
   mark, and a later count settles it.
@@ -124,7 +128,8 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
   is left.
 - The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
-  of them is in stays as it is. All names are kept, and one note comes after the other.
+  of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
+  that is out. All names are kept, and one note comes after the other.
 - It is always at home if either was, and does not go into the pantry if either did not.
 - What the one that is left lacks, such as a section or a density, comes from the other. Comments are kept from both.
 - A mark on either, because somebody removed it, is taken away. Whoever merges them wants to have it.
@@ -139,6 +144,7 @@ A change to one of the two, made by someone who did not know that they had becom
 was about, and passes on what that alters. The result is the same as if the change had come before the merge:
 
 - A new amount or count replaces only what that one had, and the other's stays.
+- Another box replaces only the one that it was in, and the amount stays.
 - Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, or
   an app needs more of it than it did, the row stays as it was, with a mark.
 - When both are gone, so is the row. A change that brings one of them back brings back only that one, not ticked and with a
