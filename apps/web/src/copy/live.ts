@@ -63,6 +63,8 @@ export const createLive = ({
     is_leaving: boolean
     had_waiting: boolean
     noted: Set<string>
+    nth: number
+    person_id: string | undefined
     open: string | null
   } = {
     now: { copy: store.now(), contact: 'asking', sent: undefined, here: [] },
@@ -71,6 +73,8 @@ export const createLive = ({
     is_leaving: false,
     had_waiting: unsentIn(store.now()).length > 0,
     noted: new Set(),
+    nth: 0,
+    person_id: store.now().person?.id,
     open: null,
   }
   const followers = new Set<() => void>()
@@ -150,7 +154,7 @@ export const createLive = ({
     const noted = leftBehind()
     if (noted.length === 0) return false
     const { at, version } = stamp()
-    const { person, waiting } = await store.change((copy) => withNoted(copy, noted, version))
+    const { person, waiting, clock } = await store.change((copy) => withNoted(copy, noted, version))
     if (person === null) return false
     if (isPersonSure) {
       notes.forget(noted.filter(({ person_id }) => person_id !== person.id).map((one) => one.waiting.id))
@@ -159,7 +163,7 @@ export const createLive = ({
     const taken = noted.filter((one) => known.has(one.waiting.id))
     for (const one of taken) state.noted.add(one.waiting.id)
     forgetKept()
-    if (taken.some((one) => Date.parse(one.waiting.made_at) < at - JUST_NOW)) state.had_waiting = true
+    if (taken.some((one) => Date.parse(one.waiting.made_at) < at + clock - JUST_NOW)) state.had_waiting = true
 
     return taken.length > 0
   }
@@ -193,22 +197,23 @@ export const createLive = ({
   const make = async (...all: Making[]): Promise<void> => {
     const stamps = all.map((made) => ({ made, stamped: stamp() }))
     const ids = stamps.map(({ stamped }) => stamped.id)
-    const made_by = store.now().person?.id
+    const { person_id } = state
+    if (person_id === undefined) return
     const withAll = (copy: Copy) =>
-      copy.person?.id === made_by
-        ? stamps
-            .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
-            .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
-        : copy
-    const { person, waiting } = withAll(store.now())
-    if (person !== null) {
-      notes.write(
-        waiting
-          .filter(({ id }) => ids.includes(id))
-          .map((one, nth) => ({ person_id: person.id, nth, waiting: one })),
-      )
-    }
-    const queue = (await store.change(withAll)).waiting
+      stamps
+        .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
+        .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+    notes.write(
+      withAll(store.now())
+        .waiting.filter(({ id }) => ids.includes(id))
+        .map((waiting) => {
+          state.nth += 1
+
+          return { person_id, nth: state.nth, waiting }
+        }),
+    )
+    const queue = (await store.change((copy) => (copy.person?.id === person_id ? withAll(copy) : copy)))
+      .waiting
     for (const { id } of queue) if (ids.includes(id)) state.noted.add(id)
     forgetKept()
     void catchUp()
@@ -234,7 +239,10 @@ export const createLive = ({
     }
   }
 
-  store.follow(() => put({ copy: store.now() }))
+  store.follow(() => {
+    state.person_id = store.now().person?.id ?? state.person_id
+    put({ copy: store.now() })
+  })
 
   return {
     now: () => state.now,

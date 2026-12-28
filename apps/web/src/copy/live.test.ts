@@ -179,6 +179,28 @@ it('adds nothing for somebody else when it is saved only after another person ha
   expect(state.left.map(({ person_id }) => person_id)).toEqual(['elin'])
 })
 
+it('keeps what is made just after a person was signed out for them, and not for the next one', async () => {
+  const { live, state, store } = startLive([], keptShelf())
+  await store.change(() => elins)
+  await store.change(() => emptyCopy)
+  await live.make(tick)
+  expect(store.now().waiting).toEqual([])
+  expect(state.left.map(({ person_id }) => person_id)).toEqual(['elin'])
+
+  await store.change(() => ({ ...emptyCopy, person: { id: 'olle', name: 'Olle Ek' } }))
+  await live.catchUp()
+  expect(store.now().waiting).toEqual([])
+  expect(state.left).toEqual([])
+})
+
+it('numbers what is noted in the order it was made', async () => {
+  const { live, state, store } = startLive([], keptShelf())
+  await store.change(() => elins)
+  await Promise.all([live.make(tick), live.make(tick)])
+
+  expect(state.noted.map(({ nth }) => nth)).toEqual([1, 2])
+})
+
 it('does not send a refused change again when the person has read about it', async () => {
   const { live, state, store } = startLive()
   await store.change(() => elins)
