@@ -132,6 +132,9 @@ that it is signed in to.
   `core/Counting.kt` say what is sent.
 - A new section can be made for something on a list without a connection. The server makes it when the change is sent, and
   uses the one that is there if somebody else has made it meanwhile.
+- What is in one spot of a place, such as a box, is a row that folds out below itself (`core/PantryRows.kt`). It is as high
+  when it is open, and the button that puts a thing on a list takes as much room as the one that undoes it, so that
+  nothing moves under the finger.
 - A recipe that has been opened can be read again. Comparing it with the pantry and adding from it asks the server.
 - What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.

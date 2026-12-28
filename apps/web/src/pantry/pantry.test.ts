@@ -189,6 +189,7 @@ it('tells who did something in a place last, but not who took some to another pl
     ),
   ).toMatchObject({ how: 'used_up', by: { name: 'Maja' } })
   expect(lastDoneTo(stock({ counted_by: null, counted_at: null }))).toBeUndefined()
+  expect(lastDoneTo(stock({ counted_level: 'not_counted' }))).toBeUndefined()
 })
 
 it('says plenty in total when there is plenty somewhere, and out only when it was there', () => {

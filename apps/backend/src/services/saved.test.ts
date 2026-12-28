@@ -29,7 +29,7 @@ const setup = (people: Record<string, Author>) => {
       .values({ ...one, app_key })
       .run()
   }
-  for (const id of ['shelf', 'freezer']) {
+  for (const id of ['shelf', 'freezer', 'cellar']) {
     db.insert(place).values({ id, household_id, name: id, position: 0 }).run()
   }
   for (const id of ['dairy', 'cold']) {

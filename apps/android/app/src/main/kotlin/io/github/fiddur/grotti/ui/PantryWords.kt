@@ -42,7 +42,7 @@ fun nameOf(level: StockLevel): String = stringResource(
         StockLevel.PLENTY -> R.string.level_plenty
         StockLevel.SOME -> R.string.level_some
         StockLevel.OUT -> R.string.level_out
-        else -> R.string.not_counted_yet
+        else -> R.string.level_not_counted
     },
 )
 
@@ -57,23 +57,31 @@ fun textOf(atHome: AtHome, showing: Showing): String =
 fun thingCount(count: Int): String =
     if (count == 0) stringResource(R.string.things_none) else pluralStringResource(R.plurals.things_count, count, count)
 
+/** One place where a thing is. [howMuch] is only there when the row does not say it already. */
+data class Whereabouts(val placeId: String?, val name: String, val spot: String, val howMuch: String)
+
 /** Every place where the thing is, with how much there is when it is in several. */
 @Composable
-fun whereAll(shown: ShownPantry, thing: Thing, showing: Showing): String {
+fun whereabouts(shown: ShownPantry, thing: Thing, showing: Showing): List<Whereabouts> {
     val there = shown.stockOf(thing)
-    val each = there.map { stock ->
-        val name = nameOfPlace(shown, stock.placeId)
+
+    return there.map { stock ->
         val text = textOf(stock.atHome, showing)
-
-        when {
-            there.size == 1 || (stock.level == StockLevel.SOME && stock.amounts.isEmpty()) -> name
-            stock.level == StockLevel.PLENTY -> "$name ${text.lowercase()}"
-            else -> "$name $text"
+        val isSaidByAll = there.all { it.level == stock.level && it.amounts.isEmpty() }
+        val howMuch = when {
+            there.size == 1 || isSaidByAll || (stock.level == StockLevel.SOME && stock.amounts.isEmpty()) -> ""
+            stock.atHome.hasAmount -> text
+            else -> text.lowercase()
         }
-    }
 
-    return each.joinToString()
+        Whereabouts(stock.placeId, nameOfPlace(shown, stock.placeId), stock.spot, howMuch)
+    }
 }
+
+@Composable
+fun whereAll(shown: ShownPantry, thing: Thing, showing: Showing): String =
+    whereabouts(shown, thing, showing)
+        .joinToString { (_, name, spot, howMuch) -> listOf(name, spot, howMuch).filter { it.isNotEmpty() }.joinToString(" ") }
 
 @Composable
 private fun alsoIn(shown: ShownPantry, others: List<Stock>): String {
@@ -131,14 +139,18 @@ private fun usedUpText(kept: KeptBetween, me: Author?): String {
 @Composable
 fun howItIs(shown: ShownPantry, thing: Thing, showing: Showing): String {
     val there = shown.stockOf(thing)
-    val amount = textOf(thing.inTotal(), showing)
+    val total = thing.inTotal()
+    val amount = textOf(total, showing)
     val first = there.firstOrNull()
+    val isNowhere = there.size == 1 && shown.place(first?.placeId) == null
 
     return when {
         first == null -> stringResource(if (thing.stock.isEmpty()) R.string.never_there else R.string.not_there)
+        total.level == StockLevel.NOT_COUNTED && isNowhere -> "${stringResource(R.string.not_counted_yet)}."
+        total.level == StockLevel.NOT_COUNTED -> stringResource(R.string.not_counted_there, whereAll(shown, thing, showing))
         there.size > 1 -> pluralStringResource(R.plurals.at_home_in_many, there.size, amount, there.size)
-        shown.place(first.placeId) == null -> stringResource(R.string.at_home_nowhere, amount)
-        else -> stringResource(R.string.at_home_in_one, amount, nameOfPlace(shown, first.placeId))
+        isNowhere -> stringResource(R.string.at_home_nowhere, amount)
+        else -> stringResource(R.string.at_home_in_one, amount, whereAll(shown, thing, showing))
     }
 }
 

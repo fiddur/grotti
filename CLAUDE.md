@@ -16,6 +16,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/spots.ts`: where in a place something is, such as a box: the order of spots, which writings are the
+  same one, and several with a comma between them. The Kotlin version is `core/Spots.kt`, with the cases in
+  `amount-cases/spots.json`.
 - `packages/shared/src/merge`: how changes to items and things are merged, for the server and the apps.
   `docs/MERGING.md` has the rules and `merge-cases/` the cases, which the Kotlin version has to pass too.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
@@ -53,7 +56,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   another one left there. When nothing can be saved, the note stays until the change is sent. `offline.test.ts` and
   `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
-  a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
+  a thing goes and what is sent. `spotted.ts` groups a place by spot, and `to-list.ts` puts a thing on the list that is
+  chosen for the whole table. A new thing is first added with an id of its own, so that it can be changed at once.
 - `apps/web/src/lists/landing.ts`: what was just added stays by the field until the person is done adding, and then goes to
   its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
 - An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
@@ -183,6 +187,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
   what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
   are tested without a phone.
+- Nothing may move just as someone taps it. What a button turns into has the same size and place, and what is folded out comes
+  below what was pressed. `tryouts/pantry.ts` measures it.
+- No text calls a spot a box, since it may as well be a shelf or a drawer.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in

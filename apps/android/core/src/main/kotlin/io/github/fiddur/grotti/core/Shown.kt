@@ -368,14 +368,19 @@ private fun thingDeedsIn(change: WaitingChange, thing: Thing): List<ThingDeed> =
     )
 
     "set_stock" -> listOfNotNull(
-        change.read<SetStockInput>()?.let {
-            ThingDeed.CountIt(it.placeId, countedAs(it.level, it.amount, it.unit), it.spot)
+        change.read<SetStockInput>()?.let { input ->
+            val spot = input.spot
+
+            input.level?.let { ThingDeed.CountIt(input.placeId, countedAs(it, input.amount, input.unit), spot) }
+                ?: spot?.let { ThingDeed.WriteSpot(input.placeId, it) }
         },
     )
 
     "move_stock" -> listOfNotNull(
         change.read<MoveStockInput>()?.let {
-            ThingDeed.Move(it.fromPlaceId, it.toPlaceId, change.stamp.id, it.amount, it.unit.takeIf { _ -> it.amount != null })
+            val unit = it.unit.takeIf { _ -> it.amount != null }
+
+            ThingDeed.Move(it.fromPlaceId, it.toPlaceId, change.stamp.id, it.amount, unit, it.spot)
         },
     )
 

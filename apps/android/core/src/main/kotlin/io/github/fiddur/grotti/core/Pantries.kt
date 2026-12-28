@@ -56,8 +56,8 @@ data class NewThingDetails(
 
 /** Where something is put when it is unpacked. */
 sealed interface Goes : Serializable {
-    /** A place in the pantry, or none in particular. */
-    data class In(val placeId: String?) : Goes
+    /** A place in the pantry, or none in particular. Without a [spot] it stays where in the place it is. */
+    data class In(val placeId: String?, val spot: String? = null) : Goes
 
     /** Off the list, and not into the pantry. */
     data object NotKept : Goes {
@@ -111,7 +111,14 @@ class Pantries internal constructor(
     }
 
     /** With an [id] of its own, so that it can be changed at once, also before the server knows of it. */
-    fun add(householdId: String, id: String, name: String, placeId: String?, count: Count) = make("add_things") {
+    fun add(
+        householdId: String,
+        id: String,
+        name: String,
+        placeId: String?,
+        count: Count,
+        spot: String? = null,
+    ) = make("add_things") {
         put("household_id", householdId)
         putJsonArray("things") {
             addJsonObject {
@@ -120,6 +127,7 @@ class Pantries internal constructor(
                 putJsonArray("stock") {
                     addJsonObject {
                         placeId?.let { put("place_id", it) }
+                        spot?.let { put("spot", it) }
                         put(count)
                     }
                 }
@@ -146,19 +154,35 @@ class Pantries internal constructor(
         }
     }
 
-    fun count(thingId: String, placeId: String?, count: Count) = make("set_stock") {
+    fun count(thingId: String, placeId: String?, count: Count, spot: String? = null) = make("set_stock") {
         put("thing_id", thingId)
         put("place_id", placeId)
+        spot?.let { put("spot", it) }
         put(count)
     }
 
-    /** Everything that is there when no amount is given. */
-    fun move(thingId: String, fromPlaceId: String?, toPlaceId: String?, amount: Quantity?) = make("move_stock") {
-        put("thing_id", thingId)
-        put("from_place_id", fromPlaceId)
-        put("to_place_id", toPlaceId)
-        amount?.let { put(it) }
+    /**
+     * Where in the place it is, whatever the amount is. An empty [spot] is nowhere in particular there. Something that has
+     * just been removed would come back, so it has to be there.
+     */
+    fun putInSpot(thingId: String, placeId: String?, spot: String) {
+        if (with(thingId)?.thing(thingId) == null) return
+        make("set_stock") {
+            put("thing_id", thingId)
+            put("place_id", placeId)
+            put("spot", spot)
+        }
     }
+
+    /** Everything that is there when no amount is given. */
+    fun move(thingId: String, fromPlaceId: String?, toPlaceId: String?, amount: Quantity?, spot: String? = null) =
+        make("move_stock") {
+            put("thing_id", thingId)
+            put("from_place_id", fromPlaceId)
+            put("to_place_id", toPlaceId)
+            spot?.let { put("spot", it) }
+            amount?.let { put(it) }
+        }
 
     fun useUp(thingId: String, placeId: String?) = make("use_up") {
         put("thing_id", thingId)
@@ -221,7 +245,10 @@ class Pantries internal constructor(
                         is Goes.In -> row.quantities.ifEmpty { listOf(null) }.forEach { quantity ->
                             addJsonObject {
                                 put("item_id", row.item.id)
-                                goes.placeId?.let { put("place_id", it) }
+                                goes.placeId?.let { placeId ->
+                                    put("place_id", placeId)
+                                    goes.spot?.let { put("spot", it) }
+                                }
                                 quantity?.let { put(it) }
                             }
                         }

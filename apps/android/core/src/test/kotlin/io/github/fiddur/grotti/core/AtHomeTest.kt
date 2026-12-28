@@ -37,6 +37,15 @@ class AtHomeTest {
     }
 
     @Test
+    fun `what is known to be somewhere is there, also when nobody has counted it`() {
+        val rice = thing("rice", 1, "Rice", emptyStock("larder").copy(spot = "Top"), emptyStock("fridge"))
+
+        assertEquals(AtHome(StockLevel.NOT_COUNTED, emptyList()), rice.inTotal())
+        assertEquals(listOf<String?>("larder"), shownWith(rice).stockOf(rice).map { it.placeId })
+        assertEquals(listOf(1, 0), listOf("larder", "fridge").map { shownWith(rice).countIn(it) })
+    }
+
+    @Test
     fun `tells who did something in a place last, but not who took some to another place`() {
         val counted = stock("larder", StockLevel.SOME)
         fun added(at: String, amount: Double?) = counted.copy(added = listOf(StockAdded(at, olle, at, amount, "g")))
@@ -51,6 +60,7 @@ class AtHomeTest {
         val usedUp = counted.copy(usedUp = Removal(1, 1, olle, after, Deed.USED_UP, "larder"))
         assertEquals(LastDone(olle, after, HowLast.USED_UP), usedUp.lastDone())
         assertNull(emptyStock(null).lastDone())
+        assertNull(counted.copy(countedLevel = StockLevel.NOT_COUNTED).lastDone())
     }
 
     @Test

@@ -169,12 +169,25 @@ export const doToThing = (call: SignedInCall, thing_id: string, deed: ThingDeed)
 
 export const setStock = (
   call: SignedInCall,
-  { thing_id, place_id, spot, ...counted }: ReadInputOf<'set_stock'>,
-): Change[] => doToThing(call, thing_id, { did: 'counted', place_id, spot, ...countedAs(counted) })
+  { thing_id, place_id, spot, level, amount, unit }: ReadInputOf<'set_stock'>,
+): Change[] => {
+  if (level !== undefined) {
+    return doToThing(call, thing_id, {
+      did: 'counted',
+      place_id,
+      spot,
+      ...countedAs({ level, amount, unit }),
+    })
+  }
+  if (amount !== undefined || unit !== undefined) throw refused('bad_request', 'Give the level too')
+  if (spot === undefined) throw refused('bad_request', 'Give a level or a spot')
+
+  return doToThing(call, thing_id, { did: 'spot', place_id, spot })
+}
 
 export const moveStock = (
   call: SignedInCall,
-  { thing_id, from_place_id, to_place_id, amount, unit }: ReadInputOf<'move_stock'>,
+  { thing_id, from_place_id, to_place_id, amount, unit, spot }: ReadInputOf<'move_stock'>,
 ): Change[] => {
   if (from_place_id === to_place_id) throw refused('bad_request', 'It is there already')
   if (amount === 0) throw refused('bad_request', 'Give an amount above 0, or none to move everything')
@@ -186,5 +199,6 @@ export const moveStock = (
     added_id: newId(),
     amount: amount ?? null,
     unit: amount === undefined ? null : (unit ?? null),
+    spot,
   })
 }

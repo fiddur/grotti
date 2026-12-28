@@ -621,6 +621,48 @@ describe('how much there is', () => {
     expect(await answerTo(elin, 'move_stock', { ...from, amount: 0 })).toBe('bad_request')
   })
 
+  it('says where in the place it is, without counting again', async () => {
+    const house = openHouse()
+    const { elin, maja, ask, answerTo } = house
+    const place_id = await placed(house, 'Lådorna', 'Källaren')
+    const { thing_id } = await rice(house, [{ place_id, amount: 1, unit: 'kg', spot: 'A' }])
+    const stockAfter = async (input: Omit<InputOf<'set_stock'>, 'thing_id' | 'place_id'>) =>
+      thingIn(await ask(maja, 'set_stock', { thing_id, place_id, ...input })).stock
+
+    expect(await stockAfter({ spot: 'C' })).toMatchObject([
+      { spot: 'C', level: 'some', amounts: [{ amount: 1, unit: 'kg' }], counted_by: { name: 'Elin Ek' } },
+    ])
+    expect(house.db.select().from(change).all().at(-1)).toMatchObject({ did: 'details', place_id })
+    expect(await stockAfter({ spot: '' })).toMatchObject([{ spot: '', level: 'some' }])
+
+    const set = async (input: Partial<InputOf<'set_stock'>>) =>
+      answerTo(elin, 'set_stock', { thing_id, place_id, ...input })
+    expect(await set({})).toBe('bad_request')
+    expect(await set({ spot: 'C', amount: 2 })).toBe('bad_request')
+    expect(await set({ spot: 'C', unit: 'kg' })).toBe('bad_request')
+    expect(await set({ spot: 'C', place_id: 'gone' })).toBe('not_found')
+  })
+
+  it('is moved to where in the new place it goes', async () => {
+    const house = openHouse()
+    const { deps, elin, ask } = house
+    const from_place_id = await placed(house, 'Skafferiet')
+    const to_place_id = await placed(house, 'Lådorna', 'Källaren')
+    const { seen } = await ask(elin, 'get_pantry', { household_id: house.household_id })
+    const { thing_id } = await rice(house, [
+      { place_id: from_place_id, amount: 1, unit: 'kg', spot: 'Överst' },
+    ])
+    const from = { thing_id, from_place_id, spot: 'C' }
+    const moved = thingIn(await ask(elin, 'move_stock', { ...from, to_place_id, amount: 400, unit: 'g' }))
+    const spots = Object.fromEntries(moved.stock.map(({ place_id, spot }) => [place_id, spot]))
+
+    expect(spots).toEqual({ [from_place_id]: 'Överst', [to_place_id]: 'C' })
+
+    const late = { id: newId(), made_at: deps.now().toISOString(), seen }
+    const { stock } = thingIn(await ask(elin, 'move_stock', { ...from, to_place_id: 'gone', change: late }))
+    expect(stock.find(({ place_id }) => place_id === null)).toMatchObject({ level: 'some', spot: '' })
+  })
+
   it.each(['plenty', 'out', 'not_counted'] as const)('has no amount when it is %s', async (level) => {
     const house = openHouse()
     const { thing_id } = await rice(house)

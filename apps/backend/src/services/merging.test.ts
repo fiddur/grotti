@@ -354,11 +354,40 @@ describe('merging two things in the pantry', () => {
     expect(thing.stock.find(({ place_id }) => place_id === fridge)?.spot).toBe('Dörren, Överst')
   })
 
+  it.each([
+    ['R2, R3', 'r3', 'R2, R3'],
+    ['C', ' c', 'C'],
+    ['', 'C', 'C'],
+    ['C', '', 'C'],
+    ['R2', 'R3, R2', 'R2, R3'],
+  ])('is in both of the spots, each of them once: %s and %s', async (spot, other, both) => {
+    const { have, place, mergeInPantry, thingCalled } = openHome()
+    const place_id = await place('Lådorna')
+    await have(
+      { name: 'Mjölk', stock: [{ place_id, spot }] },
+      { name: 'Milk', stock: [{ place_id, spot: other }] },
+    )
+    await mergeInPantry(['Mjölk', 'Milk'])
+
+    expect((await thingCalled('Mjölk')).stock).toMatchObject([{ place_id, spot: both }])
+  })
+
+  it('is not in the spot of the one that is out', async () => {
+    const { have, mergeInPantry, thingCalled } = openHome()
+    await have(
+      { name: 'Mjölk', stock: [{ level: 'out', spot: 'A' }] },
+      { name: 'Milk', stock: [{ level: 'not_counted', spot: 'B' }] },
+    )
+    await mergeInPantry(['Mjölk', 'Milk'])
+
+    expect((await thingCalled('Mjölk')).stock).toMatchObject([{ level: 'not_counted', spot: 'B' }])
+  })
+
   it.each<[string, NewThing['stock'], NewThing['stock'], string, number]>([
     ['plenty and some', [{ level: 'plenty' }], [{ amount: 1, unit: 'l' }], 'plenty', 0],
     ['none and some', [{ level: 'out' }], [{ amount: 1, unit: 'l' }], '1 l', 0],
     ['some without an amount', [{ level: 'some' }], [{ amount: 1, unit: 'l' }], '1 l', 1],
-    ['none and nobody knows', [{ level: 'out' }], [{ level: 'not_counted' }], 'out', 0],
+    ['none and nobody knows', [{ level: 'out' }], [{ level: 'not_counted' }], 'not_counted', 0],
     [
       'units that do not add up',
       [{ amount: 1, unit: 'paket' }],
