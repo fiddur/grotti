@@ -8,7 +8,7 @@ import { call } from './api.ts'
 import { Copy } from './copy.tsx'
 import { dayOf } from './dates.ts'
 import { Dialog } from './dialog.tsx'
-import { Button, Form, Problem, TextField } from './form.tsx'
+import { Button, Form, Problem, Switch, TextField } from './form.tsx'
 import { Qr } from './qr.tsx'
 import { useAnswer, useDoing } from './use.ts'
 
@@ -30,7 +30,11 @@ const NewLink = ({ here: { say, lang }, made }: { here: Here; made: Made }) => {
         <Problem>{say('invite_not_emailed')}</Problem>
       )}
       <Copy label={say('link_to_give')} text={url} say={say} />
-      <p class="hint">{say('invite_link_text', { date: dayOf(invite.expires_at, lang) })}</p>
+      <p class="hint">
+        {say(invite.for_many === true ? 'invite_link_many_text' : 'invite_link_text', {
+          date: dayOf(invite.expires_at, lang),
+        })}
+      </p>
       <div class="scan">
         <Qr text={url} label={say('invite_scan')} />
         <p>{say('invite_scan')}</p>
@@ -75,8 +79,8 @@ const Waiting = ({ here, target, except }: { here: Here; target: InviteTo; excep
     <section>
       <h3>{say('invites_open')}</h3>
       <ul class="rows">
-        {invites.map(({ id, email, made_by, expires_at }) => {
-          const until = say('invite_made', {
+        {invites.map(({ id, email, made_by, expires_at, for_many }) => {
+          const until = say(for_many === true ? 'invite_made_many' : 'invite_made', {
             who: made_by?.name ?? say('someone'),
             date: dayOf(expires_at, lang),
           })
@@ -110,9 +114,10 @@ const Waiting = ({ here, target, except }: { here: Here; target: InviteTo; excep
 export const Invite = ({ here, target }: { here: Here; target: InviteTo }) => {
   const { say, state } = here
   const [email, setEmail] = useState('')
+  const [isForMany, setForMany] = useState(target.to === 'household')
   const [made, setMade] = useState<Made>()
   const doing = useDoing(say)
-  const invite = (given: { email?: string }) =>
+  const invite = (given: { email?: string; for_many?: boolean }) =>
     void doing.run(
       async () => setMade(await call('create_invite', { ...targetOf(target), ...given })),
       target.to === 'server' ? { conflict: 'server_takes_nobody' } : {},
@@ -126,7 +131,20 @@ export const Invite = ({ here, target }: { here: Here; target: InviteTo }) => {
       ) : null}
       {made === undefined ? (
         <>
-          <Button look="main" icon="link" busy={doing.busy} onClick={() => invite({})}>
+          {target.to === 'household' ? (
+            <Switch
+              label={say('invite_for_many')}
+              hint={say('invite_for_many_text')}
+              on={isForMany}
+              onChange={setForMany}
+            />
+          ) : null}
+          <Button
+            look="main"
+            icon="link"
+            busy={doing.busy}
+            onClick={() => invite(isForMany ? { for_many: true } : {})}
+          >
             {say('invite_by_link')}
           </Button>
           {state.sends_email ? (

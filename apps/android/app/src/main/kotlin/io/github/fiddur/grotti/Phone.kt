@@ -175,8 +175,8 @@ class Phone(
         invitationIn(written, plainHosts)?.takeIf { it.address == currentServer.value }
 
     /** Null when the invitation does not work any more. Nobody has to be signed in to read it. */
-    suspend fun offerIn(by: Invitation): InviteOffer? = try {
-        connect(by.address).invites.readInvite(ReadInviteInput(by.token))
+    suspend fun offerIn(by: Invitation, asWhom: Grotti = connect(by.address)): InviteOffer? = try {
+        asWhom.invites.readInvite(ReadInviteInput(by.token))
     } catch (failure: ClientException) {
         if (refusalIn(failure)?.error == RefusalCode.NOT_FOUND) null else throw failure
     }
@@ -187,18 +187,19 @@ class Phone(
 
     fun forgetInvitation() = keep(null)
 
-    /** Forgets it, and says so, when it was used in the browser on the way here. */
+    /** Forgets it, and says so, when it was used in the browser on the way here. One for many still works after that. */
     suspend fun haveUsedInvitation(): Boolean {
         val invited = lastInvited.value ?: return true
         if (!invited.isInBrowser) return false
-        val isGone = try {
-            offerIn(invited.by) == null
+        val account = currentAccount.value ?: return false
+        val isUsed = try {
+            offerIn(invited.by, account.grotti).let { it == null || it.isIn == true }
         } catch (stopped: CancellationException) {
             throw stopped
         } catch (_: Exception) {
             false
         }
-        if (!isGone || lastInvited.value?.by != invited.by) return false
+        if (!isUsed || lastInvited.value?.by != invited.by) return false
         forgetInvitation()
 
         return true
