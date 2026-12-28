@@ -1,6 +1,7 @@
 import type { Section } from '@grotti/shared'
 
-import { useState } from 'preact/hooks'
+import { sectionsIn } from '@grotti/shared'
+import { useMemo, useState } from 'preact/hooks'
 
 import type { InHousehold } from './page.tsx'
 
@@ -42,8 +43,8 @@ const reordered =
   }
 
 const SectionForm = ({
-  here: { say },
-  household: { sections },
+  here: { say, lang },
+  household,
   section,
   save,
   onClose,
@@ -85,7 +86,7 @@ const SectionForm = ({
       </Form>
       {section === undefined ? null : (
         <MoveButtons
-          items={sections}
+          items={sectionsIn(lang, household.sections)}
           item={section}
           busy={doing.busy}
           say={say}
@@ -98,8 +99,9 @@ const SectionForm = ({
 
 export const StoreOrder = (all: InHousehold) => {
   const { here, household, put } = all
-  const { say } = here
-  const { id: household_id, sections, role } = household
+  const { say, lang } = here
+  const { id: household_id, role } = household
+  const sections = useMemo(() => sectionsIn(lang, household.sections), [lang, household.sections])
   const [chosen, setChosen] = useState<Section | 'new'>()
   const doing = useDoing(say)
   const canChange = role === 'runs'

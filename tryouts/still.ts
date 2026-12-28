@@ -88,6 +88,33 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await page.locator('.on-top .notice').getByRole('button', { name: 'Got it' }).click()
 }
 
+const staysHeld = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  await openList(olle.page, LIST)
+  await page.goto('/household')
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Store order' }) })
+  const names = () => card.locator('button.row').allTextContents()
+  const grips = card.locator('.grip')
+  await grips.nth(2).waitFor()
+  await grips.first().scrollIntoViewIfNeeded()
+  const [from, to] = [await grips.nth(0).boundingBox(), await grips.nth(2).boundingBox()]
+  if (from === null || to === null) throw new Error('No sections to sort')
+
+  const [first = ''] = await names()
+  await page.mouse.move(from.x + 10, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 10, to.y + to.height - 2, { steps: 5 })
+  const held = await names()
+  ok(held.indexOf(first) === 2, 'a section that is dragged follows the finger')
+
+  const read = page.waitForResponse((response) => response.url().includes('/api/changes'))
+  await add(olle.page, 'thing 17')
+  await read
+  await page.waitForTimeout(500)
+  ok((await names()).join() === held.join(), 'a section that is held stays there when a list changes')
+  await page.mouse.move(from.x + 10, from.y + 2, { steps: 5 })
+  await page.mouse.up()
+}
+
 const looksOften = (page: Page) =>
   page.evaluate(() => {
     const seen = new Set<string>()
@@ -193,4 +220,5 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   await page.setViewportSize(wide)
   await opensBeside(ok, elin, olle)
+  await staysHeld(ok, elin, olle)
 }

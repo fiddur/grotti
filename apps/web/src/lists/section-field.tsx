@@ -1,5 +1,6 @@
 import type { Item, Section } from '@grotti/shared'
 
+import { sectionsOn } from '@grotti/shared'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -61,7 +62,7 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
         value={isNaming ? NEW : (current?.id ?? NONE)}
         options={[
           { value: NONE, label: say('no_section') },
-          ...sections.map(({ id, name }) => ({ value: id, label: name })),
+          ...sectionsOn(list, sections, here.lang).map(({ id, name }) => ({ value: id, label: name })),
           ...(mayMake ? [{ value: NEW, label: say('new_section') }] : []),
         ]}
         onValue={(id) => {

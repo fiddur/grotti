@@ -9,8 +9,11 @@ private fun idUntilMade(name: String) = "$NOT_MADE_YET${nameKey(name)}"
 
 internal fun isMade(sectionId: String) = !sectionId.startsWith(NOT_MADE_YET)
 
-internal fun List<Section>.named(name: String): Section =
-    find { nameKey(it.name) == nameKey(name) } ?: Section(idUntilMade(name), name)
+/** A usual section has a name in each language, but the one that is called just [name] comes first. */
+private fun List<Section>.with(name: String): Section? =
+    find { nameKey(it.name) == nameKey(name) } ?: usualSection(name)?.let { key -> find { usualSection(it.name) == key } }
+
+internal fun List<Section>.named(name: String): Section = with(name) ?: Section(idUntilMade(name), name)
 
 /** With those that people have named on this phone and the server has not made yet. */
 internal fun List<Section>.with(names: List<String>): List<Section> =
@@ -18,7 +21,8 @@ internal fun List<Section>.with(names: List<String>): List<Section> =
 
 /** The section with [id], also when it got another one from the server after it was chosen. */
 fun ShownList.section(id: String): Section? =
-    sections.find { it.id == id } ?: sections.find { idUntilMade(it.name) == id }
+    sections.find { it.id == id }
+        ?: if (isMade(id)) null else sections.with(id.removePrefix(NOT_MADE_YET))
 
 /** What to write about an item that goes to the section with [id], and an empty one is none. */
 fun ShownList.intoSection(id: String): NewDetails {

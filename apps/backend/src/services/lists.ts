@@ -1,7 +1,7 @@
 import type { Change, ListSummary, ShoppingList, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { hasRight, nameHere, nameKey } from '@grotti/shared'
+import { hasRight, nameHere, sectionWith } from '@grotti/shared'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -153,9 +153,7 @@ const moveItems = (
   const sectionLike = (id: string | null): string | null => {
     const name = earlier.find((one) => one.id === id)?.name
 
-    return name === undefined
-      ? null
-      : (sections.find((one) => nameKey(one.name) === nameKey(name))?.id ?? null)
+    return name === undefined ? null : (sectionWith(sections, name)?.id ?? null)
   }
 
   for (const { id, name, thing_id, section_id } of db

@@ -13,6 +13,10 @@ export const releases: Release[] = [
         sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
         en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
       },
+      {
+        sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk, eller på listans om den har ett eget, även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
+        en: 'The usual sections, such as Dairy and eggs, are shown in your language, or in that of the list if it has one, also when the household was made in another. Sections that you have named yourselves keep their names',
+      },
     ],
   },
   {
