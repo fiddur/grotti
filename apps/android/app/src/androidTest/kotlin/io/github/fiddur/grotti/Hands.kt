@@ -53,11 +53,11 @@ class Hands(private val rule: AndroidComposeTestRule<*, MainActivity>) {
 
     fun goBack() = pressIcon(R.string.back)
 
-    /** Only what is near the screen exists in a long list. */
-    fun scrollTo(what: SemanticsMatcher) {
-        waitFor(hasScrollToNodeAction())
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(what)
-    }
+    /** Only what is near the screen exists in a long list, and the page may still be reading what is in it. */
+    fun scrollTo(what: SemanticsMatcher) =
+        rule.waitUntil("a list has a row with ${what.description}", WAIT) {
+            runCatching { rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(what) }.isSuccess
+        }
 
     fun scrollTo(text: String) = scrollTo(hasText(text))
 
