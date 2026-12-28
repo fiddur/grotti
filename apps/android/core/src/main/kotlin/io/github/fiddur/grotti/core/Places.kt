@@ -91,3 +91,26 @@ class JustMoved(private val now: () -> Long) {
 
     operator fun contains(key: String): Boolean = moved[key]?.let { it > now() - JUST_NOW } ?: false
 }
+
+data class Area(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun has(x: Float, y: Float): Boolean = x >= left && x < right && y >= top && y < bottom
+}
+
+/** Where messages lie over the end of a page, and where they lay before one of them went away. */
+class Lying(private val now: () -> Long) {
+    private var area: Area? = null
+    private var before: Area? = null
+    private var leftAt = 0L
+
+    /** They stand on the same line at the end, so what there are less of starts further down. */
+    fun at(next: Area, far: Float) {
+        area?.takeIf { it.bottom > it.top && next.top > it.top + far }?.let {
+            before = it
+            leftAt = now()
+        }
+        area = next
+    }
+
+    fun justLeft(x: Float, y: Float): Boolean =
+        now() - leftAt < JUST_NOW && before?.has(x, y) == true && area?.has(x, y) != true
+}

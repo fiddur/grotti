@@ -25,7 +25,17 @@ const looking = () => {
       scrolled_before: number,
       scrolled: number,
       more: Partial<Look> = {},
-    ) => moves.look({ path, spots, scrolled_before, scrolled, cover: undefined, is_typed: false, ...more }),
+    ) =>
+      moves.look({
+        path,
+        spots,
+        scrolled_before,
+        scrolled,
+        scrolled_itself: 0,
+        cover: undefined,
+        is_typed: false,
+        ...more,
+      }),
     wait: (ms: number) => {
       clock.at += ms
     },
@@ -83,6 +93,13 @@ describe('what has just moved', () => {
     look('/lists/1', at({ milk: 400 }), 65, 65)
     look('/lists/1', at({ milk: 400 }), 0, 0)
     expect(isJustMoved('milk')).toBe(true)
+  })
+
+  it('is also what the page itself scrolled away, to keep a row below in place', () => {
+    const { look, isJustMoved } = looking()
+    look('/lists/1', at({ onion: 48, milk: 178, cream: 243 }), 140, 140)
+    look('/lists/1', at({ onion: 113, cream: 243 }), 140, 75, { scrolled_itself: -65 })
+    expect(['onion', 'cream'].map(isJustMoved)).toEqual([true, false])
   })
 
   it('is not a row that stays when the item beside it opens, but one that is pushed then', () => {

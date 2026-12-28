@@ -48,8 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -78,16 +78,17 @@ import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.StillRows
-import io.github.fiddur.grotti.core.Turns
-import io.github.fiddur.grotti.core.Things
-import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.TICKED_OFF
+import io.github.fiddur.grotti.core.Things
+import io.github.fiddur.grotti.core.Turns
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.adderOn
+import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.hasAnyLeft
 import io.github.fiddur.grotti.core.hasSamePlaces
@@ -100,8 +101,8 @@ import io.github.fiddur.grotti.core.rowToKeep
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
-import java.time.Instant
 import kotlinx.coroutines.delay
+import java.time.Instant
 
 data class OpenList(
     val shown: ShownList?,
@@ -161,7 +162,7 @@ fun ListScreen(
         val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
         val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits)))
         val covered = remember { Covered() }
-        val lying = remember { Lying() }
+        val lying = remember { Lying(SystemClock::elapsedRealtime) }
         if (told.first.isNotEmpty()) AboveTheList { Messages(told.first) }
         Box(Modifier.weight(1f).missedWhenItMoves().missedWhereItLay(lying)) {
             if (open.hasRead) {

@@ -149,4 +149,17 @@ class StillTest {
         moved.lookAtHeights(before, listOf(Spot("milk", 0, 64), Spot("eggs", 64, 81), Spot("rice", 145, 64)), far = 8)
         assertEquals(listOf("rice"), just())
     }
+
+    @Test
+    fun `knows for half a second where a message lay`() {
+        val lying = Lying { clock }
+        lying.at(Area(0f, 500f, 300f, 700f), far = 8f)
+        assertFalse(lying.justLeft(100f, 550f))
+        lying.at(Area(0f, 600f, 300f, 700f), far = 8f)
+        assertEquals(listOf(true, false), listOf(550f, 650f).map { lying.justLeft(100f, it) })
+        clock += 500
+        assertFalse(lying.justLeft(100f, 550f))
+        lying.at(Area(0f, 700f, 300f, 700f), far = 8f)
+        assertEquals(listOf(false, true), listOf(550f, 650f).map { lying.justLeft(100f, it) })
+    }
 }

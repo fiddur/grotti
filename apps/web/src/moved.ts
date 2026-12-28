@@ -22,6 +22,7 @@ export interface Look {
   cover: Area | undefined
   scrolled_before: number
   scrolled: number
+  scrolled_itself: number
   is_typed: boolean
 }
 
@@ -48,12 +49,13 @@ export const createMoves = (now: () => number) => {
         )
       : state.spots.size > 0
 
-  const hasMoved = (key: string, spot: Spot, { path, scrolled_before, scrolled }: Look): boolean => {
+  const hasMoved = (key: string, spot: Spot, seen: Look): boolean => {
     const was = state.spots.get(key)
-    const scrolled_by = state.scrolled - scrolled_before
-    if (was === undefined) return path === state.path && hasTakenPlace(spot, scrolled_by)
+    const scrolled_by = state.scrolled - seen.scrolled_before
+    if (was === undefined) return seen.path === state.path && hasTakenPlace(spot, scrolled_by)
     const on_screen = spot.top - was.top
-    const in_page = [on_screen + scrolled - state.scrolled, on_screen - scrolled_by]
+    const by_person = seen.scrolled - seen.scrolled_itself - state.scrolled
+    const in_page = [on_screen + by_person, on_screen - scrolled_by]
     const far = { in_page, on_top: [on_screen], beside: [...in_page, on_screen] }[spot.lies]
 
     return far.every((one) => Math.abs(one) > FAR) || Math.abs(spot.left - was.left) > FAR
@@ -113,30 +115,36 @@ export const ignoreTapsOnMoved = (root: Element): void => {
   const state = {
     scrolled: scrollY,
     scrolled_before: scrollY,
+    scrolled_itself: 0,
     pressed_at: 0,
     is_looking: false,
     is_typed: false,
   }
 
   const look = () => {
-    const { scrolled_before, is_typed } = state
+    const { scrolled_before, scrolled_itself, is_typed } = state
     const on_top = root.querySelector(ON_TOP)
     state.is_looking = false
     state.is_typed = false
+    state.scrolled_itself = 0
     moves.look({
       path: location.pathname + location.search,
       spots: new Map([...root.querySelectorAll<HTMLElement>(NAMED)].flatMap(spotOf)),
       cover: on_top === null ? undefined : areaOf(on_top),
       scrolled_before,
       scrolled: scrollY,
+      scrolled_itself,
       is_typed,
     })
   }
 
   const lookSoon = () => {
+    const { scrolled } = state
+    state.scrolled_itself += scrollY - scrolled
+    state.scrolled = scrollY
     if (state.is_looking) return
     state.is_looking = true
-    state.scrolled_before = state.scrolled
+    state.scrolled_before = scrolled
     requestAnimationFrame(() => setTimeout(look))
   }
 
