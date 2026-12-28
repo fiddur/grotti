@@ -340,7 +340,7 @@ main > .kept-choice {
   justify-content: flex-end;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1080px) {
   .all-in-pantry thead {
     position: absolute;
     width: 1px;
@@ -380,7 +380,9 @@ main > .kept-choice {
   .all-in-pantry tbody td:empty {
     display: none;
   }
+}
 
+@media (max-width: 1000px) {
   .with-back {
     flex-wrap: wrap;
     gap: 8px;

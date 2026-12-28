@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -71,7 +70,8 @@ class FirstLookTest {
         press(R.string.sign_in)
         waitFor(say(R.string.no_answer, "localhost:9"))
         rule.waitUntil("the keyboard leaves what went wrong in view", 20_000) {
-            rule.onNodeWithText(say(R.string.no_answer, "localhost:9")).isDisplayed()
+            rule.waitForIdle()
+            rule.onNodeWithText(say(R.string.no_answer, "localhost:9")).fetchSemanticsNode().run { boundsInRoot.height >= size.height }
         }
         rule.waitForIdle()
         shoot("connect-no-answer")

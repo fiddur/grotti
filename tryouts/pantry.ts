@@ -71,7 +71,7 @@ const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
   if (before !== null) await page.setViewportSize(before)
 }
 
-const LONG_NAME = 'wholegrain spelt flour from the watermill, coarsely ground'
+const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
 
 const wordsHoldInTable = async (ok: Ok, page: Page) => {
   const before = page.viewportSize()
@@ -80,7 +80,7 @@ const wordsHoldInTable = async (ok: Ok, page: Page) => {
   await addToPantry(page, LONG_NAME, '2 kg', 'Larder')
   await page.getByRole('button', { name: 'By thing', exact: true }).click()
   await page.getByRole('link', { name: LONG_NAME, exact: true }).waitFor()
-  for (const width of [761, 1000, 1001]) {
+  for (const width of [761, 1080, 1081]) {
     await page.setViewportSize({ width, height: 900 })
     const broken = await page.locator('.all-in-pantry tbody :is(th, td)').evaluateAll((cells) =>
       cells.flatMap((cell) => {
