@@ -11,7 +11,10 @@ import {
   inGroup,
   makeList,
   merge,
+  nameField,
+  openItem,
   openList,
+  remove,
   thing,
   tick,
   untilStill,
@@ -380,6 +383,53 @@ const toAList = async (ok: Ok, { page }: Shopper) => {
   ok(true, 'a thing is put on a list from the pantry')
 }
 
+const chooseLanguage = async (page: Page, language: string) => {
+  await chooseInMenu(page, 'Name, sorting and language')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Language of what is on the list').selectOption({ label: language })
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.waitFor({ state: 'detached' })
+}
+
+const inTwoLanguages = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  const dialog = page.getByRole('dialog')
+  await openList(olle.page, SUNDAY)
+  await openList(page, SUNDAY)
+  await add(page, '1 kg porridge rice')
+  await chooseLanguage(page, 'Swedish')
+  await openThing(page, 'milk')
+  await page.getByRole('button', { name: 'Name and more' }).click()
+  await dialog.getByLabel('Name in Swedish').fill('Mjölk')
+  await shoot(page, 'thing-names')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.getByText('Also called Mjölk.').waitFor()
+  await thing(olle.page, 'Mjölk').getByText('1 l').waitFor()
+  ok(true, 'a list shows the names in its language, to everyone')
+
+  await cut(elin)
+  await openList(page, SUNDAY)
+  await openItem(page, 'porridge rice')
+  await nameField(page).fill('Grötris')
+  const remembering = page.getByRole('switch', { name: 'Remember it as the name in Swedish' })
+  ok(!(await remembering.isChecked()), 'a new name on a list only changes the pantry when someone says so')
+  await remembering.click()
+  await shoot(page, 'item-name-in-language')
+  await nameField(page).press('Enter')
+  await page.getByRole('heading', { level: 2, name: 'Grötris', exact: true }).waitFor()
+  await openThing(page, 'porridge rice')
+  await page.getByText('Also called round rice, pudding rice, Grötris.').waitFor()
+  await connect(elin)
+  await thing(olle.page, 'Grötris').getByText('1 kg').waitFor()
+  await openList(page, SUNDAY)
+  await chooseLanguage(page, 'As someone wrote it')
+  await thing(olle.page, 'milk').waitFor()
+  await thing(page, 'milk').waitFor()
+  await thing(page, 'Grötris').waitFor()
+  await remove(page, 'Grötris')
+  ok(true, 'a name written on a list is remembered as the name in its language')
+}
+
 const putInSpot = async (page: Page, name: string, place: string, spot: string) => {
   await stockCard(page, place)
     .getByRole('button', { name: `Where in ${place} ${name} is` })
@@ -516,6 +566,7 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await oneThing(ok, shoot, ...people)
   await oneOfTwo(ok, shoot, ...people)
   await toAList(ok, people[0])
+  await inTwoLanguages(ok, shoot, ...people)
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
   await inSpots(ok, shoot, ...people)

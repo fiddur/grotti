@@ -1,6 +1,6 @@
 import type { Say, Thing } from '@grotti/shared'
 
-import { nameKey } from '@grotti/shared'
+import { nameKey, namesBeside } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import { call } from '../api.ts'
@@ -24,7 +24,7 @@ const Things = ({
   const doing = useDoing(say)
   const wanted = nameKey(q)
   const found = things
-    .filter((thing) => [thing.name, ...thing.other_names].some((one) => nameKey(one).includes(wanted)))
+    .filter((thing) => [thing.name, ...namesBeside(thing)].some((one) => nameKey(one).includes(wanted)))
     .toSorted((one, other) => one.name.localeCompare(other.name, 'sv'))
   const remember = async (chosen: Thing) => {
     const { thing } = await call('get_thing', { thing_id: chosen.id })
@@ -51,7 +51,7 @@ const Things = ({
             >
               <span class="grow">
                 <strong>{thing.name}</strong>
-                {thing.other_names.length === 0 ? null : <small>{thing.other_names.join(', ')}</small>}
+                <small>{namesBeside(thing).join(', ')}</small>
               </span>
             </button>
           </li>

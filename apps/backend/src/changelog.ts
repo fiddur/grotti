@@ -10,6 +10,10 @@ export const releases: Release[] = [
         en: 'The things in the pantry also stay where they are while you use it, like the rows of a list. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
       },
       {
+        sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
+        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+      {
         sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
         en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
       },

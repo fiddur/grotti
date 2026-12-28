@@ -67,6 +67,22 @@ class SuggestionsTest {
     }
 
     @Test
+    fun `of two things with one name each keep their place, and tell what the pantry calls them`() {
+        val (low, whole) = listOf("Lättmjölk", "Standardmjölk").map { suggestion("Milk", thing = it).copy(thingName = it) }
+        val shake = suggestion("Milkshake")
+        val list = shown.copy(items = listOf(item("Milk").copy(thingId = "Standardmjölk")), boughtBefore = listOf("Milkshake"))
+        val typed = list.matching("milk", null)
+        val answered = list.matching("milk", Suggested("milk", listOf(low, whole, shake)), typed)
+        val all = listOfNotNull(answered.same) + answered.others
+
+        assertEquals(listOf(low, shake, whole), all)
+        assertEquals(answered, list.matching("milk", Suggested("milk", listOf(whole, low, shake)), answered))
+        assertEquals(listOf("Lättmjölk", null, "Standardmjölk"), all.map(all::toldApart))
+        assertEquals(listOf(null, null, "Milk"), all.map { list.itemOf(it)?.name })
+        assertEquals(null, listOf(low, shake).toldApart(low))
+    }
+
+    @Test
     fun `of what is often bought stay until all of them are on the list`() {
         val (coffee, bread, eggs) = listOf("Kaffe", "Bröd", "Ägg").map { suggestion(it) }
         val before = listOf(coffee, bread)

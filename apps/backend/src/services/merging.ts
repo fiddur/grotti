@@ -1,7 +1,7 @@
-import type { Change, Item, Thing, Written } from '@grotti/shared'
+import type { Change, Item, ListLang, Thing, ThingDetails, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { nameKey } from '@grotti/shared'
+import { isSameName, namesBeside } from '@grotti/shared'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -42,23 +42,41 @@ const mustNotTellWhatIsAtHome = (seen: SeenList, thing_id: string | null, both: 
   }
 }
 
-const rememberSame = (call: SignedInCall, item: Item, other: Item): Change[] => {
+const namesNotKnown = (
+  thing: Thing,
+  lang: ListLang,
+  { kept, joined }: { kept: string; joined: string },
+): Pick<ThingDetails, 'other_names' | 'lang_names'> => {
+  const { name, other_names, lang_names = [] } = thing
+  const names = [name, ...namesBeside(thing)]
+  const isKnown =
+    names.some((one) => isSameName(one, kept)) || lang_names.some((named) => named.lang === lang)
+  const inLang = lang === 'as_written' || isKnown ? [] : [{ lang, name: kept }]
+  const known = [...names, ...inLang.map((one) => one.name)]
+
+  return {
+    ...(known.some((one) => isSameName(one, joined)) ? {} : { other_names: [...other_names, joined] }),
+    ...(inLang.length === 0 ? {} : { lang_names: inLang }),
+  }
+}
+
+const rememberSame = (call: SignedInCall, { lang }: SeenList['list'], item: Item, other: Item): Change[] => {
   const { db } = call.deps
   const inPantry = ({ thing_id }: Item): Thing | undefined =>
     readThings(db, thing_id === null ? [] : [thing_id]).find(({ removed }) => removed === null)
   const [own, theirs] = [inPantry(item), inPantry(other)]
-  if (own !== undefined && theirs !== undefined) {
-    return own.id === theirs.id ? [] : [joinThings(db, call, [own, theirs])]
-  }
-
-  const thing = own ?? theirs
+  const joined =
+    own === undefined || theirs === undefined || own.id === theirs.id
+      ? []
+      : [joinThings(db, call, [own, theirs])]
+  const thing = joined[0]?.thing ?? own ?? theirs
   if (thing === undefined) return []
-  const { name } = own === undefined ? item : other
-  const { other_names } = thing
-  const isKnown = [thing.name, ...other_names].some((known) => nameKey(known) === nameKey(name))
-  const details = { other_names: [...other_names, name] }
 
-  return isKnown ? [] : [changeThing(db, call, thing.id, { did: 'details', details })]
+  const details = namesNotKnown(thing, lang, { kept: item.name, joined: (own ? other : item).name })
+
+  return Object.keys(details).length === 0
+    ? joined
+    : [...joined, changeThing(db, call, thing.id, { did: 'details', details })]
 }
 
 export const mergeItems = (
@@ -77,7 +95,7 @@ export const mergeItems = (
     if (in_pantry_too) mustSeePantry(call, seen)
     if (item.id === other.id) return []
     mustNotTellWhatIsAtHome(seen, thingOfBoth(db, item, other), [item, other])
-    const remembered = in_pantry_too ? rememberSame(call, item, other) : []
+    const remembered = in_pantry_too ? rememberSame(call, seen.list, item, other) : []
     const [one, two] = [itemWith(item.id), itemWith(other.id)]
 
     return [...remembered, joinItems(db, call, seen.list, [one, two], thingOfBoth(db, one, two))]

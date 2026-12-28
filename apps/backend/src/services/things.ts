@@ -1,6 +1,6 @@
 import type { Stock, Thing } from '@grotti/shared'
 
-import { nameKey, withLevels } from '@grotti/shared'
+import { isSameName, nameKey, namesBeside, withLevels } from '@grotti/shared'
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -88,7 +88,9 @@ export const readThings = (db: Database, ids: readonly string[]): Thing[] => {
   return rows.map(({ name_key: _, removed_at: __, ...row }) =>
     withLevels({
       ...row,
-      other_names: (namesOf.get(row.id) ?? []).map(({ name }) => name),
+      other_names: (namesOf.get(row.id) ?? []).flatMap(({ name, is_only_in_lang }) =>
+        is_only_in_lang ? [] : [name],
+      ),
       stock: (stocksOf.get(row.id) ?? []).map((one) => asStock(one, addedTo.get(one.id) ?? [], find)),
       comments: (commentsOf.get(row.id) ?? []).map((one) => asComment(one, find)),
       also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
@@ -161,11 +163,14 @@ export const sectionOfThing = (db: Database, household_id: string, id: string): 
     .where(and(eq(thing.id, thingIdOf(db, id)), eq(thing.household_id, household_id)))
     .get()?.section_id ?? null
 
-const saveNames = (db: Database, { id, other_names }: Thing): void => {
-  db.delete(thingName).where(eq(thingName.thing_id, id)).run()
-  const names = new Map(other_names.map((name) => [nameKey(name), name]))
-  for (const [position, [name_key, name]] of [...names].entries()) {
-    db.insert(thingName).values({ thing_id: id, name, name_key, position }).run()
+const saveNames = (db: Database, named: Thing): void => {
+  const { id: thing_id, other_names } = named
+  db.delete(thingName).where(eq(thingName.thing_id, thing_id)).run()
+  for (const [position, name] of namesBeside(named).entries()) {
+    const is_only_in_lang = !other_names.some((other) => isSameName(other, name))
+    db.insert(thingName)
+      .values({ thing_id, name, name_key: nameKey(name), position, is_only_in_lang })
+      .run()
   }
 }
 
@@ -198,6 +203,7 @@ const saveStock = (db: Database, thing_id: string, stocks: readonly Stock[]): vo
 export const saveThing = (db: Database, saved: Thing): void => {
   const { id, household_id, other_names: _, stock: stocks, comments, touches, ...rest } = saved
   const { seq, name, note, section_id, usual_place_id, skips_pantry, always_at_home, grams_per_dl } = rest
+  const { lang_names = [], former_names = [] } = rest
   const row = {
     seq,
     name,
@@ -208,6 +214,8 @@ export const saveThing = (db: Database, saved: Thing): void => {
     skips_pantry,
     always_at_home,
     grams_per_dl,
+    lang_names,
+    former_names,
     written: rest.written,
     ...heldColumns(saved),
   }

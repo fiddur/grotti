@@ -142,7 +142,7 @@ fun ShownPantry.byWhere(things: List<Thing>, room: String?): List<Thing> {
 
 /** What is called something like that, or is told about in its note. */
 fun ShownPantry.thingsLike(wanted: String): List<Thing> = things.filter { thing ->
-    (thing.otherNames + thing.name + thing.note).any { isNamed(it, wanted) }
+    (thing.namesBeside + thing.name + thing.note).any { isNamed(it, wanted) }
 }
 
 fun ShownPantry.placesLike(wanted: String): List<Place> =

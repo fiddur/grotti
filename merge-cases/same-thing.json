@@ -343,6 +343,54 @@
         "other_names": []
       },
       "same": "b"
+    },
+    {
+      "about": "what the thing is called in another language",
+      "things": {
+        "rice": {
+          "name": "Grötris",
+          "lang_names": [
+            {
+              "lang": "en",
+              "name": "Pudding rice"
+            }
+          ]
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "pudding rice",
+        "other_names": []
+      },
+      "same": "rice"
+    },
+    {
+      "about": "the name of the thing is what the added is called in another language",
+      "things": {
+        "rice": {
+          "name": "Pudding rice"
+        }
+      },
+      "seq": 6,
+      "seen": 5,
+      "by": "olle",
+      "at": "2026-12-27T12:20:00.000Z",
+      "added": {
+        "id": "new",
+        "name": "Grötris",
+        "other_names": [],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Pudding rice"
+          }
+        ]
+      },
+      "same": "rice"
     }
   ],
   "putting_away": [

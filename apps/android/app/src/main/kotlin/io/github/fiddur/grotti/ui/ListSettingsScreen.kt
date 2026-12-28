@@ -18,9 +18,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.models.ListLang
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.UpdateListInput
 import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.language
+import io.github.fiddur.grotti.core.namesIn
 
 @Composable
 fun ListSettingsScreen(account: Account, listId: String, onBack: () -> Unit) {
@@ -40,11 +43,17 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val nameBefore = rememberSaveable { list.name }
     val sortBefore = rememberSaveable { list.sort }
+    val langBefore = rememberSaveable { list.language?.value ?: ListLang.AS_WRITTEN.value }
     var name by rememberSaveable { mutableStateOf(nameBefore) }
     var sort by rememberSaveable { mutableStateOf(sortBefore) }
+    var lang by rememberSaveable { mutableStateOf(langBefore) }
     val canSave = contact == Contact.GOOD && !asking.isBusy && name.isNotBlank()
     val save = {
-        val change = UpdateListInput(name.trim().takeIf { it != nameBefore }, sort.takeIf { it != sortBefore })
+        val change = UpdateListInput(
+            name.trim().takeIf { it != nameBefore },
+            sort.takeIf { it != sortBefore },
+            ListLang.decode(lang.takeIf { it != langBefore }),
+        )
         when {
             !canSave -> Unit
 
@@ -68,6 +77,13 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
             sort,
             onChoose = { sort = it },
         )
+        Select(
+            stringResource(R.string.names_lang),
+            listOf(ListLang.AS_WRITTEN.value to stringResource(R.string.names_as_written)) + languageOptions(namesIn),
+            lang,
+            Modifier.fillMaxWidth(),
+        ) { lang = it }
+        if (lang != ListLang.AS_WRITTEN.value) Hint(stringResource(R.string.names_lang_text))
         asking.problem?.let { Problem(it) }
         MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = canSave)
         if (contact != Contact.GOOD) Text(stringResource(R.string.needs_connection), color = colors.textSoft)

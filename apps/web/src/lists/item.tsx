@@ -165,7 +165,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           onRemoved={leaveRemoved}
         />
       )}
-      <NameField here={here} item={item} removed={removed} />
+      <NameField here={here} shown={shown} item={item} removed={removed} />
       <Amount here={here} shown={shown} item={item} />
       {figures === undefined ? null : (
         <p class="soft">

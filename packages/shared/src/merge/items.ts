@@ -85,10 +85,12 @@ const setAmount = (item: Item, made: Made, { part_id, amount, unit }: ItemDeed &
   return { ...item, parts: inOrder([...others, isLast ? total : earlier]) }
 }
 
+const withoutNameHere = ({ name_here: _, ...item }: Item): Item => item
+
 const write = (item: Item, made: Made, { name, section_id }: ItemDeed & { did: 'details' }): Item => {
   const named =
     name !== undefined && mayWrite(item, made, 'name', name, item.name)
-      ? { ...item, name, written: { ...item.written, name: made.at } }
+      ? { ...withoutNameHere(item), name, written: { ...item.written, name: made.at } }
       : item
 
   return section_id !== undefined && mayWrite(item, made, 'section_id', section_id, item.section_id)

@@ -1275,8 +1275,8 @@
         "tags": [
           "lists"
         ],
-        "summary": "Change the name or the sorting of a list",
-        "description": "Change the name or the sorting of a list.\n\nNeeds the right lists:write.",
+        "summary": "Change the name or the sorting of a list, or the language that things on it are shown in",
+        "description": "Change the name or the sorting of a list, or the language that things on it are shown in.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -2532,7 +2532,7 @@
           "pantry"
         ],
         "summary": "Change a thing",
-        "description": "Change a thing. What is left out stays as it is. always_at_home is for those who run the household.\n\nNeeds the right pantry:write.",
+        "description": "Change a thing. What is left out stays as it is. The pantry shows the name, whatever language that is in. always_at_home is for those who run the household.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "thing_id",
@@ -5212,6 +5212,26 @@
         ],
         "description": "What came of connecting a Byggvir"
       },
+      "FormerName": {
+        "type": "object",
+        "properties": {
+          "lang": {
+            "description": "Left out when it was the main name",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lang"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "What a thing was called until somebody changed it"
+      },
       "Guest": {
         "type": "object",
         "properties": {
@@ -5626,6 +5646,11 @@
             "description": "The number of its last change"
           },
           "name": {
+            "type": "string",
+            "description": "As someone wrote it"
+          },
+          "name_here": {
+            "description": "What the thing is called in the language of the list. Show it instead of the name. Left out when it is the same",
             "type": "string"
           },
           "thing_id": {
@@ -5886,6 +5911,22 @@
         ],
         "description": "person: they have chosen it themselves. server: it is the default of the server. device: nobody has chosen, so an app shows the language of the phone or the browser that it runs on"
       },
+      "LangName": {
+        "type": "object",
+        "properties": {
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lang",
+          "name"
+        ],
+        "description": "What a thing is called in one language"
+      },
       "Latest": {
         "type": "object",
         "properties": {
@@ -5958,6 +5999,15 @@
         ],
         "description": "A list that the person can let an app use"
       },
+      "ListLang": {
+        "type": "string",
+        "enum": [
+          "as_written",
+          "sv",
+          "en"
+        ],
+        "description": "as_written: each thing is called what someone wrote. Otherwise things are shown by their name in that language, when the pantry knows it"
+      },
       "ListPresence": {
         "type": "object",
         "properties": {
@@ -6012,6 +6062,14 @@
           },
           "sort": {
             "$ref": "#/components/schemas/ListSort"
+          },
+          "lang": {
+            "description": "The language that things on the list are shown in",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListLang"
+              }
+            ]
           },
           "household_id": {
             "nullable": true,
@@ -6476,6 +6534,24 @@
         ],
         "description": "Something to put on a list. If it is there already, the amounts are added up"
       },
+      "NewLangName": {
+        "type": "object",
+        "properties": {
+          "lang": {
+            "$ref": "#/components/schemas/Lang"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "An empty text removes it"
+          }
+        },
+        "required": [
+          "lang",
+          "name"
+        ],
+        "description": "What a thing is called in one language"
+      },
       "NewStock": {
         "type": "object",
         "properties": {
@@ -6542,6 +6618,14 @@
               "minLength": 1,
               "maxLength": 200
             }
+          },
+          "lang_names": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewLangName"
+            },
+            "description": "What it is called in other languages, one name for each. Lists that are written in a language show that name, and ICA gets the Swedish one. Languages that are left out stay as they are"
           },
           "note": {
             "type": "string",
@@ -8025,6 +8109,10 @@
             "nullable": true,
             "type": "string"
           },
+          "thing_name": {
+            "description": "What the pantry calls it, when the list calls it something else. Two things can have the same name in a language",
+            "type": "string"
+          },
           "item_id": {
             "nullable": true,
             "description": "The item, when it is on the list already",
@@ -8106,6 +8194,20 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "lang_names": {
+            "description": "What it is called in other languages, at most one name for each",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LangName"
+            }
+          },
+          "former_names": {
+            "description": "What it was called before in the same places. An item that was written by one of them is shown by the name that came instead",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormerName"
             }
           },
           "note": {
@@ -8495,6 +8597,13 @@
                 "$ref": "#/components/schemas/ListSort"
               }
             ]
+          },
+          "lang": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ListLang"
+              }
+            ]
           }
         }
       },
@@ -8669,6 +8778,14 @@
               "minLength": 1,
               "maxLength": 200
             }
+          },
+          "lang_names": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewLangName"
+            },
+            "description": "What it is called in other languages, one name for each. Lists that are written in a language show that name, and ICA gets the Swedish one. Languages that are left out stay as they are"
           },
           "note": {
             "description": "An empty text removes the note",

@@ -56,6 +56,8 @@ internal fun Made.knows(seq: Long, by: Doer, at: String, forNeeds: Boolean = fal
 internal fun Made.knows(removal: Removal, forNeeds: Boolean = false): Boolean =
     knows(removal.seq, removal.doer, removal.at, forNeeds)
 
+internal fun Made.knows(touch: Touch): Boolean = knows(touch.seq, touch.doer, touch.at)
+
 /** Someone else took it away, and whoever made this did not know. */
 internal fun Removal?.isUnknownTo(made: Made): Boolean =
     this != null && !doer.isSameAs(Doer(made.by)) && !made.knows(this)

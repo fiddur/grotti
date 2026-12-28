@@ -1,6 +1,6 @@
 import type { Thing } from '@grotti/shared'
 
-import { hasId, nameKey } from '@grotti/shared'
+import { hasId, nameKey, namesBeside } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 import { useMemo, useState } from 'preact/hooks'
 
@@ -53,8 +53,8 @@ const NeedsALook = ({ here, kept }: { here: Here; kept: readonly Thing[] }) => {
   )
 }
 
-const isCalled = ({ name, other_names, note }: Thing, wanted: string): boolean =>
-  [name, ...other_names, note].some((one) => isNamed(one, wanted))
+const isCalled = (thing: Thing, wanted: string): boolean =>
+  [thing.name, ...namesBeside(thing), thing.note].some((one) => isNamed(one, wanted))
 
 const Found = ({
   wanted,

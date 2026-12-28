@@ -2,7 +2,12 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.FormerName
 import io.github.fiddur.grotti.api.models.Kept
+import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.LangName
+import io.github.fiddur.grotti.api.models.ListLang
+import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.api.models.Quantity
@@ -143,6 +148,111 @@ class PantriesTest {
                 """use_up {"thing_id":"rice","place_id":"larder"}""",
             ),
             sent(),
+        )
+    }
+
+    private fun inEnglish(vararg names: Pair<Lang, String>) {
+        val named = milk.copy(seq = 6, langNames = names.map { (lang, name) -> LangName(lang, name) })
+        copy.take(listOf(changed(named)))
+        copy.take(list("week").copy(lang = ListLang.EN))
+    }
+
+    private fun onTheList() = lists.list("week")?.items?.map { it.name }
+
+    @Test
+    fun `a list shows the names in its language, also what waits`() {
+        inEnglish(Lang.EN to "milk", Lang.SV to "Mjölk")
+        copy.take(
+            ShoppingList(
+                list("week").copy(lang = ListLang.EN),
+                emptyList(),
+                listOf(item("milk", name = "Mjölk").copy(thingId = "milk-thing", nameHere = "milk"), item("jam", name = "Sylt")),
+                6,
+            ),
+        )
+        assertEquals(listOf("Sylt", "milk"), onTheList()?.sorted())
+
+        pantry.update("milk-thing", NewThingDetails(langNames = listOf(LangName(Lang.EN, "whole milk"))))
+        assertEquals(listOf("Sylt", "whole milk"), onTheList()?.sorted())
+        assertEquals("milk-thing", shown().known.named("Whole milk")?.id)
+        assertEquals(
+            """update_thing {"thing_id":"milk-thing","lang_names":[{"lang":"en","name":"whole milk"}]}""",
+            sent().last(),
+        )
+
+        lists.update("week", "milk", NewDetails("oat milk", null))
+        assertEquals(listOf("Sylt", "oat milk"), onTheList()?.sorted())
+    }
+
+    @Test
+    fun `a list follows a thing that gets another name, until someone writes the old one again`() {
+        inEnglish(Lang.EN to "mlik")
+        val removal = Removal(6, 5, elin, NOON, Deed.CLEARED, null)
+        val gone = item("before", name = "Milk").copy(thingId = "milk-thing", nameHere = "mlik", removed = removal)
+        copy.take(
+            ShoppingList(
+                list("week").copy(lang = ListLang.EN),
+                emptyList(),
+                listOf(item("milk", name = "mlik").copy(thingId = "milk-thing", nameHere = "mlik"), gone),
+                6,
+            ),
+        )
+
+        pantry.update("milk-thing", NewThingDetails(langNames = listOf(LangName(Lang.EN, "milk"))))
+        assertEquals(listOf("milk"), onTheList())
+        assertEquals(listOf(FormerName(lang = Lang.EN, name = "mlik")), thingNamed("Milk").formerNames)
+        assertEquals("milk-thing", lists.list("week")?.item("milk")?.thingId)
+
+        lists.update("week", "milk", NewDetails("mlik", null))
+        assertEquals(listOf("mlik"), onTheList())
+        assertNull(lists.list("week")?.item("milk")?.thingId)
+    }
+
+    @Test
+    fun `what was bought before is called what the pantry calls it now`() {
+        inEnglish(Lang.EN to "whole milk")
+        val removal = Removal(6, 5, elin, NOON, Deed.CLEARED, null)
+        val gone = item("before", name = "Milk").copy(thingId = "milk-thing", nameHere = "milk", removed = removal)
+        copy.take(ShoppingList(list("week").copy(lang = ListLang.EN), emptyList(), listOf(gone), 6))
+
+        assertEquals(listOf("whole milk"), lists.list("week")?.boughtBefore)
+    }
+
+    @Test
+    fun `a new name on a list can be remembered in the language of the list`() {
+        inEnglish(Lang.EN to "milk")
+        val inEnglish = list("week").copy(lang = ListLang.EN)
+        val inSwedish = list("week").copy(lang = ListLang.SV)
+        val item = item("milk", name = "Milk").copy(thingId = "milk-thing")
+        fun naming(list: ListSummary, name: String) = shown().known.naming(list, item, name)?.lang
+
+        assertEquals(Lang.EN, naming(inEnglish, "whole milk"))
+        assertEquals(Lang.SV, naming(inSwedish, "Standardmjölk"))
+        assertNull(naming(inSwedish, "MILK"))
+        assertNull(naming(inSwedish, " "))
+        assertNull(naming(list("week"), "Standardmjölk"))
+        assertNull(naming(list("week").copy(lang = ListLang.UNKNOWN_DEFAULT_OPEN_API), "Milch"))
+        assertNull(shown().known.naming(inSwedish, item.copy(thingId = null), "Mjölk"))
+
+        shown().known.naming(inSwedish, item, "Mjölk ")?.let(pantry::remember)
+        assertEquals(
+            listOf(LangName(Lang.EN, "milk"), LangName(Lang.SV, "Mjölk")),
+            thingNamed("mjölk").langNames,
+        )
+    }
+
+    @Test
+    fun `asks for names in the languages of the lists of the household, and in Swedish for ICA`() {
+        val elsewhere = list("other").copy(lang = ListLang.EN, householdId = "cottage")
+        val withIca = list("week").copy(icaName = "Veckan")
+        fun asked(thing: Thing, vararg lists: ListSummary) = thing.namesToAskFor(lists.toList()).map { it.lang.value to it.name }
+
+        assertEquals(emptyList(), asked(milk, list("week"), elsewhere))
+        assertEquals(listOf("en" to ""), asked(milk, list("week").copy(lang = ListLang.EN)))
+        assertEquals(listOf("sv" to ""), asked(milk, withIca))
+        assertEquals(
+            listOf("sv" to "", "en" to "milk"),
+            asked(milk.copy(langNames = listOf(LangName(Lang.EN, "milk"))), withIca),
         )
     }
 

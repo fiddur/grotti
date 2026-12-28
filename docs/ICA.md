@@ -40,6 +40,11 @@ meanwhile is sent then.
 
 - Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
   Each list keeps its own name for it.
+- ICA gets the Swedish name of a thing, when the [pantry has one](API.md#names-in-several-languages), so that its own app
+  can sort it into the right department. A list in English can then follow an ICA list in Swedish. Write the Swedish name
+  under Name and more on the page of the thing. When there is none, ICA gets what was written, or the main
+  name if that was written in another language. When a thing gets another name, its rows at ICA follow. Only a list that shows
+  names as someone wrote them keeps the old one at ICA too, when it is the main name that has changed.
 - Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.

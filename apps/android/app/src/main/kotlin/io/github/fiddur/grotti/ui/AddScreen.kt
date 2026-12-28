@@ -59,6 +59,7 @@ import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.oftenBought
 import io.github.fiddur.grotti.core.readItem
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.toldApart
 import kotlinx.coroutines.delay
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -103,6 +104,11 @@ private fun aboutOften(known: Suggestion, showing: Showing): String {
 
     return listOfNotNull(often, atHome).joinToString()
 }
+
+/** Also which thing it is, when another of these has the same name. */
+@Composable
+private fun List<Suggestion>.aboutOne(known: Suggestion, showing: Showing): String =
+    listOfNotNull(toldApart(known), aboutOften(known, showing).ifEmpty { null }).joinToString()
 
 @Composable
 private fun aboutMatch(shown: ShownList, known: Suggestion, written: WrittenItem, showing: Showing): String {
@@ -187,7 +193,7 @@ fun OftenBought(account: Account, open: OpenList, shown: ShownList, onAdd: (Writ
             often.map { known ->
                 {
                     val isAdded = shown.itemOf(known) != null
-                    val about = if (isAdded) stringResource(R.string.on_list_already) else aboutOften(known, showing)
+                    val about = if (isAdded) stringResource(R.string.on_list_already) else often.aboutOne(known, showing)
                     Offer(known.name, about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
                 }
             },
@@ -208,9 +214,11 @@ private fun Offers(
     val matching = remember(shown, written.name, asked) {
         shown.matching(written.name, asked, before[0]).also { before[0] = it }
     }
+    val all = listOfNotNull(matching.same) + matching.others
     val amount = written.amount?.let { showQuantities(listOf(Quantity(it, written.unit)), showing) }.orEmpty()
     fun offer(known: Suggestion): @Composable () -> Unit = {
-        Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
+        val about = listOfNotNull(all.toldApart(known), aboutMatch(shown, known, written, showing)).joinToString()
+        Offer(known.name, about, amount) {
             onAdd(written.copy(name = known.name), known.thingId)
         }
     }
@@ -238,7 +246,7 @@ private fun OftenInARow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             often.forEach { known ->
-                Often(known.name, aboutOften(known, showing), isOnList = shown.itemOf(known) != null) {
+                Often(known.name, often.aboutOne(known, showing), isOnList = shown.itemOf(known) != null) {
                     onAdd(WrittenItem(known.name, null, null), known.thingId)
                 }
             }

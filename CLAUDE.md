@@ -16,6 +16,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/names.ts`: which names are the same, and what a thing is called on a list in a language (`nameIn`,
+  with cases in `merge-cases/names.json`). Whatever looks for a thing by name goes through `namesBeside`, never
+  `other_names` alone. Rows keep what was written, so a thing remembers its `former_names`, and `nameIn` shows what came
+  instead. `thingIdAfter` in `merge/things.ts` decides which thing a row is after a change. The server says in `name_here`
+  what an item is called on its list, and the apps put it in `name` in one place each (`copy/shown.ts`, `core/Shown.kt`),
+  so no screen has to think of it.
 - `packages/shared/src/spots.ts`: where in a place something is, such as a box: the order of spots, which writings are the
   same one, and several with a comma between them. The Kotlin version is `core/Spots.kt`, with the cases in
   `amount-cases/spots.json`.

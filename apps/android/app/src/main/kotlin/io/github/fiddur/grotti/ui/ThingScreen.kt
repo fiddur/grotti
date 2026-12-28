@@ -24,6 +24,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Thing
@@ -32,7 +33,11 @@ import io.github.fiddur.grotti.core.OnList
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.WrittenItem
 import io.github.fiddur.grotti.core.listFor
+import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.namesAfter
+import io.github.fiddur.grotti.core.namesBeside
+import io.github.fiddur.grotti.core.namesIn
+import io.github.fiddur.grotti.core.namesToAskFor
 import io.github.fiddur.grotti.core.ofHousehold
 import io.github.fiddur.grotti.core.readNumber
 import io.github.fiddur.grotti.core.readQuantity
@@ -170,8 +175,9 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
 
 @Composable
 private fun About(thing: Thing) {
+    val others = thing.namesBeside.filter { nameKey(it) != nameKey(thing.name) }
     val about = listOfNotNull(
-        if (thing.otherNames.isEmpty()) null else stringResource(R.string.also_called, thing.otherNames.joinToString()),
+        if (others.isEmpty()) null else stringResource(R.string.also_called, others.joinToString()),
         if (thing.alwaysAtHome) "${stringResource(R.string.always_at_home)}." else null,
     )
 
@@ -224,8 +230,8 @@ private fun ToList(
 
 @Composable
 fun ThingDetailsScreen(account: Account, thingId: String, onBack: () -> Unit) {
-    val found by account.here(thingId) { lists.pantry.with(thingId) }
-    val shown = found ?: return
+    val found by account.here(thingId) { lists.pantry.with(thingId)?.let { it to copy.lists() } }
+    val (shown, lists) = found ?: return
     val thing = shown.thing(thingId)
     val make = making(account)
 
@@ -233,7 +239,7 @@ fun ThingDetailsScreen(account: Account, thingId: String, onBack: () -> Unit) {
         if (thing == null) {
             Intro(stringResource(R.string.thing_gone, shown.gone(thingId)?.name.orEmpty()))
         } else {
-            Details(shown, thing) { change ->
+            Details(shown, thing, lists) { change ->
                 if (change != null) make { pantry.update(thing.id, change) }
                 onBack()
             }
@@ -265,8 +271,12 @@ private fun writing(first: String): Written {
 }
 
 @Composable
-private fun Details(shown: ShownPantry, thing: Thing, onSave: (NewThingDetails?) -> Unit) {
+private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, onSave: (NewThingDetails?) -> Unit) {
     val name = writing(thing.name)
+    val inEach = namesIn.map { lang ->
+        lang to writing(thing.langNames.orEmpty().find { it.lang == lang }?.name.orEmpty())
+    }
+    var asksIn by rememberSaveable { mutableStateOf(thing.namesToAskFor(lists).map { it.lang.value }) }
     val otherNames = writing(thing.otherNames.joinToString())
     val note = writing(thing.note)
     val section = writing(thing.sectionId ?: NO_SECTION)
@@ -286,6 +296,9 @@ private fun Details(shown: ShownPantry, thing: Thing, onSave: (NewThingDetails?)
         if (problem == null && name.now.isNotBlank()) {
             val change = NewThingDetails(
                 name = name.now.trim().takeIf { name.isNew },
+                langNames = inEach.filter { (_, written) -> written.isNew }
+                    .map { (lang, written) -> LangName(lang, written.now.trim()) }
+                    .ifEmpty { null },
                 otherNames = names.takeIf { otherNames.isNew },
                 note = note.now.trim().takeIf { note.isNew },
                 sectionId = section.now.takeIf { section.isNew },
@@ -297,6 +310,25 @@ private fun Details(shown: ShownPantry, thing: Thing, onSave: (NewThingDetails?)
     }
 
     Field(name.now, { name.now = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.name), onEnter = save)
+    inEach.filter { (lang) -> lang.value in asksIn }.forEach { (lang, written) ->
+        Field(
+            written.now,
+            { written.now = it },
+            Modifier.fillMaxWidth(),
+            label = stringResource(R.string.name_in, languageName(lang)),
+            longest = LONGEST_NAME,
+            onEnter = save,
+        )
+    }
+    if (namesIn.any { it.value !in asksIn }) {
+        Select(
+            stringResource(R.string.add_name_in),
+            listOf("" to stringResource(R.string.which_lang)) + languageOptions(namesIn.filter { it.value !in asksIn }),
+            "",
+            Modifier.fillMaxWidth(),
+        ) { if (it.isNotEmpty()) asksIn = asksIn + it }
+        Hint(stringResource(R.string.add_name_in_text))
+    }
     Field(
         otherNames.now,
         { otherNames.now = it },
