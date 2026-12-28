@@ -2,8 +2,11 @@ package io.github.fiddur.grotti.ui
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,7 +16,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
@@ -24,7 +30,10 @@ import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.sendLater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.UUID
@@ -86,15 +95,22 @@ private class Asked<Result> : ViewModel() {
     }
 }
 
-/** It goes on when the page is gone, since the server has perhaps done it already. */
+/**
+ * It goes on when the page is gone, since the server has perhaps done it already. [said] is what a refusal means here,
+ * when there is more to say about it than usual.
+ */
 @Composable
-fun <Result> asking(account: Account, onDone: (Result) -> Unit): Asking<Result> {
+fun <Result> asking(
+    account: Account,
+    said: Map<RefusalCode, Int> = emptyMap(),
+    onDone: (Result) -> Unit,
+): Asking<Result> {
     val scope = LocalContext.current.scope
     val key = rememberSaveable { UUID.randomUUID().toString() }
     val asked = viewModel(key = key) { Asked<Result>() }
     SideEffect { asked.onDone = onDone }
 
-    return Asking(asked.isBusy, asked.failure?.let { textOf(it) }, asked::forget) { asked.ask(account, scope, it) }
+    return Asking(asked.isBusy, asked.failure?.let { textOf(it, said) }, asked::forget) { asked.ask(account, scope, it) }
 }
 
 /** [isMissing] when there is no browser to open them with. */
@@ -116,14 +132,92 @@ fun pages(): Pages {
 }
 
 @Composable
-private fun textOf(failure: Exception): String = stringResource(
-    when (refusalIn(failure)?.error) {
-        RefusalCode.NOT_FOUND, RefusalCode.DELETED -> R.string.ask_gone
-        RefusalCode.NOT_ALLOWED -> R.string.ask_not_allowed
-        null -> if (failure is IOException) R.string.ask_no_connection else R.string.ask_failed
-        else -> R.string.ask_failed
-    },
-)
+private fun textOf(failure: Exception, said: Map<RefusalCode, Int>): String {
+    val refused = refusalIn(failure)?.error
+
+    return stringResource(
+        said[refused] ?: when (refused) {
+            RefusalCode.NOT_FOUND, RefusalCode.DELETED -> R.string.ask_gone
+            RefusalCode.NOT_ALLOWED -> R.string.ask_not_allowed
+            RefusalCode.BAD_REQUEST -> R.string.ask_wrong
+            RefusalCode.CONFLICT -> R.string.ask_conflict
+            RefusalCode.TOO_MANY -> R.string.ask_too_many
+            null -> if (failure is IOException) R.string.ask_no_connection else R.string.ask_failed
+            else -> R.string.ask_failed
+        },
+    )
+}
+
+/** Something for as long as the page is open, also when the phone is turned. It is never written to the phone. */
+private class Kept<Value> : ViewModel() {
+    val value = mutableStateOf<Value?>(null)
+}
+
+@Composable
+fun <Value> keeping(): MutableState<Value?> {
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+
+    return viewModel(key = key) { Kept<Value>() }.value
+}
+
+/** What only the server has. [put] is for what it answered to a change. */
+class Reading<Value>(val value: Value?, val problem: String?, val again: () -> Unit, val put: (Value) -> Unit)
+
+private class Read<Value>(private val account: Account) : ViewModel() {
+    private var running: Job? = null
+    var value by mutableStateOf<Value?>(null)
+        private set
+    var failure by mutableStateOf<Exception?>(null)
+        private set
+
+    /** An answer that was on its way before the change is older than this. */
+    fun put(changed: Value) {
+        running?.cancel()
+        value = changed
+        failure = null
+    }
+
+    fun read(work: suspend Grotti.() -> Value) {
+        running?.cancel()
+        running = viewModelScope.launch {
+            try {
+                val found = account.grotti.work()
+                ensureActive()
+                value = found
+                failure = null
+            } catch (stopped: CancellationException) {
+                throw stopped
+            } catch (problem: Exception) {
+                failure = problem
+            }
+        }
+    }
+}
+
+/**
+ * Reads when the page is opened or come back to, also from the browser, and when the connection is back. What is [open]
+ * can be read by someone who is not signed in, when nobody listens for the connection.
+ */
+@Composable
+fun <Value> reading(
+    account: Account,
+    vararg keys: Any?,
+    open: Boolean = false,
+    read: suspend Grotti.() -> Value,
+): Reading<Value> {
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+    val key = rememberSaveable { UUID.randomUUID().toString() }
+    val held = viewModel(key = key) { Read<Value>(account) }
+    var visits by remember { mutableIntStateOf(0) }
+    val again = { held.read(read) }
+    LifecycleResumeEffect(Unit) {
+        visits++
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(contact, visits, *keys) { if (visits > 0 && (open || contact == Contact.GOOD)) again() }
+
+    return Reading(held.value, held.failure?.let { textOf(it, emptyMap()) }, again, held::put)
+}
 
 /** The person sees that what they do has to wait. Not when they are signed out, since that is told by itself. */
 val Contact?.isCutOff: Boolean

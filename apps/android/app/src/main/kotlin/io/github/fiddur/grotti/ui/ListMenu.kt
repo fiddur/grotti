@@ -45,6 +45,7 @@ fun ListMenu(
     onChoose: (InMenu?) -> Unit,
     make: Make,
     onSettings: () -> Unit,
+    onShare: () -> Unit,
     onLeft: () -> Unit,
 ) {
     val list = shown.list
@@ -69,7 +70,7 @@ fun ListMenu(
     when (chosen) {
         null -> Unit
 
-        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, onSettings) }
+        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, onSettings, onShare) }
 
         InMenu.CLEAR -> Ask(
             stringResource(R.string.clear_ticked),
@@ -109,6 +110,7 @@ private fun Menu(
     ticked: Int,
     onChoose: (InMenu?) -> Unit,
     onSettings: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isOn = contact == Contact.GOOD
@@ -123,7 +125,10 @@ private fun Menu(
             onSettings()
         }
         HorizontalDivider(color = colors.line)
-        Line(Icons.share, stringResource(R.string.who_sees_it), seenBy(open, shown), onClick = null)
+        GoTo(Icons.share, stringResource(R.string.who_sees_it), seenBy(open, shown)) {
+            onChoose(null)
+            onShare()
+        }
         HorizontalDivider(color = colors.line)
         Line(
             Icons.check,

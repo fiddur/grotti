@@ -47,6 +47,9 @@ private object ThisPhone
 private object UpdateApp
 
 @Serializable
+private object Join
+
+@Serializable
 private object NewOne
 
 @Serializable
@@ -137,6 +140,14 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
     }
 
+    val invited by phone.invited.collectAsStateWithLifecycle()
+    LaunchedEffect(invited, signIn) {
+        val isHere = invited?.by?.address == address
+        if (isHere && signIn == SignIn.YES && !phone.haveUsedInvitation()) {
+            navigation.navigate(Join) { launchSingleTop = true }
+        }
+    }
+
     val onScreen by navigation.currentBackStackEntryAsState()
     val listOnScreen = onScreen?.arguments?.getString(LIST_ID)
     LaunchedEffect(account, listOnScreen) { account.live.watch(listOnScreen) }
@@ -168,6 +179,13 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
     }
 
+    val waysFrom = { page: NavBackStackEntry ->
+        Ways(
+            open = { next -> navigation.from(page) { navigate(next) { launchSingleTop = true } } },
+            back = { navigation.from(page) { popBackStack() } },
+        )
+    }
+
     NavHost(navigation, startDestination = Home) {
         composable<Home> {
             val update = dropUnlessResumed { navigation.navigate(UpdateApp) }
@@ -176,7 +194,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     phone,
                     account,
                     address,
-                    onThisPhone = dropUnlessResumed { navigation.navigate(ThisPhone) },
+                    onSettings = waysFrom(it).open,
                     onUpdate = update,
                     onOpen = { listId -> navigation.from(it) { openList(listId) } },
                     onItem = { what -> navigation.from(it) { openItem(what) } },
@@ -195,6 +213,20 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
+        }
+        composable<Join> {
+            JoinScreen(
+                phone,
+                account,
+                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
+                onJoined = { listId ->
+                    navigation.from(it) { if (listId == null) popBackStack<Home>(inclusive = false) else openList(listId) }
+                },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
+        }
+        settingsPages(phone, account, waysFrom) { page ->
+            navigation.from(page) { navigate(ThisPhone) { launchSingleTop = true } }
         }
         composable<NewOne> {
             NewListScreen(
@@ -219,6 +251,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onAdd = dropUnlessResumed { navigation.navigate(AddTo(listId)) },
                 onItem = { what -> navigation.from(it) { openItem(what) } },
                 onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
+                onShare = { waysFrom(it).open(SettingsPage.ShareList(listId)) },
                 onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )

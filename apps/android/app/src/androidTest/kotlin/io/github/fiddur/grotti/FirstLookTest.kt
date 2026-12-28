@@ -89,7 +89,9 @@ class FirstLookTest {
         rule.onNodeWithText(say(R.string.pantry)).performClick()
         rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.pantry)))
 
-        rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
+        rule.onNodeWithContentDescription(say(R.string.your_account)).performClick()
+        waitFor(say(R.string.this_phone))
+        press(R.string.this_phone)
         rule.waitUntilNodeCount(hasText(BuildConfig.VERSION_NAME), 2, 20_000)
         waitFor(say(R.string.signed_in_as, "Elin Ek", hostIn(server)))
         shoot("this-phone")

@@ -47,6 +47,11 @@ fun Avatar(by: Author, size: Dp) = Box(Modifier.clearAndSetSemantics {}) {
 }
 
 @Composable
+fun Avatar(person: Person, size: Dp) = Box(Modifier.clearAndSetSemantics {}) {
+    Avatar(person.name.take(1).uppercase(), person.id, size)
+}
+
+@Composable
 fun Avatars(people: List<Person>, modifier: Modifier = Modifier) {
     val shown = if (people.size > MOST) people.take(MOST - 1) else people
     val names = people.joinToString { it.name }

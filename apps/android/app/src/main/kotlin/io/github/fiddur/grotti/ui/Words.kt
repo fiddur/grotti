@@ -19,6 +19,7 @@ import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.lastChanged
 import io.github.fiddur.grotti.core.showQuantities
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -156,3 +157,25 @@ fun textOf(done: DoneTo, name: String, me: Author?, showing: Showing): String {
         else -> stringResource(R.string.did_other, who, name)
     }
 }
+
+private val A_WHILE = Duration.ofMinutes(10)
+
+/** As precise as it is worth. [isInside] when it stands inside a sentence. */
+@Composable
+fun sinceText(at: String, now: Instant, isInside: Boolean = false): String {
+    val then = instantOf(at)
+    val zone = ZoneId.systemDefault()
+    val day = then.atZone(zone).toLocalDate()
+
+    return when {
+        Duration.between(then, now) < A_WHILE -> stringResource(if (isInside) R.string.just_now_inside else R.string.just_now)
+
+        day == now.atZone(zone).toLocalDate() ->
+            stringResource(if (isInside) R.string.today_at_inside else R.string.today_at, clockText(at))
+
+        else -> dayText(day)
+    }
+}
+
+fun clockText(at: String): String =
+    instantOf(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
