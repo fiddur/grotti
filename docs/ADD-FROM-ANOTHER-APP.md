@@ -1,7 +1,7 @@
 # A “put it on my list” button in another app
 
 How a recipe site, or anything else with ingredients, puts what is missing at home on someone's list in Grotti.
-[The API](API.md) has the details of everything here. The examples use `https://grotti.example.org`.
+It needs Grotti 0.2.0 or later. [The API](API.md) has the details of everything here. The examples use `https://grotti.example.org`.
 
 - [What people see](#what-people-see)
 - [Connect](#connect)
@@ -124,11 +124,12 @@ curl -H "Authorization: Bearer …" -H "Content-Type: application/json" \
   }'
 ```
 
-- Give `thing_id` when the comparison had one, so that it becomes the same thing as in the pantry.
+- Give `thing_id` when the comparison had one, so that it becomes the same thing as in the pantry. It belongs to that
+  household, so compare again when they choose a list with another one, and leave it out for a list without.
 - Leave out `unit` and `thing_id` when they are `null` in the comparison. A count, such as 6 eggs, has no unit.
 - `recipe_name` is shown on each thing. With `recipe_private`, others on the list see the name but not the address.
 - With `change`, the same thing can be sent again if the answer is lost. It is done once for each `id`, and the first
-  answer comes again. So make a new `id` as soon as anything is different: other things, other amounts or another list.
+  answer comes again. That holds until the person connects again, since that is a new connection. So make a new `id` as soon as anything is different: other things, other amounts or another list.
 - `made_at` is in UTC and ends in `Z`. Leave out `seen`, since the app has not read the list.
 - One call takes at most 200 things. Send more in several calls, each with its own `id`.
 
@@ -137,10 +138,10 @@ app. Link to `https://grotti.example.org/lists/{list_id}` when it is done.
 
 ## When something goes wrong
 
-| Answer                                  | What to do                                                                                                                             |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 401 `not_signed_in`                     | [Renew](API.md#asking-a-person) once and try again. If renewing answers `invalid_grant` or `invalid_client`, ask them to connect again |
-| 403 `not_allowed` or 404 when comparing | Go on without comparing                                                                                                                |
-| 403 `not_allowed` otherwise             | The app may not add to lists. Ask them to connect again                                                                                |
-| 404 or 410 `deleted` when adding        | The list is gone, or no longer picked for the app. Read the lists again and let them choose another                                    |
-| 429, 5xx or no answer                   | Keep what they chose, and send the same thing with the same `id` when they try again                                                   |
+| Answer                                  | What to do                                                                                                                                    |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 `not_signed_in`                     | [Renew](API.md#asking-a-person) once and try again. If renewing answers `invalid_grant` or `invalid_client`, ask them to connect again        |
+| 403 `not_allowed` or 404 when comparing | Go on without comparing                                                                                                                       |
+| 403 `not_allowed` otherwise             | The app may not add to lists. Ask them to connect again                                                                                       |
+| 404 or 410 `deleted` when adding        | The list is gone or no longer picked for the app, or a `thing_id` is from another household. Read the lists again and let them choose another |
+| 429, 5xx or no answer                   | Keep what they chose, and send the same thing with the same `id` when they try again                                                          |
