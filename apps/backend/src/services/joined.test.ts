@@ -487,7 +487,7 @@ describe('a change to one of two things that have been made one meanwhile', () =
       ...inEnglish('Whole milk'),
     })
 
-    await ask(maja, 'update_thing', { thing_id: ids.Milk, ...inEnglish('Light milk'), ...late(later(-1)) })
+    await ask(maja, 'update_thing', { thing_id: ids.Milk, ...inEnglish('Zero-fat milk'), ...late(later(-1)) })
     expect(await thingCalled('Mjölk')).toMatchObject(inEnglish('Whole milk'))
   })
 
