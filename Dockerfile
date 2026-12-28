@@ -10,6 +10,7 @@ COPY apps/backend/package.json apps/backend/
 
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
+COPY languages/ languages/
 COPY packages/shared/ packages/shared/
 COPY apps/web/ apps/web/
 
@@ -27,6 +28,7 @@ COPY apps/backend/package.json apps/backend/
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
  && rm -rf /root/.cache
 
+COPY languages languages
 COPY packages/shared/src packages/shared/src
 COPY apps/backend/src apps/backend/src
 COPY apps/backend/drizzle apps/backend/drizzle

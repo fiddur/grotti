@@ -1,0 +1,291 @@
+{
+  "at_home_in_many": [
+    "amount",
+    "count"
+  ],
+  "at_home_in_one": [
+    "amount",
+    "place"
+  ],
+  "counted_by": [
+    "who",
+    "when"
+  ],
+  "counted_of": [
+    "count",
+    "total"
+  ],
+  "counted_when": [
+    "who",
+    "when"
+  ],
+  "deleted_on": [
+    "date",
+    "until"
+  ],
+  "did_added": [
+    "who",
+    "amount"
+  ],
+  "did_amount": [
+    "who",
+    "amount"
+  ],
+  "did_cleared": [
+    "who",
+    "name"
+  ],
+  "did_commented": [
+    "who",
+    "text"
+  ],
+  "did_counted": [
+    "who",
+    "name",
+    "place",
+    "amount"
+  ],
+  "did_counted_nowhere": [
+    "who",
+    "name",
+    "amount"
+  ],
+  "did_counted_plain": [
+    "who",
+    "name",
+    "place"
+  ],
+  "did_counted_plain_nowhere": [
+    "who",
+    "name"
+  ],
+  "did_kept": [
+    "who",
+    "name"
+  ],
+  "did_moved": [
+    "who",
+    "name"
+  ],
+  "did_need": [
+    "who",
+    "name"
+  ],
+  "did_need_no_more": [
+    "who",
+    "name"
+  ],
+  "did_other": [
+    "who",
+    "name"
+  ],
+  "did_put_away": [
+    "who",
+    "name"
+  ],
+  "did_put_in": [
+    "who",
+    "name",
+    "place"
+  ],
+  "did_put_in_amount": [
+    "who",
+    "amount",
+    "place"
+  ],
+  "did_put_in_amount_nowhere": [
+    "who",
+    "amount"
+  ],
+  "did_put_in_nowhere": [
+    "who",
+    "name"
+  ],
+  "did_removed": [
+    "who",
+    "name"
+  ],
+  "did_thing_details": [
+    "who",
+    "name"
+  ],
+  "did_ticked": [
+    "who",
+    "name"
+  ],
+  "did_used_up": [
+    "who",
+    "name",
+    "place"
+  ],
+  "did_used_up_nowhere": [
+    "who",
+    "name"
+  ],
+  "here_too_many": [
+    "name",
+    "count"
+  ],
+  "ica_pair": [
+    "here",
+    "there"
+  ],
+  "ica_sent_fetched": [
+    "sent",
+    "fetched"
+  ],
+  "invite_made": [
+    "who",
+    "date"
+  ],
+  "invite_made_many": [
+    "who",
+    "date"
+  ],
+  "item_where": [
+    "section",
+    "who"
+  ],
+  "join_household": [
+    "who",
+    "name"
+  ],
+  "join_list_count_text": [
+    "name",
+    "count"
+  ],
+  "join_server": [
+    "who",
+    "name"
+  ],
+  "kept_one": [
+    "name",
+    "who"
+  ],
+  "kept_used_up_one": [
+    "name",
+    "who"
+  ],
+  "leave_server_first": [
+    "new",
+    "old"
+  ],
+  "link_for_text": [
+    "name",
+    "time"
+  ],
+  "many_too": [
+    "name",
+    "count"
+  ],
+  "notice_deleted_changed": [
+    "who",
+    "name"
+  ],
+  "notice_kept_theirs": [
+    "who",
+    "name"
+  ],
+  "notice_kept_yours": [
+    "who",
+    "name"
+  ],
+  "notice_link_text": [
+    "date",
+    "who"
+  ],
+  "notice_used_up_theirs": [
+    "who",
+    "name"
+  ],
+  "notice_used_up_yours": [
+    "who",
+    "name"
+  ],
+  "oidc_shown": [
+    "name",
+    "address"
+  ],
+  "on_list_becomes": [
+    "amount",
+    "total"
+  ],
+  "people_in": [
+    "name",
+    "count"
+  ],
+  "phone_too_old": [
+    "name",
+    "version"
+  ],
+  "phones_same": [
+    "same",
+    "all",
+    "version"
+  ],
+  "put_away_by": [
+    "who",
+    "when"
+  ],
+  "put_away_text": [
+    "count",
+    "list"
+  ],
+  "recipe_added": [
+    "count",
+    "list"
+  ],
+  "recipe_enough": [
+    "amount",
+    "places"
+  ],
+  "recipe_short": [
+    "short",
+    "amount",
+    "places"
+  ],
+  "recipe_short_home": [
+    "short",
+    "amount"
+  ],
+  "recipe_some_amount": [
+    "amount",
+    "places"
+  ],
+  "removed_by_changed_by": [
+    "who",
+    "other"
+  ],
+  "signed_in_as": [
+    "name",
+    "host"
+  ],
+  "through_app": [
+    "who",
+    "app"
+  ],
+  "ticked_by": [
+    "who",
+    "when"
+  ],
+  "ticked_of": [
+    "ticked",
+    "total"
+  ],
+  "two_too": [
+    "name",
+    "other"
+  ],
+  "update_ready_text": [
+    "version",
+    "own"
+  ],
+  "used_up_by": [
+    "who",
+    "when"
+  ],
+  "used_up_by_changed_by": [
+    "who",
+    "other"
+  ]
+}

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
@@ -80,18 +81,18 @@ private fun counted(every: Boolean, picked: List<Picked>, all: Int, none: Int, s
     every -> stringResource(all)
     picked.isEmpty() -> stringResource(none)
     picked.size == 1 -> picked.single().name
-    else -> stringResource(some, picked.size.toString())
+    else -> pluralStringResource(some, picked.size, picked.size)
 }
 
 @Composable
 private fun mayDo(app: ConnectedApp): List<String> {
-    val lists = counted(app.everyList, app.lists, R.string.all_lists, R.string.no_list, R.string.some_lists)
+    val lists = counted(app.everyList, app.lists, R.string.all_lists, R.string.no_lists, R.plurals.some_lists)
     val households = counted(
         app.everyHousehold,
         app.households,
         R.string.all_households,
         R.string.no_households,
-        R.string.some_households,
+        R.plurals.some_households,
     )
     val done = summaries.mapNotNull { kind ->
         kind.firstOrNull { (right) -> app.rights.gives(right) }?.let { (right, text) ->

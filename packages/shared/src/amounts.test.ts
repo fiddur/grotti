@@ -23,7 +23,7 @@ import {
 } from './amounts.ts'
 import { EnoughSchema, ItemPartKindSchema, QuantitySchema, StockLevelSchema } from './schemas/index.ts'
 import { showQuantities, showQuantity } from './shown.ts'
-import { findUnit, units } from './units.ts'
+import { findUnit, unitLabel, units } from './units.ts'
 import { readItem, readNumber, readQuantity } from './written.ts'
 
 const maybe = { amount: z.number().nullable(), unit: z.string().nullable() }
@@ -117,16 +117,21 @@ const shuffled = <One>(all: readonly One[]): One[] =>
 
 describe('units', () => {
   it('are the ones in the cases', () => {
-    expect(units).toEqual(unitCases)
+    const facts = unitCases.map(({ id, kind, grams_or_ml }) => ({ id, kind, grams_or_ml }))
+
+    expect(units.map(({ id, kind, grams_or_ml }) => ({ id, kind, grams_or_ml }))).toEqual(facts)
   })
 
-  it('has each name only once', () => {
-    const names = units.flatMap(({ id, one, many, also }) => [
-      ...new Set([id, one.sv, many.sv, ...also].map((name) => name.toLowerCase())),
-    ])
+  it.each(unitCases)('shows and reads $id', ({ id, one, many, also }) => {
+    const shown = (['sv', 'en'] as const).map((lang) =>
+      [1, 1 / 2, 2, 0].map((size) => unitLabel(id, size, lang)),
+    )
 
-    expect(names.filter((name, at) => names.indexOf(name) !== at)).toEqual([])
-    expect(units.filter(({ id }) => findUnit(id)?.id !== id)).toEqual([])
+    expect(shown).toEqual([
+      [one.sv, one.sv, many.sv, many.sv],
+      [one.en, one.en, many.en, many.en],
+    ])
+    expect([id, one.sv, many.sv, ...also].filter((word) => findUnit(word)?.id !== id)).toEqual([])
   })
 })
 

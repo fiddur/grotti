@@ -36,7 +36,7 @@ fun ShareScreen(account: Account, listId: String, onBack: () -> Unit) {
 
     ScrolledPage(stringResource(R.string.share), onBack, list?.name.orEmpty()) {
         if (list == null) {
-            Intro(stringResource(R.string.list_gone))
+            Intro(stringResource(R.string.list_gone_or_hidden))
         } else {
             Seers(account, list, open.household, households, open.me?.accountId)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

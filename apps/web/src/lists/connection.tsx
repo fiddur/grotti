@@ -25,9 +25,7 @@ const CutOff = ({ here: { say, copy, contact, live } }: { here: Here }) => {
           {say(live.keeps() ? 'saved_here' : 'saved_page_only')}
         </span>
       </p>
-      {count === 0 ? null : (
-        <strong>{count === 1 ? say('waiting_one') : say('waiting_many', { count })}</strong>
-      )}
+      {count === 0 ? null : <strong>{say('changes_waiting', { count })}</strong>}
     </section>
   )
 }
@@ -50,7 +48,7 @@ const goneText = ({ say }: Here, names: readonly string[]): string[] => {
   const all = [...new Set(names)]
   if (all.length === 0) return []
 
-  return [say(all.length === 1 ? 'lists_gone_one' : 'lists_gone_many', { name: all.join(', ') })]
+  return [say('lists_gone', { count: all.length, name: all.join(', ') })]
 }
 
 const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']> }) => {
@@ -73,7 +71,7 @@ const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']
         <span>
           {was_away ? <strong>{say('back_online')} </strong> : null}
           {[
-            ...(was_away ? [count === 1 ? say('sent_one') : say('sent_many', { count })] : []),
+            ...(was_away ? [say('changes_sent', { count })] : []),
             ...keptText(here, kept),
             ...goneText(here, lists_gone),
           ].join(' ')}{' '}
@@ -111,9 +109,7 @@ const Refused = ({ here, refused }: { here: Here; refused: Waiting[] }) => {
     <section class="notice" role="alert">
       <Icon name="cross" />
       <div class="grow">
-        <strong>
-          {refused.length === 1 ? say('refused_one') : say('refused_many', { count: refused.length })}
-        </strong>
+        <strong>{say('refused', { count: refused.length })}</strong>
         <p>{what === '' ? say('refused_text_plain') : say('refused_text', { what })}</p>
       </div>
       <Button onClick={() => void live.forgetRefused(refused.map(({ id }) => id))}>

@@ -57,7 +57,7 @@ fun PutAwayScreen(account: Account, listId: String, onBack: () -> Unit) {
     val (list, pantry, hasRead) = found ?: return
 
     when {
-        list == null -> Nothing(stringResource(R.string.list_gone), onBack)
+        list == null -> Nothing(stringResource(R.string.list_gone_or_hidden), onBack)
 
         pantry == null || !hasRead ->
             Nothing(if (list.list.householdId == null) stringResource(R.string.put_away_not_here) else readingText(account), onBack)

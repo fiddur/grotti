@@ -1,69 +1,41 @@
 import type { Lang } from '../lang.ts'
+import type { Areas } from './areas.ts'
+import type { Values } from './message.ts'
 
-import { account } from './account.ts'
-import { admin } from './admin.ts'
-import { apps } from './apps.ts'
-import { forms } from './forms.ts'
-import { home } from './home.ts'
-import { household } from './household.ts'
-import { ica } from './ica.ts'
-import { join } from './join.ts'
-import { legal } from './legal.ts'
-import { lists } from './lists.ts'
-import { mails } from './mails.ts'
-import { navigation } from './navigation.ts'
-import { pantry } from './pantry.ts'
-import { recipes } from './recipes.ts'
-import { sections } from './sections.ts'
-import { signIn } from './sign-in.ts'
-import { versions } from './versions.ts'
+import { langs, languages } from '../generated/languages.ts'
+import { wordsOf, writeMessage } from './message.ts'
 
-const texts = {
-  sv: {
-    ...account.sv,
-    ...admin.sv,
-    ...apps.sv,
-    ...forms.sv,
-    ...home.sv,
-    ...household.sv,
-    ...ica.sv,
-    ...join.sv,
-    ...legal.sv,
-    ...lists.sv,
-    ...mails.sv,
-    ...navigation.sv,
-    ...pantry.sv,
-    ...recipes.sv,
-    ...sections.sv,
-    ...signIn.sv,
-    ...versions.sv,
-  },
-  en: {
-    ...account.en,
-    ...admin.en,
-    ...apps.en,
-    ...forms.en,
-    ...home.en,
-    ...household.en,
-    ...ica.en,
-    ...join.en,
-    ...legal.en,
-    ...lists.en,
-    ...mails.en,
-    ...navigation.en,
-    ...pantry.en,
-    ...recipes.en,
-    ...sections.en,
-    ...signIn.en,
-    ...versions.en,
-  },
-}
+type English = typeof languages.en
 
-export type TextKey = keyof (typeof texts)['en']
+export type TextKey = { [Area in keyof English]: keyof English[Area] }[keyof English]
 
-export type Say = (key: TextKey, values?: Record<string, string | number>) => string
+export type Say = (key: TextKey, values?: Values) => string
+
+const textsOf = (areas: Areas): ReadonlyMap<string, string> =>
+  new Map(Object.values(areas).flatMap((area) => Object.entries(area)))
+
+const known = new Map(
+  langs.map((lang) => [lang, { texts: textsOf(languages[lang]), plurals: new Intl.PluralRules(lang) }]),
+)
+
+export const ownText = (lang: Lang, key: TextKey): string | undefined =>
+  known.get(lang)?.texts.get(key) || undefined
+
+const sayOnly =
+  (lang: Lang) =>
+  (key: TextKey, values: Values): string | undefined => {
+    const text = ownText(lang, key)
+
+    return text === undefined
+      ? undefined
+      : writeMessage(text, values, (count) => known.get(lang)?.plurals.select(count) ?? 'other')
+  }
 
 export const sayIn =
   (lang: Lang): Say =>
   (key, values = {}) =>
-    texts[lang][key].replaceAll(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole))
+    sayOnly(lang)(key, values) ?? sayOnly('en')(key, values) ?? key
+
+export const wordsIn = (lang: Lang, key: TextKey): string[] => wordsOf(ownText(lang, key))
+
+export const nameOfLang = (lang: Lang): string => sayIn(lang)('language_name')

@@ -1,3 +1,5 @@
+import { localeOf } from '@grotti/shared'
+
 import type { Words } from '../here.ts'
 
 import { call } from '../api.ts'
@@ -7,7 +9,7 @@ import { useAnswer } from '../use.ts'
 
 export const ChangelogPage = ({ lang, say }: Words) => {
   const asked = useAnswer(() => call('get_changelog', {}))
-  const longDate = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' })
+  const longDate = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeZone: 'UTC' })
 
   return (
     <Page title={say('whats_new')}>
@@ -23,7 +25,7 @@ export const ChangelogPage = ({ lang, say }: Words) => {
                 {release.notes.map((note) => (
                   <li key={note.en}>
                     <Icon name="tick" />
-                    <span>{note[lang]}</span>
+                    <span>{lang === 'sv' ? note.sv : note.en}</span>
                   </li>
                 ))}
               </ul>

@@ -37,13 +37,13 @@ const Stepper = ({
   here: Here
 }) => {
   const least = recipe.servings === null ? 1 / 2 : 1
-  const count = showNumber(servings, null, lang)
+  const number = showNumber(servings, null, lang)
   const shown =
     recipe.servings === null
-      ? say(servings === 1 ? 'recipe_once' : 'recipe_times', { count })
+      ? say(servings === 1 ? 'recipe_once' : 'recipe_times', { count: servings, number })
       : recipe.servings_text === null
-        ? say(servings === 1 ? 'recipe_serving' : 'recipe_servings', { count })
-        : `${count} ${recipe.servings_text}`
+        ? say('recipe_servings', { count: servings, number })
+        : `${number} ${recipe.servings_text}`
 
   return (
     <div class="stepper" role="group" aria-label={say('recipe_how_much')}>

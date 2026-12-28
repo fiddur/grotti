@@ -1,6 +1,6 @@
 import type { ConnectedApp, Lang, Right, Say, TextKey } from '@grotti/shared'
 
-import { hasRight } from '@grotti/shared'
+import { hasRight, localeOf } from '@grotti/shared'
 
 const listTexts: [Right, TextKey][] = [
   ['lists:write', 'sum_lists_write'],
@@ -71,7 +71,7 @@ export const lastUsed = (used_at: string | null, lang: Lang, say: Say, now = new
   if (days <= 0) return say('used_today')
   if (days === 1) return say('used_yesterday')
 
-  return say('used_on', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(used) })
+  return say('used_on', { date: new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long' }).format(used) })
 }
 
 const startCase = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`

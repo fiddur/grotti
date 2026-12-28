@@ -187,4 +187,4 @@ export const findIn = ({ things }: ShownPantry, id: string): Thing | undefined =
   things.find((thing) => hasId(thing, id))
 
 export const howMany = (count: number, say: Say): string =>
-  count === 0 ? say('things_none') : count === 1 ? say('things_one') : say('things_many', { count })
+  count === 0 ? say('things_none') : say('things_count', { count })

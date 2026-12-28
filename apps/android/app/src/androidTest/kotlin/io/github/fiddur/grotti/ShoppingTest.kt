@@ -286,7 +286,7 @@ class ShoppingTest {
         waitFor(heading and hasText("Prov"))
 
         runBlocking { elin.lists.deleteList(listId) }
-        waitFor(R.string.list_gone)
+        waitFor(R.string.list_gone_or_hidden)
     }
 
     @Test

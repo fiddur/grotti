@@ -172,9 +172,7 @@ export const AddTo = ({
             <Button onClick={pickShort}>{say('recipe_tick_short')}</Button>
           )}
           <Button look="main" type="submit" busy={doing.busy || is_waiting} off={picked.length === 0}>
-            {picked.length === 0
-              ? say('recipe_add_none')
-              : say(picked.length === 1 ? 'recipe_add_one' : 'recipe_add_many', { count: picked.length })}
+            {picked.length === 0 ? say('recipe_add_none') : say('recipe_add', { count: picked.length })}
           </Button>
         </div>
         {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
@@ -183,7 +181,7 @@ export const AddTo = ({
         <p class="told added" role="status">
           <span>
             <Icon name="tick" />{' '}
-            {say(added.count === 1 ? 'recipe_added_one' : 'recipe_added_many', {
+            {say('recipe_added', {
               count: added.count,
               list: added.list.name,
             })}

@@ -131,7 +131,7 @@ private fun Reassurance(title: String, text: String) =
 
 @Composable
 private fun News(version: String, notes: List<ReleaseNote>) {
-    val inSwedish = stringResource(R.string.news_language) == "sv"
+    val inSwedish = stringResource(R.string.language_tag) == "sv"
 
     Card {
         Text(
@@ -178,7 +178,7 @@ private fun UpdateButtons(app: AndroidApp, updating: Updating, onStart: () -> Un
         is Updating.Asking -> {
             Text(stringResource(R.string.update_confirm_text))
             MainButton(
-                stringResource(R.string.update_confirm),
+                stringResource(R.string.go_on),
                 { onAnswer(updating.question) },
                 Modifier.fillMaxWidth(),
             )
