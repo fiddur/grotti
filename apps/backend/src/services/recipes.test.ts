@@ -32,8 +32,11 @@ const open = async () => {
 
   const connect = async (someone: Someone) => {
     const { url } = await ask(someone, 'connect_recipe_source', { address: byggvir.address })
-    const answer = new URL(byggvir.approve(url), 'http://localhost').searchParams
-    await finishConnecting(deps, { answer, signed_in_id: someone.id }, deps.now())
+    const { searchParams } = new URL(byggvir.approve(url), 'http://localhost')
+    const [state = '', code, iss] = ['state', 'code', 'iss'].map(
+      (name) => searchParams.get(name) ?? undefined,
+    )
+    await finishConnecting(deps, { state, code, iss }, someone.id, deps.now())
     const { sources } = await ask(someone, 'list_recipe_sources', {})
 
     return sources[0]?.id ?? ''

@@ -47,11 +47,6 @@ import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.showQuantities
 import java.time.Instant
 
-private const val LONGEST_AMOUNT = 60
-private const val LONGEST_COMMENT = 2000
-
-private fun Author.isMe(me: Author?): Boolean = me != null && isSamePersonAs(me)
-
 @Composable
 fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -> Unit, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
@@ -78,7 +73,7 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
     val now = nowFor(item)
     val kept = item.kept
 
-    FullPage(bottom = { NewComment(item, make) }) {
+    FullPage(bottom = { NewComment { text -> make { comment(listId, item.id, text) } } }) {
         PageHeader(item.name, whereIs(shown, item, open.me), onBack) {
             IconAction(
                 Icons.trash,
@@ -91,14 +86,14 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (kept != null) {
-                KeptCard(item, kept, open.me, showing, now, onOpen = null) { keep ->
+                KeptOnList(item, kept, open.me, showing, now, onOpen = null) { keep ->
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
             Amount(item, showing, make)
             PlainButton(stringResource(R.string.name_and_section), onDetails)
             Parts(item, open.me, showing)
-            Comments(item, open.me, now) { make { deleteComment(it) } }
+            Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
         }
     }
 }
@@ -114,58 +109,14 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
     }
 }
 
-/** Follows what others change until someone writes here. What is written is saved when they are done with it. */
 @Composable
 private fun Amount(item: Item, showing: Showing, make: Make) {
-    val now = showQuantities(item.total, showing)
-    val focus = LocalFocusManager.current
-    var text by rememberSaveable { mutableStateOf(now) }
-    var settled by rememberSaveable { mutableStateOf(now) }
-    var isSent by rememberSaveable { mutableStateOf(false) }
-    var isWrong by rememberSaveable { mutableStateOf(false) }
-    val followOthers = {
-        text = now
-        settled = now
-        isSent = false
-        isWrong = false
+    val held = holdingAmount(showQuantities(item.total, showing)) { amount ->
+        // Something that has just been removed would come back by this.
+        make { if (list(item.listId)?.item(item.id) != null) setAmount(item.listId, item.id, amount) }
     }
 
-    LaunchedEffect(now) { if (text == settled || text.trim() == now) followOthers() }
-
-    val save by rememberUpdatedState {
-        val wanted = text.trim()
-        val amount = readQuantity(wanted)
-        when {
-            // What was sent from here may not be shown yet.
-            text == settled && isSent -> isWrong = false
-
-            text == settled || wanted == now -> followOthers()
-
-            wanted.isNotEmpty() && amount == null -> isWrong = true
-
-            else -> {
-                isWrong = false
-                settled = text
-                isSent = true
-                // Something that has just been removed would come back by this.
-                make { if (list(item.listId)?.item(item.id) != null) setAmount(item.listId, item.id, amount) }
-            }
-        }
-    }
-
-    LifecycleStartEffect(Unit) { onStopOrDispose { save() } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field(
-            text,
-            { text = it },
-            Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) save() },
-            label = stringResource(R.string.amount),
-            longest = LONGEST_AMOUNT,
-            isWrong = isWrong,
-            onEnter = { focus.clearFocus() },
-        )
-        if (isWrong) Problem(stringResource(R.string.amount_wrong))
-    }
+    AmountField(held, stringResource(R.string.amount))
 }
 
 @Composable
@@ -210,53 +161,6 @@ private fun Part(part: ItemPart, me: Author?, showing: Showing) {
             color = if (amount == null) colors.textSoft else colors.text,
             textAlign = TextAlign.End,
         )
-    }
-}
-
-@Composable
-private fun Comments(item: Item, me: Author?, now: Instant, onDelete: (id: String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.comments), Modifier.padding(top = 8.dp).semantics { heading() }, style = Type.group)
-        if (item.comments.isEmpty()) Text(stringResource(R.string.no_comments), color = colors.textSoft)
-        item.comments.forEach { comment -> OneComment(comment, comment.by.isMe(me), now) { onDelete(comment.id) } }
-    }
-
-@Composable
-private fun OneComment(comment: Comment, isMine: Boolean, now: Instant, onDelete: () -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Avatar(comment.by, 34.dp)
-        Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(comment.by.name, Modifier.weight(1f, fill = false), style = Type.strong)
-                Text(momentText(comment.at, now), style = Type.small, color = colors.textSoft)
-            }
-            Text(comment.text)
-        }
-        if (isMine) IconAction(Icons.cross, stringResource(R.string.delete_comment), onDelete)
-    }
-
-@Composable
-private fun NewComment(item: Item, make: Make) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val send = {
-        val written = text.trim()
-        if (written.isNotEmpty()) {
-            make { comment(item.listId, item.id, written) }
-            text = ""
-        }
-    }
-
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Field(
-            text,
-            { text = it },
-            Modifier.weight(1f),
-            placeholder = stringResource(R.string.write_comment),
-            longest = LONGEST_COMMENT,
-            enterKey = ImeAction.Send,
-            onEnter = send,
-        )
-        PlainButton(stringResource(R.string.send), send, enabled = text.isNotBlank())
     }
 }
 

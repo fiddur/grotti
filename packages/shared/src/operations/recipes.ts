@@ -6,6 +6,7 @@ import { WrittenSchema } from '../schemas/lists.ts'
 import {
   ApprovalSchema,
   ComparisonSchema,
+  FinishedRecipeSourceSchema,
   IngredientSchema,
   RecipeSchema,
   RecipeSourcesSchema,
@@ -36,12 +37,27 @@ export const recipes = area({
     method: 'POST',
     path: '/api/recipe-sources',
     about:
-      'Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. It has to be opened in the browser that is signed in to Grotti.',
+      'Start connecting a Byggvir. The answer has the address where the person signs in there and says yes. When it was started in the browser, it has to be opened in the same one. When it was started in the app, the browser leads back to the app, which then sends finish_recipe_source.',
     needs: { all: ['account:write'] },
     reads: false,
     asks_others: true,
     input: z.object({ address: z.url({ protocol: /^https?$/ }).max(300) }),
     output: ApprovalSchema,
+  },
+  finish_recipe_source: {
+    method: 'POST',
+    path: '/api/recipe-sources/finish',
+    about: 'Finish connecting a Byggvir that was started in the app, with what the browser came back with.',
+    needs: { all: ['account:write'] },
+    reads: false,
+    asks_others: true,
+    input: z.object({
+      state: z.string().max(200),
+      code: z.string().max(2000).optional(),
+      iss: z.string().max(300).optional(),
+      error: z.string().max(200).optional(),
+    }),
+    output: FinishedRecipeSourceSchema,
   },
   disconnect_recipe_source: {
     method: 'DELETE',

@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.core.merge
 
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Stock
 import io.github.fiddur.grotti.api.models.StockAdded
 import io.github.fiddur.grotti.api.models.StockLevel
@@ -250,3 +251,33 @@ fun newThing(householdId: String, made: Made, id: String, name: String, details:
             if (details.alwaysAtHome != null) put("always_at_home", made.at)
         },
     )
+
+fun Thing.hasId(id: String): Boolean = this.id == id || id in alsoIds
+
+/** The thing that something with these names is, if it is there already. */
+fun thingToAddTo(
+    things: List<Thing>,
+    made: Made,
+    id: String,
+    name: String,
+    otherNames: List<String> = emptyList(),
+): Thing? {
+    val key = nameKey(name)
+    val others = otherNames.map(::nameKey).toSet()
+    val inOrder = things.sortedBy { it.id }
+    val same = inOrder.filter { nameKey(it.name) == key } +
+        inOrder.filter { thing -> thing.otherNames.any { nameKey(it) == key } } +
+        inOrder.filter { nameKey(it.name) in others }
+
+    return inOrder.find { it.hasId(id) }
+        ?: same.find { it.removed == null }
+        ?: same.find { it.removed.isUnknownTo(made) }
+}
+
+/** The thing that an item goes to when it is put away. */
+fun thingToPutIn(things: List<Thing>, made: Made, item: Item): Thing? {
+    val own = item.thingId?.let { id -> things.find { it.hasId(id) } }
+
+    return own?.takeIf { it.removed == null || it.removed.isUnknownTo(made) }
+        ?: thingToAddTo(things, made, item.id, item.name)
+}

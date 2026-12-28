@@ -16,6 +16,9 @@ export const versions = area({
     app_connect_scan:
       'Öppna appen och skanna koden här ovanför, eller tryck på ”Öppna i appen” på den här sidan i telefonen.',
     app_open: 'Öppna i appen',
+    app_back: 'Tillbaka till appen',
+    app_byggvir_title: 'Ett steg kvar',
+    app_byggvir_text: 'Gå tillbaka till appen, så blir det klart där.',
     app_qr: 'Kod som öppnar den här sidan i telefonen',
     app_qr_text: 'Rikta telefonens kamera mot koden för att hämta appen där.',
     app_by_itself: 'Det var sista gången du gjorde det för hand',
@@ -44,6 +47,9 @@ export const versions = area({
     app_connect_scan:
       'Open the app and scan the code above, or press “Open in the app” on this page in the phone.',
     app_open: 'Open in the app',
+    app_back: 'Back to the app',
+    app_byggvir_title: 'One step left',
+    app_byggvir_text: 'Go back to the app, and it is finished there.',
     app_qr: 'Code that opens this page in the phone',
     app_qr_text: 'Point the phone’s camera at the code to get the app there.',
     app_by_itself: 'That was the last time you did this by hand',

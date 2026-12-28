@@ -1,8 +1,9 @@
 import type { Change, Item, ItemDeed, NewItem, Thing, ThingDeed, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
+import type { SQL } from 'drizzle-orm'
 
 import { isSamePerson, nameKey } from '@grotti/shared'
-import { and, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, lte, notInArray } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Made, SignedInCall } from '../gateway/handler.ts'
@@ -225,30 +226,36 @@ const isSettled = (
 ): boolean => kept === null && (removed === null || !keep) && (seen === 'everything' || seq <= seen)
 
 const removalSeen = (db: Database, { id, also_ids }: Thing, seen: number) => {
-  const last = db
-    .select()
-    .from(change)
-    .where(
-      and(
-        eq(change.kind, 'thing'),
-        inArray(change.object_id, [id, ...also_ids]),
-        inArray(change.did, ['removed', 'used_up', 'kept', 'kept_there']),
-        lte(change.seq, seen),
-      ),
-    )
-    .orderBy(desc(change.seq))
-    .limit(1)
-    .get()
+  const lastThat = (condition: SQL) =>
+    db
+      .select()
+      .from(change)
+      .where(
+        and(
+          eq(change.kind, 'thing'),
+          inArray(change.object_id, [id, ...also_ids]),
+          condition,
+          lte(change.seq, seen),
+        ),
+      )
+      .orderBy(desc(change.seq))
+      .limit(1)
+      .get()
+  if (lastThat(notInArray(change.did, ['used_up', 'kept_there']))?.did === 'removed') {
+    return { did: 'removed' as const, place_id: null }
+  }
+  const last = lastThat(inArray(change.did, ['used_up', 'kept', 'kept_there']))
 
-  return last?.did === 'removed' || last?.did === 'used_up'
-    ? { did: last.did, place_id: last.place_id }
-    : null
+  return last?.did === 'used_up' ? { did: last.did, place_id: last.place_id } : null
 }
 
 const thingChoice = (db: Database, found: Thing, seen: Made['seen'], keep: boolean): ThingDeed | null => {
   if (isSettled(found, seen, keep)) return null
+  const marked = found.kept?.removal
   const removal =
-    (seen === 'everything' ? null : removalSeen(db, found, seen)) ?? found.kept?.removal ?? found.removed
+    seen === 'everything' || (marked !== undefined && marked.seq <= seen)
+      ? (marked ?? found.removed)
+      : (removalSeen(db, found, seen) ?? marked ?? found.removed)
   if (removal === null) return null
 
   return removal.did === 'used_up'

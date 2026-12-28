@@ -48,7 +48,9 @@ private fun nameOf(measures: Measures): String =
 
 /** The tab with the household, which can be read without a connection. */
 @Composable
-fun HouseholdTab(household: Household, myId: String?, onOpen: (SettingsPage) -> Unit, onLeave: () -> Unit) =
+fun HouseholdTab(household: Household, myId: String?, lead: FromHome, onLeave: () -> Unit) {
+    val onOpen = lead.openSettings
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Intro(stringResource(if (household.isRun) R.string.you_run_it else R.string.household_text))
         if (household.isRun) {
@@ -80,6 +82,11 @@ fun HouseholdTab(household: Household, myId: String?, onOpen: (SettingsPage) -> 
                         ) { onOpen(SettingsPage.Places(household.id)) }
                     },
                     {
+                        GoTo(Icons.check, stringResource(R.string.always_at_home), stringResource(R.string.always_short)) {
+                            lead.openPantry(PantryPage.AlwaysAtHome(household.id))
+                        }
+                    },
+                    {
                         GoTo(
                             Icons.lists,
                             stringResource(R.string.store_order),
@@ -105,6 +112,7 @@ fun HouseholdTab(household: Household, myId: String?, onOpen: (SettingsPage) -> 
         )
         Rows(listOf { Line(Icons.leave, stringResource(R.string.leave_household), isWarning = true, onClick = onLeave) })
     }
+}
 
 @Composable
 private fun PersonRow(household: Household, member: Member, myId: String?, onOpen: (SettingsPage) -> Unit) {

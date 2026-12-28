@@ -36,7 +36,7 @@ pnpm install && pnpm build
 apps/android/try.sh light dark wide update
 ```
 
-It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
+It starts a server and a made-up Byggvir with two recipes (`tryouts/made-up-byggvir.ts`), runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
 `shots/`. One of them turns the phone's network off for a while. Afterwards the phone switches between light and dark by itself. On a real phone, first run
 `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
@@ -67,6 +67,15 @@ phone too. The phone keeps the invitation until it is used or turned down.
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
 phone without them.
 
+## How a Byggvir is connected
+
+The app asks the server for the address where the person says yes, and opens it in the phone's browser. Byggvir sends
+them back to the server, as for the web. Since the app and not that browser started it, the server does not use the
+answer there. It shows `/app/byggvir`, where a button opens `grotti://byggvir` with Byggvir's answer. The app hands it
+in with `finish_recipe_source`. The server then checks that the same person who started it is signed in in the app, so
+a link from someone else cannot connect their Byggvir to your account. The app only takes such a link for the server
+that it is signed in to.
+
 ## How it works without a connection
 
 - `LocalCopy` is what the server last said, in a SQLite database. After the first reading only changes are read.
@@ -86,20 +95,23 @@ phone without them.
 - What came of the sending is saved until the app has told it, so nothing is lost when Android closes the app.
 - A change that the server refuses is taken off the list again, and the app says what it was about. One that the server
   fails at five times, while others get through, counts as refused.
+- The pantry works in the same way as the lists: looking, changing, counting and putting the shopping away. A new thing
+  gets its id on the phone and is sent first, so that it can be counted at once. `core/PuttingAway.kt` and
+  `core/Counting.kt` say what is sent.
+- A recipe that has been opened can be read again. Comparing it with the pantry and adding from it asks the server.
 - What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
 
 ## What it does not do
 
 The app is to have the same functions as the web. `equal-functions.test.ts` in the backend compares which operations each of
-them uses, and which addresses only the web asks. Every difference needs a reason there. The pantry and recipes are not
-in the app yet, and come next. These are the differences that will stay:
+them uses, and which addresses only the web asks. Every difference needs a reason there. These are the differences:
 
 - The first start, signing in, adding a way to sign in and saying yes to another app happen in the browser.
 - The secrets of Google, a sign-in service and a mail server are only given in the browser. The app can turn them on and
   off once they are set up.
 
-What is not a list needs a connection: sharing, the household, the account and the server. Those pages are read again
+What is not a list or the pantry needs a connection: sharing, recipes, the household, the account and the server. Those pages are read again
 when someone comes back to them, also from the browser. What is shown once, such as a new API key, is never written to
 the phone.
 

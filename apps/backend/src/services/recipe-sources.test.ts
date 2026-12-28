@@ -96,6 +96,46 @@ describe('connecting a Byggvir', () => {
     expect((await ask(maja, 'list_recipe_sources', {})).sources).toEqual([])
   })
 
+  it('is finished in the app when it was started there, whoever is signed in in the browser', async () => {
+    const { ask, answerTo, deps, elin, maja, byggvir, goBack } = open()
+    const [phone, other] = [elin, maja].map((one) =>
+      makeApp(deps, one, { kind: 'phone', rights: ['recipes:read', 'account:write'] }),
+    )
+    if (phone === undefined || other === undefined) throw new Error('No phones')
+    const start = async () => {
+      const { url } = await ask(phone, 'connect_recipe_source', { address: byggvir.address })
+
+      return byggvir.approve(url)
+    }
+    const comeBack = async (someone: Someone | null) => {
+      const page = new URL((await goBack(someone, await start())) ?? '', 'https://grotti.example.org')
+      expect(page.pathname).toBe('/app/byggvir')
+      const { state = '', ...rest } = Object.fromEntries(new URLSearchParams(page.hash.slice(1)))
+
+      return { state, ...rest }
+    }
+    const finish = (someone: Someone, input: { state: string; error?: string }) =>
+      ask(someone, 'finish_recipe_source', input)
+
+    expect(await finish(phone, await comeBack(null))).toEqual({ answer: 'connected' })
+    expect((await ask(elin, 'list_recipe_sources', {})).sources).toMatchObject([{ address: byggvir.address }])
+
+    const twice = await comeBack(maja)
+    expect(await finish(other, twice)).toEqual({ answer: 'other_person' })
+    expect(await finish(phone, twice)).toEqual({ answer: 'too_late' })
+    expect((await ask(maja, 'list_recipe_sources', {})).sources).toEqual([])
+
+    const { state } = await comeBack(elin)
+    expect(await finish(phone, { state, error: 'access_denied' })).toEqual({ answer: 'said_no' })
+    expect(await goBack(null, `/api/recipe-sources/callback?state=${state}&code=x`)).toBe(
+      `/app/byggvir#state=${state}&code=x`,
+    )
+    expect(await answerTo(phone, 'finish_recipe_source', await comeBack(elin))).toBe('yes')
+    expect(await answerTo(phone, 'finish_recipe_source', { state: (await comeBack(elin)).state })).toBe(
+      'other_server_failed',
+    )
+  })
+
   it('tells what went wrong', async () => {
     const { ask, elin, byggvir, clock, goBack } = open()
     const start = async () => (await ask(elin, 'connect_recipe_source', { address: byggvir.address })).url

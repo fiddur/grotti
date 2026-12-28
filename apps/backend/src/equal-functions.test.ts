@@ -4,30 +4,8 @@ import { expect, it } from 'vitest'
 
 type Reasons = Partial<Record<OperationName, string>>
 
-const pantry = 'The pantry comes to the Android app next.'
-const recipes = 'Recipes come to the Android app together with the pantry.'
-
-const onlyWeb: Reasons = {
-  put_away: pantry,
-  get_pantry: pantry,
-  get_thing: pantry,
-  update_thing: pantry,
-  add_things: pantry,
-  remove_thing: pantry,
-  restore_thing: pantry,
-  set_stock: pantry,
-  move_stock: pantry,
-  use_up: pantry,
-  list_recipe_sources: recipes,
-  connect_recipe_source: recipes,
-  disconnect_recipe_source: recipes,
-  search_recipes: recipes,
-  get_recipe: recipes,
-  compare_ingredients: recipes,
-  add_recipe_to_list: recipes,
-}
-
 const onlyAndroid: Reasons = {
+  finish_recipe_source: 'On the web the answer from Byggvir goes straight to the server.',
   update_server_settings: 'The web saves the same settings through settings-and-secrets.',
 }
 
@@ -70,17 +48,33 @@ const called = [...web.matchAll(/(?:\bcall\(|\boperation: )([^,{}]*)/g)].map(([,
 const areaOf = (name: string) => Object.entries(areas).find(([, operations]) => name in operations)?.[0]
 const camelCase = (name: string) => name.replaceAll(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
 const isOnWeb = (name: string) => called.includes(`'${name}'`)
-const kept = new Map(
-  [...android.matchAll(/fun (\w+)\([^\n]*make\("(\w+)"\)/g)].map(([, does = '', name = '']) => [name, does]),
-)
-const isOffered = (name: string) =>
-  kept.has(name) && new RegExp(`(?<![.\\w]|fun )${kept.get(name)}\\(`).test(screens)
+const changesIn = (file: string, before: string) =>
+  [
+    ...read(`android/core/src/main/**/${file}`).matchAll(
+      /\n {4}fun (\w+)\(.*?(?=\n {4}(?:private |internal )?(?:fun|val) |\n\}\n)/gs,
+    ),
+  ].flatMap(([body, does = '']) =>
+    [...body.matchAll(/make\("(\w+)"\)/g)].map(([, name = '']) => ({
+      name,
+      call: new RegExp(`${before}${does}\\(`),
+    })),
+  )
+const kept = [...changesIn('Lists.kt', '(?<![.\\w]|fun )'), ...changesIn('Pantries.kt', '\\bpantry\\.')]
+const isOffered = (name: string) => {
+  const ways = kept.filter((one) => one.name === name)
+
+  return ways.length > 0 && ways.every(({ call }) => call.test(screens))
+}
 const isOnAndroid = (name: string) =>
-  isOffered(name) || new RegExp(`\\b${areaOf(name)}\\s*\\.${camelCase(name)}\\(`).test(android)
+  kept.some((one) => one.name === name)
+    ? isOffered(name)
+    : new RegExp(`\\b${areaOf(name)}\\s*\\.${camelCase(name)}\\(`).test(android)
 
 it('finds what the apps use', () => {
   expect(isOnAndroid('tick_item')).toBe(true)
-  expect(kept.size).toBeGreaterThan(9)
+  expect(new Set(kept.map(({ name }) => name)).size).toBeGreaterThan(17)
+  expect(isOffered('put_away')).toBe(true)
+  expect(isOffered('create_list')).toBe(false)
   expect(isOnWeb('create_list')).toBe(true)
   expect(isOnAndroid('create_household')).toBe(true)
   expect(isOnWeb('use_what_nobody_made')).toBe(false)
@@ -90,9 +84,7 @@ it('finds what the apps use', () => {
 it('offers the same functions in both apps, except for a reason that is written here', () => {
   const given = (reasons: Reasons) => Object.keys(reasons).toSorted()
 
-  expect(operationNames.filter((name) => isOnWeb(name) && !isOnAndroid(name)).toSorted()).toEqual(
-    given(onlyWeb),
-  )
+  expect(operationNames.filter((name) => isOnWeb(name) && !isOnAndroid(name)).toSorted()).toEqual([])
   expect(operationNames.filter((name) => isOnAndroid(name) && !isOnWeb(name)).toSorted()).toEqual(
     given(onlyAndroid),
   )

@@ -20,7 +20,7 @@ import { ListPage } from './lists/page.tsx'
 import { Navigation } from './navigation.tsx'
 import { Notices } from './notices.tsx'
 import { Outside } from './outside.tsx'
-import { AppLinkPage, AppPage } from './pages/app.tsx'
+import { AppByggvirPage, AppLinkPage, AppPage } from './pages/app.tsx'
 import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
 import { ConnectPage } from './pages/connect.tsx'
@@ -159,6 +159,7 @@ const Pages = ({ now, live, known, outer }: { now: LiveNow; live: Live; known: K
 
   if (path === '/app') return <AppPage say={outer.say} server={server} />
   if (path === '/app/link') return <AppLinkPage say={outer.say} server={server} />
+  if (path === '/app/byggvir') return <AppByggvirPage say={outer.say} server={server} />
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
   if (path === '/join') return <Join outer={outer} live={live} me={me ?? undefined} />

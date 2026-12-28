@@ -1,8 +1,10 @@
 import { operations } from '@grotti/shared/operations'
 
 import { handle, handleAsking } from '../gateway/handler.ts'
+import { failedToAnswer } from '../services/byggvir.ts'
 import {
   disconnectSource,
+  finishConnecting,
   listSources,
   readRecipe,
   searchRecipes,
@@ -16,6 +18,15 @@ export const recipes = {
   ),
   connect_recipe_source: handleAsking(operations.connect_recipe_source, ({ deps, viewer, now }, input) =>
     startConnecting(deps, viewer, input, now),
+  ),
+  finish_recipe_source: handleAsking(
+    operations.finish_recipe_source,
+    async ({ deps, viewer, now }, input) => {
+      const { answer, failure } = await finishConnecting(deps, input, viewer.account.id, now)
+      if (answer === 'failed') throw failedToAnswer(failure)
+
+      return () => ({ answer })
+    },
   ),
   disconnect_recipe_source: handleAsking(
     operations.disconnect_recipe_source,

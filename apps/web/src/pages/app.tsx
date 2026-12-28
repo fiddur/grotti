@@ -8,6 +8,7 @@ import { Icon } from '../icons.tsx'
 import { isAndroid, OpenApp } from '../open-app.tsx'
 import { useTitle } from '../page.tsx'
 import { Qr } from '../qr.tsx'
+import { useToken } from '../sign-in/token.ts'
 import { type Answer, useAnswer } from '../use.ts'
 
 const steps = [
@@ -61,11 +62,13 @@ const Alone = ({
   title,
   lead,
   say,
+  is_on_the_way = false,
   children,
 }: {
   title: string
   lead: string | null
   say: Say
+  is_on_the_way?: boolean
   children: ComponentChildren
 }) => {
   useTitle(title)
@@ -79,9 +82,11 @@ const Alone = ({
       </header>
       <main>
         {children}
-        <a class="aside" href="/">
-          {say('stay_in_browser')}
-        </a>
+        {is_on_the_way ? null : (
+          <a class="aside" href="/">
+            {say('stay_in_browser')}
+          </a>
+        )}
       </main>
     </div>
   )
@@ -111,3 +116,15 @@ export const AppLinkPage = ({ say, server }: { say: Say; server: string }) => (
     </a>
   </Alone>
 )
+
+const answered = (): string => location.hash.slice(1)
+
+export const AppByggvirPage = ({ say, server }: { say: Say; server: string }) => {
+  const byggvir = new URLSearchParams(useToken(answered))
+
+  return (
+    <Alone title={say('app_byggvir_title')} lead={say('app_byggvir_text')} say={say} is_on_the_way>
+      <OpenApp say={say} server={server} byggvir={byggvir} />
+    </Alone>
+  )
+}

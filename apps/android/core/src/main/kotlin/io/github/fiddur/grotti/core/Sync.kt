@@ -144,7 +144,7 @@ class Sync(
             val households = grotti.households.listHouseholds().households
             copy.take(grotti.lists.listLists().lists, households.map { grotti.households.getHousehold(it.id) })
             copy.takeNotices(grotti.me.listNotices().notices)
-            val hadUnread = copy.unreadLists.isNotEmpty()
+            val hadUnread = copy.unreadLists.isNotEmpty() || copy.unreadPantries.isNotEmpty()
             readUnread()
             // Once more, for a list or a household that changed before the first of the lists was read.
         } while (hadUnread)
@@ -161,6 +161,12 @@ class Sync(
         for (id in copy.unreadLists) {
             when (val read = foundOrNull { grotti.lists.getList(id) }) {
                 null -> copy.listGone(id)
+                else -> copy.take(read)
+            }
+        }
+        for (id in copy.unreadPantries) {
+            when (val read = foundOrNull { grotti.pantry.getPantry(id) }) {
+                null -> copy.householdGone(id)
                 else -> copy.take(read)
             }
         }

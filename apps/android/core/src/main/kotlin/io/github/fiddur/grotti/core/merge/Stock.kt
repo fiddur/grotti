@@ -11,6 +11,10 @@ import io.github.fiddur.grotti.core.quantityOf
 
 data class Count(val level: StockLevel, val amount: Double? = null, val unit: String? = null)
 
+/** Only something that there is some of has an amount. */
+fun countedAs(level: StockLevel, amount: Double?, unit: String?): Count =
+    if (level == StockLevel.SOME && amount != null) Count(level, amount, unit) else Count(level)
+
 internal fun emptyStock(placeId: String?) = Stock(
     placeId = placeId,
     level = StockLevel.NOT_COUNTED,

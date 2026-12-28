@@ -161,7 +161,13 @@ fun <Value> keeping(): MutableState<Value?> {
 }
 
 /** What only the server has. [put] is for what it answered to a change. */
-class Reading<Value>(val value: Value?, val problem: String?, val again: () -> Unit, val put: (Value) -> Unit)
+class Reading<Value>(
+    val value: Value?,
+    val problem: String?,
+    val isBusy: Boolean,
+    val again: () -> Unit,
+    val put: (Value) -> Unit,
+)
 
 private class Read<Value>(private val account: Account) : ViewModel() {
     private var running: Job? = null
@@ -169,26 +175,32 @@ private class Read<Value>(private val account: Account) : ViewModel() {
         private set
     var failure by mutableStateOf<Exception?>(null)
         private set
+    var isBusy by mutableStateOf(false)
+        private set
 
     /** An answer that was on its way before the change is older than this. */
     fun put(changed: Value) {
         running?.cancel()
         value = changed
         failure = null
+        isBusy = false
     }
 
     fun read(work: suspend Grotti.() -> Value) {
         running?.cancel()
+        isBusy = true
         running = viewModelScope.launch {
             try {
                 val found = account.grotti.work()
                 ensureActive()
                 value = found
                 failure = null
+                isBusy = false
             } catch (stopped: CancellationException) {
                 throw stopped
             } catch (problem: Exception) {
                 failure = problem
+                isBusy = false
             }
         }
     }
@@ -203,6 +215,7 @@ fun <Value> reading(
     account: Account,
     vararg keys: Any?,
     open: Boolean = false,
+    said: Map<RefusalCode, Int> = emptyMap(),
     read: suspend Grotti.() -> Value,
 ): Reading<Value> {
     val contact by account.live.contact.collectAsStateWithLifecycle()
@@ -216,7 +229,7 @@ fun <Value> reading(
     }
     LaunchedEffect(contact, visits, *keys) { if (visits > 0 && (open || contact == Contact.GOOD)) again() }
 
-    return Reading(held.value, held.failure?.let { textOf(it, emptyMap()) }, again, held::put)
+    return Reading(held.value, held.failure?.let { textOf(it, said) }, held.isBusy, again, held::put)
 }
 
 /** The person sees that what they do has to wait. Not when they are signed out, since that is told by itself. */

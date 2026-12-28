@@ -72,7 +72,17 @@ val units: List<MeasuringUnit> = listOf(
 /** Every kind of space, also those that a phone's keyboard or a web page may put in. */
 private val spaces = Regex("[\\s\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
 
-fun oneLine(text: String): String =
+private const val FIRST_THAT_COMBINES = '\u0300'
+
+/** Most texts are as they should be, and a pantry has many names. */
+private fun isOneLine(text: String): Boolean = text.indices.all { at ->
+    val letter = text[at]
+    val isGap = letter == ' ' && at > 0 && at < text.lastIndex && text[at - 1] != ' '
+
+    isGap || (letter > ' ' && letter < '\u007f') || (letter > '\u00a0' && letter < FIRST_THAT_COMBINES)
+}
+
+fun oneLine(text: String): String = if (isOneLine(text)) text else
     Normalizer.normalize(text, Normalizer.Form.NFC).replace(spaces, " ").trim(' ')
 
 fun nameKey(name: String): String = oneLine(name).lowercase()

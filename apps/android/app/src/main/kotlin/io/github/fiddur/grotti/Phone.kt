@@ -5,6 +5,7 @@ import android.database.SQLException
 import androidx.core.content.edit
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.infrastructure.ClientException
+import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
 import io.github.fiddur.grotti.api.models.InviteOffer
 import io.github.fiddur.grotti.api.models.ReadInviteInput
 import io.github.fiddur.grotti.api.models.RefusalCode
@@ -15,6 +16,7 @@ import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.Update
+import io.github.fiddur.grotti.core.byggvirAnswerIn
 import io.github.fiddur.grotti.core.askNews
 import io.github.fiddur.grotti.core.askVersion
 import io.github.fiddur.grotti.core.invitationIn
@@ -35,6 +37,7 @@ import kotlinx.coroutines.withContext
 private const val SERVER = "server"
 private const val NOT_NOW = "not_now"
 private const val ASKED_TO_NOTIFY = "asked_to_notify"
+private const val PANTRY_BY_THING = "pantry_by_thing"
 private const val INVITED_TO = "invited_to"
 private const val INVITED_BY = "invited_by"
 private const val INVITED_IN_BROWSER = "invited_in_browser"
@@ -73,8 +76,11 @@ class Phone(
     private val saidNotNow = MutableStateFlow(saved.getString(NOT_NOW, null))
 
     private val opening = MutableStateFlow<ToOpen?>(null)
+    private val lastByggvirAnswer = MutableStateFlow<FinishRecipeSourceInput?>(null)
     private val lastInvited = MutableStateFlow(savedInvitation())
     private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
+
+    private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
 
     val server: StateFlow<String?> = currentServer
     val asked: StateFlow<Asked?> = lastAsked
@@ -94,8 +100,14 @@ class Phone(
     /** What a notification leads to, until it has been opened. */
     val toOpen: StateFlow<ToOpen?> = opening
 
+    /** Someone has answered a Byggvir in the browser, and the server has not been told yet. */
+    val byggvirAnswer: StateFlow<FinishRecipeSourceInput?> = lastByggvirAnswer
+
     /** The person has answered whether they want notifications, and is not asked again. */
     val hasAskedToNotify: StateFlow<Boolean> = askedToNotify
+
+    /** How the person wants to see the pantry on this phone. Otherwise it is by place. */
+    val isPantryByThing: StateFlow<Boolean> = byThing
 
     var isNewServer = false
         private set
@@ -130,6 +142,13 @@ class Phone(
         if (link.startsWith(Account.SIGNED_IN)) finishSignIn(link)
         serverToOpenIn(link, plainHosts)?.let { wantedServer.value = it }
         invitationToOpenIn(link, plainHosts)?.let(::invite)
+        byggvirAnswerIn(link, plainHosts)
+            ?.takeIf { it.address == currentServer.value }
+            ?.let { lastByggvirAnswer.value = it.input }
+    }
+
+    fun forgetByggvirAnswer() {
+        lastByggvirAnswer.value = null
     }
 
     fun invite(by: Invitation) {
@@ -182,6 +201,11 @@ class Phone(
     fun haveAskedToNotify() {
         saved.edit { putBoolean(ASKED_TO_NOTIFY, true) }
         askedToNotify.value = true
+    }
+
+    fun showPantryByThing(isWanted: Boolean) {
+        saved.edit { putBoolean(PANTRY_BY_THING, isWanted) }
+        byThing.value = isWanted
     }
 
     fun forgetWanted() {

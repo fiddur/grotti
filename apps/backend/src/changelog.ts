@@ -21,6 +21,10 @@ export const releases: Release[] = [
         sv: 'På hushållets sida står hur mycket som finns på varje plats, och vad som alltid finns hemma',
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
+      {
+        sv: 'Skafferiet och recepten från Byggvir finns nu också i Androidappen, med samma funktioner som på webben',
+        en: 'The pantry and the recipes from Byggvir are now in the Android app too, with the same functions as on the web',
+      },
     ],
   },
   {

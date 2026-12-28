@@ -211,7 +211,7 @@ class LiveTest {
 
     @Test
     fun `tells what was kept also when it was never away`() = runTest {
-        val kept = Sent(1, listOf(KeptItem("dill", "week", "Dill", "Gun")))
+        val kept = Sent(1, listOf(KeptThing("dill", "week", "Dill", "Gun")))
         val live = Told(Contact.GOOD to kept, good).live
         val staying = launch { live.stay() }
         advanceTimeBy(1.seconds)
@@ -222,7 +222,7 @@ class LiveTest {
 
     @Test
     fun `tells what was kept until the person has seen it, also in an app that has been closed`() = runTest {
-        val kept = Sent(1, listOf(KeptItem("dill", "week", "Dill", "Gun")))
+        val kept = Sent(1, listOf(KeptThing("dill", "week", "Dill", "Gun")))
         val sending = Told(Contact.GOOD to kept, lost)
         val before = launch { sending.live.stay() }
         advanceTimeBy(1.seconds)

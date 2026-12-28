@@ -17,15 +17,23 @@ export const keepChallenge = (db: Database, made: NewChallenge, now: Date): void
     .run()
 }
 
+const isGood = (value: string, purpose: string, now: Date) =>
+  and(
+    eq(challenge.challenge, value),
+    eq(challenge.purpose, purpose),
+    gt(challenge.expires_at, now.toISOString()),
+  )
+
+export const readChallenge = (db: Database, value: string, purpose: string, now: Date) =>
+  db
+    .select()
+    .from(challenge)
+    .where(isGood(value, purpose, now))
+    .get()
+
 export const spendChallenge = (db: Database, value: string, purpose: string, now: Date) =>
   db
     .delete(challenge)
-    .where(
-      and(
-        eq(challenge.challenge, value),
-        eq(challenge.purpose, purpose),
-        gt(challenge.expires_at, now.toISOString()),
-      ),
-    )
+    .where(isGood(value, purpose, now))
     .returning()
     .get()

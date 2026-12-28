@@ -87,7 +87,12 @@ private fun NavHostController.openList(listId: String) = navigate(OneList(listId
 }
 
 /** The list is behind the item, so that going back leads there. */
-private fun NavHostController.openItem(what: ToOpen) {
+private fun NavHostController.openItem(what: ToOpen) = when (what) {
+    is ToOpen.InPantry -> navigate(PantryPage.OneThing(what.thingId)) { launchSingleTop = true }
+    is ToOpen.OnList -> openItem(what)
+}
+
+private fun NavHostController.openItem(what: ToOpen.OnList) {
     val isBehind = currentDestination?.hasRoute<OneList>() == true &&
         currentBackStackEntry?.arguments?.getString(LIST_ID) == what.listId
     if (!isBehind) openList(what.listId)
@@ -161,6 +166,11 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
     }
 
+    val byggvirAnswer by phone.byggvirAnswer.collectAsStateWithLifecycle()
+    LaunchedEffect(byggvirAnswer, signIn) {
+        if (byggvirAnswer != null && signIn == SignIn.YES) navigation.navigate(SettingsPage.MyByggvir) { launchSingleTop = true }
+    }
+
     LifecycleStartEffect(Unit) {
         context.forgetNotifications()
         onStopOrDispose {}
@@ -186,6 +196,17 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         )
     }
 
+    val pantryWaysFrom = { page: NavBackStackEntry ->
+        PantryWays(
+            open = { next -> navigation.from(page) { navigate(next) { launchSingleTop = true } } },
+            openItem = { what -> navigation.from(page) { openItem(what) } },
+            openList = { listId -> navigation.from(page) { openList(listId) } },
+            openByggvir = { navigation.from(page) { navigate(SettingsPage.MyByggvir) { launchSingleTop = true } } },
+            home = { navigation.from(page) { popBackStack<Home>(inclusive = false) } },
+            back = { navigation.from(page) { popBackStack() } },
+        )
+    }
+
     NavHost(navigation, startDestination = Home) {
         composable<Home> {
             val update = dropUnlessResumed { navigation.navigate(UpdateApp) }
@@ -194,12 +215,15 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                     phone,
                     account,
                     address,
-                    onSettings = waysFrom(it).open,
-                    onUpdate = update,
-                    onOpen = { listId -> navigation.from(it) { openList(listId) } },
-                    onItem = { what -> navigation.from(it) { openItem(what) } },
-                    onNew = dropUnlessResumed { navigation.navigate(NewOne) },
-                    onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
+                    FromHome(
+                        openSettings = waysFrom(it).open,
+                        openPantry = pantryWaysFrom(it).open,
+                        openList = pantryWaysFrom(it).openList,
+                        openItem = pantryWaysFrom(it).openItem,
+                        onNew = dropUnlessResumed { navigation.navigate(NewOne) },
+                        onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
+                        onUpdate = update,
+                    ),
                 )
             } else {
                 SignInScreen(phone, account, address, silent, onUpdate = update)
@@ -228,6 +252,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         settingsPages(phone, account, waysFrom) { page ->
             navigation.from(page) { navigate(ThisPhone) { launchSingleTop = true } }
         }
+        pantryPages(account, pantryWaysFrom)
         composable<NewOne> {
             NewListScreen(
                 account,
@@ -252,6 +277,8 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onItem = { what -> navigation.from(it) { openItem(what) } },
                 onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
                 onShare = { waysFrom(it).open(SettingsPage.ShareList(listId)) },
+                onPutAway = { pantryWaysFrom(it).open(PantryPage.PutAway(listId)) },
+                onRecipes = { pantryWaysFrom(it).open(PantryPage.FindRecipe(listId)) },
                 onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
