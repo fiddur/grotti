@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { change, connection, item, list, notice, sentChange } from '../db/schema.ts'
+import { change, connection, invite, item, list, notice, sentChange } from '../db/schema.ts'
 import { openHouse } from '../testing/house.ts'
 import { makeApp } from '../testing/people.ts'
 import { prune } from './prune.ts'
@@ -87,6 +87,18 @@ describe('what is older than 30 days', () => {
 
     expect(db.select().from(list).all()).toEqual([])
     expect(await answerTo(elin, 'restore_list', { list_id })).toBe('not_found')
+  })
+
+  it('counts from when an invitation stopped working, and takes the email address with it', async () => {
+    const { ask, db, elin, list_id, goTo, pruned } = openedOn(1)
+    await ask(elin, 'create_invite', { to: 'list', list_id, email: 'ida@example.org' })
+    goTo(37)
+    pruned()
+    expect(db.select().from(invite).all()).toMatchObject([{ email: 'ida@example.org' }])
+    goTo(39)
+    pruned()
+
+    expect(db.select().from(invite).all()).toEqual([])
   })
 
   it('forgets an item only when nobody can miss that it was removed', async () => {

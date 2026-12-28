@@ -49,6 +49,11 @@ export const ServerSettingsSchema = named(
   z.object({
     name: z.string(),
     address: z.string().nullable(),
+    run_by: z.string().optional().describe('Who runs the server. Empty until it is written'),
+    contact_email: z
+      .string()
+      .optional()
+      .describe('Where to ask about personal data. Empty until it is written'),
     who_can_join: WhoCanJoinSchema,
     byggvir_on: z.boolean(),
     byggvir_any_address: z.boolean().describe('Any public address, not only the listed ones'),

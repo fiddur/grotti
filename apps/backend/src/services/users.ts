@@ -8,7 +8,7 @@ import type { AccountRow } from './accounts.ts'
 import type { Settings } from './settings.ts'
 import type { Doing } from './sight.ts'
 
-import { account, connection, deviceLink, household, list, listGuest, member } from '../db/schema.ts'
+import { account, connection, deviceLink, household, invite, list, listGuest, member } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { listsSeenBy } from './access.ts'
 import { accountById } from './accounts.ts'
@@ -174,6 +174,7 @@ export const removeUser = (
     if (guestsOf(db, id).length === 0) db.delete(list).where(eq(list.id, id)).run()
   }
   const seen = listsSeenBy(db, account_id).map(({ list: { id } }) => id)
+  db.delete(invite).where(eq(invite.used_by, account_id)).run()
   db.delete(account).where(eq(account.id, account_id)).run()
   for (const id of seen) logList(db, id, doing)
 

@@ -50,6 +50,19 @@ describe('the settings of the server', () => {
     })
   })
 
+  it('say who runs the server and where to ask, or nothing', async () => {
+    const { set, answer } = openServer()
+    expect(await set({})).toMatchObject({ run_by: '', contact_email: '' })
+    expect(await set({ run_by: ' Sten Ek ', contact_email: ' sten@example.org ' })).toMatchObject({
+      run_by: 'Sten Ek',
+      contact_email: 'sten@example.org',
+    })
+    for (const contact_email of ['sten', 'sten@', 'a b@example.org', 'a@b@example.org']) {
+      expect([contact_email, await answer({ contact_email })]).toEqual([contact_email, 'bad_request'])
+    }
+    expect(await set({ run_by: '', contact_email: '' })).toMatchObject({ run_by: '', contact_email: '' })
+  })
+
   it('list each Byggvir once, by the name of its server', async () => {
     const { set, answer } = openServer()
     const written = [

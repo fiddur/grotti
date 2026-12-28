@@ -49,6 +49,18 @@ const clock = () => {
   }
 }
 
+describe('what anyone can read about the server', () => {
+  it('is who runs it and where to ask, once they have written it', async () => {
+    const deps = testDeps()
+    const stranger = openBrowser(buildApp(deps))
+    const read = async () => (await stranger.ask('GET', '/api/auth/state')).body
+    expect(await read()).toMatchObject({ signed_in: false, run_by: '', contact_email: '' })
+    saveSettings(deps.db, { run_by: 'Sten Ek', contact_email: 'sten@example.org' })
+
+    expect(await read()).toMatchObject({ run_by: 'Sten Ek', contact_email: 'sten@example.org' })
+  })
+})
+
 describe('the first start', () => {
   it('makes the first account a superadmin, once', async () => {
     const deps = testDeps()
