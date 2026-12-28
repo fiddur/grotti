@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,11 +66,9 @@ fun CountWhichScreen(account: Account, householdId: String, onPlace: (placeId: S
         val nowhere = Triple(null, stringResource(R.string.without_place), listOf(thingCount(loose)))
         val all = if (loose > 0 || places.isEmpty()) places + nowhere else places
 
-        Rows(
-            all.map { (id, name, about) ->
-                { GoTo(Icons.pantry, name, about.filter { it.isNotEmpty() }.joinToString()) { onPlace(id) } }
-            },
-        )
+        ChangingRows(all, { it.first }) { (id, name, about) ->
+            GoTo(Icons.pantry, name, about.filter { it.isNotEmpty() }.joinToString()) { onPlace(id) }
+        }
     }
 }
 
@@ -116,10 +115,14 @@ fun CountScreen(
         bottom = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 key(spot) { MoreThings(shown, placeId, spot, make, count) }
-                if (next == null) {
-                    MainButton(stringResource(R.string.done), onDone, Modifier.fillMaxWidth())
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.missedWhenPushed(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (next == null) {
+                        MainButton(stringResource(R.string.done), onDone, Modifier.weight(1f))
+                    } else {
                         PlainButton(stringResource(R.string.done), onDone, Modifier.heightIn(min = 54.dp))
                         MainButton(stringResource(R.string.next_to_count, next), { asked = next }, Modifier.weight(1f))
                     }
@@ -143,7 +146,13 @@ fun CountScreen(
             SpotsToCount(groups.map { (one, held) -> one to held.all { id -> shown.thing(id)?.let(isCounted) == true } }, spot) { asked = it }
         }
         key(spot) {
-            LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+            val scroll = rememberLazyListState()
+
+            LazyColumn(
+                Modifier.missingWhatJustMoved(scroll, here.map { (_, key) -> key }),
+                state = scroll,
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+            ) {
                 if (spot.isNotEmpty()) item(key = "spot") { InSpot(spot, here.size) }
                 itemsIndexed(here, key = { _, (_, key) -> "row $key" }) { at, (row) ->
                     val (thing, stock) = row

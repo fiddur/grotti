@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,7 @@ import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.AtHome
 import io.github.fiddur.grotti.core.Both
 import io.github.fiddur.grotti.core.MOST_WITHOUT_SEARCH
+import io.github.fiddur.grotti.core.SameOrder
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ToMerge
 import io.github.fiddur.grotti.core.alike
@@ -143,10 +145,14 @@ private fun <One> Candidates(choose: ToChoose<One>, onBack: () -> Unit, onChosen
     val focus = LocalFocusManager.current
     val one = choose.toMerge(choose.one)
     val byId = remember(choose.all) { choose.all.associateBy { choose.toMerge(it).id } }
-    val found = remember(byId, one, search) { alike(byId.values.map(choose.toMerge), one, search) }
+    val order = remember { SameOrder<ToMerge> { listOf(it.id) } }
+    val found = remember(byId, one, search) {
+        order.of(alike(byId.values.map(choose.toMerge), one, search), nameKey(search))
+    }
+    val scroll = rememberLazyListState()
 
     PageHeader(stringResource(R.string.merge_title, one.name), stringResource(R.string.merge_which), onBack)
-    LazyColumn {
+    LazyColumn(Modifier.missingWhatJustMoved(scroll, found.map { it.id }), state = scroll) {
         if (choose.all.size > MOST_WITHOUT_SEARCH + 1) {
             item(key = "search") {
                 Field(
@@ -218,15 +224,13 @@ private fun <One> Outcome(account: Account, choose: ToChoose<One>, chosen: One, 
             ) { keptId = it }
         }
         if (canRemember) {
-            Rows(
-                listOf {
-                    Toggle(
-                        stringResource(R.string.merge_remember),
-                        stringResource(R.string.merge_remember_text, gone.name),
-                        remembers,
-                    ) { remembers = it }
-                },
-            )
+            ChangingRows(listOf(Unit), { it }) {
+                Toggle(
+                    stringResource(R.string.merge_remember),
+                    stringResource(R.string.merge_remember_text, gone.name),
+                    remembers,
+                ) { remembers = it }
+            }
         }
         Column(Modifier.padding(horizontal = 4.dp)) {
             Text(
@@ -249,9 +253,14 @@ private fun <One> Outcome(account: Account, choose: ToChoose<One>, chosen: One, 
                     choose.merge(this, both)
                 }
             },
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().missedWhenPushed(),
             enabled = isOn(account) && !merging.isBusy,
         )
-        PlainButton(stringResource(R.string.merge_back), onAnother, Modifier.fillMaxWidth(), enabled = !merging.isBusy)
+        PlainButton(
+            stringResource(R.string.merge_back),
+            onAnother,
+            Modifier.fillMaxWidth().missedWhenPushed(),
+            enabled = !merging.isBusy,
+        )
     }
 }

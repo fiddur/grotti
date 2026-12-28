@@ -32,15 +32,22 @@ fun hasSamePlaces(one: List<ListRow>, other: List<ListRow>): Boolean = one.place
 /** Whether anything is left to buy or to choose about, as far as the rows show it. */
 fun List<ListRow>.hasAnyLeft(): Boolean = any { it is ListRow.OfItem && it.group != ENOUGH_AT_HOME && it.group != TICKED_OFF }
 
-/** Keeps the order that things had when a page opened. What comes later goes last. */
-class SameOrder {
-    private var before = emptyList<Item>()
+/**
+ * Keeps the order that things had when a page opened, or when someone last sorted them. What comes later goes last.
+ * [idsOf] is every id that a thing has had.
+ */
+class SameOrder<One>(private val idsOf: (One) -> List<String>) {
+    private var places = emptyMap<String, Int>()
+    private var sorted: Any? = null
 
-    fun of(items: List<Item>): List<Item> {
-        val places = before.withIndex()
-        before = items.sortedBy { item -> places.find { (_, one) -> item.hasId(one.id) }?.index ?: before.size }
+    /** With another [sortedAs] than the last time, [all] is shown as it is. */
+    fun of(all: List<One>, sortedAs: Any? = null): List<One> {
+        val before = if (sortedAs == sorted) places else emptyMap()
+        val now = all.sortedBy { one -> idsOf(one).mapNotNull(before::get).minOrNull() ?: before.size }
+        places = now.flatMapIndexed { at, one -> idsOf(one).map { it to at } }.toMap()
+        sorted = sortedAs
 
-        return before
+        return now
     }
 }
 

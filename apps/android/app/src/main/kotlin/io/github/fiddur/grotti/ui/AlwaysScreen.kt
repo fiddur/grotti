@@ -14,7 +14,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.NewThingDetails
+import io.github.fiddur.grotti.core.SameOrder
+import io.github.fiddur.grotti.core.ids
 
 /** What recipes never put on a list. */
 @Composable
@@ -22,7 +25,8 @@ fun AlwaysScreen(account: Account, householdId: String, onThing: (thingId: Strin
     val found by account.here(householdId) { lists.pantry.of(householdId) }
     val shown = found ?: return
     val make = making(account)
-    val always = shown.things.filter { it.alwaysAtHome }
+    val order = remember { SameOrder(Thing::ids) }
+    val always = remember(shown) { order.of(shown.things.filter { it.alwaysAtHome }) }
     val canChange = shown.household.isRun
     var isAdding by rememberSaveable { mutableStateOf(false) }
 
@@ -38,27 +42,23 @@ fun AlwaysScreen(account: Account, householdId: String, onThing: (thingId: Strin
     ) {
         Intro(stringResource(R.string.always_at_home_all_text))
         if (always.isEmpty()) Intro(stringResource(R.string.always_none))
-        if (always.isNotEmpty()) Rows(
-            always.map { thing ->
-                {
-                    Line(
-                        Icons.check,
-                        thing.name,
-                        beside = if (canChange) {
-                            {
-                                IconAction(
-                                    Icons.cross,
-                                    stringResource(R.string.always_remove, thing.name),
-                                    { make { pantry.update(thing.id, NewThingDetails(alwaysAtHome = false)) } },
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    ) { onThing(thing.id) }
-                }
-            },
-        )
+        if (always.isNotEmpty()) ChangingRows(always, { it.id }) { thing ->
+            Line(
+                Icons.check,
+                thing.name,
+                beside = if (canChange) {
+                    {
+                        IconAction(
+                            Icons.cross,
+                            stringResource(R.string.always_remove, thing.name),
+                            { make { pantry.update(thing.id, NewThingDetails(alwaysAtHome = false)) } },
+                        )
+                    }
+                } else {
+                    null
+                },
+            ) { onThing(thing.id) }
+        }
     }
     if (isAdding) {
         AddAlways(

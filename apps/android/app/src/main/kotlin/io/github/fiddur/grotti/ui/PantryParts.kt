@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,7 @@ import io.github.fiddur.grotti.api.models.Stock
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.Pantries
+import io.github.fiddur.grotti.core.SameOrder
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.atHome
@@ -110,7 +112,14 @@ private fun AmountToFill(text: String, below: String?, onText: (String) -> Unit,
     )
 
 @Composable
-fun AddToPantry(shown: ShownPantry, first: ToAdd, showing: Showing, make: Make, onClose: () -> Unit) {
+fun AddToPantry(
+    shown: ShownPantry,
+    first: ToAdd,
+    showing: Showing,
+    make: Make,
+    onPut: (thingId: String, placeId: String?) -> Unit = { _, _ -> },
+    onClose: () -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf(first.name) }
     var amount by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf(first.placeId) }
@@ -134,8 +143,10 @@ fun AddToPantry(shown: ShownPantry, first: ToAdd, showing: Showing, make: Make, 
                 val known = written.known
                 if (known == null || there == null || written.quantity != null) {
                     val id = UUID.randomUUID().toString()
+                    onPut(known?.id ?: id, placeId)
                     make { pantry.add(shown.household.id, id, written.name, placeId, countOf(written.quantity), newSpot) }
                 } else if (newSpot != null) {
+                    onPut(known.id, placeId)
                     make { pantry.putInSpot(known.id, placeId, newSpot) }
                 }
                 onClose()
@@ -299,13 +310,17 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
 fun Stocks(shown: ShownPantry, thing: Thing, me: Author?, now: Instant, showing: Showing, make: Make) {
     var isPutting by rememberSaveable { mutableStateOf(false) }
     val taken = thing.stock.map { it.placeId }
+    val order = remember { SameOrder<Stock> { listOf(it.placeId.orEmpty()) } }
+    val isLate = isDrawn()
     val title = stringResource(if (taken.isEmpty()) R.string.put_somewhere else R.string.put_elsewhere)
 
-    shown.inOrder(thing.stock).forEach { stock ->
-        key(stock.placeId) { StockCard(shown, thing, stock, me, now, showing, make) }
+    order.of(shown.inOrder(thing.stock)).forEach { stock ->
+        key(stock.placeId) {
+            Box(Modifier.missedWhenPushed(isLate)) { StockCard(shown, thing, stock, me, now, showing, make) }
+        }
     }
     if (taken.isEmpty() || shown.places.any { it.id !in taken }) {
-        PlainButton(title, { isPutting = true }, Modifier.fillMaxWidth(), icon = Icons.plus)
+        PlainButton(title, { isPutting = true }, Modifier.fillMaxWidth().missedWhenPushed(isLate), icon = Icons.plus)
     }
     if (isPutting) {
         AskForPlace(

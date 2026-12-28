@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -31,9 +33,15 @@ fun Author.isMe(me: Author?): Boolean = me != null && isSamePersonAs(me)
 @Composable
 fun Comments(comments: List<Comment>, none: String, me: Author?, now: Instant, onDelete: (id: String) -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val isLate = isDrawn()
+
         Text(stringResource(R.string.comments), Modifier.padding(top = 8.dp).semantics { heading() }, style = Type.group)
         if (comments.isEmpty()) Text(none, color = colors.textSoft)
-        comments.forEach { comment -> OneComment(comment, comment.by.isMe(me), now) { onDelete(comment.id) } }
+        comments.forEach { comment ->
+            key(comment.id) {
+                Box(Modifier.missedWhenPushed(isLate)) { OneComment(comment, comment.by.isMe(me), now) { onDelete(comment.id) } }
+            }
+        }
     }
 
 @Composable

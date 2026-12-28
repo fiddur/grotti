@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -114,10 +117,13 @@ fun Modifier.missedWhenItMoves(): Modifier {
     }
 }
 
-/** For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. */
+/**
+ * For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. The same
+ * goes for what [isLate], since it has come where something else was.
+ */
 @Composable
-fun Modifier.missedWhenPushed(): Modifier {
-    val pushedAt = remember { longArrayOf(0) }
+fun Modifier.missedWhenPushed(isLate: Boolean = false): Modifier {
+    val pushedAt = remember { longArrayOf(if (isLate) SystemClock.elapsedRealtime() else 0) }
     val was = remember { arrayOfNulls<Offset>(1) }
 
     return onGloballyPositioned {
@@ -127,6 +133,34 @@ fun Modifier.missedWhenPushed(): Modifier {
     }.watchingTouches(Unit) { event ->
         val isNew = SystemClock.elapsedRealtime() - pushedAt[0] < JUST_NOW
         if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** Whether this has been drawn before, so that what is new in it now has come while someone looked. */
+@Composable
+fun isDrawn(): Boolean {
+    val drawn = remember { booleanArrayOf(false) }
+    SideEffect { drawn[0] = true }
+
+    return drawn[0]
+}
+
+/** [Rows] that can come and go while someone looks at them. */
+@Composable
+fun <One> ChangingRows(all: List<One>, idOf: (One) -> Any?, row: @Composable (One) -> Unit) {
+    val isLate = isDrawn()
+
+    Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
+        Column {
+            all.forEachIndexed { at, one ->
+                key(idOf(one)) {
+                    Column(Modifier.missedWhenPushed(isLate)) {
+                        if (at > 0) HorizontalDivider(color = colors.line)
+                        row(one)
+                    }
+                }
+            }
+        }
     }
 }
 

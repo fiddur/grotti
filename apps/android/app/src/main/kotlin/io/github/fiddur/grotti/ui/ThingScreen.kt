@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -73,17 +74,20 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
     val shown = open.shown
     val thing = open.thing
     val make = making(account)
+    val isLate = isDrawn()
 
     LaunchedEffect(shown?.household?.id) { shown?.let { account.chooseHousehold(it.household.id) } }
 
     if (shown == null || thing == null) {
         ScrolledPage(stringResource(R.string.pantry), lead.onBack) {
             val gone = shown?.gone(thingId)
+            val button = Modifier.fillMaxWidth().missedWhenPushed(isLate)
+
             when {
                 gone != null -> {
                     Text(stringResource(R.string.thing_gone, gone.name), style = Type.heading)
-                    MainButton(stringResource(R.string.bring_back), { make { pantry.bringBack(gone.id) } }, Modifier.fillMaxWidth())
-                    PlainButton(stringResource(R.string.back_to_pantry), lead.onBack, Modifier.fillMaxWidth())
+                    MainButton(stringResource(R.string.bring_back), { make { pantry.bringBack(gone.id) } }, button)
+                    PlainButton(stringResource(R.string.back_to_pantry), lead.onBack, button)
                 }
 
                 open.hasRead -> {
@@ -115,36 +119,38 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (kept != null) {
-                KeptCard(
-                    kept,
-                    now,
-                    stringResource(R.string.kept_everyone_pantry),
-                    tell = { textOf(it, thing, shown, open.me, showing) },
-                ) { keep -> make { pantry.resolveKept(thing.id, keep) } }
+                Box(Modifier.missedWhenPushed(isLate)) {
+                    KeptCard(
+                        kept,
+                        now,
+                        stringResource(R.string.kept_everyone_pantry),
+                        tell = { textOf(it, thing, shown, open.me, showing) },
+                    ) { keep -> make { pantry.resolveKept(thing.id, keep) } }
+                }
             }
             About(thing)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.missedWhenPushed(isLate), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlainButton(stringResource(R.string.name_and_more), lead.onDetails, Modifier.weight(1f))
                 if (open.lists.isNotEmpty()) {
                     PlainButton(stringResource(R.string.add_to_a_list), { isAdding = true }, Modifier.weight(1f), icon = Icons.plus)
                 }
             }
-            PlainButton(stringResource(R.string.merge), lead.onMerge, Modifier.fillMaxWidth())
+            PlainButton(stringResource(R.string.merge), lead.onMerge, Modifier.fillMaxWidth().missedWhenPushed(isLate))
             if (open.onLists.isNotEmpty()) {
-                Rows(
-                    open.onLists.map { (list, item) ->
-                        {
-                            GoTo(
-                                Icons.lists,
-                                stringResource(R.string.on_lists, list.name),
-                                showQuantities(item.total, showing).ifEmpty { null },
-                            ) { lead.onItem(ToOpen.OnList(list.id, item.id)) }
-                        }
-                    },
-                )
+                Box(Modifier.missedWhenPushed(isLate)) {
+                    ChangingRows(open.onLists, { it.item.id }) { (list, item) ->
+                        GoTo(
+                            Icons.lists,
+                            stringResource(R.string.on_lists, list.name),
+                            showQuantities(item.total, showing).ifEmpty { null },
+                        ) { lead.onItem(ToOpen.OnList(list.id, item.id)) }
+                    }
+                }
             }
             Stocks(shown, thing, open.me, now, showing, make)
-            Comments(thing.comments, stringResource(R.string.no_thing_comments), open.me, now) { make { deleteComment(it) } }
+            Box(Modifier.missedWhenPushed()) {
+                Comments(thing.comments, stringResource(R.string.no_thing_comments), open.me, now) { make { deleteComment(it) } }
+            }
         }
     }
     if (isAdding && open.lists.isNotEmpty()) {
