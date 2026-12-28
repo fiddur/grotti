@@ -324,8 +324,7 @@ fun thingToAddTo(
 private fun Thing.wasCalledThen(name: String, made: Made): Boolean =
     formerNames.orEmpty().filter { nameKey(it.name) == nameKey(name) }
         .mapNotNull { one -> written[one.lang?.let { LangName(it, "").field } ?: "name"] }
-        .map { compareTimes(it, made.at) }
-        .any { it > 0 || (it == 0 && seq > made.seen) }
+        .any { compareTimes(it, made.at) > 0 || touches.any { touch -> touch.did == Deed.DETAILS && !made.knows(touch) } }
 
 /** What a change to an item is about: the thing that it was before, if it is [known], and the one with its name now. */
 data class NamedThings(val known: Thing?, val named: Thing?)

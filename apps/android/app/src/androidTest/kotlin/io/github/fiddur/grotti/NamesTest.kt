@@ -13,9 +13,13 @@ import io.github.fiddur.grotti.api.models.AddThingsInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.LangName
+import io.github.fiddur.grotti.api.models.ListLang
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.NewLangName
 import io.github.fiddur.grotti.api.models.NewThing
 import io.github.fiddur.grotti.api.models.Thing
+import io.github.fiddur.grotti.api.models.UpdateListInput
+import io.github.fiddur.grotti.api.models.UpdateThingInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -130,5 +134,22 @@ class NamesTest {
         waitUntil("the server shows it in English too") {
             elin.lists.getList(listId).items.map { it.nameHere ?: it.name }.toSet() == setOf("corn cobs", "marshmallows")
         }
+    }
+
+    @Test
+    fun tellsTwoThingsWithTheSameNameApart() = with(hands) {
+        runBlocking {
+            things().forEach { elin.pantry.updateThing(it.id, UpdateThingInput(langNames = listOf(NewLangName(Lang.EN, "snacks")))) }
+            elin.lists.updateList(listId, UpdateListInput(lang = ListLang.EN))
+            elin.lists.getList(listId).items.forEach { elin.items.tickItem(listId, it.id) }
+            elin.items.clearTicked(listId)
+        }
+        signIn(phoneLink())
+        press(LIST)
+        press(R.string.add)
+        waitFor(R.string.often_bought)
+        waitFor(hasText("snacks") and hasText(MARSHMALLOWS, substring = true))
+        waitFor(hasText("snacks") and hasText(CORN, substring = true))
+        picture("same-names")
     }
 }

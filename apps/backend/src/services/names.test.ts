@@ -241,6 +241,34 @@ describe('a name that is replaced', () => {
   })
 
   it.each([
+    ['before', true],
+    ['after', false],
+  ])(
+    'stays with the thing when it is written without knowing of the new one, which came %s',
+    async (_, is_before) => {
+      const { ask, elin, maja, list_id, call, add, written, itemsFor, wait } = await openHome(MILK)
+      await written('en')
+      await add({ name: 'Mjölk' })
+      const { items, seen } = await ask(maja, 'get_list', { list_id })
+      const [item] = items
+      const change = () => ({ change: { id: crypto.randomUUID(), made_at: wait(1), seen } })
+      const [elins, majas] = [change(), change()]
+      const renamed = () => call('Mjölk', inEnglish('Whole milk'), elins)
+      const wrote = () =>
+        ask(maja, 'update_item', { list_id, item_id: item?.id ?? '', name: 'Milk', ...majas })
+      if (is_before) await renamed()
+      await wrote()
+      if (!is_before) await renamed()
+
+      expect(await itemsFor()).toMatchObject([
+        { name: 'Milk', name_here: 'Whole milk', thing_id: item?.thing_id },
+      ])
+      await ask(elin, 'update_item', { list_id, item_id: item?.id ?? '', name: 'Milk' })
+      expect(await itemsFor()).toMatchObject([{ name: 'Milk', thing_id: null }])
+    },
+  )
+
+  it.each([
     ['last', true],
     ['first', false],
   ])('is the same when two people remember one each, and the later comes %s', async (_, is_in_order) => {

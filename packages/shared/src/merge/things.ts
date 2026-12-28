@@ -8,6 +8,7 @@ import {
   compareTimes,
   hasId,
   isTakenByOther,
+  knows,
   mayWrite,
   removalOf,
   touchOf,
@@ -164,16 +165,15 @@ export const withFormerNames = (thing: Thing, names: readonly FormerName[]): Thi
   return { ...thing, former_names: [...new Map(former.map((one) => [textOf(one), one])).values()] }
 }
 
-const wasCalledThen = (
-  { former_names = [], written, seq }: Thing,
-  name: string,
-  { at, seen }: Pick<Made, 'at' | 'seen'>,
-): boolean =>
+const wasCalledThen = ({ former_names = [], written, touches }: Thing, name: string, made: Made): boolean =>
   former_names
     .filter((one) => isSameName(one.name, name))
     .flatMap(({ lang }) => written[lang === undefined ? 'name' : langNameField({ lang })] ?? [])
-    .map((changed_at) => compareTimes(changed_at, at))
-    .some((later) => later > 0 || (later === 0 && seq > seen))
+    .some(
+      (changed_at) =>
+        compareTimes(changed_at, made.at) > 0 ||
+        touches.some((touch) => touch.did === 'details' && !knows(made, touch)),
+    )
 
 const writeLangName =
   (before: Thing, made: Made) =>
@@ -452,12 +452,7 @@ export const isNamedIn = (deed: ItemWrite['deed'], { name }: Pick<Item, 'name'>)
   deed.did === 'details' && deed.name !== undefined && isSameName(deed.name, name)
 
 export const thingIdAfter = (
-  {
-    before,
-    after,
-    deed,
-    made,
-  }: { before: Item; after: Item; deed: ItemWrite['deed']; made: Pick<Made, 'at' | 'seen'> },
+  { before, after, deed, made }: { before: Item; after: Item; deed: ItemWrite['deed']; made: Made },
   { known, named }: { known: Thing | undefined; named: string | null },
 ): string | null => {
   const { name, thing_id, parts } = after

@@ -321,6 +321,26 @@ class MergeTest {
     }
 
     @Test
+    fun `a row stays with the thing when a name is written by someone who does not know that it was replaced`() {
+        fun inEnglish(name: String) = ThingDetails(langNames = listOf(LangName(Lang.EN, name)))
+        val thing = mergeThing(
+            newThing("household", Made(1, 0, elin, "2026-12-27T12:00:00.000Z"), "milk-thing", "Mjölk", inEnglish("Milk")),
+            Made(8, 5, elin.copy(id = "maja", name = "Maja", accountId = "maja"), "2026-12-27T12:05:00.000Z"),
+            ThingDeed.WriteDetails(inEnglish("Whole milk")),
+        )
+        val before = item("milk", name = "Mjölk").copy(thingId = "milk-thing")
+        val deed = ItemDeed.WriteDetails(name = NewValue("Milk"))
+        fun thingIdSeen(seen: Long): String? {
+            val made = Made(9, seen, elin, "2026-12-27T12:10:00.000Z")
+
+            return thingIdAfter(before, mergeItem(before, made, deed), made, deed, NamedThings(thing, null))
+        }
+
+        assertEquals("milk-thing", thingIdSeen(5))
+        assertNull(thingIdSeen(8))
+    }
+
+    @Test
     fun `knows what is put away already as in the cases`() {
         for (case in casesIn<List<PutAwayCase>>("merge-cases/put-away.json")) {
             val removals = case.removals.map { Removal(it.seq, 1, elin, it.at, it.did, null) }

@@ -105,6 +105,11 @@ private fun aboutOften(known: Suggestion, showing: Showing): String {
     return listOfNotNull(often, atHome).joinToString()
 }
 
+/** Also which thing it is, when another of these has the same name. */
+@Composable
+private fun List<Suggestion>.aboutOne(known: Suggestion, showing: Showing): String =
+    listOfNotNull(toldApart(known), aboutOften(known, showing).ifEmpty { null }).joinToString()
+
 @Composable
 private fun aboutMatch(shown: ShownList, known: Suggestion, written: WrittenItem, showing: Showing): String {
     val item = shown.itemOf(known)
@@ -188,8 +193,8 @@ fun OftenBought(account: Account, open: OpenList, shown: ShownList, onAdd: (Writ
             often.map { known ->
                 {
                     val isAdded = shown.itemOf(known) != null
-                    val about = listOfNotNull(often.toldApart(known), aboutOften(known, showing).ifEmpty { null }).joinToString()
-                    Offer(known.name, if (isAdded) stringResource(R.string.on_list_already) else about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
+                    val about = if (isAdded) stringResource(R.string.on_list_already) else often.aboutOne(known, showing)
+                    Offer(known.name, about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
                 }
             },
         )
@@ -241,7 +246,7 @@ private fun OftenInARow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             often.forEach { known ->
-                Often(known.name, aboutOften(known, showing), isOnList = shown.itemOf(known) != null) {
+                Often(known.name, often.aboutOne(known, showing), isOnList = shown.itemOf(known) != null) {
                     onAdd(WrittenItem(known.name, null, null), known.thingId)
                 }
             }
