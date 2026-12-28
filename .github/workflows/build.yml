@@ -50,7 +50,7 @@ jobs:
         run: |
           compare() {
             go run github.com/oasdiff/oasdiff@v1.46.0 breaking "$1" openapi.json \
-              --fail-on ERR --severity-levels .github/oasdiff-levels.txt
+              --flatten-allof --fail-on ERR --severity-levels .github/oasdiff-levels.txt
           }
           compare openapi-oldest.json
           git fetch --depth 1 origin main
