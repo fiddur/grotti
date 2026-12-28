@@ -909,6 +909,14 @@ nav a[aria-current] .count {
     min-height: 50px;
   }
 
+  .content:has(.is-adding) {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .content:has(.is-adding) .on-top {
+    bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
   .is-adding .list-head,
   .is-adding .all-things > :not(.all-rows) {
     display: none;
