@@ -1,7 +1,8 @@
+import { hasId } from '@grotti/shared'
 import { useEffect } from 'preact/hooks'
 
 import type { LiveNow } from '../copy/live.ts'
-import type { KeptItem } from '../copy/sync.ts'
+import type { KeptAnyway } from '../copy/sync.ts'
 import type { Waiting } from '../copy/waiting.ts'
 import type { Here } from '../here.ts'
 
@@ -31,12 +32,17 @@ const CutOff = ({ here: { say, copy, contact, live } }: { here: Here }) => {
   )
 }
 
-const keptText = ({ say }: Here, kept: readonly KeptItem[]): string[] => {
+const keptText = ({ say }: Here, kept: readonly KeptAnyway[]): string[] => {
   const [one] = kept
   if (one === undefined) return []
 
   return kept.length === 1
-    ? [say('kept_one', { name: one.name, who: one.who ?? say('someone') })]
+    ? [
+        say(one.is_used_up ? 'kept_used_up_one' : 'kept_one', {
+          name: one.name,
+          who: one.who ?? say('someone'),
+        }),
+      ]
     : [say('kept_many', { count: kept.length })]
 }
 
@@ -71,9 +77,7 @@ const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']
             ...keptText(here, kept),
             ...goneText(here, lists_gone),
           ].join(' ')}{' '}
-          {first === undefined ? null : (
-            <a href={`/lists/${first.list_id}/${first.item_id}`}>{say('look_at_it')}</a>
-          )}
+          {first === undefined ? null : <a href={first.path}>{say('look_at_it')}</a>}
         </span>
       </p>
       <button type="button" class="round" aria-label={say('close')} onClick={live.forgetSent}>
@@ -83,12 +87,20 @@ const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']
   )
 }
 
-const namesIn = ({ lists }: Here, waiting: Waiting): string[] => {
-  if (waiting.operation === 'add_items') return waiting.input.items.map(({ name }) => name)
-  if (!('item_id' in waiting.input)) return []
-  const { item_id } = waiting.input
+const idsIn = (waiting: Waiting): (string | undefined)[] => {
+  if (waiting.operation === 'put_away') return waiting.input.items.map(({ item_id }) => item_id)
+  const { input } = waiting
 
-  return lists.flatMap(({ items }) => items.filter(({ id }) => id === item_id).map(({ name }) => name))
+  return [...('item_id' in input ? [input.item_id] : []), ...('thing_id' in input ? [input.thing_id] : [])]
+}
+
+const namesIn = ({ lists, pantries }: Here, waiting: Waiting): string[] => {
+  if (waiting.operation === 'add_items') return waiting.input.items.map(({ name }) => name)
+  if (waiting.operation === 'add_things') return waiting.input.things.map(({ name }) => name)
+  const ids = idsIn(waiting)
+  const all = [...lists.flatMap(({ items }) => items), ...pantries.flatMap(({ things }) => things)]
+
+  return all.filter((one) => ids.some((id) => id !== undefined && hasId(one, id))).map(({ name }) => name)
 }
 
 const Refused = ({ here, refused }: { here: Here; refused: Waiting[] }) => {

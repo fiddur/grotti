@@ -2,6 +2,7 @@ import type {
   Change,
   HouseholdSummary,
   InputOf,
+  Kept,
   Me,
   OperationName,
   OutputOf,
@@ -12,9 +13,9 @@ import type {
 
 import { isSamePerson } from '@grotti/shared'
 
-import type { Copy, Known } from './copy.ts'
+import type { Copy, Known, ReadHousehold } from './copy.ts'
 import type { Store } from './store.ts'
-import type { Waiting } from './waiting.ts'
+import type { Sendable, Waiting } from './waiting.ts'
 
 import { codeOf } from '../api.ts'
 import {
@@ -32,16 +33,16 @@ import { authorOf } from './shown.ts'
 
 export type Contact = 'good' | 'no_connection' | 'trouble' | 'signed_out'
 
-export interface KeptItem {
-  item_id: string
-  list_id: string
+export interface KeptAnyway {
+  path: string
   name: string
   who: string | null
+  is_used_up: boolean
 }
 
 export interface Sent {
   count: number
-  kept: KeptItem[]
+  kept: KeptAnyway[]
   lists_gone: string[]
 }
 
@@ -86,18 +87,26 @@ const isAboutIt = (failure: unknown): boolean => {
 
 const isGone = (failure: unknown): boolean => ['not_found', 'deleted'].includes(codeOf(failure) ?? '')
 
-const keptIn = (copy: Copy, { operation }: Waiting, changes: readonly Change[]): KeptItem[] => {
-  const me = copy.person === null ? null : authorOf(copy.person)
-  if (me === null || (operation !== 'remove_item' && operation !== 'clear_ticked')) return []
+const removing: readonly Sendable[] = ['remove_item', 'clear_ticked', 'put_away', 'remove_thing', 'use_up']
 
-  return changes.flatMap(({ item }) =>
-    item?.kept && isSamePerson(item.kept.removal.by, me)
+const placeOf = ({ item, thing }: Change): { path: string; name: string; kept: Kept | null }[] => {
+  if (item !== null) return [{ path: `/lists/${item.list_id}/${item.id}`, name: item.name, kept: item.kept }]
+
+  return thing === null ? [] : [{ path: `/pantry/things/${thing.id}`, name: thing.name, kept: thing.kept }]
+}
+
+const keptIn = (copy: Copy, { operation }: Waiting, changes: readonly Change[]): KeptAnyway[] => {
+  const me = copy.person === null ? null : authorOf(copy.person)
+  if (me === null || !removing.includes(operation)) return []
+
+  return changes.flatMap(placeOf).flatMap(({ path, name, kept }) =>
+    kept !== null && isSamePerson(kept.removal.by, me)
       ? [
           {
-            item_id: item.id,
-            list_id: item.list_id,
-            name: item.name,
-            who: item.kept.because.find(({ by }) => !isSamePerson(by, me))?.by.name ?? null,
+            path,
+            name,
+            who: kept.because.find(({ by }) => !isSamePerson(by, me))?.by.name ?? null,
+            is_used_up: kept.removal.did === 'used_up',
           },
         ]
       : [],
@@ -206,8 +215,17 @@ export const createSync = ({
   const readLists = async (ids: readonly string[]) =>
     (await Promise.all(ids.map((list_id) => found(call('get_list', { list_id }))))).flat()
 
+  const readHousehold = async (household_id: string): Promise<ReadHousehold> => {
+    const [household, pantry] = await Promise.all([
+      call('get_household', { household_id }),
+      call('get_pantry', { household_id }),
+    ])
+
+    return { household, pantry }
+  }
+
   const readHouseholds = async (ids: readonly string[]) =>
-    (await Promise.all(ids.map((household_id) => found(call('get_household', { household_id }))))).flat()
+    (await Promise.all(ids.map((household_id) => found(readHousehold(household_id))))).flat()
 
   const readEverything = async () => {
     const { seen } = await call('get_changes', { after: Number.MAX_SAFE_INTEGER })

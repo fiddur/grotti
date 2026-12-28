@@ -30,7 +30,8 @@ same person can use several apps. `isSamePerson` tells.
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
 - **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
-  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
+  it was if nothing has the new name. The server does this, and the web app while a change waits, since both know the
+  whole pantry.
 - **Comments:** all are kept.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
@@ -79,7 +80,8 @@ Removing, clearing and putting away are the same here.
 - **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
 - **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
   is there without a place already, the amount is left out, since it may be the same one: what was in the place
-  went there.
+  went there. This is for what is put in or added. A count of a thing in that place, or that it is used up there, is
+  not made, and whoever did it is told so.
 
 ## The same moment
 

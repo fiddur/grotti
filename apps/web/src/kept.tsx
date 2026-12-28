@@ -1,33 +1,36 @@
-import type { Item, Kept } from '@grotti/shared'
+import type { Kept, Touch } from '@grotti/shared'
 
-import type { ShownList } from '../copy/shown.ts'
-import type { Here } from '../here.ts'
+import type { Here } from './here.ts'
 
-import { Avatar } from '../avatar.tsx'
-import { momentOf } from '../dates.ts'
-import { Button } from '../form.tsx'
-import { deedOf } from './words.ts'
+import { Avatar } from './avatar.tsx'
+import { momentOf } from './dates.ts'
+import { Button } from './form.tsx'
 
 const deedsIn = ({ removal, because }: Kept) =>
   [removal, ...because].toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at))
 
+export type Did = Pick<Touch, 'by' | 'did'> & Partial<Touch>
+
 export const KeptChoice = ({
   here,
-  shown,
-  item,
   kept,
+  on,
+  tell,
+  who_sees,
   onRemoved,
 }: {
   here: Here
-  shown: ShownList
-  item: Item
   kept: Kept
+  on: { item_id: string } | { thing_id: string }
+  tell: (deed: Did) => string
+  who_sees: string
   onRemoved: () => void
 }) => {
   const { say, live } = here
+  const isUsedUp = kept.removal.did === 'used_up'
   const choose = (keep: boolean) => {
-    void live.make({ operation: 'resolve_kept', input: { item_id: item.id, keep } })
-    if (!keep) onRemoved()
+    void live.make({ operation: 'resolve_kept', input: { ...on, keep } })
+    if (!keep && !isUsedUp) onRemoved()
   }
 
   return (
@@ -37,11 +40,11 @@ export const KeptChoice = ({
       </p>
       <ol class="deeds">
         {deedsIn(kept).map((deed) => (
-          <li key={`${deed.seq} ${deed.by.id} ${deed.did}`}>
+          <li key={`${deed.seq} ${deed.by.id} ${deed.did} ${deed.place_id ?? ''}`}>
             <Avatar person={deed.by} />
             <span class="grow">
               <small>{momentOf(deed.at, here)}</small>
-              <span>{deedOf(here, shown, deed, item.name)}</span>
+              <span>{tell(deed)}</span>
             </span>
           </li>
         ))}
@@ -50,9 +53,9 @@ export const KeptChoice = ({
         <Button look="main" onClick={() => choose(true)}>
           {say('keep_it')}
         </Button>
-        <Button onClick={() => choose(false)}>{say('remove_it')}</Button>
+        <Button onClick={() => choose(false)}>{say(isUsedUp ? 'it_is_used_up' : 'remove_it')}</Button>
       </div>
-      <p class="hint">{say('kept_everyone')}</p>
+      <p class="hint">{who_sees}</p>
     </section>
   )
 }

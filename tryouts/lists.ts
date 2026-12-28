@@ -7,6 +7,8 @@ import {
   backToList,
   chooseInMenu,
   comment,
+  connect,
+  cut,
   inGroup,
   makeList,
   openedList,
@@ -24,16 +26,6 @@ type Shoot = (page: Page, what: string) => Promise<void>
 
 const FOOD = 'Food for the week'
 const HARDWARE = 'Hardware'
-
-const cut = async ({ page }: Shopper) => {
-  await page.context().setOffline(true)
-  await page.getByText('No connection.').waitFor()
-}
-
-const connect = async ({ page }: Shopper) => {
-  await page.context().setOffline(false)
-  await page.getByText('You are back online.').waitFor()
-}
 
 const seesOnBoth = async (shoppers: readonly Shopper[], look: (page: Page) => Promise<unknown>) => {
   for (const { page } of shoppers) await look(page)

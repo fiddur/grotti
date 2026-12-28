@@ -2,6 +2,28 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-27',
+    notes: [
+      {
+        sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
+        en: 'The pantry on the web. See what is at home by place or by thing, search for where something is, count one place at a time and move things between places',
+      },
+      {
+        sv: 'Ställ undan det ni har handlat. Var och en av sakerna hamnar där den stod förra gången, med den mängd du verkligen köpte',
+        en: 'Put away what you bought. Each thing goes where it was put last time, with the amount you really bought',
+      },
+      {
+        sv: 'Skafferiet fungerar också utan anslutning. Det du gör skickas när den är tillbaka',
+        en: 'The pantry also works without a connection. What you do is sent when it is back',
+      },
+      {
+        sv: 'På hushållets sida står hur mycket som finns på varje plats, och vad som alltid finns hemma',
+        en: 'The household page shows how much there is in each place, and what is always at home',
+      },
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-27',
     notes: [

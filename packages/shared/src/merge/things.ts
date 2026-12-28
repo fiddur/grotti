@@ -36,6 +36,28 @@ export type ThingDetails = Partial<
   >
 >
 
+type WrittenDetails = Partial<
+  Record<'name' | 'note' | 'section_id', string | undefined> &
+    Record<'skips_pantry' | 'always_at_home', boolean | undefined> & {
+      other_names: string[] | undefined
+      grams_per_dl: number | undefined
+    }
+>
+
+export const detailsToWrite = ({ section_id, grams_per_dl, ...others }: WrittenDetails): ThingDetails => {
+  const { name, other_names, note, skips_pantry, always_at_home } = others
+
+  return {
+    ...(name === undefined ? {} : { name }),
+    ...(other_names === undefined ? {} : { other_names }),
+    ...(note === undefined ? {} : { note }),
+    ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
+    ...(skips_pantry === undefined ? {} : { skips_pantry }),
+    ...(always_at_home === undefined ? {} : { always_at_home }),
+    ...(grams_per_dl === undefined ? {} : { grams_per_dl: grams_per_dl === 0 ? null : grams_per_dl }),
+  }
+}
+
 export interface AddedThing {
   did: 'added'
   id: string

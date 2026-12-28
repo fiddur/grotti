@@ -4,6 +4,7 @@ import { isSamePerson, showQuantities } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
+import type { Did } from '../kept.tsx'
 
 import { authorOf } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
@@ -12,15 +13,18 @@ export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, auth
 
 export const whoIs = (here: Here, by: Author): string => (isMe(here, by) ? here.say('you_name') : by.name)
 
-export const amountOf = (
+export const amountIn = (
   { lang, copy }: Here,
-  { list }: ShownList,
+  household_id: string | null,
   quantities: readonly Quantity[],
 ): string => {
-  const household = copy.households.find(({ id }) => id === list.household_id)
+  const household = copy.households.find(({ id }) => id === household_id)
 
   return showQuantities(quantities, { lang, measures: household?.measures ?? 'kitchen' })
 }
+
+export const amountOf = (here: Here, { list }: ShownList, quantities: readonly Quantity[]): string =>
+  amountIn(here, list.household_id, quantities)
 
 const namesNow = (here: Here, { list }: ShownList): { others: Person[]; ticking: Person | undefined } => {
   const present = here.present.find(({ list_id }) => list_id === list.id)
@@ -63,6 +67,9 @@ export const keptBetween = (here: Here, { removal, because }: Kept): string => {
   const others = because.filter(({ by }) => !isSamePerson(by, removal.by))
   const other = (others.find(({ by }) => isMe(here, by)) ?? others[0])?.by
   const [who, name] = [removal.by.name, other?.name ?? say('someone')]
+  if (removal.did === 'used_up') {
+    return say('used_up_by_changed_by', { who: whoIs(here, removal.by), other: name })
+  }
   if (isMe(here, removal.by)) return say('removed_by_you_changed_by', { other: name })
 
   return other !== undefined && isMe(here, other)
@@ -83,7 +90,7 @@ const plainDeeds: Partial<Record<Touch['did'], TextKey>> = {
 export const deedOf = (
   here: Here,
   shown: ShownList,
-  { by, did, amount, unit, text }: Pick<Touch, 'by' | 'did'> & Partial<Touch>,
+  { by, did, amount, unit, text }: Did,
   name: string,
 ): string => {
   const { say } = here
