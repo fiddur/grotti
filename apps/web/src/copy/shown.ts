@@ -66,6 +66,8 @@ export const clearable = (items: readonly Item[]): Item[] =>
 
 const NOT_MADE_YET = 'new '
 
+export const isMade = (section_id: string): boolean => !section_id.startsWith(NOT_MADE_YET)
+
 const sectionsHeld = ({ households }: Copy, { list, sections }: HeldList): Section[] =>
   households.find(({ id }) => id === list.household_id)?.sections ?? sections
 
@@ -103,7 +105,7 @@ export const pickSection = (
 ): { section_id: string } | { section_name: string } => {
   const known = sections.find((one) => one.id === id) ?? sectionNamed(sections, name)
 
-  return known.id.startsWith(NOT_MADE_YET) ? { section_name: known.name } : { section_id: known.id }
+  return isMade(known.id) ? { section_id: known.id } : { section_name: known.name }
 }
 
 const withSectionFound = (copy: Copy, waiting: Waiting): Waiting => {

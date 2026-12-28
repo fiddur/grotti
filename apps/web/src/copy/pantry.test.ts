@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import type { TimedHouse } from '../testing/browsers.ts'
 import type { Making } from './waiting.ts'
 
+import { puttingAway } from '../pantry/putting.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { newId } from './new-id.ts'
 
@@ -396,4 +397,34 @@ it.each<[string, (two: Two) => Making[]]>([
   expect(before.length).toBeGreaterThan(0)
   expect(elin.store.now().waiting).toEqual([])
   expect(shownItems(two)).toEqual(before)
+})
+
+it('keeps what is done to new things that are put away before their new section has been sent', async () => {
+  const two = await startTwo()
+  const { house, elin, larder } = two
+  const { list_id } = house
+  elin.state.is_online = false
+  house.pass(1)
+  const flour = await buy(two, 'Mandelmjöl', 500, 'g')
+  await buy(two, 'Diskmedel', 1, 'flaska')
+  await elin.make({ operation: 'update_item', input: { list_id, item_id: flour, section_name: 'Bakning' } })
+  const pantry = elin.pantry()
+  if (pantry === undefined) throw new Error('There is no pantry')
+  const rows = (elin.shown(list_id)?.items ?? []).map((item) => ({
+    item,
+    place: larder,
+    quantities: item.total,
+  }))
+  await elin.make(...puttingAway(pantry, list_id, rows, newId))
+  const thing_id = elin.thing('Diskmedel')?.id ?? ''
+  await elin.make({ operation: 'add_comment', input: { id: newId(), thing_id, text: 'Under diskbänken' } })
+  elin.state.is_online = true
+  house.pass(1)
+  await elin.catchUp()
+
+  expect(elin.store.now().waiting).toEqual([])
+  expect(elin.thing('Diskmedel')?.comments.map(({ text }) => text)).toEqual(['Under diskbänken'])
+  expect(elin.thing('Mandelmjöl')?.stock.map(({ amounts }) => amounts)).toEqual([
+    [{ amount: 500, unit: 'g' }],
+  ])
 })
