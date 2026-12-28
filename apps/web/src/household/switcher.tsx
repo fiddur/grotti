@@ -61,11 +61,13 @@ export const SwitcherDialog = ({
 export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: AskedFor) => void }) => {
   const { say, household, households, choose } = here
   const { path, route } = useLocation()
-  const [isOpen, setOpen] = useState(false)
-  const box = useClosing(isOpen, () => setOpen(false))
+  const [top, setTop] = useState<number>()
+  const isOpen = top !== undefined
+  const close = () => setTop(undefined)
+  const box = useClosing(isOpen, close)
   const focusChosen = () => box.current?.querySelector('button')?.focus()
   const askFor = (what: AskedFor) => {
-    setOpen(false)
+    close()
     focusChosen()
     onAsk(what)
   }
@@ -81,7 +83,9 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
             ? undefined
             : `${household.name} ${householdOf(household, say)}. ${say('choose_household')}`
         }
-        onClick={() => setOpen(!isOpen)}
+        onClick={({ currentTarget }) =>
+          isOpen ? close() : setTop(currentTarget.getBoundingClientRect().bottom)
+        }
       >
         <Icon name="home" />
         <span>
@@ -91,7 +95,7 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
         <Icon name="down" />
       </button>
       {isOpen ? (
-        <div class="choices">
+        <div class="choices" style={{ top }}>
           {households.map((one) => (
             <button
               key={one.id}
@@ -101,7 +105,7 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
                 choose(one.id)
                 if (path.startsWith('/lists/')) route('/')
                 if (path.startsWith('/pantry/')) route('/pantry')
-                setOpen(false)
+                close()
                 focusChosen()
               }}
             >
