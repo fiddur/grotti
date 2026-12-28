@@ -707,7 +707,7 @@ type Change = (
 ) => Promise<unknown>
 
 const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): Change => {
-  const [kind, name, amount] = [random(13), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
+  const [which, name, amount] = [random(13), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
   const isElin = random(2) === 0
   const change = { id: crypto.randomUUID(), made_at: later(minutes) }
 
@@ -718,22 +718,35 @@ const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): C
       { list_id, item_id, change: { ...change, seen } },
       { thing_id, change: { ...change, seen } },
     ]
-    if (kind === 0) return ask(who, 'set_item_amount', { ...on, ...litres(amount) })
-    if (kind === 1) return ask(who, 'set_item_amount', { ...on, amount: null, unit: null })
-    if (kind === 2) return ask(who, 'tick_item', on)
-    if (kind === 3) return ask(who, 'untick_item', on)
-    if (kind === 4) {
-      return ask(who, 'add_items', { ...on, items: [{ id: item_id, name, ...litres(amount) }] })
-    }
-    if (kind === 5) return ask(who, 'use_up', { ...there, ...nowhere })
-    if (kind === 6) return ask(who, 'set_stock', { ...there, ...nowhere, level: 'plenty' })
-    if (kind === 7) return ask(who, 'remove_thing', there)
-    if (kind === 8) return ask(who, 'add_comment', { item_id, text: 'x', change: on.change })
-    if (kind === 9) return ask(who, 'remove_item', on)
-    if (kind === 10) return ask(who, 'clear_ticked', { ...on, item_ids: [item_id] })
-    if (kind === 11) return ask(who, 'put_away', { ...on, items: [{ item_id, ...litres(amount) }] })
+    const some = litres(amount)
+    const all: (() => Promise<unknown>)[] = [
+      () => ask(who, 'set_item_amount', { ...on, ...some }),
+      () => ask(who, 'set_item_amount', { ...on, amount: null, unit: null }),
+      () => ask(who, 'tick_item', on),
+      () => ask(who, 'untick_item', on),
+      () => ask(who, 'add_items', { ...on, items: [{ id: item_id, name, ...some }] }),
+      () => ask(who, 'use_up', { ...there, ...nowhere }),
+      () => ask(who, 'set_stock', { ...there, ...nowhere, level: 'plenty' }),
+      () => ask(who, 'remove_thing', there),
+      () => ask(who, 'add_comment', { item_id, text: 'x', change: on.change }),
+      () => ask(who, 'remove_item', on),
+      () => ask(who, 'clear_ticked', { ...on, item_ids: [item_id] }),
+      () => ask(who, 'put_away', { ...on, items: [{ item_id, ...some }] }),
+      () => ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...some }),
+    ]
 
-    return ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...litres(amount) })
+    return all[which % all.length]?.()
+  }
+}
+
+const mergeWhatIsThere = async ({ ask, elin, list_id, items, things }: ReturnType<typeof openHome>) => {
+  const [item, other_item] = await items()
+  if (item !== undefined && other_item !== undefined) {
+    await ask(elin, 'merge_items', { list_id, item_id: item.id, other_id: other_item.id })
+  }
+  const [thing, other_thing] = await things()
+  if (thing !== undefined && other_thing !== undefined) {
+    await ask(elin, 'merge_things', { thing_id: thing.id, other_id: other_thing.id })
   }
 }
 
@@ -745,8 +758,7 @@ it('gives the same as when they are made one after all of it', async () => {
 
     const after = async (order: 'merged first' | 'merged last') => {
       const home = openHome()
-      const { ask, elin, maja, list_id, add, have, items, things, itemCalled, thingCalled, shown, stockOf } =
-        home
+      const { ask, maja, list_id, add, have, items, things, itemCalled, thingCalled, shown, stockOf } = home
       await have({ name: 'Mjölk', stock: [litres(mjolk)] }, { name: 'Milk', stock: [litres(milk)] })
       await add({ name: 'Mjölk', ...litres(mjolk) }, { name: 'Milk', ...litres(milk) })
       const ids = Object.fromEntries(
@@ -763,14 +775,7 @@ it('gives the same as when they are made one after all of it', async () => {
       }
       if (order === 'merged last') await run()
       const marked = (await items()).some(({ kept }) => kept !== null)
-      const [item, other_item] = await items()
-      if (item !== undefined && other_item !== undefined) {
-        await ask(elin, 'merge_items', { list_id, item_id: item.id, other_id: other_item.id })
-      }
-      const [thing, other_thing] = await things()
-      if (thing !== undefined && other_thing !== undefined) {
-        await ask(elin, 'merge_things', { thing_id: thing.id, other_id: other_thing.id })
-      }
+      await mergeWhatIsThere(home)
       if (order === 'merged first') await run()
 
       return {
