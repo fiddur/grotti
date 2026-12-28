@@ -6,7 +6,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { bought, item, itemAlias, itemPart, itemTick, list, needBought } from '../db/schema.ts'
+import { bought, item, itemAlias, itemPart, itemTick, list, needBought, notice } from '../db/schema.ts'
 import {
   asComment,
   asTouch,
@@ -230,5 +230,6 @@ export const moveItemInto = (db: Database, from: string, item_id: string): void 
   db.update(itemPart).set({ item_id }).where(eq(itemPart.item_id, from)).run()
   db.update(needBought).set({ item_id }).where(eq(needBought.item_id, from)).run()
   db.update(bought).set({ item_id }).where(eq(bought.item_id, from)).run()
+  db.update(notice).set({ item_id }).where(eq(notice.item_id, from)).run()
   db.delete(item).where(eq(item.id, from)).run()
 }
