@@ -79,6 +79,7 @@ import io.github.fiddur.grotti.core.JUST_ADDED
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
+import io.github.fiddur.grotti.core.RowsNow
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.StillRows
@@ -89,7 +90,6 @@ import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.hasAnyLeft
-import io.github.fiddur.grotti.core.hasLanded
 import io.github.fiddur.grotti.core.hasSamePlaces
 import io.github.fiddur.grotti.core.icaWaitsFor
 import io.github.fiddur.grotti.core.isNeeded
@@ -258,7 +258,10 @@ private fun AddButton(onAdd: () -> Unit) =
 @Composable
 fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.textSoft)
 
-/** While someone adds things there are only the rows, and those with [added] ids, the last one first, are at the top. */
+/**
+ * While someone adds things there are only the rows after what is [first], and those with [added] ids, the last one first,
+ * are at the top of them.
+ */
 @Composable
 fun ItemsOnList(
     account: Account,
@@ -271,11 +274,12 @@ fun ItemsOnList(
     onPutAway: () -> Unit,
     onItem: (itemId: String) -> Unit,
     added: List<String>? = null,
+    first: (@Composable () -> Unit)? = null,
 ) {
     val isAdding = added != null
     val isFed = remember(shown) { shown.items.any { it.isNeeded } }
     val feeding = if (isAdding) emptyList() else shown.list.fedBy
-    val above = if (feeding.isEmpty()) 0 else 1
+    val above = listOf(first != null, feeding.isNotEmpty()).count { it }
     val showing = showing(open.household?.measures)
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isWaiting = contact != null && contact != Contact.GOOD
@@ -284,11 +288,12 @@ fun ItemsOnList(
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
     val sorted = remember(shown, added) { shown.sorted(added.orEmpty()).rows() }
-    val rows = stillRows(still, sorted, shown.items, place, isElsewhere)
+    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), place, isElsewhere)
+    val rows = placed.rows
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
-            if (hasLanded(before, rows)) {
+            if (placed.hasLanded) {
                 place.requestScrollToItem(0)
             } else if (!hasSamePlaces(before, rows)) {
                 val touchedAt = touched[0].takeIf { it != NOT_TOUCHED }
@@ -308,6 +313,7 @@ fun ItemsOnList(
         state = place,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp + covered),
     ) {
+        if (first != null) item(key = "first") { first() }
         if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
@@ -352,9 +358,10 @@ private fun stillRows(
     still: StillRows,
     next: List<ListRow>,
     items: List<Item>,
+    added: List<String>,
     place: LazyListState,
     isElsewhere: Boolean,
-): List<ListRow> {
+): RowsNow {
     var looks by remember { mutableIntStateOf(0) }
     val leave: () -> Unit = {
         still.leave()
@@ -370,7 +377,7 @@ private fun stillRows(
         looks++
     }
 
-    return remember(next, looks) { still.show(next, items) }
+    return remember(next, looks) { still.show(next, items, added) }
 }
 
 /** What stands under a row stays there when the row has less to say. */

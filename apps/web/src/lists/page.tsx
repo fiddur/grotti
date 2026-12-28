@@ -54,7 +54,7 @@ const useMoving = (list_id: string) => {
     if (isAdding) scrollTo(0, 0)
   }, [isAtList, isAdding])
 
-  return { route, goIn, goBack, at_list, isAdding }
+  return { route, goIn, goBack, at_list, isAdding, isAtList }
 }
 
 const People = ({ shown: { list } }: { shown: ShownList }) => (
@@ -180,8 +180,8 @@ const Side = ({
 const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: string | undefined }) => {
   const { list } = shown
   const { live, household, households, choose } = here
-  const { route, goIn, goBack, at_list, isAdding } = useMoving(list.id)
-  const { landed, land, adding } = useLanding(isAdding, isPhone)
+  const { route, goIn, goBack, at_list, isAdding, isAtList } = useMoving(list.id)
+  const { landed, land, adding } = useLanding(isAdding, isAtList, isPhone)
   const { groups, rows } = useStill(shown, here.lang, landed)
   const hasLeft = hasAnyLeft(groups)
   const [asked, setAsked] = useState<Asked>()

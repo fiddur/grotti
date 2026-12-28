@@ -173,6 +173,32 @@ describe('rows that stay where they are', () => {
     expect(landing([], milk, bread, eggs)).toEqual(['all: milk bread eggs', false])
   })
 
+  it('knows what is added from what comes back to the things that were just added', () => {
+    const { still, show, wait } = stillAt()
+    const landing = (landed: string[], ...items: Item[]) => {
+      const { groups, has_landed } = still.show(shownWith(...items), 'en', landed)
+
+      return [written(groups), has_landed]
+    }
+    const again = { ...eggs, also_ids: ['more eggs'] }
+    show(milk, bread)
+    landing(['eggs'], milk, eggs)
+    landing(['milk', 'eggs'], milk, eggs)
+    expect(landing(['more eggs', 'milk', 'eggs'], milk, eggs)).toEqual(['landed: milk eggs', false])
+    expect(landing(['more eggs', 'milk', 'eggs'], milk, again)).toEqual(['landed: eggs milk', true])
+    wait(STILL)
+    still.settle()
+    expect(landing(['more eggs', 'milk', 'eggs'], milk, ticked(again))).toEqual([
+      'landed: milk, cart: eggs*',
+      false,
+    ])
+    still.touch()
+    expect(landing(['more eggs', 'milk', 'eggs'], milk, again)).toEqual(['landed: milk, cart: eggs', false])
+    wait(STILL)
+    still.settle()
+    expect(landing(['more eggs', 'milk', 'eggs'], milk, again)).toEqual(['landed: eggs milk', false])
+  })
+
   it('does not say that all is done before the last row has moved', () => {
     const { still } = stillAt()
     still.show(shownWith(milk), 'en')

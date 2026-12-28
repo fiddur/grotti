@@ -1,4 +1,4 @@
-import type { Item } from '@grotti/shared'
+import type { Item, Section } from '@grotti/shared'
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
@@ -40,8 +40,14 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
   const field = useRef<HTMLDivElement>(null)
   const mayMake = households.some(({ id, role }) => id === list.household_id && role === 'runs')
 
-  const put = (section: ReturnType<typeof pickSection>) => {
+  const current = sections.find(({ id }) => id === item.section_id)
+  const picked = (section: Section | undefined) =>
+    section === undefined ? { section_id: NONE } : pickSection(sections, section)
+
+  const put = (chosen: Section | undefined) => {
     setNaming(false)
+    const section = picked(chosen)
+    if (JSON.stringify(section) === JSON.stringify(picked(current))) return
     void live.make({
       operation: 'update_item',
       input: { list_id: item.list_id, item_id: item.id, ...section },
@@ -52,16 +58,15 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
     <div class="section-field" ref={field}>
       <Choice
         label={say('section')}
-        value={isNaming ? NEW : (sections.find(({ id }) => id === item.section_id)?.id ?? NONE)}
+        value={isNaming ? NEW : (current?.id ?? NONE)}
         options={[
           { value: NONE, label: say('no_section') },
           ...sections.map(({ id, name }) => ({ value: id, label: name })),
           ...(mayMake ? [{ value: NEW, label: say('new_section') }] : []),
         ]}
         onValue={(id) => {
-          const section = sections.find((one) => one.id === id)
           if (id === NEW) setNaming(true)
-          else put(section === undefined ? { section_id: NONE } : pickSection(sections, section))
+          else put(sections.find((one) => one.id === id))
         }}
       />
       {isNaming ? (
@@ -69,7 +74,7 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
           here={here}
           onName={(name) => {
             field.current?.querySelector('select')?.focus()
-            put(pickSection(sections, { id: NEW, name }))
+            put({ id: NEW, name })
           }}
         />
       ) : null}

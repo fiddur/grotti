@@ -29,18 +29,6 @@ fun isMoved(before: List<ListRow>, after: List<ListRow>): Boolean {
 
 fun hasSamePlaces(one: List<ListRow>, other: List<ListRow>): Boolean = one.places() == other.places()
 
-private fun List<ListRow>.landed(): List<String> =
-    filterIsInstance<ListRow.OfItem>().filter { it.group == JUST_ADDED }.map { it.key }
-
-/** Whether something was just added, also when it was on the list already. It is then at the top. */
-fun hasLanded(before: List<ListRow>, after: List<ListRow>): Boolean {
-    val were = before.landed()
-    val now = after.landed()
-    val last = now.firstOrNull() ?: return false
-
-    return last !in were || (last != were.first() && were.first() in now)
-}
-
 /** Whether anything is left to buy or to choose about, as far as the rows show it. */
 fun List<ListRow>.hasAnyLeft(): Boolean = any { it is ListRow.OfItem && it.group != ENOUGH_AT_HOME && it.group != TICKED_OFF }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -66,6 +68,9 @@ private val BETWEEN_LETTERS = 150.milliseconds
 
 /** As many as the longest hint takes on a phone, so that what is below stays in its place. */
 private const val HINT_LINES = 2
+
+/** On a phone on its side, the keyboard leaves no room for the heading. */
+private val LOW = 260.dp
 
 /** Nothing is told when it fails, since the phone has suggestions of its own. */
 @Composable
@@ -230,9 +235,9 @@ private fun OftenInARow(
     onAdd: (WrittenItem, thingId: String?) -> Unit,
 ) =
     Column {
-        GroupName(stringResource(R.string.often_bought), Modifier.padding(horizontal = 12.dp))
+        GroupName(stringResource(R.string.often_bought))
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             often.forEach { known ->
@@ -265,6 +270,16 @@ private fun Often(name: String, about: String, isOnList: Boolean, onAdd: () -> U
         }
     }
 }
+
+@Composable
+private fun Hint(added: String) = Text(
+    if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
+    Modifier.padding(start = 4.dp, top = 8.dp, end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    color = colors.textSoft,
+    minLines = HINT_LINES,
+    maxLines = HINT_LINES,
+    overflow = TextOverflow.Ellipsis,
+)
 
 /**
  * Stays open after each thing, since there is often one more. The list is shown meanwhile, with what was added first, and
@@ -300,49 +315,50 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val often = oftenBought(account, shown)
-        PageHeader(stringResource(R.string.add_to, shown.list.name), "", onBack)
-        Field(
-            text,
-            {
-                text = it
-                added = ""
-            },
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).focusRequester(focus),
-            label = stringResource(R.string.add),
-            placeholder = stringResource(R.string.add_example),
-            onEnter = { add(readItem(text), null) },
-        )
-        val shows = written.name.isEmpty() to often.map { it.name }
-        Column(Modifier.weight(1f).missedWhenItMoves(shows)) {
-            if (written.name.isEmpty()) {
-                Text(
-                    if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
-                    Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    color = colors.textSoft,
-                    minLines = HINT_LINES,
-                    maxLines = HINT_LINES,
-                    overflow = TextOverflow.Ellipsis,
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val isLow = maxHeight < LOW * LocalDensity.current.fontScale
+            Column {
+                if (!isLow) PageHeader(stringResource(R.string.add_to, shown.list.name), "", onBack)
+                Field(
+                    text,
+                    {
+                        text = it
+                        added = ""
+                    },
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp).focusRequester(focus),
+                    label = stringResource(R.string.add),
+                    placeholder = stringResource(R.string.add_example),
+                    onEnter = { add(readItem(text), null) },
                 )
-                if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
-                ItemsOnList(
-                    account,
-                    open,
-                    shown,
-                    make,
-                    isElsewhere = false,
-                    covered = 0.dp,
-                    onClear = {},
-                    onPutAway = {},
-                    onItem,
-                    ids,
-                )
-            } else {
-                Column(
-                    Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 24.dp),
-                ) {
-                    Offers(account, shown, written, showing, add)
+                val shows = written.name.isEmpty() to often.map { it.name }
+                Column(Modifier.weight(1f).missedWhenItMoves(shows)) {
+                    if (written.name.isEmpty()) {
+                        ItemsOnList(
+                            account,
+                            open,
+                            shown,
+                            make,
+                            isElsewhere = false,
+                            covered = 0.dp,
+                            onClear = {},
+                            onPutAway = {},
+                            onItem,
+                            ids,
+                        ) {
+                            Column {
+                                Hint(added)
+                                if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
+                            }
+                        }
+                    } else {
+                        Column(
+                            Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 24.dp),
+                        ) {
+                            Offers(account, shown, written, showing, add)
+                        }
+                    }
                 }
             }
         }

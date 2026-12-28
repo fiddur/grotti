@@ -20,7 +20,7 @@ class StillTest {
 
     private fun sorted(vararg items: Item) = ShownList(byAge, emptyList(), items.toList()).sorted().rows()
 
-    private fun rows(vararg items: Item) = still.show(sorted(*items), items.toList())
+    private fun rows(vararg items: Item) = still.show(sorted(*items), items.toList()).rows
 
     private fun show(vararg items: Item) = rows(*items).joinToString(" ") { row ->
         when (row) {
@@ -79,9 +79,11 @@ class StillTest {
         assertEquals("milk bread eggs", show(milk, bread, eggs))
     }
 
+    private fun showNow(added: List<String>, vararg items: Item) =
+        still.show(ShownList(byAge, emptyList(), items.toList()).sorted(added).rows(), items.toList(), added)
+
     private fun showAdded(added: List<String>, vararg items: Item) =
-        still.show(ShownList(byAge, emptyList(), items.toList()).sorted(added).rows(), items.toList())
-            .filterIsInstance<ListRow.OfItem>().map { it.key }
+        showNow(added, *items).rows.filterIsInstance<ListRow.OfItem>().map { it.key }
 
     @Test
     fun `shows what is added at once, also when it was there and the rows are used`() {
@@ -89,9 +91,12 @@ class StillTest {
         still.touch()
         assertEquals(listOf("eggs", "milk", "bread"), showAdded(listOf("eggs"), milk, bread, eggs))
         still.touch()
-        assertEquals(listOf("bread", "eggs", "milk"), showAdded(listOf("bread", "eggs"), milk, bread, eggs))
+        val rye = bread.copy(alsoIds = listOf("rye"))
+        assertEquals(listOf("bread", "eggs", "milk"), showAdded(listOf("rye", "eggs"), milk, rye, eggs))
         still.touch()
-        assertEquals(listOf("eggs", "bread", "milk"), showAdded(listOf("eggs", "bread"), milk, bread, eggs))
+        val omelette = eggs.copy(alsoIds = listOf("omelette"))
+        val all = listOf("omelette", "rye", "eggs")
+        assertEquals(listOf("eggs", "bread", "milk"), showAdded(all, milk, rye, omelette))
     }
 
     @Test
@@ -103,6 +108,33 @@ class StillTest {
         clock += STILL
         still.settle()
         assertEquals(listOf("milk", "bread", "eggs"), showAdded(added, milk, bread, eggs.ticked()))
+    }
+
+    @Test
+    fun `waits when something that was just added comes back from the cart`() {
+        val added = listOf("eggs")
+        showAdded(emptyList(), milk, bread)
+        showAdded(added, milk, bread, eggs)
+        showAdded(added, milk, bread, eggs.ticked())
+        still.settle()
+        assertEquals(listOf("milk", "bread", "eggs"), showAdded(added, milk, bread, eggs.ticked()))
+        clock += STILL
+        still.touch()
+        val now = showNow(added, milk, bread, eggs)
+        assertEquals(listOf("milk", "bread", "eggs"), now.rows.filterIsInstance<ListRow.OfItem>().map { it.key })
+        assertFalse(now.hasLanded)
+        still.settle()
+        assertEquals(listOf("eggs", "milk", "bread"), showAdded(added, milk, bread, eggs))
+    }
+
+    @Test
+    fun `knows what is added when it is there, also when it is there already`() {
+        val again = eggs.copy(alsoIds = listOf("more eggs"))
+        val added = listOf("more eggs", "eggs")
+        assertFalse(showNow(listOf("eggs"), milk, eggs).hasLanded)
+        assertFalse(showNow(added, milk, eggs).hasLanded)
+        assertTrue(showNow(added, milk, again).hasLanded)
+        assertFalse(showNow(added, milk, again).hasLanded)
     }
 
     @Test

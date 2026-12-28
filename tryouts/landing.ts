@@ -2,7 +2,7 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
-import { backToList, inGroup, makeList, thing } from './shopping.ts'
+import { backToList, inGroup, makeList, openItem, thing, untilStill } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -18,6 +18,14 @@ const write = async (page: Page, text: string) => {
 
 const isInField = (page: Page): Promise<boolean> =>
   page.getByLabel('Add to the list', { exact: true }).evaluate((field) => field === document.activeElement)
+
+const topOfField = async (page: Page): Promise<number> => {
+  await untilStill(page)
+
+  return page
+    .getByLabel('Add to the list', { exact: true })
+    .evaluate((field) => Math.round(field.getBoundingClientRect().top))
+}
 
 export const seesItLand = async (
   ok: Ok,
@@ -48,6 +56,19 @@ export const seesItLand = async (
   await thing(page, 'juice').waitFor()
   ok(true, 'on a phone, the list is there while things are added')
   await shoot(page, 'adding')
+  await write(page, 'juice')
+  await inGroup(page, JUST_ADDED, 'juice').waitFor()
+  const top = await topOfField(page)
+  for (const text of ['2 lemons', '1 l juice']) await write(page, text)
+  await inGroup(page, JUST_ADDED, 'juice').getByText('3').waitFor()
+  ok(
+    (await topOfField(page)) === top && (await namesIn(page, JUST_ADDED)).join() === 'juice,lemons',
+    'the field stays where it is when more is added of what was just added',
+  )
+  await openItem(page, 'lemons')
+  await backToList(page)
+  await inGroup(page, JUST_ADDED, 'lemons').waitFor()
+  ok(true, 'what was just added is still there after a look at one of them')
   await backToList(page)
   await page.getByRole('region', { name: JUST_ADDED, exact: true }).waitFor({ state: 'detached' })
   await thing(page, 'lemons').waitFor()

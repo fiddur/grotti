@@ -1,6 +1,7 @@
 import type { Lang } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
+import { hasId } from '@grotti/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -12,9 +13,6 @@ import { inTheirPlaces, isMoved, isSame, placed } from './places.ts'
 export const STILL = 4000
 
 const ELSEWHERE = 1000
-
-const landedIn = (groups: readonly PlacedGroup[]): string[] =>
-  groups.flatMap(({ kind, rows }) => (kind === 'landed' ? rows.map(({ item }) => item.id) : []))
 
 export const createStill = (now: () => number) => {
   const state: {
@@ -40,18 +38,21 @@ export const createStill = (now: () => number) => {
     ): { groups: PlacedGroup[]; has_moved: boolean; has_landed: boolean } => {
       const next = placed(groupsOf(shown, lang, landed))
       const { places } = state
-      if (landed.join() !== state.landed.join()) {
+      const there = landed.filter(
+        (id) => state.landed.includes(id) || shown.items.some((item) => hasId(item, id)),
+      )
+      const has_landed = there.some((id) => !state.landed.includes(id))
+      const is_done = there.length === 0 && state.landed.length > 0
+      if (has_landed || is_done) {
         state.until = 0
         state.is_due = true
       }
-      state.landed = landed
+      state.landed = there
       if (places !== undefined && now() >= state.until && !isFree() && isMoved(places, next)) {
         state.until = now() + STILL
       }
       const isHeld = places !== undefined && now() < state.until
       const groups = isHeld ? inTheirPlaces(places, shown) : next
-      const known = landedIn(places ?? [])
-      const has_landed = landedIn(groups).some((id) => !known.includes(id))
       state.is_due = false
       state.places = groups
 
