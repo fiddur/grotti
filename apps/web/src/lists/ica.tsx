@@ -13,7 +13,7 @@ interface OnList {
 }
 
 export const IcaMark = ({ here: { say }, list: { ica_state }, onAsk }: OnList) =>
-  ica_state === null ? null : (
+  ica_state === undefined ? null : (
     <button
       type="button"
       class={`chip wide-only${ica_state === 'in_step' ? '' : ' warning'}`}

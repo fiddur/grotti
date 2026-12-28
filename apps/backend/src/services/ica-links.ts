@@ -44,7 +44,8 @@ const AgreedSchema = z.object({
   ),
   leaving: z.array(z.string()),
   seen: z.int(),
-  held_since: z.string().nullable(),
+  read_at: z.string().nullable(),
+  held: z.object({ since: z.string(), reads: z.int() }).nullable(),
   gone_since: z.string().nullable(),
 })
 
@@ -166,7 +167,8 @@ export const syncLink = async (
       () => {
         const before = db.select().from(icaLink).where(isThis).get()
         update(to)
-        if (before !== undefined && before.state !== to.state) {
+        const is_renamed = to.ica_name !== undefined && to.ica_name !== before?.ica_name
+        if (before !== undefined && (before.state !== to.state || is_renamed)) {
           logList(db, list_id, { by: null, at: deps.now().toISOString() })
         }
       },
@@ -204,6 +206,7 @@ export const syncLink = async (
     } else if (typeof synced !== 'string') {
       mark({
         state: synced.is_in_step ? 'in_step' : 'waiting',
+        ica_name: synced.name,
         last_fetched_at: at,
         ...(synced.has_sent ? { last_sent_at: at } : {}),
       })

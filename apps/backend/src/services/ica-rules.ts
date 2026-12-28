@@ -15,6 +15,7 @@ type Field = keyof Face
 export interface Ours extends Face {
   id: string
   seq: number
+  thing_id: string | null
 }
 
 export interface Theirs extends Face {
@@ -34,13 +35,14 @@ export interface Agreed {
   pairs: Pair[]
   leaving: string[]
   seen: number
-  held_since: string | null
+  read_at: string | null
+  held: { since: string; reads: number } | null
   gone_since: string | null
 }
 
 export type Step =
   | { do: 'change'; item_id: string; seen: number; to: Partial<Face> }
-  | { do: 'take_off'; item_id: string; seen: number }
+  | { do: 'take_off'; item_id: string; seen: number; at: string | null }
   | { do: 'add'; row: Theirs }
 
 export interface RowChange {
@@ -54,7 +56,14 @@ export interface Sending {
   deleted: string[]
 }
 
-export const NOTHING_AGREED: Agreed = { pairs: [], leaving: [], seen: 0, held_since: null, gone_since: null }
+export const NOTHING_AGREED: Agreed = {
+  pairs: [],
+  leaving: [],
+  seen: 0,
+  read_at: null,
+  held: null,
+  gone_since: null,
+}
 
 const LONGEST_NAME = 200
 const LONGEST_UNIT = 40
@@ -62,7 +71,9 @@ const MOST = 1_000_000
 const PIECES = 'st'
 const MANY = 5
 const HOLD = 3 * 60 * 1000
+const READS = 4
 const TRIES = 3
+const TRIES_IN_ALL = 2 * TRIES
 
 const fields: readonly Field[] = ['name', 'quantity', 'is_ticked']
 
@@ -83,9 +94,10 @@ const oneQuantity = (all: readonly Quantity[]): Quantity | null => {
   return unit.length > LONGEST_UNIT ? null : { ...first, unit }
 }
 
-export const oursOf = ({ id, seq, name, to_buy, ticks }: Item): Ours => ({
+export const oursOf = ({ id, seq, name, thing_id, to_buy, ticks }: Item): Ours => ({
   id,
   seq,
+  thing_id,
   name,
   quantity: oneQuantity(to_buy),
   is_ticked: ticks.length > 0,
@@ -110,12 +122,20 @@ export interface IcaRow {
   is_ticked: boolean
 }
 
-export const theirsOf = (row: IcaRow): Theirs | undefined => {
+const tidied = (text: string): string => text.normalize('NFC').trim().replaceAll(/\s+/g, ' ')
+
+const readRow = (written: string, names: ReadonlySet<string>): ReturnType<typeof readItem> => {
+  const read = readItem(written)
+
+  return read.name === '' || names.has(written) ? { name: written, amount: null, unit: null } : read
+}
+
+export const theirsOf = (row: IcaRow, names: ReadonlySet<string> = new Set()): Theirs | undefined => {
   const { id, amount, unit, is_ticked } = row
-  const written = row.name.normalize('NFC').trim().replaceAll(/\s+/g, ' ')
+  const written = tidied(row.name)
   if (written === '') return undefined
   const quantity = quantityIn(amount, unit)
-  const read = quantity === null ? readItem(written) : { name: written, amount: null, unit: null }
+  const read = quantity === null ? readRow(written, names) : { name: written, amount: null, unit: null }
 
   return {
     id,
@@ -125,19 +145,31 @@ export const theirsOf = (row: IcaRow): Theirs | undefined => {
   }
 }
 
+export const theirsIn = (rows: readonly IcaRow[], { pairs }: Agreed, ours: readonly Ours[]): Theirs[] => {
+  const names = new Set(
+    [...ours, ...pairs.flatMap((pair) => [pair.ours, pair.theirs ?? pair.ours])].map(({ name }) =>
+      tidied(name),
+    ),
+  )
+  const known = new Map(pairs.map(({ row_id, theirs }) => [row_id, theirs]))
+
+  return rows.flatMap((row) => {
+    const before = known.get(row.id) ?? null
+
+    return theirsOf(row, names) ?? (before === null ? [] : [{ id: row.id, ...before }])
+  })
+}
+
 export const rowWith = (
   row: IcaRow,
-  { name, quantity, is_ticked = row.is_ticked }: Partial<Face>,
+  { name = row.name, quantity, is_ticked = row.is_ticked }: Partial<Face>,
 ): IcaRow => ({
   id: row.id,
+  name,
   is_ticked,
   ...(quantity === undefined
-    ? { name: name ?? row.name, amount: row.amount, unit: row.unit }
-    : {
-        name: name ?? theirsOf(row)?.name ?? row.name,
-        amount: quantity?.amount ?? null,
-        unit: quantity?.unit ?? null,
-      }),
+    ? { amount: row.amount, unit: row.unit }
+    : { amount: quantity?.amount ?? null, unit: quantity?.unit ?? null }),
 })
 
 const isSameQuantity = (one: Quantity | null, other: Quantity | null): boolean =>
@@ -158,6 +190,18 @@ const faceOf = ({ name, quantity, is_ticked }: Face): Face => ({ name, quantity,
 
 const byId = <One extends { id: string }>(all: readonly One[]): Map<string, One> =>
   new Map(all.map((one) => [one.id, one]))
+
+export const isUnreadable = ({ pairs }: Agreed, theirs: readonly Theirs[] | undefined): boolean => {
+  if (theirs === undefined) return pairs.some((pair) => pair.theirs !== null)
+  const rows = byId(theirs)
+  const amounts = pairs.flatMap((pair) => {
+    const row = rows.get(pair.row_id)
+
+    return row === undefined || pair.theirs === null || pair.theirs.quantity === null ? [] : [row.quantity]
+  })
+
+  return amounts.length >= MANY && amounts.every((amount) => amount === null)
+}
 
 interface Taken {
   pair: Pair
@@ -188,7 +232,13 @@ const isManyAtOnce = (gone: readonly Pair[], pairs: readonly Pair[]): boolean =>
   return missing >= MANY && missing * 2 >= all
 }
 
-const isHeld = (since: string, now: Date): boolean => now.getTime() - Date.parse(since) < HOLD
+const heldFor = (before: Agreed['held'], now: Date): NonNullable<Agreed['held']> => ({
+  since: before?.since ?? now.toISOString(),
+  reads: (before?.reads ?? 0) + 1,
+})
+
+const isStillHeld = ({ since, reads }: NonNullable<Agreed['held']>, now: Date): boolean =>
+  reads < READS || now.getTime() - Date.parse(since) < HOLD
 
 const pairWith = (ours: Ours, row: Theirs): Taken => {
   const { id: item_id, seq: seen, name, quantity, is_ticked } = ours
@@ -207,66 +257,122 @@ const pairWith = (ours: Ours, row: Theirs): Taken => {
   }
 }
 
-export const takeIn = (
-  { pairs, leaving, seen, held_since }: Agreed,
-  { ours, theirs, now }: { ours: readonly Ours[]; theirs: readonly Theirs[]; now: Date },
-): { agreed: Agreed; steps: Step[] } => {
-  const [items, rows] = [byId(ours), byId(theirs)]
-  const gone = pairs.filter(({ row_id, theirs: before }) => before !== null && !rows.has(row_id))
-  const since = isManyAtOnce(gone, pairs) ? (held_since ?? now.toISOString()) : null
-  const waits = since !== null && isHeld(since, now)
+export type ThingNamed = (name: string) => string | null
 
-  const known = pairs.flatMap((pair): Taken[] => {
-    const row = rows.get(pair.row_id)
-    if (row !== undefined) return [takeChanges(pair, items.get(pair.item_id), row)]
-    if (pair.theirs === null || waits) return [{ pair, steps: [] }]
+const isLike = (thingNamed: ThingNamed, { name, thing_id }: Ours, row: Theirs): boolean =>
+  nameKey(name) === nameKey(row.name) || (thing_id !== null && thingNamed(row.name) === thing_id)
 
-    return []
-  })
-  const taken_off = waits
-    ? []
-    : gone.map(({ item_id, seen: known_to }): Step => ({ do: 'take_off', item_id, seen: known_to }))
+interface Met {
+  met: Taken[]
+  added: Theirs[]
+}
 
-  const [paired_items, paired_rows] = [
-    new Set(pairs.map(({ item_id }) => item_id)),
-    new Set([...pairs.map(({ row_id }) => row_id), ...leaving]),
-  ]
-  const free = ours.filter(({ id, is_ticked }) => !paired_items.has(id) && !is_ticked)
-  const fresh = theirs.filter(({ id, is_ticked }) => !paired_rows.has(id) && !is_ticked)
-  const { met, added } = fresh.reduce<{ met: Taken[]; added: Step[] }>(
-    (so_far, row) => {
-      const used = new Set(so_far.met.map(({ pair }) => pair.item_id))
-      const like = free.find(({ id, name }) => !used.has(id) && nameKey(name) === nameKey(row.name))
+const meet = (
+  fresh: readonly Theirs[],
+  open: readonly Ours[],
+  { without_row, thingNamed }: { without_row: ReadonlyMap<string, Pair>; thingNamed: ThingNamed },
+): Met =>
+  fresh.reduce<Met>(
+    ({ met, added }, row) => {
+      const used = new Set(met.map(({ pair }) => pair.item_id))
+      const like = open.find((one) => !used.has(one.id) && isLike(thingNamed, one, row))
+      if (like === undefined) return { met, added: [...added, row] }
+      const before = without_row.get(like.id)
+      const taken =
+        before === undefined || before.theirs === null
+          ? pairWith(like, row)
+          : takeChanges({ ...before, row_id: row.id, tries: 0 }, like, row)
 
-      return like === undefined
-        ? { ...so_far, added: [...so_far.added, { do: 'add', row }] }
-        : { ...so_far, met: [...so_far.met, pairWith(like, row)] }
+      return { met: [...met, taken], added }
     },
     { met: [], added: [] },
   )
+
+export const takeIn = (
+  { pairs, leaving, seen, read_at, held }: Agreed,
+  {
+    ours,
+    theirs,
+    now,
+    thingNamed = () => null,
+  }: { ours: readonly Ours[]; theirs: readonly Theirs[]; now: Date; thingNamed?: ThingNamed },
+): { agreed: Agreed; steps: Step[] } => {
+  const [items, rows] = [byId(ours), byId(theirs)]
+  const missing = pairs.filter(({ row_id }) => !rows.has(row_id))
+  const without_row = new Map(missing.map((pair) => [pair.item_id, pair]))
+  const isTicked = ({ id, is_ticked }: Ours): boolean =>
+    is_ticked || without_row.get(id)?.theirs?.is_ticked === true
+
+  const paired_items = new Set(pairs.filter(({ row_id }) => rows.has(row_id)).map(({ item_id }) => item_id))
+  const paired_rows = new Set([...pairs.map(({ row_id }) => row_id), ...leaving])
+  const { met, added } = meet(
+    theirs.filter(({ id, is_ticked }) => !paired_rows.has(id) && !is_ticked),
+    ours.filter((one) => !paired_items.has(one.id) && !isTicked(one)),
+    { without_row, thingNamed },
+  )
+
+  const met_items = new Set(met.map(({ pair }) => pair.item_id))
+  const left = missing.filter(({ item_id }) => !met_items.has(item_id))
+  const gone = left.filter((pair) => pair.theirs !== null)
+  const holding = isManyAtOnce(gone, pairs) ? heldFor(held, now) : null
+  const is_held = holding !== null && isStillHeld(holding, now)
+  const isBoughtAgain = ({ item_id }: Pair): boolean => {
+    const one = items.get(item_id)
+
+    return one !== undefined && isTicked(one) && added.some((row) => isLike(thingNamed, one, row))
+  }
+  const [waiting, taken_off] = [
+    left.filter((pair) => pair.theirs === null || (is_held && !isBoughtAgain(pair))),
+    gone.filter((pair) => !is_held || isBoughtAgain(pair)),
+  ]
+  const known = pairs.flatMap((pair): Taken[] => {
+    const row = rows.get(pair.row_id)
+    if (row !== undefined) return [takeChanges(pair, items.get(pair.item_id), row)]
+
+    return waiting.includes(pair) ? [{ pair, steps: [] }] : []
+  })
 
   return {
     agreed: {
       pairs: [...known, ...met].map(({ pair }) => pair),
       leaving,
       seen,
-      held_since: waits ? since : null,
+      read_at,
+      held: is_held ? holding : null,
       gone_since: null,
     },
-    steps: [...[...known, ...met].flatMap(({ steps }) => steps), ...taken_off, ...added],
+    steps: [
+      ...[...known, ...met].flatMap(({ steps }) => steps),
+      ...taken_off.map(({ item_id, seen: known_to }): Step => ({
+        do: 'take_off',
+        item_id,
+        seen: known_to,
+        at: read_at,
+      })),
+      ...added.map((row): Step => ({ do: 'add', row })),
+    ],
   }
 }
 
-export const withAdded = (agreed: Agreed, row: Theirs, item_id: string): Agreed =>
-  agreed.pairs.some((pair) => pair.item_id === item_id)
-    ? { ...agreed, leaving: [...agreed.leaving, row.id] }
-    : {
-        ...agreed,
-        pairs: [
-          ...agreed.pairs,
-          { item_id, row_id: row.id, seen: agreed.seen, ours: faceOf(row), theirs: faceOf(row), tries: 0 },
-        ],
-      }
+export const withAdded = (
+  agreed: Agreed,
+  row: Theirs,
+  { item_id, theirs }: { item_id: string; theirs: readonly Theirs[] },
+): Agreed => {
+  const before = agreed.pairs.find((pair) => pair.item_id === item_id)
+  const face = faceOf(row)
+  if (before === undefined) {
+    const pair = { item_id, row_id: row.id, seen: agreed.seen, ours: face, theirs: face, tries: 0 }
+
+    return { ...agreed, pairs: [...agreed.pairs, pair] }
+  }
+  if (theirs.some(({ id }) => id === before.row_id)) {
+    return { ...agreed, leaving: [...agreed.leaving, row.id] }
+  }
+  const moved = { ...before, row_id: row.id, theirs: face, tries: 0 }
+
+  return { ...agreed, pairs: agreed.pairs.map((pair) => (pair === before ? moved : pair)) }
+}
 
 const changesFor = ({ ours, theirs }: Pair, now: Ours): Field[] =>
   theirs === null ? [] : fields.filter((field) => !isSame(field, now, ours) && !isSame(field, now, theirs))
@@ -275,6 +381,35 @@ const newRowId = (): string => newId().toUpperCase()
 
 const losesAmount = (pair: Pair, now: Ours): boolean =>
   now.quantity === null && changesFor(pair, now).includes('quantity')
+
+const isAsSent = ({ ours }: Pair, now: Ours): boolean => fields.every((field) => isSame(field, now, ours))
+
+const isResting = (pair: Pair, now: Ours): boolean =>
+  pair.theirs === null && pair.tries >= TRIES_IN_ALL && isAsSent(pair, now)
+
+const readyToMake = (pair: Pair, now: Ours): Pair => {
+  if (pair.theirs !== null || isResting(pair, now)) return pair
+  const is_new = pair.tries > 0 && !isAsSent(pair, now)
+
+  return {
+    ...pair,
+    row_id: is_new || pair.tries === TRIES ? newRowId() : pair.row_id,
+    ours: faceOf(now),
+    tries: is_new ? 0 : pair.tries,
+  }
+}
+
+const rowFor = (one: Ours): Pair => ({
+  item_id: one.id,
+  row_id: newRowId(),
+  seen: one.seq,
+  ours: faceOf(one),
+  theirs: null,
+  tries: 0,
+})
+
+const withNameOf = (to: Partial<Face>, row: Theirs): Partial<Face> =>
+  to.quantity === undefined ? to : { name: row.name, ...to }
 
 export const sendOut = (
   before: Agreed,
@@ -289,39 +424,31 @@ export const sendOut = (
   const replaced = held.filter(({ pair, one }) => losesAmount(pair, one)).map(({ pair }) => pair.row_id)
   const kept = held.map(({ pair, one }) =>
     replaced.includes(pair.row_id)
-      ? { ...pair, row_id: newRowId(), ours: faceOf(one), theirs: null, tries: 0 }
-      : pair,
+      ? { ...pair, row_id: newRowId(), ours: faceOf(one), theirs: null }
+      : readyToMake(pair, one),
   )
   const dropped = before.pairs.filter(({ item_id }) => !items.has(item_id)).map(({ row_id }) => row_id)
   const paired = new Set(kept.map(({ item_id }) => item_id))
-  const fresh = ours
-    .filter(({ id, is_ticked }) => !paired.has(id) && !is_ticked)
-    .map((one): Pair => {
-      return {
-        item_id: one.id,
-        row_id: newRowId(),
-        seen: one.seq,
-        ours: faceOf(one),
-        theirs: null,
-        tries: 0,
-      }
-    })
-  const pairs = [...kept, ...fresh]
+  const pairs = [...kept, ...ours.filter(({ id, is_ticked }) => !paired.has(id) && !is_ticked).map(rowFor)]
   const leaving = [...new Set([...before.leaving, ...dropped, ...replaced])]
 
   return {
     agreed: { ...before, pairs, leaving },
     sending: {
-      created: pairs.flatMap(({ item_id, row_id, theirs: known }) => {
-        const one = items.get(item_id)
+      created: pairs.flatMap((pair) => {
+        const one = items.get(pair.item_id)
 
-        return one === undefined || known !== null ? [] : [{ id: row_id, ...faceOf(one) }]
+        return one === undefined || pair.theirs !== null || isResting(pair, one)
+          ? []
+          : [{ id: pair.row_id, ...faceOf(one) }]
       }),
       changed: kept.flatMap((pair) => {
-        const one = items.get(pair.item_id)
-        const changed = one === undefined || !rows.has(pair.row_id) ? [] : changesFor(pair, one)
+        const [one, row] = [items.get(pair.item_id), rows.get(pair.row_id)]
+        const changed = one === undefined || row === undefined ? [] : changesFor(pair, one)
 
-        return one === undefined || changed.length === 0 ? [] : [{ id: pair.row_id, to: only(one, changed) }]
+        return one === undefined || row === undefined || changed.length === 0
+          ? []
+          : [{ id: pair.row_id, to: withNameOf(only(one, changed), row) }]
       }),
       deleted: leaving.filter((id) => rows.has(id)),
     },
@@ -331,11 +458,14 @@ export const sendOut = (
 export const isNothing = ({ created, changed, deleted }: Sending): boolean =>
   created.length + changed.length + deleted.length === 0
 
+const triesAfter = (pair: Pair, is_as_before: boolean): number =>
+  pair.theirs === null || is_as_before ? pair.tries + 1 : 1
+
 const settled = (pair: Pair, one: Ours, before: Theirs | undefined, after: Theirs): Pair => {
   const sent = pair.theirs === null ? fields : changesFor(pair, one)
   const missed = sent.filter((field) => !isSame(field, one, after))
   const isAsBefore = before !== undefined && missed.every((field) => isSame(field, before, after))
-  const tries = missed.length === 0 ? 0 : isAsBefore ? pair.tries + 1 : 1
+  const tries = missed.length === 0 ? 0 : triesAfter(pair, isAsBefore)
   const again = tries < TRIES ? missed : []
   const took = fields.filter((field) => !again.includes(field))
 
@@ -348,6 +478,9 @@ const settled = (pair: Pair, one: Ours, before: Theirs | undefined, after: Their
   }
 }
 
+const notThere = (pair: Pair): Pair =>
+  pair.theirs === null ? { ...pair, tries: Math.min(pair.tries + 1, TRIES_IN_ALL) } : pair
+
 export const settle = (
   agreed: Agreed,
   {
@@ -355,40 +488,47 @@ export const settle = (
     before,
     after,
     seen,
-  }: { ours: readonly Ours[]; before: readonly Theirs[]; after: readonly Theirs[]; seen: number },
+    read_at,
+  }: {
+    ours: readonly Ours[]
+    before: readonly Theirs[]
+    after: readonly Theirs[]
+    seen: number
+    read_at: string
+  },
 ): Agreed => {
   const [items, earlier, rows] = [byId(ours), byId(before), byId(after)]
 
   return {
     ...agreed,
     seen,
+    read_at: agreed.held === null ? read_at : agreed.read_at,
     leaving: agreed.leaving.filter((id) => rows.has(id)),
     pairs: agreed.pairs.map((pair) => {
       const [one, row] = [items.get(pair.item_id), rows.get(pair.row_id)]
+      if (one === undefined) return pair
 
-      return one === undefined || row === undefined ? pair : settled(pair, one, earlier.get(row.id), row)
+      return row === undefined ? notThere(pair) : settled(pair, one, earlier.get(row.id), row)
     }),
   }
 }
 
-export const isInStep = (
-  { pairs, leaving, held_since }: Agreed,
+export const howItStands = (
+  { pairs, leaving, held }: Agreed,
   { ours, theirs }: { ours: readonly Ours[]; theirs: readonly Theirs[] },
-): boolean => {
+): { is_in_step: boolean; has_more: boolean } => {
   const [items, rows] = [byId(ours), byId(theirs)]
+  const standing = pairs.map((pair) => {
+    const one = items.get(pair.item_id)
+    const is_in_step =
+      one !== undefined && pair.theirs !== null && rows.has(pair.row_id) && changesFor(pair, one).length === 0
 
-  return (
-    held_since === null &&
-    leaving.length === 0 &&
-    pairs.every((pair) => {
-      const one = items.get(pair.item_id)
+    return { is_in_step, has_more: !is_in_step && !(one !== undefined && isResting(pair, one)) }
+  })
+  const is_waiting = held !== null || leaving.length > 0
 
-      return (
-        one !== undefined &&
-        rows.has(pair.row_id) &&
-        pair.theirs !== null &&
-        changesFor(pair, one).length === 0
-      )
-    })
-  )
+  return {
+    is_in_step: !is_waiting && standing.every((one) => one.is_in_step),
+    has_more: is_waiting || standing.some((one) => one.has_more),
+  }
 }

@@ -74,6 +74,18 @@ describe('a link', () => {
     expect((await ask(elin, 'get_list', { list_id })).items.map(({ name }) => name)).toEqual(['Bröd'])
   })
 
+  it('goes by the name that the list has in ICA now, and tells those who follow it', async () => {
+    const { db, elin, there, sync, changesDuring } = openLinked()
+    await sync()
+    there.list.name = 'Storhandling'
+    const told = await changesDuring(sync)
+    const again = await changesDuring(sync)
+
+    expect(icaStatus(db, elin.viewer()).links[0]?.ica_name).toBe('Storhandling')
+    expect(told).toHaveLength(1)
+    expect(again).toEqual([])
+  })
+
   it('waits when ICA does not answer, and carries on afterwards', async () => {
     const { ask, elin, list_id, there, row, sync } = openLinked()
     await sync()

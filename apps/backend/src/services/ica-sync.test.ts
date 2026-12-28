@@ -63,6 +63,14 @@ const openLink = () => {
     wait: (minutes: number) => {
       clock.at += minutes * 60_000
     },
+    syncFor: async (minutes: number) => {
+      for (let past = 0; past < minutes; past += 1) {
+        clock.at += 60_000
+        await syncAs(elin)
+      }
+
+      return syncAs(elin)
+    },
   }
 }
 
@@ -89,6 +97,19 @@ describe('the first time', () => {
     expect(shown()).toEqual(['Bröd 3 st', 'Mjölk 2 l'])
     expect(there.ids()).toHaveLength(2)
     expect(there.shown()).toEqual(['Bröd 3 st', 'mjölk 2 l'])
+  })
+
+  it('takes a thing that the pantry knows by both names as the same', async () => {
+    const { add, ask, elin, household_id, there, sync, shown } = openLink()
+    const things = [{ name: 'Fil', other_names: ['Filmjölk'] }]
+    await ask(elin, 'add_things', { household_id, things })
+    await add(elin, 'Fil', 1, 'l')
+    there.add('Filmjölk', { amount: 1, unit: 'l' })
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(shown()).toEqual(['Fil 1 l'])
+    expect(there.shown()).toEqual(['Filmjölk 1 l'])
   })
 
   it('leaves what is ticked already alone on both sides', async () => {
@@ -120,6 +141,19 @@ describe('the first time', () => {
 
     expect(shown()).toEqual(['mjölk 2 l'])
     expect(there.shown()).toEqual(['2 l mjölk'])
+  })
+
+  it('moves the amount out of the name when it changes here, unless the number belongs to the name', async () => {
+    const { add, ask, elin, on, there, sync, shown } = openLink()
+    there.add('2 l mjölk')
+    await add(elin, '7 up')
+    await sync()
+    await ask(elin, 'set_item_amount', { ...on('mjölk'), amount: 3, unit: 'l' })
+    await ask(elin, 'set_item_amount', { ...on('7 up'), amount: 6, unit: null })
+    await sync()
+
+    expect(there.shown()).toEqual(['7 up 6 st', 'mjölk 3 l'])
+    expect(shown()).toEqual(there.shown())
   })
 })
 
@@ -259,17 +293,33 @@ describe('later', () => {
   })
 
   it('waits before it believes that most of the list is gone', async () => {
-    const { add, elin, there, sync, shown, wait } = await linked()
+    const { add, elin, there, sync, syncFor, shown } = await linked()
     for (const name of ['Ost', 'Smör', 'Kaffe', 'Te']) await add(elin, name)
     await sync()
     for (const id of there.ids()) there.remove(id)
 
-    expect(await sync()).toMatchObject({ is_in_step: false })
+    expect(await sync()).toMatchObject({ is_in_step: false, has_more: true })
     expect(shown()).toHaveLength(6)
     expect(there.shown()).toEqual([])
-    wait(4)
-    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(await syncFor(4)).toMatchObject({ is_in_step: true, has_more: false })
     expect(shown()).toEqual([])
+  })
+
+  it('does not believe it after two empty answers, however long it was between them', async () => {
+    const { add, elin, there, sync, shown, wait } = await linked()
+    for (const name of ['Ost', 'Smör', 'Kaffe', 'Te']) await add(elin, name)
+    await sync()
+    const { read } = there.ica
+    there.ica.read = () => Promise.resolve({ name: 'Hemma', rows: [] })
+    await sync()
+    wait(10)
+    await sync()
+    expect(shown()).toHaveLength(6)
+    there.ica.read = read
+    await sync()
+
+    expect(shown()).toHaveLength(6)
+    expect(there.shown()).toHaveLength(6)
   })
 
   it('loses nothing when the list at ICA is only empty for a moment', async () => {
@@ -278,7 +328,7 @@ describe('later', () => {
     await sync()
     const before = shown()
     const read = there.ica.read
-    there.ica.read = () => Promise.resolve([])
+    there.ica.read = () => Promise.resolve({ name: 'Handla', rows: [] })
     await sync()
     there.ica.read = read
     wait(4)
@@ -286,6 +336,95 @@ describe('later', () => {
 
     expect(shown()).toEqual(before)
     expect(there.shown()).toEqual(before)
+  })
+
+  it.each([3, 6, 9])(
+    'starts a new list at ICA when all %i things there were removed first',
+    async (count) => {
+      const { add, elin, there, sync, syncFor, shown } = await linked()
+      const more = ['Ost', 'Smör', 'Kaffe', 'Te', 'Lök', 'Ägg', 'Dill'].slice(0, count - 2)
+      for (const name of more) await add(elin, name)
+      await sync()
+      for (const id of there.ids()) there.remove(id)
+      there.add('Mjölk', { amount: 3, unit: 'l' })
+      there.add('Bröd')
+      there.add('Glass')
+      await sync()
+
+      expect(there.shown()).toEqual(['Bröd', 'Glass', 'Mjölk 3 l'])
+      expect(await syncFor(5)).toMatchObject({ is_in_step: true })
+      expect(there.shown()).toEqual(['Bröd', 'Glass', 'Mjölk 3 l'])
+      expect(shown()).toEqual(there.shown())
+    },
+  )
+
+  it('takes what was bought off, and adds it anew, when a new list at ICA has it too', async () => {
+    const { add, ask, elin, on, item, there, sync, syncFor, shown } = await linked()
+    for (const name of ['Ost', 'Smör', 'Kaffe', 'Te', 'Lök']) await add(elin, name)
+    await ask(elin, 'tick_item', on('Mjölk'))
+    await sync()
+    const before = item('Mjölk').id
+    for (const id of there.ids()) there.remove(id)
+    there.add('Mjölk', { amount: 1, unit: 'l' })
+    await sync()
+
+    expect(item('Mjölk').id).not.toBe(before)
+    expect(there.shown()).toEqual(['Mjölk 1 l'])
+    await syncFor(5)
+    expect(shown()).toEqual(['Mjölk 1 l'])
+    expect(there.shown()).toEqual(['Mjölk 1 l'])
+  })
+
+  it('keeps what the same person did here after ICA was last read, though the row is gone there', async () => {
+    const { ask, elin, on, there, sync, item, wait } = await linked()
+    there.remove(there.idOf('Mjölk'))
+    there.remove(there.idOf('Bröd'))
+    wait(60 * 60)
+    await ask(elin, 'set_item_amount', { ...on('Mjölk'), amount: 3, unit: 'l' })
+    await sync()
+
+    expect(there.shown()).toEqual(['Mjölk 3 l'])
+    expect(item('Mjölk').kept).toBeNull()
+    expect(await sync()).toMatchObject({ is_in_step: true })
+  })
+
+  it('keeps it also while it waits before it believes that much is gone', async () => {
+    const { add, ask, elin, maja, on, there, sync, syncFor, shown } = await linked()
+    for (const name of ['Ost', 'Smör', 'Kaffe', 'Te']) await add(elin, name)
+    await sync()
+    for (const id of there.ids()) there.remove(id)
+    await syncFor(2)
+    await ask(elin, 'set_item_amount', { ...on('Mjölk'), amount: 3, unit: 'l' })
+    await ask(elin, 'tick_item', on('Ost'))
+    await ask(maja, 'tick_item', on('Te'))
+    await syncFor(5)
+
+    expect(shown()).toEqual(['Mjölk 3 l', 'x Ost', 'x Te'])
+    expect(there.shown()).toEqual(['Mjölk 3 l'])
+  })
+
+  it('takes away what the same person changed here before the row was removed at ICA', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    await ask(elin, 'set_item_amount', { ...on('Mjölk'), amount: 3, unit: 'l' })
+    await sync()
+    there.remove(there.idOf('Mjölk'))
+    await sync()
+
+    expect(shown()).toEqual(['Bröd'])
+    expect(there.shown()).toEqual(['Bröd'])
+  })
+
+  it('writes over what somebody changed in the same row at ICA in the moment it is sent', async () => {
+    const { ask, maja, on, there, sync, shown } = await linked()
+    await ask(maja, 'set_item_amount', { ...on('Mjölk'), amount: 4, unit: 'l' })
+    there.between.push(
+      () => undefined,
+      () => there.change(there.idOf('Mjölk'), { is_ticked: true }),
+    )
+    await sync()
+
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 4 l'])
+    expect(shown()).toEqual(there.shown())
   })
 
   it('does not make a row twice when the answer to the first was lost', async () => {
@@ -426,11 +565,7 @@ describe('whatever happens', () => {
         await sync()
       }
       there.between.length = 0
-      link.wait(4)
-      await sync()
-      link.wait(4)
-      await sync()
-      await sync()
+      await link.syncFor(12)
 
       const { pairs } = link.kept.agreed
       const known = new Set(pairs.map(({ row_id }) => row_id))

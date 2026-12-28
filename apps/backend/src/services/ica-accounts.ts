@@ -145,16 +145,22 @@ export const connectIca = async (
   }
 }
 
+export const keysToGiveBack = (deps: Asker, account_id: string): (() => void) => {
+  const keys = keysOf(deps, account_id)
+
+  return () => giveBack(deps, keys)
+}
+
 export const disconnectIca = ({ deps, viewer, now }: SignedInCall): { done: true } => {
   const { db } = deps
   const { id: account_id } = viewer.account
   const doing = { by: null, at: now.toISOString() }
-  const keys = keysOf(deps, account_id)
+  const giveKeysBack = keysToGiveBack(deps, account_id)
   const links = db.select().from(icaLink).where(eq(icaLink.account_id, account_id)).all()
   for (const { list_id } of links) stopLink(db, list_id, doing)
   db.delete(icaConnection).where(eq(icaConnection.account_id, account_id)).run()
   dropNotices(db, { app_stopped: ICA, account_id }, doing)
-  giveBack(deps, keys)
+  giveKeysBack()
 
   return { done: true }
 }

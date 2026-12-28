@@ -23,6 +23,12 @@ export interface Asking {
 
 export type AskOutside = (url: URL, asking: Asking) => Promise<OutsideAnswer>
 
+export const withoutAnswer = (failure: unknown): Error =>
+  Object.assign(
+    new Error(failure instanceof Error ? failure.message : 'It failed'),
+    failure instanceof Error && 'code' in failure ? { code: failure.code } : {},
+  )
+
 const closed = () => {
   const networks = new BlockList()
   const ranges: [string, number][] = [
@@ -97,6 +103,7 @@ export const askOutside: AskOutside = (
       return
     }
 
+    const fail = (failure: Error) => reject(withoutAnswer(failure))
     const ask = url.protocol === 'http:' ? askOpenly : askSafely
     const asked = ask(
       url,
@@ -128,9 +135,9 @@ export const askOutside: AskOutside = (
             cookies: answer.headers['set-cookie'],
           }),
         )
-        answer.on('error', reject)
+        answer.on('error', fail)
       },
     )
-    asked.on('error', reject)
+    asked.on('error', fail)
     asked.end(body)
   })

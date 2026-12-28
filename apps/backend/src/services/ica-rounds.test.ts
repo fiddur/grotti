@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { House } from '../testing/house.ts'
 
 import { icaConnection, icaLink, notice } from '../db/schema.ts'
+import { refusalIn } from '../refusal.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeIca } from '../testing/ica.ts'
 import { makeApp } from '../testing/people.ts'
@@ -45,7 +46,7 @@ const openServer = () => {
   return { ...house, ica, clock, person, failures, wait, signIn, link, names, state }
 }
 
-const nameOf = (row: Record<string, unknown>) => row['productName']
+const nameOf = (row: Record<string, unknown>) => String(row['productName'])
 
 describe('signing in to ICA', () => {
   it('keeps the key sealed, and neither the personal number nor the password', async () => {
@@ -115,6 +116,38 @@ describe('signing in to ICA', () => {
 
     expect(String(failure)).not.toContain(person.personal_number)
     expect(JSON.stringify(failure)).not.toContain(person.personal_number)
+  })
+
+  it('passes on what went wrong, but nothing of what ICA answered', async () => {
+    const broken = Object.assign(new Error('Parse Error: Invalid header'), {
+      code: 'HPE_INVALID_HEADER_TOKEN',
+      rawPacket: Buffer.from('{"access_token":"_0XBsecret"}'),
+    })
+    const { db, ask, elin } = openHouse({ ask_outside: () => Promise.reject(broken) })
+    saveSettings(db, { ica_on: true })
+    const failure: unknown = await ask(elin, 'connect_ica', {
+      personal_number: '199001019802',
+      password: 'hemligt',
+    }).catch((problem: unknown) => problem)
+    const cause = failure instanceof Error ? failure.cause : undefined
+
+    expect(refusalIn(failure)?.error).toBe('other_server_failed')
+    expect(cause).toMatchObject({ message: broken.message, code: broken.code })
+    expect(cause).not.toHaveProperty('rawPacket')
+  })
+
+  it('says that ICA failed when it sends the sign-in on to something that is no address', async () => {
+    const { person, ica } = openServer()
+    const lost = openHouse({
+      ask_outside: async (url, asking) => {
+        const answer = await ica.ask_outside(url, asking)
+
+        return answer.location === undefined ? answer : { ...answer, location: 'https://[_0XBsecret' }
+      },
+    })
+    saveSettings(lost.db, { ica_on: true })
+
+    expect(await lost.answerTo(lost.elin, 'connect_ica', person)).toBe('other_server_failed')
   })
 
   it('says that ICA failed when the server is not in Sweden or ICA does not answer', async () => {
@@ -222,7 +255,13 @@ describe('keeping in step', () => {
   it('changes only what changed in a row, and keeps what ICA has written about it', async () => {
     const { ask, elin, list_id, link, wait } = openServer()
     const there = await link()
-    there.rows.push({ offlineId: 'app-1', productName: 'Mjölk', articleGroupId: 10, isSmartItem: true })
+    there.rows.push({
+      offlineId: 'app-1',
+      productName: 'Mjölk',
+      articleGroupId: 10,
+      isSmartItem: true,
+      isStrikedOver: false,
+    })
     await wait(5000)
     const [item] = (await ask(elin, 'get_list', { list_id })).items
     await ask(elin, 'tick_item', { list_id, item_id: item?.id ?? '' })
@@ -291,6 +330,160 @@ describe('keeping in step', () => {
     expect(failures).toHaveLength(tries)
     expect(meanwhile).toBe('waiting')
     expect(there.rows.map(nameOf)).toEqual(['Mjölk'])
+  })
+
+  it.each([
+    ['sent and fetched now', 'sync_ica_now'],
+    ['signed in again', 'connect_ica'],
+  ] as const)('no longer rests when somebody has %s after ICA was down', async (_, how) => {
+    const { ask, elin, list_id, link, person, wait, ica } = openServer()
+    const there = await link()
+    await wait(5000)
+    ica.held.is_down = true
+    await wait(130 * MINUTE)
+    ica.held.is_down = false
+    if (how === 'sync_ica_now') await ask(elin, how, { list_id })
+    else await ask(elin, how, person)
+    await wait(20_000)
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    await wait(5000)
+
+    expect(there.rows.map(nameOf)).toEqual(['Mjölk'])
+  })
+
+  it.each([
+    ['the rows are left out', 'rows', 3],
+    ['the rows are left out', 'rows', 7],
+    ['the names are called something else', 'productName', 3],
+    ['the names are called something else', 'productName', 7],
+    ['the ticks are called something else', 'isStrikedOver', 3],
+    ['the amounts are called something else', 'quantity', 7],
+  ] as const)('leaves the list here as it is when %s (%s, %i things)', async (_, field, count) => {
+    const { ask, elin, list_id, link, wait, ica, state, failures } = openServer()
+    const items = Array.from({ length: count }, (__, at) => ({
+      name: `Sak ${'abcdefg'.charAt(at)}`,
+      amount: 2,
+    }))
+    await ask(elin, 'add_items', { list_id, items })
+    await link()
+    await wait(5000)
+    const on = async () =>
+      (await ask(elin, 'get_list', { list_id })).items.map(({ name, to_buy, ticks }) => ({
+        name,
+        to_buy,
+        ticks,
+      }))
+    const before = await on()
+    ica.held.leaves_out = field
+    const sent = ica.seen.filter(({ method }) => method === 'POST').length
+    await wait(11 * MINUTE)
+
+    expect(await on()).toEqual(before)
+    expect(await state()).toBe('waiting')
+    expect(failures).not.toHaveLength(0)
+    expect(ica.seen.filter(({ method }) => method === 'POST')).toHaveLength(sent)
+    ica.held.leaves_out = null
+    await wait(10 * MINUTE)
+    expect(await state()).toBe('in_step')
+    expect(await on()).toEqual(before)
+  })
+
+  it('leaves a thing as it is when only its own row cannot be read', async () => {
+    const { ask, elin, list_id, link, names, wait } = openServer()
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }, { name: 'Bröd' }] })
+    const there = await link()
+    await wait(5000)
+    there.rows = there.rows.map((row) =>
+      row['productName'] === 'Mjölk' ? { ...row, productName: ' ' } : row,
+    )
+    await wait(11 * MINUTE)
+
+    expect(await names()).toEqual(['Bröd', 'Mjölk'])
+  })
+
+  it('stops sending a name that starts with a number once ICA has it', async () => {
+    const { ask, elin, list_id, link, names, wait, ica, state } = openServer()
+    const all = ['7 up', '2 dl grädde', '3 minuters havregryn', '2 Mjölk', '2 l']
+    await ask(elin, 'add_items', { list_id, items: all.slice(0, 2).map((name) => ({ name })) })
+    const there = await link()
+    await wait(5000)
+    await ask(elin, 'add_items', { list_id, items: all.slice(2).map((name) => ({ name })) })
+    await wait(5000)
+    const sent = ica.seen.length
+    await wait(4 * MINUTE)
+
+    expect(ica.seen).toHaveLength(sent)
+    expect(await state()).toBe('in_step')
+    expect(await names()).toEqual(all.toSorted())
+    expect(there.rows.map(nameOf).toSorted()).toEqual(all.toSorted())
+  })
+
+  it('asks seldom about a row that ICA never takes, and tries again when the thing changes', async () => {
+    const { ask, elin, list_id, link, wait, ica, state } = openServer()
+    const there = await link()
+    ica.held.refuses = 'Mjölk'
+    await wait(5000)
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }, { name: 'Bröd' }] })
+    await wait(30 * MINUTE)
+    const sends = ica.seen.filter(({ url }) => url.endsWith('/sync')).length
+    const waiting = await state()
+    await wait(30 * MINUTE)
+
+    expect(sends).toBeLessThan(10)
+    expect(waiting).toBe('waiting')
+    expect(ica.seen.filter(({ url }) => url.endsWith('/sync'))).toHaveLength(sends)
+    ica.held.refuses = null
+    const [item] = (await ask(elin, 'get_list', { list_id })).items.filter(({ name }) => name === 'Mjölk')
+    await ask(elin, 'set_item_amount', { list_id, item_id: item?.id ?? '', amount: 2, unit: 'l' })
+    await wait(5000)
+    expect(there.rows.map(nameOf).toSorted()).toEqual(['Bröd', 'Mjölk'])
+    expect(await state()).toBe('in_step')
+  })
+
+  it('makes a new row when the answer was lost and the row was removed at ICA meanwhile', async () => {
+    const { ask, elin, list_id, link, wait, ica, state } = openServer()
+    const there = await link()
+    await wait(5000)
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+    ica.held.loses_answer = () => {
+      const [row] = there.rows
+      ica.remove(there, String(row?.['offlineId']))
+    }
+    await wait(5 * MINUTE)
+
+    expect(there.rows.map(nameOf)).toEqual(['Mjölk'])
+    expect(await state()).toBe('in_step')
+  })
+
+  it('does not say that it is in step while the person whose account it uses is paused', async () => {
+    const { db, ask, sten, elin, link, wait } = openServer()
+    await link()
+    await wait(5000)
+    const state = () => db.select().from(icaLink).get()?.state
+    const before = state()
+    await ask(sten, 'pause_user', { account_id: elin.id })
+    await wait(10 * MINUTE)
+    const meanwhile = state()
+    await ask(sten, 'resume_user', { account_id: elin.id })
+    await wait(10 * MINUTE)
+
+    expect([before, meanwhile, state()]).toEqual(['in_step', 'waiting', 'in_step'])
+  })
+
+  it('lets go of a link that waits for a sign-in when that person no longer sees the list', async () => {
+    const { db, ask, elin, maja, household_id, list_id, person, wait, ica } = openServer()
+    const there = ica.add('Hemma')
+    await ask(maja, 'connect_ica', person)
+    await ask(maja, 'link_ica_list', { list_id, ica_list_id: there.offlineId })
+    await wait(5000)
+    ica.refresh.clear()
+    await wait(60 * MINUTE)
+    const before = db.select().from(icaLink).get()?.state
+    await ask(elin, 'remove_member', { household_id, account_id: maja.id })
+    await wait(5000)
+
+    expect(before).toBe('sign_in_again')
+    expect(db.select().from(icaLink).all()).toEqual([])
   })
 
   it('tells the person once when ICA wants them to sign in again, and leaves ICA alone until then', async () => {
@@ -415,6 +608,17 @@ describe('signing out of ICA', () => {
 
     await expect.poll(() => ica.refresh.has(old)).toBe(false)
     expect(ica.refresh.size).toBe(1)
+  })
+})
+
+describe('removing somebody who has signed in to ICA', () => {
+  it('gives their key back', async () => {
+    const { ask, sten, elin, ica, signIn } = openServer()
+    await signIn()
+    expect(ica.refresh.size).toBe(1)
+    await ask(sten, 'remove_user', { account_id: elin.id })
+
+    await expect.poll(() => ica.refresh.size).toBe(0)
   })
 })
 

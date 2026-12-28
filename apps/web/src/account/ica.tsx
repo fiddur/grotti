@@ -53,7 +53,7 @@ const LinkOne = ({
         onValue={setChosen}
       />
       {list === undefined ? null : (
-        <IcaPick here={here} list={list} onChanged={onChanged} onCancel={onClose} />
+        <IcaPick here={here} list={list} onChanged={onChanged} onLinked={onClose} onCancel={onClose} />
       )}
     </Dialog>
   )

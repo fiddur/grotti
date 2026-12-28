@@ -5945,8 +5945,7 @@
             "type": "string"
           },
           "ica_state": {
-            "nullable": true,
-            "description": "How the link to ICA is doing",
+            "description": "How the link to ICA is doing. Left out when there is none",
             "allOf": [
               {
                 "$ref": "#/components/schemas/IcaLinkState"
@@ -5954,7 +5953,6 @@
             ]
           },
           "ica_through": {
-            "nullable": true,
             "description": "Whose ICA account the link uses",
             "allOf": [
               {
@@ -5986,11 +5984,9 @@
           "ticking",
           "latest",
           "ica_name",
-          "ica_state",
-          "ica_through",
           "deleted_at"
         ],
-        "description": "A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, and made_by, ticking, latest and ica_through are null"
+        "description": "A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, made_by, ticking and latest are null, and ica_through is left out"
       },
       "Me": {
         "type": "object",

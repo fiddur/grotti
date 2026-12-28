@@ -218,6 +218,14 @@ try {
   await page.getByRole('button', { name: 'In step with ICA' }).waitFor({ state: 'detached' })
   const after = [namesThere().join(), await page.locator('.open-it').count()]
   ok(before.join() === after.join(), 'both lists keep what they have when the link is removed')
+
+  await page.goto('/account')
+  await press(page, 'Link a list')
+  await page.getByRole('radio', { name: /Handla/ }).check()
+  await press(page, 'Link the lists')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await page.getByRole('link', { name: /Handla/ }).waitFor()
+  ok(true, 'a list is linked from the account page too, and the dialog closes')
   ok(problems.length === 0, `no problems ${problems.join(' | ')}`)
 } finally {
   await browser.close()
