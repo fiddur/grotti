@@ -36,7 +36,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
   been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
   rules, `sync.ts` sends and reads, and `live.ts` decides when. `made.ts` notes each change in `localStorage` until it is
-  in IndexedDB, which does not finish when the page is left. `offline.test.ts` and `pantry.test.ts` try what two
+  in IndexedDB, which does not finish when the page is left. A page takes over
+  what another one left there, and keeps the note until the change is sent when nothing can be saved. `offline.test.ts` and `pantry.test.ts` try what two
   people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
   a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.

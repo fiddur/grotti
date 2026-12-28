@@ -32,9 +32,11 @@ private fun seenBy(open: OpenList, shown: ShownList): String {
     return when {
         household != null -> {
             val count = household.members.size
+            val members = household.members.map { it.person.id }.toSet()
+            val guests = shown.list.guests.map { it.person }.filter { it.id !in members }
             val inHousehold = pluralStringResource(R.plurals.people_in, count, household.name, count)
 
-            (listOf(inHousehold) + shown.list.guests.map { it.person.name }).joinToString()
+            (listOf(inHousehold) + guests.map { it.name }).joinToString()
         }
         people.size < 2 -> stringResource(R.string.nobody_else)
         else -> people.joinToString { it.name }

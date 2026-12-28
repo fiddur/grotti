@@ -7,6 +7,7 @@ import type { Contact, Outcome, Sent, Sync } from './sync.ts'
 import type { Making } from './waiting.ts'
 
 import { unsentIn, withoutWaiting, withWaiting } from './copy.ts'
+import { withNoted } from './made.ts'
 
 export interface LiveNow {
   copy: Copy
@@ -48,7 +49,7 @@ export const createLive = ({
   stamp: () => { id: string; at: number; version: string }
   isSeen: () => boolean
   onHello: () => void
-  notes: Pick<Notes, 'write' | 'forget'>
+  notes: Notes
 }) => {
   const state: {
     now: LiveNow
@@ -59,15 +60,18 @@ export const createLive = ({
     stopWaiting?: (() => void) | undefined
     hangUp?: (() => void) | undefined
     is_leaving: boolean
+    had_waiting: boolean
+    noted: Set<string>
     open: string | null
   } = {
     now: { copy: store.now(), contact: 'asking', sent: undefined, here: [] },
     failures: 0,
     losses: 0,
     is_leaving: false,
+    had_waiting: unsentIn(store.now()).length > 0,
+    noted: new Set(),
     open: null,
   }
-  const had_waiting = unsentIn(store.now()).length > 0
   const followers = new Set<() => void>()
 
   const put = (change: Partial<LiveNow>) => {
@@ -108,7 +112,7 @@ export const createLive = ({
   }
 
   const whatToTell = (sent: Sent, was: LiveNow['contact']): Pick<LiveNow, 'sent'> | undefined => {
-    const was_away = was === 'asking' ? had_waiting : was !== 'good' || state.failures > 0
+    const was_away = was === 'asking' ? state.had_waiting : was !== 'good' || state.failures > 0
     const isLate = was !== 'good' && was_away && sent.count > 0
 
     return isLate || sent.kept.length > 0 || sent.lists_gone.length > 0
@@ -131,9 +135,37 @@ export const createLive = ({
     }
   }
 
+  const forgetKept = () => {
+    const waiting = new Set(store.now().waiting.map(({ id }) => id))
+    const kept = [...state.noted].filter((id) => store.keeps() || !waiting.has(id))
+    notes.forget(kept)
+    for (const id of kept) state.noted.delete(id)
+  }
+
+  const leftBehind = () => notes.read().filter(({ waiting }) => !state.noted.has(waiting.id))
+
+  const takeNoted = async (): Promise<boolean> => {
+    forgetKept()
+    const noted = leftBehind()
+    if (noted.length === 0) return false
+    const { version } = stamp()
+    const { person, waiting } = await store.change((copy) => withNoted(copy, noted, version))
+    if (person === null) return false
+    notes.forget(noted.filter(({ person_id }) => person_id !== person.id).map((one) => one.waiting.id))
+    const known = new Set(waiting.map(({ id }) => id))
+    const taken = noted.filter((one) => known.has(one.waiting.id))
+    for (const one of taken) state.noted.add(one.waiting.id)
+    forgetKept()
+    if (taken.length > 0) state.had_waiting = true
+
+    return taken.length > 0
+  }
+
   const run = async (): Promise<Outcome> => {
+    if (leftBehind().length > 0) await takeNoted()
     const outcome = await sync.catchUp()
     settle(outcome)
+    if (await takeNoted()) void catchUp()
 
     return outcome
   }
@@ -159,15 +191,18 @@ export const createLive = ({
     const stamps = all.map((made) => ({ made, stamped: stamp() }))
     const ids = stamps.map(({ stamped }) => stamped.id)
     const withAll = (copy: Copy) =>
-      stamps.reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+      stamps
+        .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
+        .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
     const { person, waiting } = withAll(store.now())
     if (person !== null) {
       notes.write(
         waiting.filter(({ id }) => ids.includes(id)).map((one) => ({ person_id: person.id, waiting: one })),
       )
     }
-    await store.change((copy) => withAll(withoutWaiting(copy, ids)))
-    notes.forget(ids)
+    await store.change(withAll)
+    for (const id of ids) state.noted.add(id)
+    forgetKept()
     void catchUp()
   }
 
@@ -201,10 +236,18 @@ export const createLive = ({
       return () => followers.delete(tell)
     },
     make,
+    takeNoted,
+    takeLeft: async () => {
+      if (await takeNoted()) void catchUp()
+    },
     catchUp,
     refresh,
     leave,
-    clear: sync.clear,
+    clear: async () => {
+      await sync.clear()
+      notes.forget(notes.read().map(({ waiting }) => waiting.id))
+      state.noted.clear()
+    },
     keeps: store.keeps,
     isOnlyHere: () => !store.keeps() && unsentIn(store.now()).length > 0,
     forgetSent: () => put({ sent: undefined }),

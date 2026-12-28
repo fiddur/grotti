@@ -40,6 +40,7 @@ it('reads what was noted and not forgotten, and nothing else', () => {
   const storage = makeStorage()
   storage.setItem('grotti_household', 'Ekbacken')
   storage.setItem('grotti_made broken', '{')
+  storage.setItem('grotti_made strange', '{"person_id":"elin"}')
   const notes = notesIn(() => storage)
   notes.write([early, late])
   expect(notes.read()).toEqual([early, late])

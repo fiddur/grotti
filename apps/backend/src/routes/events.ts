@@ -75,8 +75,10 @@ export const registerEventsRoute = (app: FastifyInstance, deps: Deps): void => {
       if (viewer.connection === null) keepSession(deps, request, reply, now)
 
       const out = new PassThrough()
-      const send: Send = (kind, data, id) =>
-        out.write(`event: ${kind}\n${id === undefined ? '' : `id: ${id}\n`}data: ${JSON.stringify(data)}\n\n`)
+      const send: Send = (kind, data, seq) =>
+        out.write(
+          `event: ${kind}\n${seq === undefined ? '' : `id: ${seq}\n`}data: ${JSON.stringify(data)}\n\n`,
+        )
       const end = () => {
         leave()
         out.end()

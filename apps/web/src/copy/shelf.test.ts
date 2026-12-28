@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest'
+
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { emptyCopy } from './copy.ts'
@@ -56,4 +58,29 @@ it('does the same when the database may not be opened', async () => {
   expect((await shelf.change((copy) => ({ ...copy, seen: 1 }))).seen).toBe(1)
   expect(shelf.keeps()).toBe(false)
   expect(open).toHaveBeenCalledTimes(2)
+})
+
+it('aborts what it was doing and closes the database when the page is left, and does it again later', async () => {
+  const databases: { abort: Mock; close: Mock }[] = []
+  const open = () => {
+    const [abort, close] = [vi.fn(), vi.fn()]
+    databases.push({ abort, close })
+    const request = { ...silent(), result: undefined }
+    const transaction = () => ({ ...silent(), abort, objectStore: () => ({ get: () => request }) })
+
+    return {
+      result: { transaction, close },
+      addEventListener: (kind: string, hear: () => void) => {
+        if (kind === 'success') queueMicrotask(hear)
+      },
+    }
+  }
+  vi.stubGlobal('indexedDB', { open })
+  const shelf = databaseShelf('0.1.0', () => 'id')
+  void shelf.change((copy) => copy)
+  await vi.advanceTimersByTimeAsync(10)
+  shelf.rest()
+  expect(databases).toHaveLength(1)
+  expect(databases[0]?.abort).toHaveBeenCalledTimes(1)
+  expect(databases[0]?.close).toHaveBeenCalledTimes(1)
 })

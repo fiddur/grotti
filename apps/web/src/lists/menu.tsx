@@ -62,7 +62,9 @@ const Line = ({
 const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
   const household = households.find(({ id }) => id === list.household_id)
   if (household !== undefined) {
-    const guests = list.guests.map(({ person }) => person.name)
+    const guests = list.guests
+      .filter(({ person }) => !household.people.some(({ id }) => id === person.id))
+      .map(({ person }) => person.name)
 
     return [household.name, howManyPeople(household, say), ...guests].join(', ')
   }

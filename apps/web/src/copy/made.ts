@@ -16,11 +16,28 @@ export interface Notes {
 
 const MADE = 'grotti_made '
 
+export const isNote = (key: string | null): boolean => key?.startsWith(MADE) ?? false
+
+const isNoted = (value: unknown): value is Noted => {
+  if (typeof value !== 'object' || value === null || !('person_id' in value) || !('waiting' in value)) {
+    return false
+  }
+  const { person_id, waiting } = value
+  if (typeof person_id !== 'string' || typeof waiting !== 'object' || waiting === null) return false
+  const { id, operation, input, made_at, version }: Partial<Record<string, unknown>> = { ...waiting }
+
+  return (
+    [id, operation, made_at, version].every((part) => typeof part === 'string') &&
+    typeof input === 'object' &&
+    input !== null
+  )
+}
+
 const asNoted = (text: string | null): Noted[] => {
   try {
-    const noted: Noted | null = JSON.parse(text ?? 'null')
+    const noted: unknown = JSON.parse(text ?? 'null')
 
-    return noted === null ? [] : [noted]
+    return isNoted(noted) ? [noted] : []
   } catch {
     return []
   }
@@ -44,7 +61,7 @@ export const notesIn = (storage: () => Storage): Notes => ({
       const held = storage()
 
       return Object.keys(held)
-        .filter((key) => key.startsWith(MADE))
+        .filter(isNote)
         .flatMap((key) => asNoted(held.getItem(key)))
     }, []),
   forget: (ids) =>

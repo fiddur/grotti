@@ -225,7 +225,11 @@ export const Add = ({
         </div>
       </form>
       <p class="hint" aria-live="polite">
-        {isOnList ? say('added_now', { name: added.name }) : isWritten ? null : say('add_hint')}
+        {isOnList
+          ? say('added_now', { name: added.name })
+          : isWritten || added !== undefined
+            ? null
+            : say('add_hint')}
       </p>
       {isWritten ? <Offers here={here} shown={shown} written={written} onAdd={add} /> : null}
       {!isWritten && (isAdding || shown.list.left === 0) ? (

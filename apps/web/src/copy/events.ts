@@ -17,7 +17,9 @@ export const listenTo =
     const hangUp = () => {
       state.stopWaiting()
       source.close()
-      navigator.sendBeacon(`/api/events/end?${new URLSearchParams({ stream })}`)
+      if ('sendBeacon' in navigator) {
+        navigator.sendBeacon(`/api/events/end?${new URLSearchParams({ stream })}`)
+      }
     }
 
     const lose = () => {

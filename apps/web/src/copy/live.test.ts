@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 
 import type { Events } from './live.ts'
 import type { Noted } from './made.ts'
+import type { Shelf } from './shelf.ts'
 import type { Contact, Outcome, Sent } from './sync.ts'
 
 import { emptyCopy } from './copy.ts'
@@ -11,8 +12,9 @@ import { createStore } from './store.ts'
 
 const nothing: Sent = { count: 0, kept: [], lists_gone: [] }
 
-const startLive = () => {
+const startLive = (left: Noted[] = [], shelf: Shelf = memoryShelf(emptyCopy)) => {
   const state = {
+    left,
     contact: 'good' as Contact,
     sent: nothing,
     runs: 0,
@@ -22,7 +24,7 @@ const startLive = () => {
     forgotten: [] as string[],
     lines: [] as { open: string | null; events: Events; is_up: boolean }[],
   }
-  const store = createStore(memoryShelf(emptyCopy), emptyCopy)
+  const store = createStore(shelf, emptyCopy)
   const live = createLive({
     store,
     sync: {
@@ -52,7 +54,17 @@ const startLive = () => {
     stamp: () => ({ id: 'a'.repeat(16), at: 0, version: '0.1.0' }),
     isSeen: () => state.is_seen,
     onHello: () => {},
-    notes: { write: (all) => state.noted.push(...all), forget: (ids) => state.forgotten.push(...ids) },
+    notes: {
+      write: (all) => {
+        state.noted.push(...all)
+        state.left = [...state.left, ...all]
+      },
+      read: () => state.left,
+      forget: (ids) => {
+        state.forgotten.push(...ids)
+        state.left = state.left.filter(({ waiting }) => !ids.includes(waiting.id))
+      },
+    },
   })
   const waits = () => [...state.timers].map(({ wait }) => wait)
   const up = () => state.lines.filter(({ is_up }) => is_up)
@@ -78,20 +90,74 @@ it('sends what waits and stops listening before signing out, and goes on when th
   expect(up()).toHaveLength(1)
 })
 
+const tick = { operation: 'tick_item' as const, input: { list_id: 'list', item_id: 'item' } }
+
+const left = (id: string, person_id = 'elin'): Noted => ({
+  person_id,
+  waiting: { ...tick, id, made_at: '2026-12-27T14:30:00.000Z', seen: 3, version: '0.1.0', refused: null },
+})
+
+const elins = { ...emptyCopy, person: { id: 'elin', name: 'Elin Ek' } }
+
+const keptShelf = (): Shelf => ({ ...memoryShelf(emptyCopy), keeps: () => true })
+
 it('notes what is made at once, for a page that is closed before it is saved, and forgets it then', async () => {
-  const { live, state, store } = startLive()
-  const tick = { operation: 'tick_item' as const, input: { list_id: 'list', item_id: 'item' } }
+  const { live, state, store } = startLive([], keptShelf())
   await live.make(tick)
   expect(state.noted).toEqual([])
 
-  await store.change((copy) => ({ ...copy, person: { id: 'elin', name: 'Elin Ek' }, waiting: [] }))
+  await store.change(() => elins)
   const making = live.make(tick)
   expect(state.noted).toMatchObject([{ person_id: 'elin', waiting: { ...tick, id: 'a'.repeat(16) } }])
   expect(store.now().waiting).toEqual([])
-  state.forgotten = []
+  expect(state.left).toHaveLength(1)
   await making
+  expect(store.now().waiting).toEqual(state.noted.map(({ waiting }) => waiting))
+  expect(state.left).toEqual([])
+})
+
+it('keeps a note until it is sent when nothing can be saved in the browser', async () => {
+  const { live, state, store } = startLive([left('from another page')])
+  await live.takeNoted()
+  expect(state.left).toHaveLength(1)
+
+  await store.change(() => elins)
+  await live.catchUp()
+  await live.make(tick)
+  expect(store.now().waiting.map(({ id }) => id)).toEqual(['from another page', 'a'.repeat(16)])
+  expect(state.left).toHaveLength(2)
+
+  await store.change((copy) => ({ ...copy, waiting: copy.waiting.slice(1) }))
+  await live.catchUp()
+  expect(state.left.map(({ waiting }) => waiting.id)).toEqual(['a'.repeat(16)])
   expect(store.now().waiting).toHaveLength(1)
-  expect(state.forgotten).toEqual(['a'.repeat(16)])
+})
+
+it('takes what a page that was closed left behind when it looks again, and forgets what is not theirs', async () => {
+  const { live, state, store } = startLive([], keptShelf())
+  await store.change(() => elins)
+  state.left = [left('from another page'), left("Olle's", 'olle')]
+  live.lookAgain()
+  await live.catchUp()
+
+  expect(store.now().waiting.map(({ id }) => id)).toEqual(['from another page'])
+  expect(state.left).toEqual([])
+})
+
+it('forgets what was noted when someone signs out', async () => {
+  const { live, state } = startLive([left('from another page')])
+  await live.clear()
+
+  expect(state.left).toEqual([])
+})
+
+it('leaves a change where it is when another page has already put it in the queue', async () => {
+  const { live, store } = startLive([], keptShelf())
+  const [first, second] = [left('a'.repeat(16)).waiting, left('second').waiting]
+  await store.change(() => ({ ...elins, waiting: [first, second] }))
+  await live.make(tick)
+
+  expect(store.now().waiting).toEqual([first, second])
 })
 
 it('listens when it has reached the server, with the list that is open', async () => {
