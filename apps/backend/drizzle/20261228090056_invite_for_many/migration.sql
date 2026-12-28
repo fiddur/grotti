@@ -1,0 +1,1 @@
+ALTER TABLE `invite` ADD `for_many` integer DEFAULT false NOT NULL;

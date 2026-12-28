@@ -2,7 +2,7 @@ package io.github.fiddur.grotti.core
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** To a list, a household or a server. Whoever has the [token] gets in, once. */
+/** To a list, a household or a server. Whoever has the [token] gets in, most often once. */
 data class Invitation(val address: String, val token: String)
 
 private val TOKEN = Regex("[A-Za-z0-9_-]{1,200}")
