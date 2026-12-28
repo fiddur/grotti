@@ -9,7 +9,15 @@ import { account, listGuest, member } from '../db/schema.ts'
 
 type ListRow = SeenList['list']
 
-const person = { id: account.id, name: account.name }
+const person = { id: account.id, name: account.name, picture: account.picture }
+
+type PersonRow = Pick<typeof account.$inferSelect, 'id' | 'name' | 'picture'>
+
+export const asPerson = ({ id, name, picture }: PersonRow): Person => ({
+  id,
+  name,
+  picture: picture ?? undefined,
+})
 
 export const guestsOn = (db: Database, list_id: string): ListSummary['guests'] =>
   db
@@ -19,9 +27,13 @@ export const guestsOn = (db: Database, list_id: string): ListSummary['guests'] =
     .where(eq(listGuest.list_id, list_id))
     .orderBy(asc(listGuest.joined_at), asc(account.name))
     .all()
+    .map((guest) => ({ ...guest, person: asPerson(guest.person) }))
 
-export const personById = (db: Database, id: string | null): Person | null =>
-  id === null ? null : (db.select(person).from(account).where(eq(account.id, id)).get() ?? null)
+export const personById = (db: Database, id: string | null): Person | null => {
+  const row = id === null ? undefined : db.select(person).from(account).where(eq(account.id, id)).get()
+
+  return row === undefined ? null : asPerson(row)
+}
 
 const membersFor = (db: Database, { household_id, made_by }: ListRow): Person[] => {
   if (household_id === null) return [personById(db, made_by) ?? []].flat()
@@ -33,6 +45,7 @@ const membersFor = (db: Database, { household_id, made_by }: ListRow): Person[] 
     .where(eq(member.household_id, household_id))
     .orderBy(asc(member.joined_at), asc(account.name))
     .all()
+    .map(asPerson)
 }
 
 export const peopleOn = (db: Database, list: ListRow): Person[] => {

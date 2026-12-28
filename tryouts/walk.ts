@@ -13,6 +13,7 @@ import { goShopping } from './lists.ts'
 import { planMeals } from './needs.ts'
 import { loadsNewVersion } from './new-version.ts'
 import { lookAfterPantry } from './pantry.ts'
+import { choosePicture } from './picture.ts'
 
 export const ok = (held: boolean, what: string) => {
   if (!held) throw new Error(`Tryout failed: ${what}`)
@@ -389,7 +390,7 @@ const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) 
   await page.getByRole('dialog').getByRole('button', { name: 'Add a passkey here' }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   ok(
-    (await page.getByRole('button', { name: /^Remove / }).count()) === 2,
+    (await page.getByRole('button', { name: /^Remove (?!the picture)/ }).count()) === 2,
     'a locked out superadmin gets in with a code from the container and adds a passkey',
   )
   ok(problems.length === 0, `no problems when getting in again ${problems.join(' | ')}`)
@@ -720,6 +721,7 @@ export const walk = async (server: Server) => {
     )
 
     await signOutAndIn(elin.page)
+    await choosePicture(ok, elin.page)
     await recover(steps, server)
     await letAppIn(elin.page, steps.shoot, server)
     await getApp(steps, elin.page, server)

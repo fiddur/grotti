@@ -13,6 +13,7 @@ import { registerHealthRoute } from './routes/health.ts'
 import { registerMcpRoute } from './routes/mcp.ts'
 import { registerOauthRoutes } from './routes/oauth.ts'
 import { registerOperationRoutes } from './routes/operations.ts'
+import { registerPictureRoute } from './routes/pictures.ts'
 import { registerRecipeSourceRoutes } from './routes/recipe-sources.ts'
 import { registerSignInRoutes } from './routes/sign-in.ts'
 import { registerWebRoutes } from './routes/web.ts'
@@ -122,6 +123,7 @@ export const buildApp = (deps: Deps, { logger = false, stream }: Logging = {}) =
   registerSignInRoutes(app, deps)
   registerRecipeSourceRoutes(app, deps)
   registerOauthRoutes(app, deps)
+  registerPictureRoute(app, deps)
   registerWebRoutes(app, deps)
 
   return app

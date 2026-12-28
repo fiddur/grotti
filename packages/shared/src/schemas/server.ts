@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { LangChoiceSchema, TimeSchema } from './common.ts'
+import { LangChoiceSchema, PictureIdSchema, TimeSchema } from './common.ts'
 import { ServerRoleSchema } from './me.ts'
 import { named } from './named.ts'
 
@@ -17,6 +17,7 @@ export const UserSchema = named(
     households: z.array(z.string()).describe('Their names'),
     joined_at: TimeSchema,
     last_here_at: TimeSchema.nullable(),
+    picture: PictureIdSchema,
   }),
 )
 

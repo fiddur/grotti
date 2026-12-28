@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -25,12 +26,15 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.api.models.ChoosePictureInput
 import io.github.fiddur.grotti.api.models.CreateInviteInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.InviteTarget
 import io.github.fiddur.grotti.api.models.LangFrom
+import io.github.fiddur.grotti.api.models.PictureChoice
 import io.github.fiddur.grotti.api.models.Right
 import io.github.fiddur.grotti.api.models.ServerSettings
+import io.github.fiddur.grotti.api.models.SetPictureInput
 import io.github.fiddur.grotti.core.Invitation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -39,6 +43,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.Base64
 
 private const val WAIT = 30_000L
 
@@ -206,6 +212,27 @@ class SettingsTest {
         press(R.string.remove)
         confirm(R.string.remove)
         waitOnServer("The key is gone") { me.listConnectedApps().apps.none { it.name == "Köksskärm" } }
+    }
+
+    /** The pages of the phone itself, where a picture is chosen, are not ours to press. */
+    @Test
+    fun showsAndRemovesAPicture() {
+        val image = Base64.getEncoder().encodeToString(squareOf { halves(600, 400).inputStream() })
+        val given = runBlocking { elin.me.setPicture(SetPictureInput(image)).picture }
+        try {
+            signIn()
+            press(hasContentDescription(say(R.string.your_account)))
+            press(R.string.name_and_language)
+            waitFor(R.string.picture_text)
+            rule.waitUntil("The picture is kept", WAIT) { File(rule.activity.cacheDir, "pictures/$given").exists() }
+            picture("own-picture")
+
+            press(R.string.remove_picture)
+            waitOnServer("The picture is removed") { me.getMe().picture == null }
+            waitFor(hasText(say(R.string.remove_picture)) and isNotEnabled())
+        } finally {
+            runBlocking { elin.me.choosePicture(ChoosePictureInput(PictureChoice.GOOGLE)) }
+        }
     }
 
     /** Ends as it began, since the tests run more than once with the same person. */

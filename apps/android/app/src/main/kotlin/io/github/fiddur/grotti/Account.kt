@@ -15,6 +15,7 @@ import io.github.fiddur.grotti.core.Live
 import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.PhoneLink
+import io.github.fiddur.grotti.core.Pictures
 import io.github.fiddur.grotti.core.ServerClock
 import io.github.fiddur.grotti.core.ServerState
 import io.github.fiddur.grotti.core.SignInAnswer
@@ -44,6 +45,7 @@ import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -97,6 +99,7 @@ class Account(
     sql: Sql,
     client: OkHttpClient,
     private val phoneName: String,
+    folder: File,
 ) {
     @Volatile
     private var isLeaving = false
@@ -110,6 +113,7 @@ class Account(
     val lists = Lists(copy, waiting)
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
+    val pictures = Pictures(own, address, folder)
     /** Shown at once when someone comes back to the overview. */
     @Volatile
     var overview: Overview? = null
@@ -216,6 +220,7 @@ class Account(
             throw failure
         }
         forgetStarted()
+        pictures.end()
 
         return tokens
     }

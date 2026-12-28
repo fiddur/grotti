@@ -856,6 +856,25 @@ a.row:hover {
   color: var(--on-person);
   font-size: 15px;
   font-weight: 700;
+  overflow: hidden;
+}
+
+.avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar.large {
+  width: 72px;
+  height: 72px;
+  font-size: 30px;
+}
+
+.own-picture {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .chip {

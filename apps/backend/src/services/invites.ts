@@ -17,6 +17,7 @@ import { householdRun, listSeen, listsSeenBy, mustHave } from './access.ts'
 import { asAuthor, authorOfAccount } from './authors.ts'
 import { joinHousehold } from './households.ts'
 import { langOf } from './languages.ts'
+import { personById } from './people.ts'
 import { linkTo, mailServerOf, settingsOf } from './settings.ts'
 import { changingSight, logList } from './sight.ts'
 
@@ -280,11 +281,6 @@ export const readInvite = (
   now: Date,
 ): InviteOffer => {
   const row = workingInvite(db, token_hash, now)
-  const maker = db
-    .select({ id: account.id, name: account.name })
-    .from(account)
-    .where(eq(account.id, row.made_by ?? ''))
-    .get()
   const items =
     row.list_id === null
       ? undefined
@@ -297,7 +293,7 @@ export const readInvite = (
   return {
     to: row.to,
     name: nameOf(db, targetOf(row)),
-    made_by: maker ?? null,
+    made_by: personById(db, row.made_by),
     item_count: items?.items ?? null,
     expires_at: row.expires_at,
     is_in: account_id !== undefined && isIn(db, targetOf(row), account_id),

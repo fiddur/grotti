@@ -132,6 +132,9 @@ fun YouScreen(account: Account, onBack: () -> Unit) {
     ScrolledPage(stringResource(R.string.you_name), onBack, hostIn(account.address)) {
         Loaded(account, found) { (now, state) ->
             Column {
+                if (now.pictureFrom != null) OwnPicture(now, state.google, canChange) { ask ->
+                    changing.ask { ask().also { account.sync.put { belongsTo(it) } } }
+                }
                 NameField(stringResource(R.string.name), now.name, canChange, below = stringResource(R.string.name_text)) {
                     change(UpdateMeInput(name = it))
                 }

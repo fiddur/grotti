@@ -154,6 +154,9 @@ What is not a list or the pantry needs a connection: sharing, recipes, ICA, the 
 when someone comes back to them, also from the browser. What is shown once, such as a new API key, is never written to
 the phone, and neither is what someone signs in to ICA with.
 
+Pictures of people are kept as files in the app's cache (`core/Pictures.kt`), so that they are there without a connection. Those
+that nobody has any longer are deleted, and all of them when someone signs out.
+
 ## How it updates
 
 Each time the app opens it asks the server for its version. If the server carries a newer app, the app says so above the

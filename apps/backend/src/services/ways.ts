@@ -5,10 +5,12 @@ import { and, asc, eq } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
 import type { Settings } from './settings.ts'
+import type { Doing } from './sight.ts'
 
 import { identity, passkey } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { digestOf } from '../tokens.ts'
+import { forgetGooglePicture } from './pictures.ts'
 import { endOtherSessions } from './sessions.ts'
 
 export const GOOGLE = 'google'
@@ -75,6 +77,7 @@ export const removeWay = (
   settings: Settings,
   { account: { id: account_id }, session }: Viewer,
   { sign_in_id }: ReadInputOf<'remove_sign_in'>,
+  doing: Doing,
 ) => {
   const ways = waysOf(db, settings, account_id)
   const removed = ways.find(({ id }) => id === sign_in_id)
@@ -92,6 +95,7 @@ export const removeWay = (
       db.delete(identity).where(whereIdentity(provider, subject)).run()
     }
   }
+  if (removed.kind === GOOGLE) forgetGooglePicture(db, account_id, doing)
   endOtherSessions(db, account_id, session)
 
   return left
@@ -102,14 +106,20 @@ export interface Profile {
   subject: string
   email: string | null
   name: string | null
+  picture: string | null
 }
 
 export const accountWith = (db: Database, { provider, subject }: Profile): string | undefined =>
   db.select().from(identity).where(whereIdentity(provider, subject)).get()?.account_id
 
-export const linkIdentity = (db: Database, account_id: string, profile: Profile, at: string): void => {
+export const linkIdentity = (
+  db: Database,
+  account_id: string,
+  { provider, subject, email, name }: Profile,
+  at: string,
+): void => {
   db.insert(identity)
-    .values({ ...profile, account_id, created_at: at, last_used_at: at })
+    .values({ provider, subject, email, name, account_id, created_at: at, last_used_at: at })
     .run()
 }
 

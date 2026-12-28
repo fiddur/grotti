@@ -1,8 +1,9 @@
 import { z } from 'zod'
 
 import { langFrom } from '../lang.ts'
+import { pictureFrom } from '../people.ts'
 import { rights } from '../rights.ts'
-import { LangSchema, TimeSchema } from './common.ts'
+import { LangSchema, PictureIdSchema, TimeSchema } from './common.ts'
 import { named } from './named.ts'
 
 export const RightSchema = named(
@@ -29,6 +30,18 @@ export const LangFromSchema = named(
   z.enum(langFrom),
 )
 
+export const PictureFromSchema = named(
+  'PictureFrom',
+  'own: the person has chosen a picture. google: the one of their Google account, if they sign in with it. letter: no picture, only the first letter of the name',
+  z.enum(pictureFrom),
+)
+
+export const PictureChoiceSchema = named(
+  'PictureChoice',
+  'google: the picture of their Google account. letter: no picture',
+  z.enum(['google', 'letter']),
+)
+
 export const MeSchema = named(
   'Me',
   'The person that the caller acts for, and what the caller may do',
@@ -43,6 +56,13 @@ export const MeSchema = named(
     role: ServerRoleSchema.nullable().describe('Empty for an app without the right account:write'),
     app: z.string().nullable().describe('The connected app that is asking, if it is one'),
     rights: z.array(RightSchema),
+    picture: PictureIdSchema,
+    picture_from: PictureFromSchema.optional().describe(
+      'Which picture the person wants. Left out for an app without the right account:write',
+    ),
+    google_picture: PictureIdSchema.describe(
+      'The id of the picture from their Google account, also when another one is shown. Left out when there is none, and for an app without the right account:write',
+    ),
   }),
 )
 

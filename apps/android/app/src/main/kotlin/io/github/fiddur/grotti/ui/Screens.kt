@@ -111,7 +111,7 @@ fun GrottiScreens(phone: Phone, updater: Updater) {
     Box(Modifier.fillMaxSize().background(colors.page)) {
         when (val address = server) {
             null -> ConnectScreen(phone)
-            else -> account?.let { Connected(phone, it, updater, address) }
+            else -> account?.let { WithFaces(it) { Connected(phone, it, updater, address) } }
         }
     }
 }
