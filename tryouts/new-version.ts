@@ -3,6 +3,8 @@ import type { Page } from 'playwright-core'
 
 import { createServer, request } from 'node:http'
 
+import { untilStill } from './shopping.ts'
+
 const without = (headers: IncomingHttpHeaders, names: readonly string[]): IncomingHttpHeaders =>
   Object.fromEntries(Object.entries(headers).filter(([name]) => !names.includes(name)))
 
@@ -93,6 +95,7 @@ export const loadsNewVersion = async (
   const between = await listening(base)
   try {
     await page.goto(between.url)
+    await untilStill(page)
     await page.locator('.list-card').first().click()
     const field = page.getByLabel('Add to the list', { exact: true })
     await page.evaluate(async () => navigator.serviceWorker.ready)

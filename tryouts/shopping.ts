@@ -8,6 +8,9 @@ export interface Shopper {
 const LONG_ENOUGH = 600
 
 export const untilStill = async (page: Page) => {
+  await page.evaluate(() => {
+    delete document.documentElement.dataset['places']
+  })
   await page.waitForFunction((long_enough) => {
     const { dataset } = document.documentElement
     const places = [...document.querySelectorAll<HTMLElement>('main [data-still]')]
@@ -35,6 +38,7 @@ export const openedList = (page: Page, name: string) =>
 
 export const openList = async (page: Page, name: string) => {
   await page.goto('/')
+  await untilStill(page)
   await page.locator('.list-card').filter({ hasText: name }).click()
   await openedList(page, name)
 }
