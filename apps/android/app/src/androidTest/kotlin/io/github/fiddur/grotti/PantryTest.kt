@@ -6,18 +6,23 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.AddItemsInput
+import io.github.fiddur.grotti.api.models.AddThingsInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.NewStock
+import io.github.fiddur.grotti.api.models.NewThing
 import io.github.fiddur.grotti.api.models.Pantry
 import io.github.fiddur.grotti.api.models.SetStockInput
 import io.github.fiddur.grotti.api.models.Stock
@@ -29,12 +34,14 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
 
+private const val SORTING = 10_000L
 private const val PORRIDGE = "Risgrynsgröt i slökokare"
 
 /** Looks after the pantry as Elin, while Olle does things from elsewhere. */
@@ -131,6 +138,33 @@ class PantryTest {
         waitFor("Köp gärna ekologiskt")
         waitUntil("the note is saved") { pantry().thing("Grötris")?.note == "Köp gärna ekologiskt" }
         runBlocking { olle.pantry.updateThing(requireNotNull(pantry().thing("Grötris")).id, UpdateThingInput(note = "")) }
+    }
+
+    private fun top(name: String): Float =
+        rule.onAllNodes(hasText(name) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot.top
+
+    /** What Olle adds goes last until Elin adds something, which sorts them. */
+    @Test
+    fun keepsTheRowsInTheirPlaces() = using {
+        val fridge = placeId("Kylskåpet")
+        signIn(phoneLink())
+        press(R.string.pantry)
+        waitFor("Senap")
+        val ajvar = NewThing("Ajvar", stock = listOf(NewStock(placeId = fridge, level = StockLevel.SOME)))
+        runBlocking { olle.pantry.addThings(home.id, AddThingsInput(listOf(ajvar))) }
+        scrollTo("Ajvar")
+        scrollTo("Senap")
+        assertTrue("the ajvar goes last", top("Ajvar") > top("Senap"))
+
+        press(R.string.add_to_pantry)
+        write(R.string.what_is_it, "Aioli")
+        press(hasContentDescription(say(R.string.place), substring = true) and hasAnyAncestor(isDialog()))
+        press("Kylskåpet")
+        confirm(R.string.add)
+        waitUntil("the aioli is in the fridge") { pantry().stock("Aioli", "Kylskåpet") != null }
+        scrollTo("Aioli")
+        rule.waitUntil("they are sorted", SORTING) { top("Aioli") < top("Ajvar") && top("Ajvar") < top("Mjölk") }
+        runBlocking { listOf("Ajvar", "Aioli").forEach { olle.pantry.removeThing(requireNotNull(pantry().thing(it)).id) } }
     }
 
     @Test

@@ -26,7 +26,7 @@ fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, o
     val deleted = reading(account) { lists.listLists(deleted = true).lists.sortedByDescending { it.deletedAt } }
     val restoring = asking(account, onDone = onRestored)
     val canRestore = isOn(account) && !restoring.isBusy
-    val order = remember { SameOrder<ListSummary> { id == it.id } }
+    val order = remember { SameOrder<ListSummary> { listOf(it.id) } }
 
     ScrolledPage(stringResource(R.string.deleted_lists), onBack) {
         Text(stringResource(R.string.deleted_lists_text), color = colors.textSoft)
@@ -35,22 +35,16 @@ fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, o
             if (gone.isEmpty()) {
                 Text(stringResource(R.string.no_deleted_lists))
             } else {
-                val inOrder = order.of(gone)
                 Box(Modifier.missedWhenPushed()) {
-                    Rows(
-                        inOrder.map { list ->
-                            {
-                                Gone(list, canRestore) {
-                                    restoring.ask {
-                                        val back = lists.restoreList(list.id)
-                                        account.sync.put { take(back) }
-                                        list.id
-                                    }
-                                }
+                    ChangingRows(order.of(gone), { it.id }) { list ->
+                        Gone(list, canRestore) {
+                            restoring.ask {
+                                val back = lists.restoreList(list.id)
+                                account.sync.put { take(back) }
+                                list.id
                             }
-                        },
-                        keys = inOrder.map { it.id },
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -60,7 +54,7 @@ fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, o
 @Composable
 private fun Gone(list: ListSummary, canRestore: Boolean, onRestore: () -> Unit) =
     Row(
-        Modifier.missedWhenPushed().fillMaxWidth().padding(16.dp),
+        Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

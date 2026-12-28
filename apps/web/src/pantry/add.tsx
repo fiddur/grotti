@@ -37,12 +37,14 @@ export const AddDialog = ({
   pantry,
   name: first,
   where,
+  onAdded = () => {},
   onClose,
 }: {
   here: Here
   pantry: ShownPantry
   name: string
   where?: { place_id: string; spot: string }
+  onAdded?: () => void
   onClose: () => void
 }) => {
   const { say, live } = here
@@ -62,10 +64,12 @@ export const AddDialog = ({
 
   const putThere = (thing: Thing) => {
     if (spot === own_spot) return
-    void live.make({
-      operation: 'set_stock',
-      input: { thing_id: thing.id, place_id: place === NOWHERE ? null : place, spot },
-    })
+    void live
+      .make({
+        operation: 'set_stock',
+        input: { thing_id: thing.id, place_id: place === NOWHERE ? null : place, spot },
+      })
+      .then(onAdded)
   }
   const save = () => {
     const quantity = readAmount(amount)
@@ -80,10 +84,12 @@ export const AddDialog = ({
         ...countInput(isInName ? in_name : quantity),
       }
       const wanted = isInName ? written.name : (known?.name ?? name.trim())
-      void live.make({
-        operation: 'add_things',
-        input: { household_id, things: [{ id: newId(), name: wanted, stock: [stock] }] },
-      })
+      void live
+        .make({
+          operation: 'add_things',
+          input: { household_id, things: [{ id: newId(), name: wanted, stock: [stock] }] },
+        })
+        .then(onAdded)
     }
 
     return onClose()

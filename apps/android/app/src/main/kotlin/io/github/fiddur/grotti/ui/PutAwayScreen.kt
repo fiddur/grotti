@@ -42,7 +42,6 @@ import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.atHome
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.isAtHome
-import io.github.fiddur.grotti.core.merge.hasId
 import io.github.fiddur.grotti.core.merge.isThere
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.spotIn
@@ -84,7 +83,7 @@ private fun Nothing(text: String, onBack: () -> Unit) =
 private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
-    val order = remember { SameOrder<Item> { hasId(it.id) } }
+    val order = remember { SameOrder<Item> { listOf(it.id) + it.alsoIds } }
     val items = remember(shown) { order.of(shown.clearable) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -125,7 +124,11 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
         },
     ) {
         PageHeader(stringResource(R.string.put_away), shown.list.name, onDone)
-        LazyColumn(state = scroll, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+        LazyColumn(
+            Modifier.missingWhatJustMoved(scroll, keys),
+            state = scroll,
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+        ) {
             item(key = "about") {
                 Text(
                     pluralStringResource(R.plurals.put_away_text, rows.size, rows.size, shown.list.name),

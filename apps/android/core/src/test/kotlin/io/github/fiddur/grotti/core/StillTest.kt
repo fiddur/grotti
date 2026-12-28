@@ -3,7 +3,6 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.Tick
-import io.github.fiddur.grotti.core.merge.hasId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -164,12 +163,22 @@ class StillTest {
 
     @Test
     fun `keeps the order of a page that is open, also when two things turn out to be the same`() {
-        val order = SameOrder<Item> { hasId(it.id) }
+        val order = SameOrder<Item> { listOf(it.id) + it.alsoIds }
         fun of(vararg items: Item) = order.of(items.toList()).map { it.id }
 
         assertEquals(listOf("milk", "bread"), of(milk, bread))
         assertEquals(listOf("milk", "bread", "eggs"), of(eggs, bread, milk))
         assertEquals(listOf("rye", "eggs"), of(eggs, item("rye", also = listOf("bread"))))
+    }
+
+    @Test
+    fun `sorts again only when someone asks for another order`() {
+        val order = SameOrder<Item> { listOf(it.id) }
+        fun of(sortedAs: String, vararg items: Item) = order.of(items.toList(), sortedAs).map { it.id }
+
+        assertEquals(listOf("milk", "eggs"), of("by name", milk, eggs))
+        assertEquals(listOf("milk", "eggs", "bread"), of("by name", bread, milk, eggs))
+        assertEquals(listOf("bread", "milk", "eggs"), of("by place", bread, milk, eggs))
     }
 
     private val seen = listOf(Spot("milk", 0, 64), Spot("bread", 64, 64), Spot("eggs", 128, 64))

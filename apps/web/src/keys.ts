@@ -21,10 +21,13 @@ export const inOrder = <One extends WithIds>(before: readonly string[], all: rea
   return [...known, ...all.filter((one) => !known.includes(one))]
 }
 
-export const useInOrder = <One extends WithIds>(all: readonly One[]): One[] => {
-  const before = useRef<readonly string[]>([])
-  const ordered = useMemo(() => inOrder(before.current, all), [all])
-  before.current = ordered.map(({ id }) => id)
+export const useInOrder = <One extends WithIds>(all: readonly One[], sorted_as = ''): One[] => {
+  const before = useRef<{ sorted_as: string; ids: readonly string[] }>({ sorted_as, ids: [] })
+  const ordered = useMemo(
+    () => inOrder(before.current.sorted_as === sorted_as ? before.current.ids : [], all),
+    [all, sorted_as],
+  )
+  before.current = { sorted_as, ids: ordered.map(({ id }) => id) }
 
   return ordered
 }

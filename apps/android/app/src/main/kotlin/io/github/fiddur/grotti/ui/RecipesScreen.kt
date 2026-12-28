@@ -83,7 +83,7 @@ fun FindRecipes(
     val isHere = if (on) connected.isNotEmpty() else held.isNotEmpty()
 
     Box(modifier) {
-        TopAnd(top) {
+        TopAnd(top, listOf(on, known, held, search.value, search.problem)) {
             when {
                 isHere -> Unit
                 known == null && on && sources.problem != null -> item(key = "problem") { Column(wide) { Loaded(account, sources) {} } }

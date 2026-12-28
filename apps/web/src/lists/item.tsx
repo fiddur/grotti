@@ -182,7 +182,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
       )}
       <SectionField here={here} shown={shown} item={item} />
       {mergeable(shown, item).length > 1 ? (
-        <div class="buttons">
+        <div class="buttons" data-still="merge the item">
           <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
         </div>
       ) : null}

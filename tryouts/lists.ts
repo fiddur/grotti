@@ -184,7 +184,7 @@ const answeringLate = async (page: Page, slow: string): Promise<string[]> => {
     const what = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
     asked.push(what)
     const response = await route.fetch()
-    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 1500))
+    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 5000))
     asked.push(`${what} answered`)
     await route.fulfill({ response })
   })

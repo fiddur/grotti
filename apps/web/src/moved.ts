@@ -23,7 +23,7 @@ export interface Look {
   scrolled_before: number
   scrolled: number
   scrolled_itself: number
-  is_typed: boolean
+  is_by_person: boolean
 }
 
 const isOver = (one: Area, other: Area): boolean =>
@@ -68,7 +68,7 @@ export const createMoves = (now: () => number) => {
         state.moved.clear()
         state.uncovered = undefined
       } else {
-        if (!seen.is_typed) {
+        if (!seen.is_by_person) {
           for (const [key, spot] of spots) if (hasMoved(key, spot, seen)) state.moved.set(key, now())
         }
         if (state.cover !== undefined && (cover === undefined || cover.top > state.cover.top + FAR)) {
@@ -118,14 +118,14 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     scrolled_itself: 0,
     pressed_at: 0,
     is_looking: false,
-    is_typed: false,
+    is_by_person: false,
   }
 
   const look = () => {
-    const { scrolled_before, scrolled_itself, is_typed } = state
+    const { scrolled_before, scrolled_itself, is_by_person } = state
     const on_top = root.querySelector(ON_TOP)
     state.is_looking = false
-    state.is_typed = false
+    state.is_by_person = false
     state.scrolled_itself = 0
     moves.look({
       path: location.pathname + location.search,
@@ -134,7 +134,7 @@ export const ignoreTapsOnMoved = (root: Element): void => {
       scrolled_before,
       scrolled: scrollY,
       scrolled_itself,
-      is_typed,
+      is_by_person,
     })
   }
 
@@ -162,11 +162,16 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     },
     { passive: true },
   )
+  const lookAfterPerson = () => {
+    state.is_by_person = true
+    lookSoon()
+  }
+  window.addEventListener('resize', lookAfterPerson)
+  window.addEventListener('input', lookAfterPerson, { capture: true, passive: true })
   window.addEventListener(
-    'input',
-    () => {
-      state.is_typed = true
-      lookSoon()
+    'scroll',
+    ({ target }) => {
+      if (target !== document) lookAfterPerson()
     },
     { capture: true, passive: true },
   )

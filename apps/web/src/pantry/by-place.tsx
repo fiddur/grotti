@@ -10,6 +10,7 @@ import type { OnList } from './words.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { useKeptHere } from '../kept-here.ts'
+import { useInOrder } from '../keys.ts'
 import { isCutOff, keptBetween, nameOf } from '../lists/words.ts'
 import { usePhone } from '../use-phone.ts'
 import { roomsOf } from './sorting.ts'
@@ -21,6 +22,7 @@ export interface InPantry {
   here: Here
   pantry: ShownPantry
   lists: ReadonlyMap<string, OnList[]>
+  sorted_as: string
 }
 
 export interface PutIn {
@@ -82,21 +84,33 @@ export const Amount = ({
   </span>
 )
 
-const Rows = ({ held, ...all }: InPantry & { held: readonly Held[] }) => (
-  <ul class="rows">
-    {held.map(({ thing, stock }) => (
-      <li key={thing.id}>
-        <a class="row" href={`/pantry/things/${thing.id}`}>
-          <span class="grow">
-            <strong>{thing.name}</strong>
-            <About {...all} thing={thing} place_id={stock.place_id} />
-          </span>
-          <Amount here={all.here} household_id={all.pantry.household_id} stock={stock} />
-        </a>
-      </li>
-    ))}
-  </ul>
-)
+const Rows = ({ held, within, ...all }: InPantry & { held: readonly Held[]; within: string }) => {
+  const stocks = new Map(held.map(({ thing, stock }) => [thing, stock]))
+  const things = useInOrder([...stocks.keys()], all.sorted_as)
+  const rows = things.flatMap((thing) => {
+    const stock = stocks.get(thing)
+
+    return stock === undefined ? [] : [{ thing, stock }]
+  })
+
+  return (
+    <ul class="rows">
+      {rows.map(({ thing, stock }) => (
+        <li key={thing.id} data-still={`thing ${thing.id} in ${within}`}>
+          <a class="row" href={`/pantry/things/${thing.id}`}>
+            <span class="grow">
+              <strong>{thing.name}</strong>
+              <About {...all} thing={thing} place_id={stock.place_id} />
+            </span>
+            <Amount here={all.here} household_id={all.pantry.household_id} stock={stock} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const nameWithin = (place_id: string | null, spot: string): string => `${place_id ?? ''} ${nameKey(spot)}`
 
 type InGroup = InPlaces & { group: Spotted; place_id: string }
 
@@ -110,10 +124,11 @@ const Folded = ({
 }: InGroup & { isOpen: boolean; onFold: () => void }) => {
   const { say } = all.here
   const names = held.map(({ thing }) => thing.name).join(' · ')
+  const within = nameWithin(place_id, spot)
 
   return (
     <section class="in-spot folded">
-      <h4>
+      <h4 data-still={`spot ${within}`}>
         <button type="button" class="row" aria-expanded={isOpen} onClick={onFold}>
           <Spot big>{spot}</Spot>
           <span class="grow stays">
@@ -125,8 +140,8 @@ const Folded = ({
       </h4>
       {isOpen ? (
         <div class="inner">
-          {held.length === 0 ? null : <Rows {...all} held={held} />}
-          <div class="buttons">
+          {held.length === 0 ? null : <Rows {...all} held={held} within={within} />}
+          <div class="buttons" data-still={`more in ${within}`}>
             <a class="button quiet" href={`/pantry/count/${place_id}?spot=${encodeURIComponent(spot)}`}>
               <Icon name="tick" />
               {say('count_exactly', { spot })}
@@ -141,7 +156,11 @@ const Folded = ({
   )
 }
 
-const InSpot = ({ group: { spot, held }, ...all }: InPantry & { group: Spotted }) => (
+const InSpot = ({
+  group: { spot, held },
+  place_id,
+  ...all
+}: InPantry & { group: Spotted; place_id: string }) => (
   <section class="in-spot">
     <header>
       <h4>
@@ -149,7 +168,7 @@ const InSpot = ({ group: { spot, held }, ...all }: InPantry & { group: Spotted }
       </h4>
       <small>{howMany(held.length, all.here.say)}</small>
     </header>
-    {held.length === 0 ? null : <Rows {...all} held={held} />}
+    {held.length === 0 ? null : <Rows {...all} held={held} within={nameWithin(place_id, spot)} />}
   </section>
 )
 
@@ -175,7 +194,8 @@ export const PlaceCard = ({
     const key = nameKey(spot)
     setOpen(open.includes(key) ? open.filter((one) => one !== key) : [...open, key])
   }
-  const rows = loose === undefined ? null : <Rows {...all} held={loose.held} />
+  const rows =
+    loose === undefined ? null : <Rows {...all} held={loose.held} within={nameWithin(place_id, '')} />
 
   return (
     <section class={spotted.length >= MANY_SPOTS ? 'card in-place many' : 'card in-place'}>
@@ -199,7 +219,7 @@ export const PlaceCard = ({
                 onFold={() => fold(group.spot)}
               />
             ) : (
-              <InSpot key={nameKey(group.spot)} {...all} group={group} />
+              <InSpot key={nameKey(group.spot)} {...all} place_id={place_id} group={group} />
             ),
           )}
         </div>

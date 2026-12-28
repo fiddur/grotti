@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'Varorna i skafferiet ligger också kvar medan du använder det, som raderna på en lista. Det som någon annan lägger till medan du har skafferiet öppet hamnar sist, och ett tryck på något som just har flyttat sig gör ingenting',
+        en: 'The things in the pantry also stay where they are while you use it, like the rows of a list. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
+      },
+      {
         sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
         en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
       },

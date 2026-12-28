@@ -13,6 +13,7 @@ import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Button, Choice, Form, Switch, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
+import { useInOrder } from '../keys.ts'
 import { amountIn } from '../lists/words.ts'
 import { MergeDialog } from '../merge.tsx'
 import { langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
@@ -302,7 +303,7 @@ const About = ({ here, pantry, thing }: InThing) => {
       {on_lists.length === 0 ? null : (
         <p class="who">
           {on_lists.map(({ list, item }) => (
-            <a key={item.id} class="chip" href={`/lists/${list.id}/${item.id}`}>
+            <a key={item.id} class="chip" data-still={`on ${item.id}`} href={`/lists/${list.id}/${item.id}`}>
               {[say('on_lists', { lists: list.name }), amountIn(here, list.household_id, item.total)]
                 .filter((one) => one !== '')
                 .join(', ')}
@@ -321,6 +322,7 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
   const sorted = thing.stock.toSorted(
     (one, other) => order.indexOf(one.place_id ?? '') - order.indexOf(other.place_id ?? ''),
   )
+  const stocks = useInOrder(sorted.map((stock) => ({ id: stock.place_id ?? 'none', also_ids: [], stock })))
   const taken = sorted.map(({ place_id }) => place_id)
   const isAlone = taken.length === 0
   const hasMore = isAlone || pantry.places.some(({ id }) => !taken.includes(id))
@@ -329,19 +331,13 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
     <>
       {sorted.length === 0 ? null : (
         <div class="stocks">
-          {sorted.map((stock) => (
-            <StockCard
-              key={stock.place_id ?? 'none'}
-              here={here}
-              pantry={pantry}
-              thing={thing}
-              stock={stock}
-            />
+          {stocks.map(({ id, stock }) => (
+            <StockCard key={id} here={here} pantry={pantry} thing={thing} stock={stock} />
           ))}
         </div>
       )}
       {hasMore ? (
-        <div class="buttons">
+        <div class="buttons" data-still="put elsewhere">
           <Button look="quiet" icon="plus" onClick={() => setPutting(true)}>
             {say(isAlone ? 'put_somewhere' : 'put_elsewhere')}
           </Button>
@@ -386,7 +382,7 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
           <h1 tabIndex={-1}>{thing.name}</h1>
           <About here={here} pantry={pantry} thing={thing} />
         </div>
-        <div class="buttons">
+        <div class="buttons" data-still="about the thing">
           <Button onClick={() => setAsked('details')}>{say('name_and_more')}</Button>
           {pantry.things.length > 1 ? (
             <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
@@ -445,7 +441,7 @@ const Gone = ({ here, id }: { here: Here; id: string | undefined }) => {
       title={gone === undefined ? say('thing_unknown') : say('thing_gone', { name: gone.name })}
       {...(gone === undefined ? { text: say('thing_gone_text') } : {})}
     >
-      <div class="buttons">
+      <div class="buttons" data-still="gone">
         {gone === undefined ? null : (
           <Button
             look="main"

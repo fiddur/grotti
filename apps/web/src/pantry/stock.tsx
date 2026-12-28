@@ -185,7 +185,7 @@ export const StockCard = (all: InPlace) => {
   const room = pantry.places.find(({ id }) => id === place_id)?.room ?? ''
 
   return (
-    <section class="card stock">
+    <section class="card stock" data-still={`stock ${place_id ?? ''}`}>
       <header>
         <div>
           <h2>{place}</h2>
@@ -220,7 +220,7 @@ export const StockCard = (all: InPlace) => {
         counting={counting}
       />
       <p class="hint">{whoDid(here, stock)}</p>
-      <div class="buttons halves">
+      <div class="buttons halves" data-still={`use stock ${place_id ?? ''}`}>
         <Button icon="move" off={stock.level === 'out' || !has_elsewhere} onClick={() => setMoving(true)}>
           {say('move_it')}
         </Button>
