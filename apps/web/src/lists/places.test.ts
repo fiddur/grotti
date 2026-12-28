@@ -157,6 +157,22 @@ describe('rows that stay where they are', () => {
     expect(show({ ...bread, also_ids: ['milk'] })).toBe('all: milk- bread')
   })
 
+  it('puts what was just added first at once, and back when the adding is done', () => {
+    const { still, show } = stillAt()
+    const landing = (landed: string[], ...items: Item[]) => {
+      const { groups, has_landed } = still.show(shownWith(...items), 'en', landed)
+
+      return [written(groups), has_landed]
+    }
+    show(milk, bread)
+    still.touch()
+    expect(landing(['eggs'], milk, bread, eggs)).toEqual(['landed: eggs, all: milk bread', true])
+    expect(landing(['eggs'], milk, bread, eggs)).toEqual(['landed: eggs, all: milk bread', false])
+    still.touch()
+    expect(landing(['eggs'], milk, bread, ticked(eggs))).toEqual(['landed: eggs*, all: milk bread', false])
+    expect(landing([], milk, bread, eggs)).toEqual(['all: milk bread eggs', false])
+  })
+
   it('does not say that all is done before the last row has moved', () => {
     const { still } = stillAt()
     still.show(shownWith(milk), 'en')

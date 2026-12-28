@@ -2,6 +2,7 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
+import { seesItLand } from './landing.ts'
 import {
   add,
   backToList,
@@ -170,13 +171,22 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   ok(true, 'whoever made the list brings it back, with what was on it')
 }
 
-const changed = async (ok: Ok, { page }: Shopper) => {
+const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
   await rename(page, 'dark coffee')
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
+
+  await openItem(page, 'milk')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'New section…' })
+  await page.keyboard.type('Local farm')
+  await shoot(page, 'new-section')
+  await page.keyboard.press('Enter')
+  await inGroup(page, 'Local farm', 'milk').waitFor()
+  const chosen = page.getByLabel('Section', { exact: true }).locator('option:checked')
+  ok((await chosen.textContent()) === 'Local farm', 'a new section is made and chosen in one go')
 
   await chooseInMenu(page, 'Add from a recipe')
   await page.getByRole('heading', { level: 1, name: 'Recipes' }).waitFor()
@@ -332,7 +342,8 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await withoutAPlaceToKeep(ok, people[0])
   await renamedMeanwhile(ok, ...people)
   await renamedAndLeft(ok, people[0])
-  await changed(ok, people[0])
+  await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
   await rowsStay(ok, ...people)
+  await seesItLand(ok, shoot, people[0])
 }

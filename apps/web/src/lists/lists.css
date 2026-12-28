@@ -289,7 +289,38 @@ nav a[aria-current] .count {
 
 .often {
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 4px;
+}
+
+.often[hidden] {
+  display: none;
+}
+
+.often .offers {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+
+.often .offers > li {
+  flex: 0 1 auto;
+  min-width: 0;
+  border: 0;
+}
+
+.often .offers .row {
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 16px 6px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.often .offers .row:hover {
+  background: var(--hover);
 }
 
 .things {
@@ -326,6 +357,18 @@ nav a[aria-current] .count {
 
 .thing:first-child {
   border-top: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landed .thing {
+    animation: landed 1.6s ease-out;
+  }
+}
+
+@keyframes landed {
+  from {
+    background: var(--highlight);
+  }
 }
 
 .thing:hover {
@@ -589,6 +632,10 @@ nav a[aria-current] .count {
 .new-section .field {
   flex: 1;
   min-width: 0;
+}
+
+.new-section > .button {
+  align-self: flex-end;
 }
 
 .panel > header {
@@ -859,8 +906,25 @@ nav a[aria-current] .count {
   }
 
   .is-adding .list-head,
-  .is-adding .all-things {
+  .is-adding .all-things > :not(.all-rows) {
     display: none;
+  }
+
+  .is-adding .add > .hint {
+    min-height: 2.8em;
+  }
+
+  .is-adding .often .offers {
+    flex-wrap: nowrap;
+    margin: 0 calc(-12px - env(safe-area-inset-right)) 0 calc(-12px - env(safe-area-inset-left));
+    padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .is-adding .often .offers > li {
+    flex: none;
+    max-width: 75vw;
   }
 
   .is-adding .adding-head {

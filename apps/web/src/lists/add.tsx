@@ -63,12 +63,14 @@ const Offer = ({
   name,
   about,
   amount,
+  unseen = '',
   isAdded = false,
   onAdd,
 }: {
   name: string
   about: string
   amount: string
+  unseen?: string
   isAdded?: boolean
   onAdd: () => void
 }) => (
@@ -85,6 +87,7 @@ const Offer = ({
       <span class="grow">
         <strong>{name}</strong>
         {about === '' ? null : <small>{about}</small>}
+        {unseen === '' ? null : <span class="unseen">{unseen}</span>}
       </span>
       {amount === '' ? null : <span class="chip warning">+ {amount}</span>}
     </button>
@@ -137,24 +140,27 @@ const Offers = ({
 const Often = ({
   here,
   shown,
+  isHidden,
   onAdd,
 }: {
   here: Here
   shown: ShownList
+  isHidden: boolean
   onAdd: (item: WrittenItem, thing_id: string | null) => void
 }) => {
   const often = useOften(here, shown)
   if (often.length === 0) return null
 
   return (
-    <section class="often">
+    <section class="often" hidden={isHidden}>
       <h2>{here.say('often_bought')}</h2>
       <ul class="rows offers">
         {often.map(({ known, is_on_list }) => (
           <Offer
             key={known.name}
             name={known.name}
-            about={is_on_list ? here.say('on_list_already') : aboutOften(here, shown, known)}
+            about={aboutOften(here, shown, known)}
+            unseen={is_on_list ? here.say('on_list_already') : ''}
             amount=""
             isAdded={is_on_list}
             onAdd={() => onAdd({ name: known.name, amount: null, unit: null }, known.thing_id)}
@@ -169,16 +175,20 @@ export const Add = ({
   here,
   shown,
   field,
+  section,
   isAdding,
   isEmpty,
   onStart,
+  onAdded,
 }: {
   here: Here
   shown: ShownList
   field: RefObject<HTMLInputElement>
+  section: RefObject<HTMLElement>
   isAdding: boolean
   isEmpty: boolean
   onStart: () => void
+  onAdded: (id: string) => void
 }) => {
   const { say, live } = here
   const [text, setText] = useState('')
@@ -208,11 +218,12 @@ export const Add = ({
     })
     setText('')
     setAdded({ id, name })
+    onAdded(id)
     field.current?.focus()
   }
 
   return (
-    <section class="add">
+    <section class="add" ref={section}>
       <form
         onSubmit={(event) => {
           event.preventDefault()
@@ -249,10 +260,11 @@ export const Add = ({
             : say('add_hint')}
       </p>
       {isWritten ? <Offers here={here} shown={shown} written={written} onAdd={add} /> : null}
-      {!isWritten && (isAdding || isEmpty || isPicking) ? (
+      {isAdding || isEmpty || isPicking ? (
         <Often
           here={here}
           shown={shown}
+          isHidden={isWritten}
           onAdd={(item, thing_id) => {
             setPicking(true)
             add(item, thing_id)

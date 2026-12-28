@@ -208,6 +208,8 @@ const Gone = ({ here: { say }, item, place }: { here: Here; item: Item; place: s
 
 const titleOf = ({ say }: Here, { kind, name }: PlacedGroup): string | undefined => {
   switch (kind) {
+    case 'landed':
+      return say('just_added')
     case 'kept':
       return say('needs_a_look')
     case 'section':
