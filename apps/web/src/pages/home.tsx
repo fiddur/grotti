@@ -133,7 +133,7 @@ const ListCard = ({ here, shown }: { here: Here; shown: ShownList }) => {
   const { list } = shown
 
   return (
-    <li>
+    <li data-still={`list ${list.id}`}>
       <a class="list-card" href={`/lists/${list.id}`}>
         <Dial list={list} />
         <span class="grow">

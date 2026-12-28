@@ -98,7 +98,7 @@ const Row = ({
   const needed = neededFor(ingredient, times)
 
   return (
-    <li>
+    <li data-still={`ingredient ${ingredient.id}`}>
       <label>
         <input
           type="checkbox"

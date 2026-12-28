@@ -207,6 +207,23 @@ nav a[aria-current] .count {
   gap: 6px 10px;
 }
 
+.list-head .who {
+  flex-wrap: nowrap;
+  min-height: 27px;
+}
+
+.list-head .who > .soft,
+.list-card small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-head .who > .chip {
+  flex: none;
+}
+
 .to-lists,
 .to-list,
 .adding-head {
@@ -227,6 +244,7 @@ nav a[aria-current] .count {
 .list-main,
 .add,
 .all-things,
+.all-rows,
 .often {
   display: flex;
   flex-direction: column;
@@ -240,6 +258,14 @@ nav a[aria-current] .count {
 
 .add form {
   gap: 8px;
+}
+
+.add > .hint {
+  min-height: 1.4em;
+}
+
+.all-rows {
+  overflow-anchor: none;
 }
 
 .offers {
@@ -294,9 +320,13 @@ nav a[aria-current] .count {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 60px;
+  min-height: 65px;
   padding: 9px 8px 9px 14px;
   border-top: 1px solid var(--line);
+}
+
+.thing > .grow:not(:has(.sub)) {
+  padding-block: 10.8px;
 }
 
 .thing:first-child {
@@ -320,6 +350,19 @@ nav a[aria-current] .count {
 .thing.ticked strong {
   color: var(--text-soft);
   text-decoration: line-through;
+}
+
+.no-tick {
+  flex: none;
+  width: 32px;
+}
+
+.thing.gone {
+  color: var(--text-soft);
+}
+
+.thing.gone:hover {
+  background: none;
 }
 
 .kept > ul,
@@ -735,6 +778,19 @@ nav a[aria-current] .count {
     display: none;
   }
 
+  .list-head .who {
+    align-items: flex-start;
+    height: 2.8em;
+    font-size: 14px;
+  }
+
+  .list-head .who > .soft {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
   .thing {
     padding-right: 4px;
   }
@@ -820,6 +876,14 @@ nav a[aria-current] .count {
     flex-basis: 200px;
   }
 
+  .cut-off.short .grow {
+    flex-basis: 130px;
+  }
+
+  .cut-off.short .why {
+    display: none;
+  }
+
   .panel {
     padding: 0;
     background: none;
@@ -832,4 +896,8 @@ nav a[aria-current] .count {
   .list-card .faces .avatar:nth-child(n + 4) {
     display: none;
   }
+}
+
+.content:has(.ica-again) .ica-stopped {
+  display: none;
 }

@@ -41,6 +41,7 @@ import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Suggestion
 import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.Matching
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.Suggested
@@ -112,17 +113,17 @@ private fun aboutMatch(shown: ShownList, known: Suggestion, written: WrittenItem
 }
 
 @Composable
-private fun Offer(name: String, about: String, amount: String, onAdd: () -> Unit) =
+private fun Offer(name: String, about: String, amount: String, isAdded: Boolean = false, onAdd: () -> Unit) =
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onAdd)
+            .clickable(enabled = !isAdded, role = Role.Button, onClick = onAdd)
             .heightIn(min = 60.dp)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Drawing(Icons.plus)
+        Drawing(if (isAdded) Icons.check else Icons.plus)
         Column(Modifier.weight(1f)) {
             Text(name, style = Type.strong)
             if (about.isNotEmpty()) Text(about, style = Type.small, color = colors.textSoft)
@@ -152,14 +153,24 @@ fun Rows(rows: List<@Composable () -> Unit>) =
 fun OftenBought(account: Account, open: OpenList, shown: ShownList, onAdd: (WrittenItem, thingId: String?) -> Unit) {
     val asked by suggested(account, shown.list.id, "", shown.items.size)
     val showing = showing(open.household?.measures)
-    val often = shown.oftenBought(asked?.things.orEmpty())
+    val before = remember { mutableListOf<Suggestion>() }
+    val often = remember(shown, asked) {
+        shown.oftenBought(asked?.things.orEmpty(), before.toList()).also {
+            before.clear()
+            before += it
+        }
+    }
     if (often.isEmpty()) return
 
     Column {
         GroupName(stringResource(R.string.often_bought))
         Rows(
             often.map { known ->
-                { Offer(known.name, aboutOften(known, showing), "") { onAdd(WrittenItem(known.name, null, null), known.thingId) } }
+                {
+                    val isAdded = shown.itemOf(known) != null
+                    val about = if (isAdded) stringResource(R.string.on_list_already) else aboutOften(known, showing)
+                    Offer(known.name, about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
+                }
             },
         )
     }
@@ -174,23 +185,23 @@ private fun Offers(
     onAdd: (WrittenItem, thingId: String?) -> Unit,
 ) {
     val asked by suggested(account, shown.list.id, written.name)
-    val matching = shown.matching(written.name, asked)
+    val before = remember { arrayOfNulls<Matching>(1) }
+    val matching = remember(shown, written.name, asked) {
+        shown.matching(written.name, asked, before[0]).also { before[0] = it }
+    }
     val amount = written.amount?.let { showQuantities(listOf(Quantity(it, written.unit)), showing) }.orEmpty()
-    val offers = matching.map<Suggestion, @Composable () -> Unit> { known ->
-        {
-            Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
-                onAdd(written.copy(name = known.name), known.thingId)
-            }
+    fun offer(known: Suggestion): @Composable () -> Unit = {
+        Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
+            onAdd(written.copy(name = known.name), known.thingId)
         }
     }
-    val isThere = matching.any { nameKey(it.name) == nameKey(written.name) }
-    val asWritten: @Composable () -> Unit = {
+    val asWritten = matching.same?.let(::offer) ?: {
         Offer(stringResource(R.string.quoted, written.name), stringResource(R.string.add_as_written), amount) {
             onAdd(written, null)
         }
     }
 
-    Rows(if (isThere) offers else offers + asWritten)
+    Rows(listOf(asWritten) + matching.others.map(::offer))
 }
 
 /** Stays open after each thing, since there is often one more. */
@@ -236,13 +247,16 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
                 placeholder = stringResource(R.string.add_example),
                 onEnter = { add(readItem(text), null) },
             )
-            if (added.isNotEmpty() || written.name.isEmpty()) {
-                Text(
-                    if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
-                    Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    color = colors.textSoft,
-                )
-            }
+            Text(
+                when {
+                    added.isNotEmpty() -> stringResource(R.string.added_now, added)
+                    written.name.isEmpty() -> stringResource(R.string.add_hint)
+                    else -> ""
+                },
+                Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.textSoft,
+                minLines = 2,
+            )
             if (written.name.isEmpty()) {
                 OftenBought(account, open, shown, add)
             } else {

@@ -30,7 +30,7 @@ export const Comments = ({
       {comments.length === 0 ? <p class="hint">{none}</p> : null}
       <ul>
         {comments.map(({ id, by, at, text: written }) => (
-          <li key={id}>
+          <li key={id} data-still={`comment ${id}`}>
             <Avatar person={by} />
             <div class="grow">
               <span>

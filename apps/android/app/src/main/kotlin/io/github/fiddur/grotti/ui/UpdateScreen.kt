@@ -56,6 +56,12 @@ import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import kotlinx.coroutines.launch
 
+fun Update.isTold(notNow: String?): Boolean = when (this) {
+    Update.None -> false
+    is Update.Ready -> app.sha256 != notNow
+    is Update.Needed -> true
+}
+
 @Composable
 fun UpdateNotice(update: Update, notNow: String?, onUpdate: () -> Unit, onNotNow: (Update.Ready) -> Unit) =
     when (update) {

@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -36,14 +38,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -54,7 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
@@ -70,25 +78,30 @@ import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
-import io.github.fiddur.grotti.core.Things
-import io.github.fiddur.grotti.core.clearable
+import io.github.fiddur.grotti.core.StillRows
 import io.github.fiddur.grotti.core.TICKED_OFF
+import io.github.fiddur.grotti.core.Things
+import io.github.fiddur.grotti.core.Turns
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.adderOn
+import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.figures
+import io.github.fiddur.grotti.core.hasAnyLeft
+import io.github.fiddur.grotti.core.hasSamePlaces
 import io.github.fiddur.grotti.core.icaWaitsFor
-import io.github.fiddur.grotti.core.isLeft
 import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.isTicked
 import io.github.fiddur.grotti.core.reasons
-import io.github.fiddur.grotti.core.rowInItsPlace
+import io.github.fiddur.grotti.core.rowToKeep
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
+import kotlinx.coroutines.delay
 import java.time.Instant
 
 data class OpenList(
@@ -146,14 +159,19 @@ fun ListScreen(
             return@FullPage
         }
         Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
-        AboveTheList {
-            Connection(phone, account, listId, onItem, onDeleted, onIca, Modifier.padding(bottom = 12.dp))
-            shown.list.icaWaitsFor(open.me?.id)?.let { IcaWaits(it, onIca) }
-        }
-        if (open.hasRead) {
-            Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
-        } else {
-            Said(readingText(account))
+        val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
+        val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits)))
+        val covered = remember { Covered() }
+        val lying = remember { Lying(SystemClock::elapsedRealtime) }
+        if (told.first.isNotEmpty()) AboveTheList { Messages(told.first) }
+        Box(Modifier.weight(1f).missedWhenItMoves().missedWhereItLay(lying)) {
+            if (open.hasRead) {
+                val isElsewhere = inMenu != null
+                Items(account, open, shown, make, isElsewhere, covered.height, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
+            } else {
+                Said(readingText(account))
+            }
+            OnTop(told.later, covered, lying)
         }
     }
     if (shown != null) {
@@ -174,7 +192,7 @@ private fun ColumnScope.AboveTheList(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .heightIn(max = most)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
     ) { content() }
 }
 
@@ -202,9 +220,13 @@ private fun Header(account: Account, open: OpenList, shown: ShownList, onMenu: (
             IconAction(Icons.more, stringResource(R.string.list_menu), onMenu)
         },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.heightIn(min = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (others.isNotEmpty()) Avatars(others)
-            Text(about, style = Type.small, color = colors.textSoft)
+            Text(about, style = Type.small, color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -235,11 +257,12 @@ private fun Items(
     open: OpenList,
     shown: ShownList,
     make: Make,
+    isElsewhere: Boolean,
+    covered: Dp,
     onClear: () -> Unit,
     onPutAway: () -> Unit,
     onItem: (ToOpen) -> Unit,
 ) {
-    val rows = remember(shown) { shown.sorted().rows() }
     val isFed = remember(shown) { shown.items.any { it.isNeeded } }
     val feeding = shown.list.fedBy
     val above = if (feeding.isEmpty()) 0 else 1
@@ -248,19 +271,31 @@ private fun Items(
     val isWaiting = contact != null && contact != Contact.GOOD
     val now = nowFor(shown)
     val place = rememberLazyListState()
+    val touched = remember { intArrayOf(NOT_TOUCHED) }
+    val still = remember { StillRows(SystemClock::elapsedRealtime) }
+    val rows = stillRows(still, shown.sorted().rows(), shown.items, place, isElsewhere)
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
-            val top = place.firstVisibleItemIndex - above
-            if (top >= 0) {
-                rowInItsPlace(before, rows, top)
-                    ?.let { place.requestScrollToItem(it + above, place.firstVisibleItemScrollOffset) }
+            if (!hasSamePlaces(before, rows)) {
+                val touchedAt = touched[0].takeIf { it != NOT_TOUCHED }
+                rowToKeep(place.layoutInfo.spots(), before, rows, touchedAt)
+                    ?.let { place.requestScrollToItem(it.at + above, -it.top) }
             }
             before = rows
         }
     }
+    val order = Triple(feeding.isEmpty(), rows.map { it.key to it.group }, rows.hasAnyLeft())
+    val touches = Modifier.missingWhatJustMoved(place, order) {
+        touched[0] = it
+        still.touch()
+    }
 
-    LazyColumn(state = place, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+    LazyColumn(
+        touches,
+        state = place,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp + covered),
+    ) {
         if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
@@ -268,10 +303,11 @@ private fun Items(
 
                 is ListRow.OfItem -> {
                     val item = row.item
-                    val kept = item.kept
+                    val kept = item.kept.takeIf { row.group == NEEDS_A_LOOK && !row.isGone }
                     val onOpen = { onItem(ToOpen.OnList(item.listId, item.id)) }
                     if (kept == null) {
                         ItemRow(
+                            Modifier.neverLower(row.group),
                             row,
                             open,
                             item.figures(open.things),
@@ -283,17 +319,58 @@ private fun Items(
                             make,
                         )
                     } else {
-                        Box(Modifier.padding(bottom = 10.dp)) {
+                        Box(Modifier.neverLower(row.group).padding(bottom = 10.dp)) {
                             KeptOnList(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
                         }
                     }
                 }
             }
         }
-        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") {
+        if (!rows.hasAnyLeft()) item(key = "nothing left") {
             NothingLeft(account, open, shown, make, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
         }
     }
+}
+
+private const val NOT_TOUCHED = Int.MIN_VALUE
+
+/** The rows as they are to be shown now, looked at again when they may move. */
+@Composable
+private fun stillRows(
+    still: StillRows,
+    next: List<ListRow>,
+    items: List<Item>,
+    place: LazyListState,
+    isElsewhere: Boolean,
+): List<ListRow> {
+    var looks by remember { mutableIntStateOf(0) }
+    val leave: () -> Unit = {
+        still.leave()
+        looks++
+    }
+    var wasElsewhere by remember { mutableStateOf(isElsewhere) }
+    LaunchedEffect(isElsewhere) {
+        if (isElsewhere != wasElsewhere) leave()
+        wasElsewhere = isElsewhere
+    }
+    LifecycleResumeEffect(Unit) { onPauseOrDispose { leave() } }
+    LaunchedEffect(place) { snapshotFlow { place.isScrollInProgress }.collect { if (it) still.scroll() } }
+    LaunchedEffect(next, looks) {
+        if (still.left == 0L) return@LaunchedEffect
+        while (still.left > 0) delay(still.left)
+        still.settle()
+        looks++
+    }
+
+    return remember(next, looks) { still.show(next, items) }
+}
+
+/** What stands under a row stays there when the row has less to say. */
+@Composable
+private fun Modifier.neverLower(group: String): Modifier {
+    var most by remember(group) { mutableIntStateOf(0) }
+
+    return heightIn(min = with(LocalDensity.current) { most.toDp() }).onSizeChanged { most = maxOf(most, it.height) }
 }
 
 @Composable
@@ -380,6 +457,7 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() ->
 
 @Composable
 private fun ItemRow(
+    modifier: Modifier,
     row: ListRow.OfItem,
     open: OpenList,
     figures: Figures?,
@@ -391,6 +469,7 @@ private fun ItemRow(
     make: (Lists.() -> Unit) -> Unit,
 ) {
     val item = row.item
+    if (row.isGone) return GoneRow(modifier, row)
     val isTicked = item.isTicked
     val amount = when {
         item.enough && figures != null && !isTicked -> emptyList()
@@ -398,17 +477,29 @@ private fun ItemRow(
         else -> item.toBuy
     }.let { showQuantities(it, showing) }
     val tickOff = stringResource(R.string.tick_off, item.name)
+    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isTicked) }
+    val below = below(item, open, figures, isFed, showing, now, isUnsent)
+    val showsRecipes = !isFed && !isTicked && !isUnsent && item.reasons.isNotEmpty()
+    val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
+    val room = if (below == null && !showsRecipes) lineItWouldHave / 2 else 0.dp
     val top = if (row.isFirst) 14.dp else 0.dp
     val bottom = if (row.isLast) 14.dp else 0.dp
 
-    Surface(shape = RoundedCornerShape(top, top, bottom, bottom), color = colors.surface, contentColor = colors.text) {
+    Surface(modifier, RoundedCornerShape(top, top, bottom, bottom), color = colors.surface, contentColor = colors.text) {
         Column {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 60.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 64.dp)) {
                 Box(
                     Modifier
                         .width(58.dp)
                         .fillMaxHeight()
+                        .watchingTouches(turns) {
+                            when (it.type) {
+                                PointerEventType.Press -> turns.press()
+                                PointerEventType.Release -> turns.release()
+                            }
+                        }
                         .toggleable(isTicked, role = Role.Checkbox) { wanted ->
+                            if (!turns.mayTurn()) return@toggleable
                             make { if (wanted) tick(item.listId, item.id) else untick(item.listId, item.id) }
                         }
                         .semantics { contentDescription = tickOff },
@@ -425,7 +516,7 @@ private fun ItemRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(vertical = room)) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -446,8 +537,8 @@ private fun ItemRow(
                                 )
                             }
                         }
-                        Below(item, open, figures, isFed, showing, now, isUnsent)
-                        if (!isFed) Recipes(item)
+                        below?.let { Small(it.text, it.icon, it.lines) }
+                        if (showsRecipes) Recipes(item.reasons)
                     }
                     Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
                 }
@@ -457,8 +548,24 @@ private fun ItemRow(
     }
 }
 
+/** Somebody has removed it. The row stays for a while, so that the ones under it do not move. */
 @Composable
-private fun Below(
+private fun GoneRow(modifier: Modifier, row: ListRow.OfItem) =
+    InCard(row.isFirst, row.isLast, modifier.fillMaxWidth()) {
+        Column(
+            Modifier.heightIn(min = 64.dp).padding(start = 58.dp, top = 9.dp, end = 10.dp, bottom = 9.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(row.item.name, style = Type.strong, color = colors.textSoft)
+            Small(stringResource(R.string.item_gone))
+        }
+    }
+
+private data class About(val text: String, val icon: ImageVector? = null, val lines: Int = 1)
+
+/** The line under the name of an item. A row has room for one from the start, since what is ticked gets one. */
+@Composable
+private fun below(
     item: Item,
     open: OpenList,
     figures: Figures?,
@@ -466,34 +573,36 @@ private fun Below(
     showing: Showing,
     now: Instant,
     isUnsent: Boolean,
-) {
+): About? {
     val tick = item.ticks.firstOrNull()
     val comment = item.comments.lastOrNull()
     val me = open.me
     val adder = open.shown?.list?.let(item::adderOn) ?: item.addedBy
 
-    when {
-        isUnsent -> Small(stringResource(R.string.not_sent_yet), Icons.clock)
+    return when {
+        isUnsent -> About(stringResource(R.string.not_sent_yet), Icons.clock)
 
         tick != null -> momentText(tick.at, now).let { time ->
             val isMine = me != null && tick.by.isSamePersonAs(me)
-            Small(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
+            About(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
         }
 
-        comment != null -> Small("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
+        comment != null -> About("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
 
         figures != null && !(item.enough && figures.home == null && figures.bought == null) ->
-            Small(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
+            About(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
 
         item.enough -> showQuantities(item.total, showing).let { amount ->
-            Small(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
+            About(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
         }
 
-        isFed && item.reasons.isNotEmpty() -> Small(item.reasons.joinToString())
+        isFed && item.reasons.isNotEmpty() -> About(item.reasons.joinToString())
 
-        isFed -> Small(
+        isFed -> About(
             if (adder.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(adder)),
         )
+
+        else -> null
     }
 }
 
@@ -506,10 +615,7 @@ private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
 
 /** What it is for. */
 @Composable
-private fun Recipes(item: Item) {
-    val labels = item.reasons
-    if (labels.isEmpty()) return
-
+private fun Recipes(labels: List<String>) =
     FlowRow(
         Modifier.padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -519,7 +625,6 @@ private fun Recipes(item: Item) {
             Text(it, Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
         }
     }
-}
 
 @Composable
 private fun Tick(isTicked: Boolean) {

@@ -30,25 +30,36 @@ fun ShownList.known(wanted: String): List<Suggestion> {
 /** What the server answered when it was asked for [wanted]. */
 data class Suggested(val wanted: String, val things: List<Suggestion>)
 
+/** What fits [q]. What is called just that is [same], and stands first, in the row of what was written. */
+data class Matching(val q: String, val same: Suggestion?, val others: List<Suggestion>)
+
 /**
  * The server knows more about each thing, so what it says goes first. It also finds things by other names that they
- * have, so its answer is only narrowed down here while the next one is on its way.
+ * have, so its answer is only narrowed down here while the next one is on its way. When it answers after something was
+ * shown for the same text, what is new goes last, so that nothing moves under a finger.
  */
-fun ShownList.matching(wanted: String, asked: Suggested?): List<Suggestion> {
-    val key = nameKey(wanted)
-    if (key.isEmpty()) return emptyList()
-    val still = asked?.things.orEmpty().filter { asked?.wanted == key || isNamed(it.name, key) }
+fun ShownList.matching(wanted: String, asked: Suggested?, before: Matching? = null): Matching {
+    val q = nameKey(wanted)
+    if (q.isEmpty()) return Matching(q, null, emptyList())
+    val still = asked?.things.orEmpty().filter { asked?.wanted == q || isNamed(it.name, q) }
     val names = still.map { nameKey(it.name) }.toSet()
+    val now = (still + known(wanted).filter { nameKey(it.name) !in names }).associateBy { nameKey(it.name) }
+    val there = before?.takeIf { it.q == q }?.others.orEmpty().associateBy { nameKey(it.name) }
 
-    return (still + known(wanted).filter { nameKey(it.name) !in names }).take(MOST_SUGGESTIONS)
+    return Matching(q, now[q], (there + now - q).values.take(MOST_SUGGESTIONS))
 }
 
 fun ShownList.itemOf(known: Suggestion) = items.find {
     nameKey(it.name) == nameKey(known.name) || (known.thingId != null && it.thingId == known.thingId)
 }
 
-fun ShownList.oftenBought(fromServer: List<Suggestion>): List<Suggestion> =
-    fromServer.filter { it.itemId == null && itemOf(it) == null }.take(MOST_SUGGESTIONS)
+/** All of [before] stay until each of them is on the list, so that nobody adds the next one by mistake. */
+fun ShownList.oftenBought(fromServer: List<Suggestion>, before: List<Suggestion> = emptyList()): List<Suggestion> =
+    if (before.any { itemOf(it) == null }) {
+        before
+    } else {
+        fromServer.filter { it.itemId == null && itemOf(it) == null }.take(MOST_SUGGESTIONS)
+    }
 
 sealed interface HowOften {
     data object EveryDay : HowOften

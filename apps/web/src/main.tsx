@@ -9,6 +9,7 @@ import './app.css'
 import { App } from './app.tsx'
 import { startLive } from './copy/start.ts'
 import './lists/lists.css'
+import { ignoreTapsOnMoved } from './moved.ts'
 import './pantry/pantry.css'
 import { keepNew, scrollBack } from './new-version.ts'
 import './recipes.css'
@@ -27,5 +28,6 @@ if (root !== null) {
     </LocationProvider>,
     root,
   )
+  ignoreTapsOnMoved(root)
   scrollBack()
 }

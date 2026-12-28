@@ -18,8 +18,10 @@ import { FedBy } from './fed.tsx'
 import { IcaAgain, IcaMark } from './ica.tsx'
 import { findItem, ItemPanel } from './item.tsx'
 import { type Asked, ListDialogs } from './menu.tsx'
+import { hasAnyLeft } from './places.ts'
 import { type OpenItem, Rows } from './rows.tsx'
 import { isNarrow, isPhone } from './size.ts'
+import { useStill } from './still.ts'
 import { isCutOff, statusOf } from './words.ts'
 
 const isPlainClick = ({ button, ctrlKey, metaKey, shiftKey, altKey }: MouseEvent): boolean =>
@@ -111,12 +113,20 @@ const WithoutConnection = ({ here: { say } }: { here: Here }) => (
   </section>
 )
 
-const Empty = ({ here, shown: { items, list } }: { here: Here; shown: ShownList }) => {
+const Empty = ({
+  here,
+  shown: { items, list },
+  hasLeft,
+}: {
+  here: Here
+  shown: ShownList
+  hasLeft: boolean
+}) => {
   const { say } = here
   const isNew = items.length === 0 && list.latest === null
   const canPutAway = clearable(items).length > 0 && pantryOf(here, list.household_id) !== undefined
 
-  return list.left > 0 || items.some((item) => item.kept !== null) ? null : (
+  return hasLeft ? null : (
     <section class="all-done">
       <h2>{say(isNew ? 'list_empty' : 'all_done')}</h2>
       <p>{say(isNew ? 'list_empty_text' : 'all_done_text')}</p>
@@ -168,7 +178,10 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const { list } = shown
   const { live, household, households, choose } = here
   const { route, goIn, goBack, at_list, isAdding } = useMoving(list.id)
+  const { groups, rows } = useStill(shown, here.lang)
+  const hasLeft = hasAnyLeft(groups)
   const [asked, setAsked] = useState<Asked>()
+  const [askedIca] = useState(list.ica_state === 'sign_in_again')
   const field = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
   const was_open = useRef<string>()
@@ -232,15 +245,25 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
             shown={shown}
             field={field}
             isAdding={isAdding}
+            isEmpty={!hasLeft}
             onStart={() => {
               if (isPhone() && !isAdding) goIn(`${at_list}?add=1`)
             }}
           />
           <div class="all-things">
-            <IcaAgain here={here} list={list} onAsk={() => setAsked('ica')} />
+            {askedIca ? <IcaAgain here={here} list={list} onAsk={() => setAsked('ica')} /> : null}
             <FedBy here={here} list={list} />
-            <Empty here={here} shown={shown} />
-            <Rows here={here} shown={shown} open={open} onOpen={openItem} onClear={() => setAsked('clear')} />
+            <Empty here={here} shown={shown} hasLeft={hasLeft} />
+            <div class="all-rows" ref={rows}>
+              <Rows
+                here={here}
+                shown={shown}
+                groups={groups}
+                open={open}
+                onOpen={openItem}
+                onClear={() => setAsked('clear')}
+              />
+            </div>
           </div>
         </div>
         <Side
