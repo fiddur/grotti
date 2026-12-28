@@ -37,7 +37,6 @@ import {
 } from './joined.ts'
 import { joinedItem, joinedThing } from './joining.ts'
 import { tellAboutKept } from './kept.ts'
-import { needAgain } from './need-again.ts'
 import { dropNotices } from './notices.ts'
 import { moveThingInto, readThings, saveThing, thingIdOf, thingIdsLike, thingNamed } from './things.ts'
 import { changingToBuy } from './to-buy.ts'
@@ -337,7 +336,6 @@ export const takeItem = (
   }
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
   saveItem(db, linkedByName(call, earlier, merged), extras)
-  needAgain(db, earlier, merged, deed.did)
   tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
     by: by.id,
     at: call.now.toISOString(),

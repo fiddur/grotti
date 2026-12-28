@@ -106,7 +106,7 @@ Use the same word for the same thing everywhere. Choose the everyday word, the o
 | section                     | avdelning                  | A part of a store, such as dairy                                                                          |
 | store                       | butik                      | Where people shop                                                                                         |
 | tick off                    | bocka av                   | Mark that something is in the basket                                                                      |
-| put away                    | packa upp                  | Move what was bought from the list to its place in the pantry                                             |
+| put in the pantry           | lägga i skafferiet         | Move what was bought from the list to its place in the pantry. The button says where things go            |
 | runs the household          | ansvarig                   | May invite and remove people, and change places. Not who does the housework                               |
 | server                      | server                     | The Grotti that people have connected to                                                                  |
 | runs the server, superadmin | driver servern, superadmin | Whoever has installed Grotti and decides how it is set up                                                 |
