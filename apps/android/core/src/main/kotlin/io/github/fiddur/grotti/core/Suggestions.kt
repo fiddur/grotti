@@ -50,6 +50,10 @@ fun ShownList.itemOf(known: Suggestion) = items.find {
 fun ShownList.oftenBought(fromServer: List<Suggestion>): List<Suggestion> =
     fromServer.filter { it.itemId == null && itemOf(it) == null }.take(MOST_SUGGESTIONS)
 
+/** Those that were shown [before] stay in their places while someone adds one after another, until all are on the list. */
+fun ShownList.stillOften(before: List<Suggestion>, fromServer: List<Suggestion>): List<Suggestion> =
+    if (before.any { itemOf(it) == null }) before else oftenBought(fromServer)
+
 sealed interface HowOften {
     data object EveryDay : HowOften
 

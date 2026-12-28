@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Suggestion
@@ -53,11 +58,16 @@ import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.oftenBought
 import io.github.fiddur.grotti.core.readItem
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.stillOften
 import kotlinx.coroutines.delay
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 private val BETWEEN_LETTERS = 150.milliseconds
+
+/** As many as the longest hint takes on a phone, so that what is below stays in its place. */
+private const val HINT_LINES = 2
 
 /** Nothing is told when it fails, since the phone has suggestions of its own. */
 @Composable
@@ -193,9 +203,68 @@ private fun Offers(
     Rows(if (isThere) offers else offers + asWritten)
 }
 
-/** Stays open after each thing, since there is often one more. */
+/** Asked for also while someone writes, so that nothing moves when the answer comes. */
 @Composable
-fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
+private fun oftenOffered(account: Account, shown: ShownList): List<Suggestion> {
+    val asked by suggested(account, shown.list.id, "", shown.items.size)
+    var before by remember { mutableStateOf(emptyList<Suggestion>()) }
+    val often = shown.stillOften(before, asked?.things.orEmpty())
+    SideEffect { before = often }
+
+    return often
+}
+
+/** Beside each other in one row, so that there is room for the list. */
+@Composable
+private fun OftenInARow(
+    often: List<Suggestion>,
+    shown: ShownList,
+    showing: Showing,
+    onAdd: (WrittenItem, thingId: String?) -> Unit,
+) =
+    Column {
+        GroupName(stringResource(R.string.often_bought), Modifier.padding(horizontal = 12.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            often.forEach { known ->
+                Often(known.name, aboutOften(known, showing), isOnList = shown.itemOf(known) != null) {
+                    onAdd(WrittenItem(known.name, null, null), known.thingId)
+                }
+            }
+        }
+    }
+
+@Composable
+private fun Often(name: String, about: String, isOnList: Boolean, onAdd: () -> Unit) {
+    val onListAlready = stringResource(R.string.on_list_already)
+
+    Surface(shape = RoundedCornerShape(14.dp), color = if (isOnList) colors.chip else colors.surface, contentColor = colors.text) {
+        Row(
+            Modifier
+                .clickable(enabled = !isOnList, role = Role.Button, onClick = onAdd)
+                .semantics { if (isOnList) stateDescription = onListAlready }
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Drawing(if (isOnList) Icons.check else Icons.plus)
+            Column {
+                Text(name, style = Type.strong)
+                if (about.isNotEmpty()) Text(about, style = Type.small, color = colors.textSoft)
+            }
+        }
+    }
+}
+
+/**
+ * Stays open after each thing, since there is often one more. The list is shown meanwhile, with what was added first, and
+ * all of it is in its section when this is left.
+ */
+@Composable
+fun AddScreen(account: Account, listId: String, onItem: (ToOpen) -> Unit, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown
@@ -204,12 +273,15 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
     val focus = remember { FocusRequester() }
     var text by rememberSaveable { mutableStateOf("") }
     var added by rememberSaveable { mutableStateOf("") }
+    var ids by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val written = readItem(text)
     val add = { item: WrittenItem, thingId: String? ->
         if (item.name.isNotEmpty()) {
-            make { add(listId, item, thingId) }
+            val id = UUID.randomUUID().toString()
+            make { add(listId, item, thingId, id) }
             text = ""
             added = item.name
+            ids = listOf(id) + ids
         }
     }
 
@@ -220,32 +292,32 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
             return@FullPage
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
+        val often = oftenOffered(account, shown)
         PageHeader(stringResource(R.string.add_to, shown.list.name), "", onBack)
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Field(
-                text,
-                {
-                    text = it
-                    added = ""
-                },
-                Modifier.fillMaxWidth().focusRequester(focus),
-                label = stringResource(R.string.add),
-                placeholder = stringResource(R.string.add_example),
-                onEnter = { add(readItem(text), null) },
+        Field(
+            text,
+            {
+                text = it
+                added = ""
+            },
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).focusRequester(focus),
+            label = stringResource(R.string.add),
+            placeholder = stringResource(R.string.add_example),
+            onEnter = { add(readItem(text), null) },
+        )
+        if (written.name.isEmpty()) {
+            Text(
+                if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
+                Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.textSoft,
+                minLines = HINT_LINES,
+                maxLines = HINT_LINES,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (added.isNotEmpty() || written.name.isEmpty()) {
-                Text(
-                    if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
-                    Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    color = colors.textSoft,
-                )
-            }
-            if (written.name.isEmpty()) {
-                OftenBought(account, open, shown, add)
-            } else {
+            if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
+            ItemsOnList(account, open, shown, make, onClear = {}, onPutAway = {}, onItem, ids)
+        } else {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 24.dp)) {
                 Offers(account, shown, written, showing, add)
             }
         }

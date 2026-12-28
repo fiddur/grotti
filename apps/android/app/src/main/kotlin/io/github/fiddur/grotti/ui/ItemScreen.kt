@@ -21,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -49,8 +51,11 @@ import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.addedByDoer
 import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
+import io.github.fiddur.grotti.core.intoNewSection
+import io.github.fiddur.grotti.core.intoSection
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
+import io.github.fiddur.grotti.core.section
 import io.github.fiddur.grotti.core.showQuantities
 import java.time.Instant
 
@@ -137,7 +142,7 @@ private fun Name(item: Item, make: Make) {
         written = after
         if (name != null) {
             // Something that has just been removed would come back by this.
-            make { if (list(item.listId)?.item(item.id) != null) update(item.listId, item.id, NewDetails(name, null)) }
+            make { if (list(item.listId)?.item(item.id) != null) update(item.listId, item.id, NewDetails(name)) }
         }
     }
     val latest by rememberUpdatedState(save)
@@ -237,8 +242,8 @@ fun SectionScreen(account: Account, listId: String, itemId: String, onBack: () -
         if (shown == null || item == null) {
             Said(stringResource(if (shown == null) R.string.list_gone_or_hidden else R.string.item_gone))
         } else {
-            Sections(shown, item) { section ->
-                if (section != null) make { update(listId, item.id, NewDetails(null, section)) }
+            Sections(shown, item, mayMake = open.household?.isRun == true) { details ->
+                if (details != null) make { update(listId, item.id, details) }
                 onBack()
             }
         }
@@ -246,6 +251,7 @@ fun SectionScreen(account: Account, listId: String, itemId: String, onBack: () -
 }
 
 private const val NO_SECTION = ""
+private const val NEW_SECTION = "+"
 
 private val nameInBundle = listSaver<NameWritten, Any>(
     save = { listOf(it.text, it.settled, it.isSent) },
@@ -254,10 +260,18 @@ private val nameInBundle = listSaver<NameWritten, Any>(
 
 /** Nothing is sent if the section is the same as before, so that it does not undo what others change meanwhile. */
 @Composable
-private fun Sections(shown: ShownList, item: Item, onSave: (String?) -> Unit) {
+private fun Sections(shown: ShownList, item: Item, mayMake: Boolean, onSave: (NewDetails?) -> Unit) {
     val before = rememberSaveable { item.sectionId ?: NO_SECTION }
-    var section by rememberSaveable { mutableStateOf(before) }
-    val sections = remember(shown.sections) { shown.sections.map { it.id to it.name } }
+    var chosen by rememberSaveable { mutableStateOf(before) }
+    var name by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val isNew = chosen == NEW_SECTION
+    val sections = shown.sections.map { it.id to it.name }
+    val new = if (mayMake) listOf(NEW_SECTION to stringResource(R.string.new_section)) else emptyList()
+    val save = {
+        val details = if (isNew) shown.intoNewSection(name) else shown.intoSection(chosen)
+        onSave(details.takeIf { it != shown.intoSection(before) })
+    }
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -265,10 +279,20 @@ private fun Sections(shown: ShownList, item: Item, onSave: (String?) -> Unit) {
     ) {
         Choice(
             stringResource(R.string.section),
-            listOf(NO_SECTION to stringResource(R.string.no_section)) + sections,
-            section,
-            onChoose = { section = it },
+            listOf(NO_SECTION to stringResource(R.string.no_section)) + sections + new,
+            shown.section(chosen)?.id ?: chosen,
+            onChoose = { chosen = it },
         )
-        MainButton(stringResource(R.string.save), { onSave(section.takeIf { it != before }) }, Modifier.fillMaxWidth())
+        if (isNew) {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Field(
+                name,
+                { name = it },
+                Modifier.fillMaxWidth().focusRequester(focus),
+                label = stringResource(R.string.section_name),
+                onEnter = { if (name.isNotBlank()) save() },
+            )
+        }
+        MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = !isNew || name.isNotBlank())
     }
 }

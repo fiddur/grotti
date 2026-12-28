@@ -126,6 +126,20 @@ class OverviewTest {
     }
 
     @Test
+    fun `has what was just added first, the last one at the top, until it is ticked`() {
+        val shown = ShownList(inStore, sections, listOf(apples, milk, yoghurt.copy(enough = true)))
+
+        assertEquals(
+            listOf("heading landed", "yoghurt", "milk", "heading section fruit", "apples"),
+            shown.sorted(listOf("yoghurt", "milk", "yoghurt")).rows().keys(),
+        )
+        assertEquals(
+            listOf("heading section fruit", "apples", "heading ticked", "milk"),
+            ShownList(inStore, sections, listOf(apples, milk.ticked())).sorted(listOf("milk")).rows().keys(),
+        )
+    }
+
+    @Test
     fun `stays in place when the row at the top is ticked, by anyone`() {
         val before = rows(apples, milk, yoghurt)
         fun topAfter(key: String, vararg after: Item): String? {

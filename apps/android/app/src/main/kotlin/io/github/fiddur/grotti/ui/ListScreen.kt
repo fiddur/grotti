@@ -68,6 +68,7 @@ import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ENOUGH_AT_HOME
 import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
+import io.github.fiddur.grotti.core.JUST_ADDED
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
@@ -151,7 +152,7 @@ fun ListScreen(
             shown.list.icaWaitsFor(open.me?.id)?.let { IcaWaits(it, onIca) }
         }
         if (open.hasRead) {
-            Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
+            ItemsOnList(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
         } else {
             Said(readingText(account))
         }
@@ -229,8 +230,9 @@ private fun AddButton(onAdd: () -> Unit) =
 @Composable
 fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.textSoft)
 
+/** While someone adds things there are only the rows, and those with [added] ids, the last one first, are at the top. */
 @Composable
-private fun Items(
+fun ItemsOnList(
     account: Account,
     open: OpenList,
     shown: ShownList,
@@ -238,10 +240,12 @@ private fun Items(
     onClear: () -> Unit,
     onPutAway: () -> Unit,
     onItem: (ToOpen) -> Unit,
+    added: List<String>? = null,
 ) {
-    val rows = remember(shown) { shown.sorted().rows() }
+    val isAdding = added != null
+    val rows = remember(shown, added) { shown.sorted(added.orEmpty()).rows() }
     val isFed = remember(shown) { shown.items.any { it.isNeeded } }
-    val feeding = shown.list.fedBy
+    val feeding = if (isAdding) emptyList() else shown.list.fedBy
     val above = if (feeding.isEmpty()) 0 else 1
     val showing = showing(open.household?.measures)
     val contact by account.live.contact.collectAsStateWithLifecycle()
@@ -249,6 +253,8 @@ private fun Items(
     val now = nowFor(shown)
     val place = rememberLazyListState()
     var before by remember { mutableStateOf(rows) }
+    var landed by rememberSaveable { mutableStateOf<String?>(null) }
+    val last = added?.firstOrNull()
     if (before != rows) {
         SideEffect {
             val top = place.firstVisibleItemIndex - above
@@ -259,12 +265,18 @@ private fun Items(
             before = rows
         }
     }
+    if (last != null && last != landed && shown.item(last) != null) {
+        SideEffect {
+            place.requestScrollToItem(0)
+            landed = last
+        }
+    }
 
     LazyColumn(state = place, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
         if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
-                is ListRow.Heading -> Heading(row, onClear, onPutAway.takeIf { open.hasPantry })
+                is ListRow.Heading -> Heading(row, onClear.takeIf { !isAdding }, onPutAway.takeIf { open.hasPantry && !isAdding })
 
                 is ListRow.OfItem -> {
                     val item = row.item
@@ -290,7 +302,7 @@ private fun Items(
                 }
             }
         }
-        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") {
+        if (!isAdding && shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") {
             NothingLeft(account, open, shown, make, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
         }
     }
@@ -356,10 +368,11 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make
     }
 
 @Composable
-private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() -> Unit)?) =
+private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         GroupName(
             when (row.group) {
+                JUST_ADDED -> stringResource(R.string.just_added)
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
                 TICKED_OFF -> stringResource(R.string.in_the_cart)
@@ -369,7 +382,7 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() ->
         )
         if (row.group == TICKED_OFF) {
             if (onPutAway != null) Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.put_away), onPutAway) }
-            Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.clear), onClear) }
+            if (onClear != null) Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.clear), onClear) }
         }
     }
 

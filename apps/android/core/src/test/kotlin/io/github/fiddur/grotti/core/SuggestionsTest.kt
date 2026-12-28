@@ -49,6 +49,16 @@ class SuggestionsTest {
     }
 
     @Test
+    fun `what is often bought stays in its place until all of it is on the list`() {
+        val before = listOf(suggestion("mjölk"), suggestion("Kaffe"))
+        val later = listOf(suggestion("Te"))
+
+        assertEquals(listOf("mjölk", "Kaffe"), shown.stillOften(before, later).names())
+        assertEquals(listOf("Te"), shown.stillOften(before.take(1), later).names())
+        assertEquals(listOf("Te"), shown.stillOften(emptyList(), later).names())
+    }
+
+    @Test
     fun `are bought every so often`() {
         assertEquals(
             listOf(

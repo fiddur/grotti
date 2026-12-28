@@ -292,7 +292,12 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
         composable<AddTo> {
             val (listId) = it.toRoute<AddTo>()
-            AddScreen(account, listId, onBack = { navigation.from(it) { popBackStack() } })
+            AddScreen(
+                account,
+                listId,
+                onItem = { what -> navigation.from(it) { openItem(what) } },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
         }
         composable<OneItem> {
             val (listId, itemId) = it.toRoute<OneItem>()
