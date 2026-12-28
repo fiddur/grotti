@@ -78,7 +78,7 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
 
     val wanted by phone.wanted.collectAsStateWithLifecycle()
     val back = {
-        phone.forgetWanted()
+        phone.stayHere()
         onBack()
     }
 

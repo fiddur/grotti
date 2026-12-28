@@ -150,7 +150,7 @@ fun ConnectScreen(phone: Phone) {
     }
 }
 
-private fun scanOptions(prompt: String) = ScanOptions()
+fun scanOptions(prompt: String) = ScanOptions()
     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
     .setCaptureActivity(ScanActivity::class.java)
     .setOrientationLocked(false)

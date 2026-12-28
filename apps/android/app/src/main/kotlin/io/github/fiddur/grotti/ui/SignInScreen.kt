@@ -21,7 +21,9 @@ import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SigningIn
 import io.github.fiddur.grotti.core.Update
+import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.hostIn
+import io.github.fiddur.grotti.core.joinPage
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.launch
 
@@ -36,7 +38,7 @@ private fun problemWith(result: SigningIn?, address: String): String? = when (re
     SigningIn.NO_ANSWER -> stringResource(R.string.no_answer, hostIn(address))
 }
 
-private fun Context.openInBrowser(page: String): Boolean = try {
+fun Context.openInBrowser(page: String): Boolean = try {
     CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, page.toUri())
     true
 } catch (_: ActivityNotFoundException) {
@@ -46,7 +48,7 @@ private fun Context.openInBrowser(page: String): Boolean = try {
 private class SignInDoor(val open: () -> Unit, val problem: String?)
 
 @Composable
-private fun signInDoor(phone: Phone, account: Account, address: String): SignInDoor {
+private fun signInDoor(phone: Phone, account: Account, address: String, by: Invitation? = null): SignInDoor {
     val context = LocalContext.current
     val result by phone.signingIn.collectAsStateWithLifecycle()
     var hasBrowser by rememberSaveable { mutableStateOf(true) }
@@ -54,7 +56,9 @@ private fun signInDoor(phone: Phone, account: Account, address: String): SignInD
     return SignInDoor(
         open = {
             phone.forgetSigningIn()
-            hasBrowser = context.openInBrowser(account.startSignIn())
+            val signIn = account.startSignIn()
+            hasBrowser = context.openInBrowser(if (by == null) signIn else joinPage(by, signIn))
+            if (by != null && hasBrowser) phone.haveGoneToBrowser()
         },
         problem = if (hasBrowser) problemWith(result, address) else stringResource(R.string.no_browser),
     )
@@ -74,7 +78,10 @@ fun SignInAgain(phone: Phone, account: Account, address: String) {
 fun SignInScreen(phone: Phone, account: Account, address: String, silent: String?, onUpdate: () -> Unit) {
     val context = LocalContext.current
     val asked by phone.asked.collectAsStateWithLifecycle()
-    val door = signInDoor(phone, account, address)
+    val invited by phone.invited.collectAsStateWithLifecycle()
+    var hasAccount by rememberSaveable { mutableStateOf(false) }
+    val by = invited?.by?.takeIf { it.address == address && !hasAccount }
+    val door = signInDoor(phone, account, address, by)
     var isFirst by rememberSaveable { mutableStateOf(phone.isNewServer) }
     val update = asked?.update
 
@@ -83,6 +90,12 @@ fun SignInScreen(phone: Phone, account: Account, address: String, silent: String
         isFirst = false
     }
 
+    if (by != null) {
+        val problem = door.problem ?: silent?.let { stringResource(R.string.no_answer, hostIn(it)) }
+        InvitedOutside(phone, account, by, problem, onJoin = door.open, onHasAccount = { hasAccount = true })
+
+        return
+    }
     OutsidePage(stringResource(R.string.sign_in_headline)) {
         if (update is Update.Needed) UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
         val problem = door.problem ?: silent?.let { stringResource(R.string.no_answer, hostIn(it)) }

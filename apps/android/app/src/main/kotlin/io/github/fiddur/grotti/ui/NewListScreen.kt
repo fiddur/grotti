@@ -36,7 +36,7 @@ class NewList(
 
 @Composable
 fun newList(account: Account, onMade: (listId: String) -> Unit): NewList {
-    val asking = asking(account, onMade)
+    val asking = asking(account, onDone = onMade)
     val contact by account.live.contact.collectAsStateWithLifecycle()
 
     return NewList(contact == Contact.GOOD && !asking.isBusy, contact != Contact.GOOD, asking.problem) { name, householdId ->

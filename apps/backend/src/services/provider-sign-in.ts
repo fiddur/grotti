@@ -96,8 +96,8 @@ export type Outcome =
 
 const problemPages = { sign_in: '/sign-in', sign_up: '/sign-in', join: '/join', add: '/account' } as const
 
-const pageFor = ({ household_id }: { household_id: string | null }): string =>
-  household_id === null ? '/' : `/?household=${household_id}`
+const pageFor = ({ next }: Kept, { household_id }: { household_id: string | null }): string =>
+  next ?? (household_id === null ? '/' : `/?household=${household_id}`)
 
 const addTo = (
   db: Database,
@@ -147,7 +147,7 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
       at,
     })
 
-    return { account_id: holder, starts_session: true, next: pageFor(joined) }
+    return { account_id: holder, starts_session: true, next: pageFor(kept, joined) }
   }
 
   if (door === undefined) {
@@ -163,7 +163,7 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
   const entered = enterThrough(db, door, { id, name, lang: kept.lang, email: profile.email }, now)
   linkIdentity(db, id, profile, at)
 
-  return { account_id: id, starts_session: true, next: kept.next ?? pageFor(entered) }
+  return { account_id: id, starts_session: true, next: pageFor(kept, entered) }
 }
 
 export const finishAsking = async (

@@ -104,6 +104,7 @@ fun ListScreen(
     onAdd: () -> Unit,
     onItem: (ToOpen) -> Unit,
     onSettings: () -> Unit,
+    onShare: () -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -132,7 +133,7 @@ fun ListScreen(
         }
     }
     if (shown != null) {
-        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, onSettings, onLeft = onBack)
+        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, onSettings, onShare, onLeft = onBack)
     }
 }
 

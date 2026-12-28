@@ -7,6 +7,7 @@ export interface Config {
   data_dir: string
   web_dist: string
   apk_file: string
+  apk_id: string
   version: string
   build: string
   source_url: string
@@ -31,6 +32,7 @@ export const readConfig = (given: Env): Config => {
     data_dir: path.resolve(env.DATA_DIR ?? './data'),
     web_dist: path.resolve(env.WEB_DIST ?? path.join(root, 'apps', 'web', 'dist')),
     apk_file: path.resolve(env.APK_FILE ?? path.join(root, 'apk', 'grotti.apk')),
+    apk_id: env.APK_ID ?? 'io.github.fiddur.grotti',
     version: env.GROTTI_VERSION ?? packageVersion,
     build: env.BUILD_SHA ?? 'dev',
     source_url: env.SOURCE_URL ?? 'https://github.com/fiddur/grotti',

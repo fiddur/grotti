@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +71,7 @@ fun HomeScreen(
     phone: Phone,
     account: Account,
     address: String,
-    onThisPhone: () -> Unit,
+    onSettings: (SettingsPage) -> Unit,
     onUpdate: () -> Unit,
     onOpen: (listId: String) -> Unit,
     onItem: (ToOpen) -> Unit,
@@ -86,21 +87,47 @@ fun HomeScreen(
             if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
             UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
             Connection(phone, account, onList = null, onItem, onDeleted, Modifier.padding(bottom = 12.dp))
+            if (overview?.isComplete == true && overview?.households.isNullOrEmpty()) {
+                Box(Modifier.padding(bottom = 12.dp)) {
+                    Rows(
+                        listOf {
+                            GoTo(
+                                Icons.household,
+                                stringResource(R.string.start_or_join),
+                                stringResource(R.string.start_or_join_text),
+                            ) { onSettings(SettingsPage.StartHousehold) }
+                        },
+                    )
+                }
+            }
             overview?.let { ListsOverview(account, it, onOpen, onDeleted, Modifier.padding(bottom = 96.dp)) }
         }
     }
-    val title: @Composable () -> Unit = { HouseholdTitle(account, overview) }
+    var leaving by rememberSaveable { mutableStateOf<String?>(null) }
+    val household: @Composable () -> Unit = {
+        when (val chosen = overview?.household) {
+            null -> if (overview?.isComplete == true) {
+                StartHousehold(phone, account, onDone = {})
+            } else {
+                Text(readingText(account), color = colors.textSoft)
+            }
+
+            else -> HouseholdTab(chosen, overview?.personId, onSettings) { leaving = chosen.id }
+        }
+    }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
+    val title: @Composable () -> Unit = { HouseholdTitle(account, overview, without = stringResource(tab.label)) }
 
     val content: @Composable (WindowInsetsSides, Modifier) -> Unit = { sides, modifier ->
         Box(modifier) {
-            Content(tab, title, onThisPhone, sides, lists)
+            Content(tab, title, account, onSettings, sides, lists, household)
             if (tab == Tab.LISTS && overview?.isComplete == true) {
                 NewListButton(onNew, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
             }
         }
     }
 
+    overview?.households?.find { it.id == leaving }?.let { LeaveHousehold(account, it) { leaving = null } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= WIDE) {
             Row(Modifier.fillMaxSize()) {
@@ -133,9 +160,11 @@ private fun NewListButton(onNew: () -> Unit, modifier: Modifier) =
 private fun Content(
     tab: Tab,
     title: @Composable () -> Unit,
-    onThisPhone: () -> Unit,
+    account: Account,
+    onSettings: (SettingsPage) -> Unit,
     sides: WindowInsetsSides,
     lists: @Composable () -> Unit,
+    household: @Composable () -> Unit,
 ) =
     Column(
         Modifier
@@ -149,22 +178,35 @@ private fun Content(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                if (tab == Tab.LISTS) title() else Title(stringResource(tab.label))
+                if (tab == Tab.LISTS || tab == Tab.HOUSEHOLD) title() else Title(stringResource(tab.label))
             }
-            IconButton(onClick = onThisPhone, Modifier.size(48.dp)) {
-                Drawing(Icons.phone, label = stringResource(R.string.this_phone), size = 24.dp)
-            }
+            AccountButton(account) { onSettings(SettingsPage.MyAccount) }
         }
-        if (tab == Tab.LISTS) {
-            Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { lists() }
-        } else {
-            Text(
+        when (tab) {
+            Tab.LISTS -> Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) { lists() }
+
+            Tab.HOUSEHOLD ->
+                Box(Modifier.widthIn(max = 720.dp).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) { household() }
+
+            Tab.PANTRY, Tab.RECIPES -> Text(
                 stringResource(R.string.not_built),
                 Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp),
                 color = colors.textSoft,
             )
         }
     }
+
+/** The person as others see them, so that it is plain who is signed in. */
+@Composable
+private fun AccountButton(account: Account, onOpen: () -> Unit) {
+    val me by account.here { me }
+
+    val label = stringResource(R.string.your_account)
+
+    IconButton(onOpen, Modifier.size(48.dp).semantics { contentDescription = label }) {
+        me?.let { Avatar(it, 36.dp) } ?: Drawing(Icons.account, size = 24.dp)
+    }
+}
 
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier) =
