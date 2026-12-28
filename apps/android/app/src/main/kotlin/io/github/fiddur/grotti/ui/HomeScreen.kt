@@ -88,6 +88,8 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
     var leaving by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val onIca = { lead.openSettings(SettingsPage.MyIca) }
+
     val header: @Composable () -> Unit = {
         Header(account, { lead.openSettings(SettingsPage.MyAccount) }) {
             val isTitled = tab == Tab.RECIPES || (tab == Tab.PANTRY && overview?.households.orEmpty().size < 2)
@@ -96,12 +98,12 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
     }
     val notices: @Composable () -> Unit = {
         if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
-        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, Modifier.padding(bottom = 12.dp))
+        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, onIca, Modifier.padding(bottom = 12.dp))
     }
     val lists: @Composable () -> Unit = {
         if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
         UpdateNotice(asked?.update ?: Update.None, notNow, lead.onUpdate, onNotNow = phone::waitWith)
-        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, Modifier.padding(bottom = 12.dp))
+        Connection(phone, account, onList = null, lead.openItem, lead.onDeleted, onIca, Modifier.padding(bottom = 12.dp))
         if (isComplete && overview?.households.isNullOrEmpty()) {
             Box(Modifier.padding(bottom = 12.dp)) { StartOrJoin(lead) }
         }

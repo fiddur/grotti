@@ -13,6 +13,7 @@ import { refused } from '../refusal.ts'
 import { listsSeenBy } from './access.ts'
 import { accountById } from './accounts.ts'
 import { passOnHouseholds, stopLinksForManyTo } from './households.ts'
+import { markLinks } from './ica-links.ts'
 import { forgetLinksBy, makeLockedOutLink } from './links.ts'
 import { giveNotice } from './notices.ts'
 import { endOtherSessions } from './sessions.ts'
@@ -136,6 +137,7 @@ export const pauseUser = (db: Database, viewer: Viewer, account_id: string, { at
     db.delete(deviceLink).where(eq(deviceLink.account_id, account_id)).run()
     forgetLinksBy(db, account_id)
     stopLinksForManyTo(db, account_id)
+    markLinks(db, { account_id, from: 'in_step', state: 'waiting' }, { by: null, at })
   }
 
   return userNow(db, account_id)

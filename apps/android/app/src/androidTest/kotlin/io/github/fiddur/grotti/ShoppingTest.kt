@@ -228,12 +228,16 @@ class ShoppingTest {
         waitFor("Den blå eller den gröna?")
         picture("item")
 
-        press(R.string.name_and_section)
+        press(R.string.section)
         press("Fryst")
-        picture("item-details")
+        picture("item-section")
         press(R.string.save)
         waitFor(R.string.item_where_you, "Fryst")
-        waitForItem(listId, "Mjölk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
+
+        write(R.string.name, "Havremjölk")
+        enter("Havremjölk")
+        waitFor(heading and hasText("Havremjölk"))
+        waitForItem(listId, "Havremjölk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
     }
 
     private fun neverUndoesWhatOthersDid(listId: String) {

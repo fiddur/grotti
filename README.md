@@ -21,6 +21,7 @@ Self-hosted, on the web and Android, with the same functions for other apps and 
 - It works in a store without signal. Changes are merged when the connection is back.
 - The shopping goes from the list to its place in the pantry, and the pantry says where things are.
 - What one removed and another changed stays, with a mark, until someone chooses.
+- In Sweden, a list can [follow one in ICA's app](docs/ICA.md), both ways.
 
 ## Run it
 

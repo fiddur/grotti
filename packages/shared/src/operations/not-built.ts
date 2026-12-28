@@ -9,15 +9,7 @@ export const notBuilt = {
   comments: [],
   pantry: [],
   recipes: [],
-  ica: [
-    'get_ica_status',
-    'connect_ica',
-    'list_ica_lists',
-    'link_ica_list',
-    'unlink_ica_list',
-    'sync_ica_now',
-    'disconnect_ica',
-  ],
+  ica: [],
   server: [],
   versions: [],
 } as const satisfies Record<string, readonly OperationName[]>

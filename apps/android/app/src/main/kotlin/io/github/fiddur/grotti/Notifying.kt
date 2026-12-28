@@ -27,6 +27,8 @@ sealed interface ToOpen {
     data class OnList(val listId: String, val itemId: String) : ToOpen
 
     data class InPantry(val thingId: String) : ToOpen
+
+    data class WholeList(val listId: String) : ToOpen
 }
 
 private fun toOpen(listId: String?, itemId: String?, thingId: String?): ToOpen? = when {

@@ -126,6 +126,14 @@
     "name",
     "count"
   ],
+  "ica_pair": [
+    "here",
+    "there"
+  ],
+  "ica_sent_fetched": [
+    "sent",
+    "fetched"
+  ],
   "invite_made": [
     "who",
     "date"

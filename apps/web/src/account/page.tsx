@@ -13,6 +13,7 @@ import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
 import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
+import { IcaCard } from './ica.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
 
@@ -90,6 +91,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
           {state.offers_android_app ? <PhoneCard here={here} /> : null}
           <You here={here} />
           <ByggvirCard lang={here.lang} say={say} />
+          <IcaCard here={here} />
         </div>
         <div>
           <Ways here={here} />

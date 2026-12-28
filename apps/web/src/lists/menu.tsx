@@ -13,12 +13,14 @@ import { clearable } from '../copy/shown.ts'
 import { Confirm, Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
 import { howManyPeople } from '../household/counts.ts'
+import { IcaDialog } from '../ica/dialog.tsx'
+import { states } from '../ica/words.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { useDoing } from '../use.ts'
 import { ShareDialog } from './share.tsx'
 
-export type Asked = 'menu' | 'settings' | 'share' | 'clear' | 'delete' | 'leave'
+export type Asked = 'menu' | 'settings' | 'share' | 'ica' | 'clear' | 'delete' | 'leave'
 
 interface InDialog {
   here: Here
@@ -72,6 +74,15 @@ const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
   return list.people.length < 2 ? say('nobody_else') : list.people.map(({ name }) => name).join(', ')
 }
 
+const icaLine = ({ say }: Here, { list: { ica_name, ica_state } }: ShownList): string => {
+  if (ica_name === null) return say('ica_line')
+  const goes_with = say('ica_goes_with', { name: ica_name })
+
+  return ica_state === undefined || ica_state === 'in_step'
+    ? goes_with
+    : `${goes_with}. ${say(states[ica_state])}`
+}
+
 const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked) => void }) => {
   const { say, contact } = here
   const { list } = shown
@@ -97,6 +108,15 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
           text={seenBy(here, shown)}
           onClick={() => onAsk('share')}
         />
+        {here.state.offers_ica || list.ica_name !== null ? (
+          <Line
+            icon="sync"
+            title="ICA"
+            text={about(icaLine(here, shown))}
+            off={isOff}
+            onClick={() => onAsk('ica')}
+          />
+        ) : null}
         <Line
           icon="recipes"
           title={say('add_from_recipe')}
@@ -249,6 +269,8 @@ export const ListDialogs = ({
       return <Settings key="settings" {...all} />
     case 'share':
       return <ShareDialog key="share" {...all} />
+    case 'ica':
+      return <IcaDialog key="ica" here={here} list={shown.list} onClose={all.onClose} />
     case 'clear':
       return <Clear key="clear" {...all} />
     case 'delete':

@@ -1,6 +1,6 @@
 {
   "name": "grotti",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Shared shopping lists and a household pantry, self-hosted, with an API and MCP tools",
   "keywords": [
@@ -23,7 +23,8 @@
     "languages": "node apps/backend/src/cli/check-languages.ts",
     "seed": "pnpm --filter grotti-tryouts seed",
     "tryout": "pnpm --filter grotti-tryouts image",
-    "tryout:byggvir": "pnpm --filter grotti-web build && pnpm --filter grotti-tryouts byggvir"
+    "tryout:byggvir": "pnpm --filter grotti-web build && pnpm --filter grotti-tryouts byggvir",
+    "tryout:ica": "pnpm --filter grotti-web build && pnpm --filter grotti-tryouts ica"
   },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.5",

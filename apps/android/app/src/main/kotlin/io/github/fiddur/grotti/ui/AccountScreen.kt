@@ -35,6 +35,7 @@ import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.languages
+import io.github.fiddur.grotti.core.of
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -43,6 +44,7 @@ import java.time.Instant
 fun AccountScreen(phone: Phone, account: Account, ways: Ways, onThisPhone: () -> Unit) {
     val mine = reading(account) { me.getMe() }
     val byggvirs = recipeSources(account)
+    val ica = reading(account) { this.ica.getIcaStatus() }
     val here by account.here { me }
     val asked by phone.asked.collectAsStateWithLifecycle()
     val role = mine.value?.role
@@ -72,7 +74,16 @@ fun AccountScreen(phone: Phone, account: Account, ways: Ways, onThisPhone: () ->
             GoTo(Icons.recipes, "Byggvir", stringResource(R.string.byggvir_short)) { ways.open(SettingsPage.MyByggvir) }
         }
 
-        Rows(if (hasByggvir) rows + byggvir else rows)
+        val myIca = ica.value?.of(here?.id)?.takeIf { it.hasAnything }
+        val icaRow = myIca?.let {
+            @Composable {
+                GoTo(Icons.sync, "ICA", textOf(it)) { ways.open(SettingsPage.MyIca) }
+            }
+        }
+        val others = listOfNotNull(byggvir.takeIf { hasByggvir }, icaRow)
+
+        Rows(rows)
+        if (others.isNotEmpty()) Rows(others)
         if (isAdmin) {
             Rows(
                 listOf {

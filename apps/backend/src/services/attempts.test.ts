@@ -16,6 +16,20 @@ describe('attempts', () => {
     expect(attempts.add('a', 10)).toBe(1)
   })
 
+  it('can be taken back one at a time, also when they are forgotten', () => {
+    const clock = { now: Date.parse('2026-12-27T12:00:00Z') }
+    const attempts = createAttempts(() => new Date(clock.now))
+    attempts.add('a', 10)
+    attempts.add('a', 10)
+    attempts.takeBack('a')
+    attempts.takeBack('b')
+
+    expect([attempts.count('a'), attempts.count('b')]).toEqual([1, 0])
+    clock.now += 11 * 60_000
+    attempts.takeBack('a')
+    expect(attempts.add('a', 10)).toBe(1)
+  })
+
   it('do not fill the memory', () => {
     const attempts = createAttempts(() => new Date())
     for (let one = 0; one < 10_001; one += 1) attempts.add(`${one}`, 10)

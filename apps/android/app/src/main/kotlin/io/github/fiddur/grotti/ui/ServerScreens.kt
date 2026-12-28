@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
+import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.infrastructure.ServerException
@@ -118,6 +119,7 @@ private fun settingsRows(
         GoTo(Icons.key, stringResource(R.string.ways), held.joinToString()) { open(SettingsPage.ServerWays) }
     },
     { GoTo(Icons.recipes, "Byggvir", onOrOff(settings.byggvirOn)) { open(SettingsPage.ServerByggvir) } },
+    { GoTo(Icons.sync, "ICA", onOrOff(settings.icaOn)) { open(SettingsPage.ServerIca) } },
     {
         GoTo(
             Icons.mail,
@@ -396,6 +398,20 @@ private fun AddByggvir(setting: Setting) {
             enabled = setting.canChange && written.isNotBlank(),
         )
     }
+}
+
+@Composable
+fun ServerIcaScreen(phone: Phone, account: Account, onBack: () -> Unit) = SettingPage(account, "ICA", onBack) { setting ->
+    val isOn = setting.now.icaOn
+
+    LaunchedEffect(isOn) { phone.haveHeardOfIca(isOn) }
+    Rows(
+        listOf {
+            Toggle(stringResource(R.string.ica_on), stringResource(R.string.ica_on_text), isOn, setting.canChange) {
+                setting.change(UpdateServerSettingsInput(icaOn = it))
+            }
+        },
+    )
 }
 
 @Composable

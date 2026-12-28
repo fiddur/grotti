@@ -69,7 +69,7 @@ private data class AddTo(val listId: String)
 private data class OneItem(val listId: String, val itemId: String)
 
 @Serializable
-private data class ItemDetails(val listId: String, val itemId: String)
+private data class ItemSection(val listId: String, val itemId: String)
 
 private const val LIST_ID = "listId"
 
@@ -89,6 +89,7 @@ private fun NavHostController.openList(listId: String) = navigate(OneList(listId
 /** The list is behind the item, so that going back leads there. */
 private fun NavHostController.openItem(what: ToOpen) = when (what) {
     is ToOpen.InPantry -> navigate(PantryPage.OneThing(what.thingId)) { launchSingleTop = true }
+    is ToOpen.WholeList -> openList(what.listId)
     is ToOpen.OnList -> openItem(what)
 }
 
@@ -278,6 +279,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onItem = { what -> navigation.from(it) { openItem(what) } },
                 onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
                 onShare = { waysFrom(it).open(SettingsPage.ShareList(listId)) },
+                onIca = { waysFrom(it).open(SettingsPage.IcaOfList(listId)) },
                 onPutAway = { pantryWaysFrom(it).open(PantryPage.PutAway(listId)) },
                 onRecipes = { pantryWaysFrom(it).open(PantryPage.FindRecipe(listId)) },
                 onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
@@ -298,14 +300,14 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 account,
                 listId,
                 itemId,
-                onDetails = dropUnlessResumed { navigation.navigate(ItemDetails(listId, itemId)) },
+                onSection = dropUnlessResumed { navigation.navigate(ItemSection(listId, itemId)) },
                 onThing = { thingId -> pantryWaysFrom(it).open(PantryPage.OneThing(thingId)) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<ItemDetails> {
-            val (listId, itemId) = it.toRoute<ItemDetails>()
-            DetailsScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
+        composable<ItemSection> {
+            val (listId, itemId) = it.toRoute<ItemSection>()
+            SectionScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
         composable<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = { navigation.from(it) { popBackStack() } })

@@ -16,6 +16,9 @@ sealed interface SettingsPage {
     data class ShareList(val listId: String) : SettingsPage
 
     @Serializable
+    data class IcaOfList(val listId: String) : SettingsPage
+
+    @Serializable
     data class InviteToHousehold(val householdId: String) : SettingsPage
 
     @Serializable
@@ -55,6 +58,9 @@ sealed interface SettingsPage {
     data object MyByggvir : SettingsPage
 
     @Serializable
+    data object MyIca : SettingsPage
+
+    @Serializable
     data class OneApp(val appId: String) : SettingsPage
 
     @Serializable
@@ -88,6 +94,9 @@ sealed interface SettingsPage {
     data object ServerByggvir : SettingsPage
 
     @Serializable
+    data object ServerIca : SettingsPage
+
+    @Serializable
     data object ServerEmail : SettingsPage
 
     @Serializable
@@ -107,6 +116,7 @@ fun NavGraphBuilder.settingsPages(
     onThisPhone: (NavBackStackEntry) -> Unit,
 ) {
     composable<SettingsPage.ShareList> { ShareScreen(account, it.toRoute<SettingsPage.ShareList>().listId, waysFrom(it).back) }
+    composable<SettingsPage.IcaOfList> { IcaScreen(account, it.toRoute<SettingsPage.IcaOfList>().listId, waysFrom(it).back) }
     composable<SettingsPage.InviteToHousehold> {
         InviteToHouseholdScreen(account, it.toRoute<SettingsPage.InviteToHousehold>().householdId, waysFrom(it).back)
     }
@@ -138,6 +148,7 @@ fun NavGraphBuilder.settingsPages(
     page<SettingsPage.MyWays>(waysFrom) { ways, _ -> WaysScreen(account, ways.back) }
     page<SettingsPage.MyApps>(waysFrom) { ways, _ -> AppsScreen(account, ways) }
     page<SettingsPage.MyByggvir>(waysFrom) { ways, _ -> MyByggvirScreen(phone, account, ways.back) }
+    page<SettingsPage.MyIca>(waysFrom) { ways, _ -> MyIcaScreen(account, ways) }
     composable<SettingsPage.OneApp> { AppScreen(account, it.toRoute<SettingsPage.OneApp>().appId, waysFrom(it).back) }
     page<SettingsPage.NewKey>(waysFrom) { ways, _ -> NewKeyScreen(account, ways.back) }
     page<SettingsPage.OtherPhone>(waysFrom) { ways, _ -> OtherPhoneScreen(account, ways.back) }
@@ -150,6 +161,7 @@ fun NavGraphBuilder.settingsPages(
     page<SettingsPage.WhoJoins>(waysFrom) { ways, _ -> WhoJoinsScreen(account, ways.back) }
     page<SettingsPage.ServerWays>(waysFrom) { ways, _ -> ServerWaysScreen(account, ways.back) }
     page<SettingsPage.ServerByggvir>(waysFrom) { ways, _ -> ServerByggvirScreen(account, ways.back) }
+    page<SettingsPage.ServerIca>(waysFrom) { ways, _ -> ServerIcaScreen(phone, account, ways.back) }
     page<SettingsPage.ServerEmail>(waysFrom) { ways, _ -> ServerEmailScreen(account, ways.back) }
     page<SettingsPage.ServerApps>(waysFrom) { ways, _ -> ServerAppsScreen(account, ways.back) }
     page<SettingsPage.ServerPhones>(waysFrom) { ways, _ -> ServerPhonesScreen(account, ways.back) }
