@@ -269,6 +269,8 @@ A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on thei
 - `add_recipe_to_list` puts what is short on a list, with the recipe's name on each thing. Others on the list see the
   name of a private recipe but not its address. With `ingredient_ids` you choose what is added.
 
+[Adding from another app](ADD-FROM-ANOTHER-APP.md) shows how a recipe site does this, step by step.
+
 Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
 the person connects it again.
 
