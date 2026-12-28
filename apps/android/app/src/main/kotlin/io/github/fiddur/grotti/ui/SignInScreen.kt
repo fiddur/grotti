@@ -122,7 +122,7 @@ fun SignInScreen(phone: Phone, account: Account, address: String, silent: String
         MainButton(stringResource(R.string.sign_in), onClick = door.open, modifier = Modifier.fillMaxWidth())
         PlainButton(
             stringResource(R.string.other_server),
-            onClick = { context.scope.launch { phone.leaveServer() } },
+            onClick = { context.scope.launch { phone.leaveServer(isForAnother = true) } },
             modifier = Modifier.fillMaxWidth(),
         )
         if (isInvitedHere) TextAction(stringResource(R.string.invitation), { hasAccount = false })

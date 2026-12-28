@@ -1,7 +1,9 @@
 package io.github.fiddur.grotti
 
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,9 +17,13 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fiddur.grotti.ui.GrottiScreens
+import io.github.fiddur.grotti.ui.GrottiTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +56,8 @@ class SignInTest {
     private fun waitFor(id: Int, vararg given: Any) =
         rule.waitUntilExactlyOneExists(hasText(say(id, *given)), 20_000)
 
-    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    private fun press(id: Int, vararg given: Any) =
+        rule.onNodeWithText(say(id, *given)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
     private fun signInByLink() {
         rule.onNode(hasSetTextAction()).performTextReplacement(madeUp.phoneLink)
@@ -125,6 +132,74 @@ class SignInTest {
         openInApp(madeUp.address)
 
         waitFor(R.string.sign_in_text, here)
+    }
+
+    /** As when the app was downloaded from the server at [address]. The tests' own app comes from no server. */
+    private fun openAsDownloadedFrom(address: String): Phone {
+        val app = rule.activity.application as GrottiApp
+        val phone = app.phoneFrom(address)
+        rule.runOnUiThread {
+            rule.activity.viewModelStore.clear()
+            rule.activity.setContent { GrottiTheme { GrottiScreens(phone, app.updater) } }
+        }
+
+        return phone
+    }
+
+    @Test
+    fun signsInToTheServerThatTheAppCameFrom() {
+        val phone = openAsDownloadedFrom(madeUp.address)
+        waitFor(R.string.sign_in_text, here)
+        rule.onNode(hasSetTextAction()).assertDoesNotExist()
+        shoot("connect-known")
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val toWeb = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("http") }
+        val browser = instrumentation.addMonitor(toWeb, null, true)
+        press(R.string.sign_in)
+        rule.waitUntil(20_000) { browser.hits == 1 }
+        instrumentation.removeMonitor(browser)
+        assertEquals(madeUp.address, phone.server.value)
+
+        press(R.string.other_server)
+        waitFor(R.string.back_to_server, here)
+        assertNull(phone.server.value)
+    }
+
+    @Test
+    fun choosesAnotherServerThanTheOneThatTheAppCameFrom() {
+        val phone = openAsDownloadedFrom("https://other.invalid")
+        press(R.string.sign_in)
+        waitFor(R.string.no_answer, "other.invalid")
+
+        press(R.string.other_server)
+        waitFor(R.string.back_to_server, "other.invalid")
+        rule.onNodeWithText(say(R.string.no_answer, "other.invalid")).assertDoesNotExist()
+        shoot("connect-other")
+        press(R.string.back_to_server, "other.invalid")
+        waitFor(R.string.sign_in_text, "other.invalid")
+
+        press(R.string.other_server)
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+        assertEquals(madeUp.address, phone.server.value)
+
+        runBlocking { phone.leaveServer() }
+        waitFor(R.string.sign_in_text, "other.invalid")
+    }
+
+    @Test
+    fun aButtonOnAPageComesBeforeTheServerThatTheAppCameFrom() {
+        val phone = openAsDownloadedFrom(madeUp.address)
+        waitFor(R.string.sign_in_text, here)
+
+        runBlocking { phone.comeBack("grotti://connect?address=${Uri.encode("https://other.invalid")}") }
+        waitFor(R.string.no_answer, "other.invalid")
+        waitFor(R.string.back_to_server, here)
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor(R.string.sign_in_text, here)
+        rule.onNodeWithText(say(R.string.no_answer, "other.invalid")).assertDoesNotExist()
     }
 
     @Test

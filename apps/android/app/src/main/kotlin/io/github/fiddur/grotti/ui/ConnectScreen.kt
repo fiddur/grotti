@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -116,6 +117,7 @@ fun ConnectScreen(phone: Phone) {
     LaunchedEffect(wanted) {
         wanted?.let {
             address = it
+            phone.lookElsewhere(it != phone.cameFrom)
             attempt.connectFromPage(it)
             phone.forgetWanted()
         }
@@ -127,6 +129,27 @@ fun ConnectScreen(phone: Phone) {
     val canScan = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     val prompt = stringResource(R.string.scan_prompt)
 
+    val cameFrom = phone.cameFrom
+    val isLookingElsewhere by phone.isLookingElsewhere.collectAsStateWithLifecycle()
+    val lookElsewhere = { isWanted: Boolean ->
+        if (!attempt.looking) {
+            attempt.forget()
+            phone.lookElsewhere(isWanted)
+        }
+    }
+    if (cameFrom != null && !isLookingElsewhere) {
+        KnownServer(
+            cameFrom,
+            problem,
+            isConnecting = attempt.looking,
+            onSignIn = { attempt.connectTo(cameFrom) },
+            onScan = { scan.launch(scanOptions(prompt)) }.takeIf { canScan },
+            onOther = { lookElsewhere(true) },
+        )
+        return
+    }
+
+    BackHandler(cameFrom != null) { lookElsewhere(false) }
     OutsidePage(stringResource(R.string.connect_headline)) {
         if (canScan) {
             MainButton(
@@ -159,7 +182,40 @@ fun ConnectScreen(phone: Phone) {
             modifier = Modifier.fillMaxWidth(),
             enabled = !attempt.looking && address.isNotBlank(),
         )
+        if (cameFrom != null) {
+            TextAction(stringResource(R.string.back_to_server, hostIn(cameFrom)), { lookElsewhere(false) }, !attempt.looking)
+        }
     }
+}
+
+@Composable
+private fun KnownServer(
+    address: String,
+    problem: String?,
+    isConnecting: Boolean,
+    onSignIn: () -> Unit,
+    onScan: (() -> Unit)?,
+    onOther: () -> Unit,
+) = OutsidePage(stringResource(R.string.connect_headline)) {
+    MainButton(
+        stringResource(if (isConnecting) R.string.connecting else R.string.sign_in),
+        onSignIn,
+        Modifier.fillMaxWidth(),
+        enabled = !isConnecting,
+    )
+    if (problem != null) Problem(problem)
+    Text(stringResource(R.string.sign_in_text, hostIn(address)), color = colors.textSoft)
+    HorizontalDivider(Modifier.padding(top = 4.dp), color = colors.line)
+    if (onScan != null) {
+        PlainButton(
+            stringResource(R.string.scan),
+            onScan,
+            Modifier.fillMaxWidth(),
+            enabled = !isConnecting,
+            icon = Icons.scan,
+        )
+    }
+    PlainButton(stringResource(R.string.other_server), onOther, Modifier.fillMaxWidth(), enabled = !isConnecting)
 }
 
 /** The keyboard would otherwise cover what went wrong, since only the field itself is scrolled to. */

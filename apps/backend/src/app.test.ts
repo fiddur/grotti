@@ -6,7 +6,10 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { buildApp } from './app.ts'
-import { readAndroidApp } from './services/versions.ts'
+import { carryApp } from './services/android-app.ts'
+import { saveSettings } from './services/settings.ts'
+import { CAME_FROM, signingBlockIn } from './services/signing-block.ts'
+import { madeUpApk } from './testing/apk.ts'
 import { tempDir, testDeps } from './testing/harness.ts'
 
 const builtWeb = () => {
@@ -123,7 +126,7 @@ describe('the Android app', () => {
   it('is described and served when the server carries it', async () => {
     const apk = path.join(tempDir(), 'grotti.apk')
     writeFileSync(apk, 'not really an app')
-    const app = buildApp(testDeps({ APK_FILE: apk }, { android_app: readAndroidApp(apk) }))
+    const app = buildApp(testDeps({ APK_FILE: apk }, { android_app: carryApp(apk) }))
 
     expect((await app.inject('/api/version')).json().android_app).toEqual({
       size: 17,
@@ -132,6 +135,50 @@ describe('the Android app', () => {
     const file = await app.inject('/app/grotti.apk')
     expect(file.headers['content-type']).toBe('application/vnd.android.package-archive')
     expect(file.body).toBe('not really an app')
+  })
+
+  it('knows the address of the server that it is downloaded from', async () => {
+    const apk = path.join(tempDir(), 'grotti.apk')
+    writeFileSync(apk, madeUpApk())
+    const deps = testDeps({ APK_FILE: apk }, { android_app: carryApp(apk) })
+    const app = buildApp(deps)
+    const download = async () => (await app.inject('/app/grotti.apk')).rawPayload
+    const addressIn = (file: Buffer) =>
+      signingBlockIn(file)
+        ?.entries.find(({ id }) => id === CAME_FROM)
+        ?.content.toString()
+
+    expect(await download()).toEqual(madeUpApk())
+    for (const address of ['https://grotti.example.org', 'https://moved.example.org']) {
+      saveSettings(deps.db, { address })
+      const file = await download()
+
+      expect(addressIn(file)).toBe(address)
+      expect((await app.inject('/api/version')).json().android_app).toEqual({
+        size: file.length,
+        sha256: createHash('sha256').update(file).digest('hex'),
+      })
+    }
+  })
+
+  it('can be downloaded from where it stopped, unless the file has changed since', async () => {
+    const apk = path.join(tempDir(), 'grotti.apk')
+    writeFileSync(apk, 'not really an app')
+    const app = buildApp(testDeps({ APK_FILE: apk }, { android_app: carryApp(apk) }))
+    const { etag } = (await app.inject('/app/grotti.apk')).headers
+    const ask = async (headers: Record<string, string>) => {
+      const answer = await app.inject({ url: '/app/grotti.apk', headers })
+
+      return [answer.statusCode, answer.headers['content-range'], answer.body]
+    }
+
+    const rest = [206, 'bytes 4-16/17', 'really an app']
+    const whole = [200, undefined, 'not really an app']
+    expect(await ask({ range: 'bytes=4-' })).toEqual(rest)
+    expect(await ask({ range: 'bytes=4-', 'if-range': String(etag) })).toEqual(rest)
+    expect(await ask({ range: 'bytes=4-', 'if-range': '"another"' })).toEqual(whole)
+    expect(await ask({ range: 'bytes=4-8' })).toEqual(whole)
+    expect(await ask({ range: 'bytes=17-' })).toEqual([416, 'bytes */17', ''])
   })
 
   it('is not found when the server carries none', async () => {

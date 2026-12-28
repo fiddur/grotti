@@ -170,6 +170,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const field = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
   const was_open = useRef<string>()
+  const was_adding = useRef(isAdding)
   useTitle(list.name)
 
   useEffect(() => {
@@ -190,7 +191,8 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   }, [list.id, list.household_id])
 
   useEffect(() => {
-    if (!isAdding) field.current?.blur()
+    if (was_adding.current && !isAdding) field.current?.blur()
+    was_adding.current = isAdding
   }, [isAdding])
 
   useEffect(() => {
