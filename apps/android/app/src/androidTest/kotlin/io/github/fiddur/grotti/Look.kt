@@ -61,11 +61,11 @@ fun browserOf(name: String): OkHttpClient {
         .build()
 }
 
-fun phoneLink(): String {
+fun phoneLink(name: String = "cookie"): String {
     val asked = Request.Builder().url("$server/api/me/phone-link")
         .post("{}".toRequestBody("application/json".toMediaType()))
         .build()
-    val answer = browserOf("cookie").newCall(asked).execute().use { it.body.string() }
+    val answer = browserOf(name).newCall(asked).execute().use { it.body.string() }
 
     return Json.parseToJsonElement(answer).jsonObject.getValue("url").jsonPrimitive.content
 }
