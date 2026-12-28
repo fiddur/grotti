@@ -7,6 +7,7 @@ import { newId } from '../copy/new-id.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Form, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
+import { useInOrder } from '../keys.ts'
 import { Card } from '../page.tsx'
 import { thingNamed } from './amounts.ts'
 
@@ -67,7 +68,7 @@ export const AlwaysAtHome = ({
 }) => {
   const { say, live } = here
   const [isAdding, setAdding] = useState(false)
-  const always = pantry.things.filter(({ always_at_home }) => always_at_home)
+  const always = useInOrder(pantry.things.filter(({ always_at_home }) => always_at_home))
 
   return (
     <Card

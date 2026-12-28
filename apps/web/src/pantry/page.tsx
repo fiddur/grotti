@@ -1,6 +1,6 @@
 import type { Thing } from '@grotti/shared'
 
-import { nameKey } from '@grotti/shared'
+import { hasId, nameKey } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 import { useMemo, useState } from 'preact/hooks'
 
@@ -28,8 +28,7 @@ import { spotsNamed } from './spotted.ts'
 import { useToList } from './to-list.ts'
 import { onListsOf, pantryOf } from './words.ts'
 
-const NeedsALook = ({ here, pantry }: InPantry) => {
-  const kept = pantry.things.filter((thing) => thing.kept !== null)
+const NeedsALook = ({ here, kept }: { here: Here; kept: readonly Thing[] }) => {
   if (kept.length === 0) return null
 
   return (
@@ -39,7 +38,7 @@ const NeedsALook = ({ here, pantry }: InPantry) => {
       </header>
       <ul>
         {kept.map((thing) => (
-          <li key={thing.id}>
+          <li key={thing.id} data-still={`kept ${thing.id}`}>
             <a class="thing" href={`/pantry/things/${thing.id}`}>
               <span class="grow">
                 <strong>{thing.name}</strong>
@@ -87,7 +86,7 @@ const Found = ({
         </div>
       )}
       {things.length + places.length + inside.length > 0 ? null : (
-        <div class="stack">
+        <div class="stack" data-still="nothing called that">
           <p>{here.say('nothing_called', { name: wanted.trim() })}</p>
           <div class="buttons">
             <Button icon="plus" onClick={onAdd}>
@@ -117,7 +116,13 @@ const Rooms = ({
 }) => (
   <div class="choose-chips" role="group" aria-label={say('room')}>
     {[undefined, ...rooms].map((one) => (
-      <button key={one ?? 'all'} type="button" aria-pressed={one === room} onClick={() => onRoom(one)}>
+      <button
+        key={one ?? 'all'}
+        type="button"
+        data-still={one === undefined ? 'every room' : `room ${one}`}
+        aria-pressed={one === room}
+        onClick={() => onRoom(one)}
+      >
         {one === undefined ? say('every_room') : one === '' ? say('no_room') : one}
       </button>
     ))}
@@ -137,7 +142,15 @@ const Things = ({ to, room, ...all }: InPantry & { to: ToList; room: string | un
     return sorting === 'where' ? byWhere(known, pantry, room) : known
   }, [pantry, room, sorting])
 
-  return <ThingTable {...all} things={things} to={to} sorts={{ sorting, onSort: (one) => keep([one]) }} />
+  return (
+    <ThingTable
+      {...all}
+      sorted_as={`${all.sorted_as} ${sorting} ${room ?? '*'}`}
+      things={things}
+      to={to}
+      sorts={{ sorting, onSort: (one) => keep([one]) }}
+    />
+  )
 }
 
 const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
@@ -151,8 +164,12 @@ const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
   const room = rooms.length > 1 ? rooms.find((one) => one === kept_room) : undefined
   const to = useToList(here, pantry.household_id)
   const lists = useMemo(() => onListsOf(here, pantry), [here.lists, pantry])
-  const all = { here, pantry, lists }
   const isSearching = nameKey(wanted) !== ''
+  const [times_added, setTimesAdded] = useState(0)
+  const all = { here, pantry, lists, sorted_as: `${times_added} ${nameKey(wanted)}` }
+  const kept = pantry.things.filter((thing) => thing.kept !== null)
+  const [first_kept] = useState(() => kept.map(({ id }) => id))
+  const isFirst = (thing: Thing) => first_kept.some((id) => hasId(thing, id))
 
   return (
     <Page
@@ -209,16 +226,23 @@ const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
         />
       ) : (
         <>
-          <NeedsALook {...all} />
+          <NeedsALook here={here} kept={kept.filter(isFirst)} />
           {view === 'thing' ? (
             <Things {...all} to={to} room={room} />
           ) : (
             <ByPlace {...all} room={room} onPutIn={(where) => setAdding({ name: '', where })} />
           )}
+          <NeedsALook here={here} kept={kept.filter((thing) => !isFirst(thing))} />
         </>
       )}
       {adding === undefined ? null : (
-        <AddDialog here={here} pantry={pantry} {...adding} onClose={() => setAdding(undefined)} />
+        <AddDialog
+          here={here}
+          pantry={pantry}
+          {...adding}
+          onAdded={() => setTimesAdded((times) => times + 1)}
+          onClose={() => setAdding(undefined)}
+        />
       )}
     </Page>
   )

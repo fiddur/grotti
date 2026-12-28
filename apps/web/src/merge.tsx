@@ -10,10 +10,11 @@ import { isWaiting } from './copy/shown.ts'
 import { Dialog } from './dialog.tsx'
 import { focusNow } from './focus-now.ts'
 import { Button, Form, Switch, TextField } from './form.tsx'
+import { useInOrder } from './keys.ts'
 import { alike, MOST_WITHOUT_SEARCH } from './merging.ts'
 import { useDoing } from './use.ts'
 
-type Named = Pick<Thing, 'id' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names'>>
+type Named = Pick<Thing, 'id' | 'also_ids' | 'name' | 'section_id'> & Partial<Pick<Thing, 'other_names'>>
 
 export interface Merged {
   id: string
@@ -44,7 +45,7 @@ const Candidates = <One extends Named>({
   onChosen: (other: One) => void
 }) => {
   const [search, setSearch] = useState('')
-  const found = alike(others, one, search)
+  const found = useInOrder(alike(others, one, search), nameKey(search))
 
   return (
     <>
@@ -63,7 +64,7 @@ const Candidates = <One extends Named>({
       ) : (
         <ul class="rows to-choose">
           {found.map((other) => (
-            <li key={other.id}>
+            <li key={other.id} data-still={`merge with ${other.id}`}>
               <button type="button" class="row" onClick={() => onChosen(other)}>
                 <span class="grow">
                   <strong>{other.name}</strong>
@@ -95,7 +96,7 @@ const Names = <One extends Named>({
     <fieldset class="picks">
       <legend>{say('merge_which_name')}</legend>
       {both.map((one, at) => (
-        <label key={one.id} class="pick">
+        <label key={one.id} class="pick" data-still={`name of ${one.id}`}>
           <input
             type="radio"
             name={group}
@@ -168,7 +169,7 @@ const Outcome = <One extends Named>({
         </strong>{' '}
         <span class="soft">{say('merge_no_undo')}</span>
       </p>
-      <div class="buttons">
+      <div class="buttons" data-still="merge">
         <Button look="main" type="submit" busy={doing.busy} off={contact !== 'good'}>
           {say('merge_do')}
         </Button>

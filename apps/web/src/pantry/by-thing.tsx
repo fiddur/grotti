@@ -10,12 +10,13 @@ import type { ToList } from './to-list.ts'
 import type { OnList } from './words.ts'
 
 import { Icon } from '../icons.tsx'
+import { useInOrder } from '../keys.ts'
 import { amountIn } from '../lists/words.ts'
 import { Amount } from './by-place.tsx'
 import { Spot } from './spots.tsx'
 import { inTotal, whereabouts } from './words.ts'
 
-const Total = ({ here, pantry, thing }: Omit<InPantry, 'lists'> & { thing: Thing }) => {
+const Total = ({ here, pantry, thing }: Omit<InPantry, 'lists' | 'sorted_as'> & { thing: Thing }) => {
   const { say } = here
   const total = inTotal(thing)
   if (thing.always_at_home) return <span class="soft">{say('always_at_home')}</span>
@@ -24,7 +25,7 @@ const Total = ({ here, pantry, thing }: Omit<InPantry, 'lists'> & { thing: Thing
   return <Amount here={here} household_id={pantry.household_id} stock={total} />
 }
 
-const Where = ({ here, pantry, thing }: Omit<InPantry, 'lists'> & { thing: Thing }) => (
+const Where = ({ here, pantry, thing }: Omit<InPantry, 'lists' | 'sorted_as'> & { thing: Thing }) => (
   <>
     {whereabouts(here, pantry, thing).map(({ place_id, name, spot, how_much }) => (
       <span key={place_id ?? ''} class="at">
@@ -105,6 +106,7 @@ const OnLists = ({ to, thing, ...all }: InPantry & { to: ToList; thing: Thing })
           ref={focusWhenItComes('add')}
           type="button"
           class="button plain add-one"
+          data-still={`add ${thing.id}`}
           aria-label={say('add_thing_to', { name: thing.name, list: chosen.name })}
           onClick={() => void press('undo', async () => to.add(thing, chosen))}
         >
@@ -118,6 +120,7 @@ const OnLists = ({ to, thing, ...all }: InPantry & { to: ToList; thing: Thing })
           ref={focusWhenItComes('undo')}
           type="button"
           class="button quiet undo"
+          data-still={`add ${thing.id}`}
           aria-label={say('undo_adding', { name: thing.name, list: chosen.name })}
           onClick={() => undo(added)}
         >
@@ -130,6 +133,7 @@ const OnLists = ({ to, thing, ...all }: InPantry & { to: ToList; thing: Thing })
             <a
               key={item.id}
               class={item === added ? 'on-it just-added' : 'on-it'}
+              data-still={`on ${item.id}`}
               href={`/lists/${list.id}/${item.id}`}
             >
               <Icon name="tick" />
@@ -196,8 +200,9 @@ export const ThingTable = ({
   sorts?: Sorts
   onOpen?: () => void
 }) => {
-  const { here, pantry } = all
+  const { here, pantry, sorted_as } = all
   const { say } = here
+  const rows = useInOrder(things, sorted_as)
 
   return (
     <>
@@ -217,8 +222,8 @@ export const ThingTable = ({
             </tr>
           </thead>
           <tbody>
-            {things.map((thing) => (
-              <tr key={thing.id}>
+            {rows.map((thing) => (
+              <tr key={thing.id} data-still={`thing ${thing.id}`}>
                 <th scope="row">
                   <a class="whole" href={`/pantry/things/${thing.id}`} onClick={onOpen}>
                     {thing.name}

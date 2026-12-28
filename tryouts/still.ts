@@ -41,7 +41,7 @@ const ticked = (page: Page): Promise<string[]> => page.locator('.thing.ticked st
 
 const LONG_ENOUGH = 20_000
 
-const seenAtOnce = async (what: Locator, is_there = true) => {
+export const seenAtOnce = async (what: Locator, is_there = true) => {
   const deadline = Date.now() + LONG_ENOUGH
   while ((await what.count()) > 0 !== is_there) {
     if (Date.now() > deadline) throw new Error(`Gave up waiting for ${String(what)}`)
