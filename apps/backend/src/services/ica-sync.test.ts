@@ -8,6 +8,7 @@ import { openIcaList } from '../testing/ica-list.ts'
 import { isForIca, NOTHING_AGREED, oursOf } from './ica-rules.ts'
 import { syncOnce } from './ica-sync.ts'
 import { itemsOn } from './items.ts'
+import { saveSettings } from './settings.ts'
 
 const openLink = () => {
   const clock = { at: Date.parse('2026-12-28T08:00:00.000Z') }
@@ -19,6 +20,7 @@ const openLink = () => {
     },
   })
   const { deps, db, elin, list_id, ask } = house
+  saveSettings(db, { ica_on: true })
   const there = openIcaList()
   const kept: { agreed: Agreed } = { agreed: NOTHING_AGREED }
 
@@ -336,11 +338,12 @@ describe('later', () => {
     expect(there.shown()).toHaveLength(6)
   })
 
-  it('loses nothing when the list at ICA is only empty for a moment', async () => {
-    const { add, elin, there, sync, shown, wait } = await linked()
-    for (const name of ['Ost', 'Smör', 'Kaffe', 'Te']) await add(elin, name)
+  it.each([2, 6])('loses none of %i things when ICA says once that its list is empty', async (count) => {
+    const { add, elin, there, sync, shown, items, wait } = await linked()
+    for (const name of ['Ost', 'Smör', 'Kaffe', 'Te'].slice(0, count - 2)) await add(elin, name)
     await sync()
     const before = shown()
+    const ids = items().map(({ id }) => id)
     const read = there.ica.read
     there.ica.read = () => Promise.resolve({ name: 'Handla', rows: [] })
     await sync()
@@ -350,6 +353,18 @@ describe('later', () => {
 
     expect(shown()).toEqual(before)
     expect(there.shown()).toEqual(before)
+    expect(items().map(({ id }) => id)).toEqual(ids)
+  })
+
+  it('takes both of two things off when the list at ICA stays empty', async () => {
+    const { there, sync, syncFor, shown } = await linked()
+    for (const id of there.ids()) there.remove(id)
+    await sync()
+
+    expect(shown()).toHaveLength(2)
+    expect(await syncFor(4)).toMatchObject({ is_in_step: true, has_more: false })
+    expect(shown()).toEqual([])
+    expect(there.shown()).toEqual([])
   })
 
   it.each([3, 6, 9])(
@@ -391,13 +406,15 @@ describe('later', () => {
 
   it('keeps what the same person did here after ICA was last read, though the row is gone there', async () => {
     const { ask, elin, on, there, sync, item, wait } = await linked()
+    there.add('Ost')
+    await sync()
     there.remove(there.idOf('Mjölk'))
     there.remove(there.idOf('Bröd'))
     wait(60 * 60)
     await ask(elin, 'set_item_amount', { ...on('Mjölk'), amount: 3, unit: 'l' })
     await sync()
 
-    expect(there.shown()).toEqual(['Mjölk 3 l'])
+    expect(there.shown()).toEqual(['Mjölk 3 l', 'Ost'])
     expect(item('Mjölk').kept).toBeNull()
     expect(await sync()).toMatchObject({ is_in_step: true })
   })

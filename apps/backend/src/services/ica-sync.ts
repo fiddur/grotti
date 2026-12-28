@@ -27,6 +27,7 @@ import {
 import { icaFailed } from './ica.ts'
 import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { addItems, changeItem, removeItem, setItemAmount, updateItem } from './list-items.ts'
+import { settingsOf } from './settings.ts'
 import { thingNamed } from './things.ts'
 
 export interface IcaReading {
@@ -57,7 +58,7 @@ const ICA = 'ica'
 
 const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | undefined => {
   const found = deps.db.select().from(account).where(eq(account.id, account_id)).get()
-  if (found === undefined || found.paused_at !== null) return undefined
+  if (found === undefined || found.paused_at !== null || !settingsOf(deps.db).ica_on) return undefined
 
   return {
     deps,
@@ -165,9 +166,11 @@ export const syncOnce = async (
     return theirs ?? []
   }
 
+  const callNow = () => callThrough(deps, account_id, deps.now())
+  if (callNow() === undefined) return 'paused'
   const first = await read()
   if (first === 'gone') return 'gone'
-  const call = callThrough(deps, account_id, deps.now())
+  const call = callNow()
   const takeAndAgree = () => {
     if (call === undefined) return 'paused'
     if (listsSeenBy(db, account_id, list_id).length === 0) return 'cannot_see'
@@ -201,6 +204,8 @@ export const syncOnce = async (
   const after = readable(last.rows, agreed, ours)
   const settled = settle(agreed, { ours, before, after, seen, read_at: last.at })
   save(settled)
+  const stands = howItStands(settled, { ours, theirs: after })
+  const is_in_step = stands.is_in_step && callNow() !== undefined
 
-  return { name: last.name, ...howItStands(settled, { ours, theirs: after }), has_sent, seen }
+  return { name: last.name, ...stands, is_in_step, has_sent, seen }
 }

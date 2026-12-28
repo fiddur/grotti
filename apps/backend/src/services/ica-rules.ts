@@ -70,6 +70,7 @@ const LONGEST_UNIT = 40
 const MOST = 1_000_000
 const PIECES = 'st'
 const MANY = 5
+const SOME = 2
 const HOLD = 3 * 60 * 1000
 const READS = 4
 const TRIES = 3
@@ -225,11 +226,11 @@ const takeChanges = (pair: Pair, ours: Ours | undefined, row: Theirs): Taken => 
   }
 }
 
-const isManyAtOnce = (gone: readonly Pair[], pairs: readonly Pair[]): boolean => {
+const isManyAtOnce = (gone: readonly Pair[], pairs: readonly Pair[], is_empty: boolean): boolean => {
   const left = ({ theirs }: Pair): boolean => theirs !== null && !theirs.is_ticked
   const [missing, all] = [gone.filter(left).length, pairs.filter(left).length]
 
-  return missing >= MANY && missing * 2 >= all
+  return (missing >= MANY && missing * 2 >= all) || (is_empty && missing >= SOME)
 }
 
 const heldFor = (before: Agreed['held'], now: Date): NonNullable<Agreed['held']> => ({
@@ -314,7 +315,7 @@ export const takeIn = (
   const met_items = new Set(met.map(({ pair }) => pair.item_id))
   const left = missing.filter(({ item_id }) => !met_items.has(item_id))
   const gone = left.filter((pair) => pair.theirs !== null)
-  const holding = isManyAtOnce(gone, pairs) ? heldFor(held, now) : null
+  const holding = isManyAtOnce(gone, pairs, theirs.length === 0) ? heldFor(held, now) : null
   const is_held = holding !== null && isStillHeld(holding, now)
   const isBoughtAgain = ({ item_id }: Pair): boolean => {
     const one = items.get(item_id)
