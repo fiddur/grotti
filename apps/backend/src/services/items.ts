@@ -1,4 +1,4 @@
-import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
+import type { AtHomeForItem, Bought, Item, ItemPart, Thing, Tick } from '@grotti/shared'
 
 import { nameKey, withTotals } from '@grotti/shared'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -6,7 +6,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { item, itemAlias, itemPart, itemTick, needBought } from '../db/schema.ts'
+import { bought, item, itemAlias, itemPart, itemTick, needBought, notice } from '../db/schema.ts'
 import {
   asComment,
   asTouch,
@@ -37,6 +37,13 @@ const boughtFor = (db: Database, parts: readonly PartRow[]) => {
     .all()
 }
 
+const asBought = ({ by, at, amount, unit }: typeof needBought.$inferSelect, find: FindAuthor): Bought => ({
+  by: find(by),
+  at,
+  amount,
+  unit,
+})
+
 const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart => {
   const { id, seq, kind, by, at, amount, unit, label, url } = row
   const added_by = find(by)
@@ -44,6 +51,11 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
 
   return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
 }
+
+export const homeOf = (known: Thing | undefined): AtHomeForItem => ({
+  stock: known?.removed === null ? known.stock : [],
+  grams_per_dl: known?.grams_per_dl ?? null,
+})
 
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
@@ -67,12 +79,12 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
     .where(inArray(itemAlias.item_id, wanted))
     .orderBy(itemAlias.id)
     .all()
-  const bought = boughtFor(db, parts)
+  const boughtOnes = boughtFor(db, parts)
   const touches = touchesOn(db, 'item_id', wanted)
   const comments = commentsOn(db, 'item_id', wanted)
   const find = authorsById(db, [
     ...rows.map(({ added_by }) => added_by),
-    ...[...parts, ...ticks, ...bought, ...touches, ...comments].map(({ by }) => by),
+    ...[...parts, ...ticks, ...boughtOnes, ...touches, ...comments].map(({ by }) => by),
   ])
   const things = new Map(
     readThings(
@@ -84,7 +96,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   const partsOf = groupBy(parts, ({ item_id }) => item_id)
   const ticksOf = groupBy(ticks, ({ item_id }) => item_id)
   const aliasesOf = groupBy(aliases, ({ item_id }) => item_id)
-  const boughtOf = groupBy(bought, needOf)
+  const boughtOf = groupBy(boughtOnes, needOf)
   const touchesOf = groupBy(touches, ({ item_id }) => item_id)
   const commentsOf = groupBy(comments, ({ item_id }) => item_id)
 
@@ -99,9 +111,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         added_by: find(row.added_by),
         parts: mine.map((part) => asPart(part, reader?.id ?? null, find)),
         total: [],
-        bought: needs
-          .flatMap((need) => boughtOf.get(need) ?? [])
-          .map(({ by, at, amount, unit }): Bought => ({ by: find(by), at, amount, unit })),
+        bought: needs.flatMap((need) => boughtOf.get(need) ?? []).map((one) => asBought(one, find)),
         to_buy: [],
         enough: false,
         ticks: (ticksOf.get(row.id) ?? []).map(({ seq, by, at }): Tick => ({ seq, by: find(by), at })),
@@ -109,9 +119,20 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
         touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
       },
-      { stock: known?.removed === null ? known.stock : [], grams_per_dl: known?.grams_per_dl ?? null },
+      homeOf(known),
     )
   })
+}
+
+export const boughtForNeedsOf = (db: Database, { parts }: Item): Bought[] => {
+  const ids = parts.filter(({ kind }) => kind === 'need').map(({ id }) => id)
+  const all = boughtFor(db, db.select().from(itemPart).where(inArray(itemPart.id, ids)).all())
+  const find = authorsById(
+    db,
+    all.map(({ by }) => by),
+  )
+
+  return all.map((one) => asBought(one, find))
 }
 
 export const linkToThing = (db: Database, item_id: string, thing_id: string): void => {
@@ -210,4 +231,12 @@ export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map
   }
   saveTouches(db, { item_id: id }, saved.touches)
   saveComments(db, { item_id: id }, saved.comments)
+}
+
+export const moveItemInto = (db: Database, from: string, item_id: string): void => {
+  db.update(itemPart).set({ item_id }).where(eq(itemPart.item_id, from)).run()
+  db.update(needBought).set({ item_id }).where(eq(needBought.item_id, from)).run()
+  db.update(bought).set({ item_id }).where(eq(bought.item_id, from)).run()
+  db.update(notice).set({ item_id }).where(eq(notice.item_id, from)).run()
+  db.delete(item).where(eq(item.id, from)).run()
 }

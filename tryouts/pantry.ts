@@ -5,10 +5,12 @@ import type { Shopper } from './shopping.ts'
 import {
   add,
   chooseInMenu,
+  chooseToMerge,
   connect,
   cut,
   inGroup,
   makeList,
+  merge,
   openList,
   thing,
   tick,
@@ -336,6 +338,23 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   ok(true, 'what was removed can be brought back')
 }
 
+const oneOfTwo = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  await openPantry(page)
+  await page.getByRole('button', { name: 'Add to pantry' }).click()
+  await addToPantry(page, 'tinned tomatoes', '2 cans', 'Larder')
+  await openThing(olle.page, 'tinned tomatoes')
+  await openThing(page, 'crushed tomatoes')
+  await chooseToMerge(page, 'tinned tomatoes')
+  await page.getByText('It becomes crushed tomatoes, 5 cans.').waitFor()
+  await shoot(page, 'merge-things')
+  await merge(page)
+  await page.getByText('Also called tinned tomatoes.').waitFor()
+  await has(page, 'Larder', '5 cans')
+  await olle.page.getByRole('heading', { level: 1, name: 'crushed tomatoes', exact: true }).waitFor()
+  ok(true, 'two things in the pantry are made one, also for someone who has the other one open')
+}
+
 const toAList = async (ok: Ok, { page }: Shopper) => {
   await openThing(page, 'milk')
   await page.getByRole('button', { name: 'Add to a list' }).click()
@@ -378,6 +397,7 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await lastTimesPlace(ok, people[0])
   await countAPlace(ok, shoot, ...people)
   await oneThing(ok, shoot, ...people)
+  await oneOfTwo(ok, shoot, ...people)
   await toAList(ok, people[0])
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)

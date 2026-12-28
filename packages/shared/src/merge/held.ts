@@ -130,6 +130,13 @@ const inForce = (held: Removed, removals: readonly Removal[]): Removal | null =>
 
 const removalOfAll = (held: Removed): Removal | null => inForce(held, held.removals.filter(isWhole))
 
+export const goneSince = (held: Removed): number =>
+  Math.min(
+    ...held.removals
+      .filter((removal) => isWhole(removal) && isUnhindered(held, removal))
+      .map(({ seq }) => seq),
+  )
+
 const isInForce = (held: Removed, removal: Removal): boolean =>
   inForce(
     held,
@@ -177,6 +184,9 @@ const marked = <One extends Held>(held: One): One => {
     kept: removal === null ? null : { removal, because: lastOfEach(clashing(held.touches, removal)) },
   }
 }
+
+export const withRemovals = <One extends Held>(held: One, removals: readonly Removal[]): One =>
+  marked({ ...held, removals: removals.toSorted(compareDone) })
 
 const isSettledBy = (held: Removed, made: Made & { did: Deed }, removal: Removal): boolean => {
   if (!knows(made, removal)) return false

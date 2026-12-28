@@ -60,6 +60,7 @@ and `apps/android/app/src/main` finds the place.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `home`, `lists`, `pantry`, `recipes`, `household`, `join`, `account`, `apps` | The pages for these                                                                        |
 | `ica`                                                                        | Linking a list to one in ICA, the Swedish grocery chain. Only servers in Sweden can use it |
+| `merging`                                                                    | Making two rows into one, on a list or in the pantry                                       |
 | `sections`                                                                   | The parts of a store that a list is sorted by                                              |
 | `sign_in`                                                                    | Signing in, and the first start of a server                                                |
 | `admin`                                                                      | What the superadmin sees                                                                   |

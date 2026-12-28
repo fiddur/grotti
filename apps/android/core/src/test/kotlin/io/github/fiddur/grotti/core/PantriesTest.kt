@@ -56,6 +56,13 @@ class PantriesTest {
 
     private fun thingNamed(name: String): Thing = checkNotNull(shown().known.named(name)) { "No $name" }
 
+    @Test
+    fun `knows what waits here about something in the pantry`() {
+        pantry.useUp("salt", null)
+
+        assertEquals(listOf(true, false), listOf("salt", "rice").map { lists.isWaiting(setOf(it)) })
+    }
+
     private fun Thing.there(): Map<String?, List<Quantity>> = stock.filter { it.isAtHome }.associate { it.placeId to it.amounts }
 
     private fun onList(name: String) = checkNotNull(lists.list("week")?.items?.single { it.name == name })

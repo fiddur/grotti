@@ -106,6 +106,20 @@ export const pantry = area({
     input: z.object({ thing_id: IdSchema, ...sent }),
     output: WrittenSchema,
   },
+  merge_things: {
+    method: 'POST',
+    path: '/api/things/{thing_id}/merge',
+    about:
+      'Make two things in the pantry one, such as Milk and Mjölk. The thing keeps its name, and gets the names, notes and comments of the other, whose id then works for it. What there is of both is added up in each place. It cannot be undone.',
+    needs: { all: ['pantry:write'] },
+    reads: false,
+    input: z.object({
+      thing_id: IdSchema,
+      other_id: IdSchema.describe('The thing that goes into this one'),
+      ...sent,
+    }),
+    output: WrittenSchema,
+  },
   set_stock: {
     method: 'PUT',
     path: '/api/things/{thing_id}/stock',

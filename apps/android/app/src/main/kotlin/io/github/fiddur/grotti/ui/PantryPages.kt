@@ -20,6 +20,9 @@ sealed interface PantryPage {
     data class ThingDetails(val thingId: String) : PantryPage
 
     @Serializable
+    data class MergeThing(val thingId: String) : PantryPage
+
+    @Serializable
     data class CountWhich(val householdId: String) : PantryPage
 
     /** Without a place it is what has none. */
@@ -55,11 +58,23 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
         val (thingId) = it.toRoute<PantryPage.OneThing>()
         val ways = waysFrom(it)
         key(thingId) {
-            ThingScreen(account, thingId, FromThing({ ways.open(PantryPage.ThingDetails(thingId)) }, ways.openItem, ways.back))
+            ThingScreen(
+                account,
+                thingId,
+                FromThing(
+                    onDetails = { ways.open(PantryPage.ThingDetails(thingId)) },
+                    onMerge = { ways.open(PantryPage.MergeThing(thingId)) },
+                    onItem = ways.openItem,
+                    onBack = ways.back,
+                ),
+            )
         }
     }
     composable<PantryPage.ThingDetails> {
         ThingDetailsScreen(account, it.toRoute<PantryPage.ThingDetails>().thingId, waysFrom(it).back)
+    }
+    composable<PantryPage.MergeThing> {
+        MergeThingScreen(account, it.toRoute<PantryPage.MergeThing>().thingId, waysFrom(it).back)
     }
     composable<PantryPage.CountWhich> {
         val (householdId) = it.toRoute<PantryPage.CountWhich>()
