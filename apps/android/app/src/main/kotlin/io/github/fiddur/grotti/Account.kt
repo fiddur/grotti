@@ -1,0 +1,232 @@
+package io.github.fiddur.grotti
+
+import android.annotation.SuppressLint
+import android.content.SharedPreferences
+import android.database.SQLException
+import androidx.core.content.edit
+import io.github.fiddur.grotti.api.Grotti
+import io.github.fiddur.grotti.api.models.Me
+import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.refusalIn
+import io.github.fiddur.grotti.core.EventStream
+import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.Overview
+import io.github.fiddur.grotti.core.Live
+import io.github.fiddur.grotti.core.LocalCopy
+import io.github.fiddur.grotti.core.PhoneLink
+import io.github.fiddur.grotti.core.ServerClock
+import io.github.fiddur.grotti.core.SignInAnswer
+import io.github.fiddur.grotti.core.SignInStarted
+import io.github.fiddur.grotti.core.Sql
+import io.github.fiddur.grotti.core.Sync
+import io.github.fiddur.grotti.core.TokenAnswer
+import io.github.fiddur.grotti.core.TokenDesk
+import io.github.fiddur.grotti.core.TokenKeeper
+import io.github.fiddur.grotti.core.TokenShelf
+import io.github.fiddur.grotti.core.Tokens
+import io.github.fiddur.grotti.core.Waiting
+import io.github.fiddur.grotti.core.readSignIn
+import io.github.fiddur.grotti.core.signInPage
+import io.github.fiddur.grotti.core.signedInWith
+import io.github.fiddur.grotti.core.overview
+import io.github.fiddur.grotti.core.startSignIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import okhttp3.Dispatcher
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import java.io.IOException
+import java.time.Instant
+import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
+
+private const val ADDRESS = "address"
+private const val ACCESS = "access"
+private const val REFRESH = "refresh"
+private const val UNTIL = "until"
+private const val STATE = "state"
+private const val VERIFIER = "verifier"
+
+/** ENDED: the server has ended it, but the copy of the lists is still here. */
+enum class SignIn { YES, ENDED, NO }
+
+enum class SigningIn { DONE, DECLINED, NOT_OURS, OTHER_ADDRESS, USED_UP, NO_ANSWER, NOT_SAVED, TOO_OLD }
+
+@SuppressLint("ApplySharedPref", "UseKtx")
+private class SavedTokens(private val saved: SharedPreferences, private val address: String) : TokenShelf {
+    private val isOurs: Boolean
+        get() = saved.getString(ADDRESS, null) == address
+
+    override fun read(): Tokens? {
+        if (!isOurs) return null
+        val access = saved.getString(ACCESS, null) ?: return null
+        val refresh = saved.getString(REFRESH, null) ?: return null
+
+        return Tokens(access, refresh, Instant.ofEpochMilli(saved.getLong(UNTIL, 0)))
+    }
+
+    override fun save(tokens: Tokens?) {
+        if (tokens == null && !isOurs) return
+        val change = saved.edit()
+        if (tokens == null) {
+            change.remove(ADDRESS).remove(ACCESS).remove(REFRESH).remove(UNTIL)
+        } else {
+            change.putString(ADDRESS, address)
+                .putString(ACCESS, tokens.access)
+                .putString(REFRESH, tokens.refresh)
+                .putLong(UNTIL, tokens.until.toEpochMilli())
+        }
+        if (!change.commit() && tokens != null) throw IOException("The sign-in could not be saved")
+    }
+}
+
+class Account(
+    private val address: String,
+    private val saved: SharedPreferences,
+    sql: Sql,
+    client: OkHttpClient,
+    private val phoneName: String,
+) {
+    @Volatile
+    private var isLeaving = false
+    private val own = client.newBuilder().dispatcher(Dispatcher()).build()
+    private val desk = TokenDesk(own, address, Instant::now)
+    private val keeper = TokenKeeper(SavedTokens(saved, address), desk, Instant::now, onSignedOut = ::lookAgain)
+    val copy = LocalCopy(sql, BuildConfig.VERSION_NAME)
+    private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
+    private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).addInterceptor(::unlessLeaving).build()
+    val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
+    val lists = Lists(copy, waiting)
+    val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
+    val sync = Sync(copy, waiting, grotti)
+    /** Shown at once when someone comes back to the overview. */
+    @Volatile
+    var overview: Overview? = null
+        private set
+    val live = Live(sync::catchUp, EventStream(calls, address)::listen)
+    private val current = MutableStateFlow(signInNow())
+    val signIn: StateFlow<SignIn> = current
+
+    fun readOverview(): Overview =
+        Overview(overview(lists.all(), copy.households()), copy.isComplete, copy.person?.id).also { overview = it }
+
+    fun startSignIn(): String {
+        val started = startSignIn(address)
+        saved.edit {
+            putString(STATE, started.state)
+            putString(VERIFIER, started.verifier)
+        }
+
+        return signInPage(started, SIGNED_IN, phoneName)
+    }
+
+    suspend fun finishSignIn(back: String): SigningIn {
+        val started = started() ?: return SigningIn.NOT_OURS
+
+        return when (val answer = readSignIn(started, back)) {
+            is SignInAnswer.Code -> {
+                forgetStarted()
+                take(desk.withCode(answer.code, started, SIGNED_IN))
+            }
+
+            SignInAnswer.Declined -> {
+                forgetStarted()
+                SigningIn.DECLINED
+            }
+
+            SignInAnswer.NotOurs -> SigningIn.NOT_OURS
+
+            SignInAnswer.OtherAddress -> {
+                forgetStarted()
+                SigningIn.OTHER_ADDRESS
+            }
+        }
+    }
+
+    suspend fun signInWith(link: PhoneLink): SigningIn = take(desk.withPhoneLink(link.code, phoneName))
+
+    /** Forgets everything here at once. The tokens that are left can be given [back] when there is time. */
+    suspend fun signOut(): Tokens? {
+        isLeaving = true
+        own.dispatcher.cancelAll()
+        val tokens = try {
+            sync.end(keeper::forget)
+        } catch (failure: SQLException) {
+            isLeaving = false
+            throw failure
+        }
+        forgetStarted()
+
+        return tokens
+    }
+
+    suspend fun giveBack(tokens: Tokens) = desk.giveBack(tokens)
+
+    /** A reading that is cut off would otherwise go on with its next question, and leaving waits for it. */
+    private fun unlessLeaving(chain: Interceptor.Chain): Response {
+        if (isLeaving) throw IOException("The person is leaving this server")
+
+        return chain.proceed(chain.request())
+    }
+
+    private fun signInNow(): SignIn = when {
+        keeper.isSignedIn -> SignIn.YES
+        copy.person != null -> SignIn.ENDED
+        else -> SignIn.NO
+    }
+
+    private fun lookAgain() {
+        current.value = signInNow()
+    }
+
+    private suspend fun take(answer: TokenAnswer): SigningIn = when (answer) {
+        is TokenAnswer.Given -> startAs(answer.tokens)
+
+        TokenAnswer.Refused -> SigningIn.USED_UP
+        TokenAnswer.NoAnswer -> SigningIn.NO_ANSWER
+    }
+
+    private suspend fun startAs(tokens: Tokens): SigningIn {
+        val whose = whoseAre(tokens)
+        val result = try {
+            if (sync.startAs(whose.me) { keeper.signedIn(tokens) }) SigningIn.DONE else whose.otherwise
+        } catch (_: IOException) {
+            SigningIn.NOT_SAVED
+        } catch (_: SQLException) {
+            SigningIn.NOT_SAVED
+        }
+        if (result == SigningIn.NOT_SAVED) keeper.forget()
+        if (result != SigningIn.DONE) desk.giveBack(tokens)
+        lookAgain()
+
+        return result
+    }
+
+    private data class Whose(val me: Me?, val otherwise: SigningIn = SigningIn.NO_ANSWER)
+
+    private suspend fun whoseAre(tokens: Tokens): Whose = try {
+        Whose(Grotti(address, BuildConfig.VERSION_NAME, { tokens.access }, own).me.getMe())
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (failure: Exception) {
+        val isTooOld = refusalIn(failure)?.error == RefusalCode.APP_TOO_OLD
+        Whose(null, if (isTooOld) SigningIn.TOO_OLD else SigningIn.NO_ANSWER)
+    }
+
+    private fun started(): SignInStarted? {
+        val state = saved.getString(STATE, null) ?: return null
+        val verifier = saved.getString(VERIFIER, null) ?: return null
+
+        return SignInStarted(address, state, verifier)
+    }
+
+    private fun forgetStarted() = saved.edit {
+        remove(STATE)
+        remove(VERIFIER)
+    }
+
+    companion object {
+        const val SIGNED_IN = "${BuildConfig.APPLICATION_ID}:/signed-in"
+    }
+}

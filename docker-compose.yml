@@ -1,0 +1,26 @@
+name: grotti
+
+services:
+  grotti:
+    image: ghcr.io/fiddur/grotti:${GROTTI_TAG:-main}
+    container_name: grotti
+    restart: unless-stopped
+    init: true
+    environment:
+      SOURCE_URL: ${SOURCE_URL:-}
+    ports:
+      - '${GROTTI_LISTEN:-3000}:3000'
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+volumes:
+  data:

@@ -1,0 +1,112 @@
+import type { Author, Kept, Person, Quantity, TextKey, Touch } from '@grotti/shared'
+
+import { isSamePerson, showQuantities } from '@grotti/shared'
+
+import type { ShownList } from '../copy/shown.ts'
+import type { Here } from '../here.ts'
+
+import { authorOf } from '../copy/shown.ts'
+import { momentOf } from '../dates.ts'
+
+export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, authorOf(me))
+
+export const whoIs = (here: Here, by: Author): string => (isMe(here, by) ? here.say('you_name') : by.name)
+
+export const amountOf = (
+  { lang, copy }: Here,
+  { list }: ShownList,
+  quantities: readonly Quantity[],
+): string => {
+  const household = copy.households.find(({ id }) => id === list.household_id)
+
+  return showQuantities(quantities, { lang, measures: household?.measures ?? 'kitchen' })
+}
+
+const namesNow = (here: Here, { list }: ShownList): { others: Person[]; ticking: Person | undefined } => {
+  const present = here.present.find(({ list_id }) => list_id === list.id)
+  const isOther = ({ id }: Person) => id !== here.me.id
+  const ticking = present?.ticking ?? undefined
+
+  return {
+    others: (present?.here ?? []).filter(isOther),
+    ticking: ticking !== undefined && isOther(ticking) ? ticking : undefined,
+  }
+}
+
+export const isCutOff = ({ contact }: Here): boolean => contact !== 'good' && contact !== 'asking'
+
+export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): string => {
+  const { say, copy } = here
+  const { list, items } = shown
+  if (isCutOff(here) && where === 'page' && copy.read_at !== null) {
+    return say('last_updated', { when: momentOf(copy.read_at, here) })
+  }
+  const { others, ticking } = namesNow(here, shown)
+  if (ticking !== undefined) return say('ticking_now', { name: ticking.name })
+  const [other] = others
+  if (other !== undefined) {
+    return others.length === 1
+      ? say('here_too', { name: other.name })
+      : say('here_too_many', { name: other.name, count: others.length - 1 })
+  }
+  const kept = items.filter((item) => item.kept !== null).length
+  if (kept > 0) return kept === 1 ? say('needs_look_one') : say('needs_look_many', { count: kept })
+  if (list.people.length < 2 && where === 'card') return say('nobody_else')
+
+  return list.latest === null
+    ? say('nothing_yet')
+    : say('last_changed', { when: momentOf(list.latest.at, here) })
+}
+
+export const keptBetween = (here: Here, { removal, because }: Kept): string => {
+  const { say } = here
+  const others = because.filter(({ by }) => !isSamePerson(by, removal.by))
+  const other = (others.find(({ by }) => isMe(here, by)) ?? others[0])?.by
+  const [who, name] = [removal.by.name, other?.name ?? say('someone')]
+  if (isMe(here, removal.by)) return say('removed_by_you_changed_by', { other: name })
+
+  return other !== undefined && isMe(here, other)
+    ? say('removed_by_changed_by_you', { who })
+    : say('removed_by_changed_by', { who, other: name })
+}
+
+const plainDeeds: Partial<Record<Touch['did'], TextKey>> = {
+  removed: 'did_removed',
+  cleared: 'did_cleared',
+  put_away: 'did_put_away',
+  details: 'did_details',
+  ticked: 'did_ticked',
+  unticked: 'did_unticked',
+  kept: 'did_kept',
+}
+
+export const deedOf = (
+  here: Here,
+  shown: ShownList,
+  { by, did, amount, unit, text }: Pick<Touch, 'by' | 'did'> & Partial<Touch>,
+  name: string,
+): string => {
+  const { say } = here
+  const who = whoIs(here, by)
+  const how_much =
+    amount === null || amount === undefined
+      ? undefined
+      : amountOf(here, shown, [{ amount, unit: unit ?? null }])
+  if (did === 'commented') {
+    return text === null || text === undefined
+      ? say('did_commented_gone', { who })
+      : say('did_commented', { who, text })
+  }
+  if (did === 'amount') {
+    return how_much === undefined
+      ? say('did_no_amount', { who })
+      : say('did_amount', { who, amount: how_much })
+  }
+  if (did === 'added') {
+    return how_much === undefined
+      ? say('did_added_plain', { who })
+      : say('did_added', { who, amount: how_much })
+  }
+
+  return say(plainDeeds[did] ?? 'did_other', { who, name })
+}

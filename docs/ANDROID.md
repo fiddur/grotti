@@ -1,0 +1,102 @@
+# The Android app
+
+A native app in Kotlin and Compose, for Android 8 and later. It is in `apps/android`:
+
+- `api`: the client, made from `openapi.json` when it builds. Never write a call to the server by hand if an
+  operation has it.
+- `core`: everything that needs no phone, such as reading an address. Plain Kotlin, with fast tests.
+- `app`: the screens, and what only Android can do.
+- `updating`: a test that updates an older build from the server. It runs outside of the app, because Android closes the
+  app when it updates.
+
+## Build it
+
+JDK 21 and the Android SDK, with `ANDROID_HOME` pointing at it. Android Studio has both. Missing parts of the SDK are
+downloaded by the build.
+
+```sh
+cd apps/android
+./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
+```
+
+The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id
+`io.github.fiddur.grotti.develop`, and is signed with the test key `test.p12`, which is public. It can be installed
+beside the real app. It also takes `http://localhost:3000` and `http://10.0.2.2:3000`, which is your computer as seen from the emulator. Every
+other address needs https.
+
+The version comes from the root `package.json`. CI gives each build of `develop` its own instead, such as 0.1.57 for
+run 57 of version 0.1.0. Android's own build number is made from the version: 10500000 for 1.5.0, and 100057 for 0.1.57.
+
+## Try it
+
+With a phone or an emulator connected, from the root:
+
+```sh
+pnpm install && pnpm build
+apps/android/try.sh light dark wide update
+```
+
+It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
+`shots/`. Afterwards the phone switches between light and dark by itself. On a real phone, first run
+`adb reverse tcp:3000 tcp:3000` and add
+`-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
+
+With `update` it instead installs an older build, signs in and ticks something while the server refuses the old app.
+Then it updates the app from the server, looks for the tick on the server, stops the server and checks that the lists
+are still there.
+
+CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
+wide. They are saved with each run as `phone-26` and `phone-36`.
+
+## How people sign in
+
+They scan the QR code on their account page, or press "Open in the app" on `/app` or the account page in the phone's own
+browser. That button is a link, `grotti://connect?address=<the server>`, which only tells the app of the server. People
+then sign in on the server's own page, since another app could take a link that signs someone in. They can also write
+the address, or scan the code on `/app`.
+
+The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
+new refresh token before it uses the access token that came with it, since the old one stops working.
+
+When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
+phone without them.
+
+## How it works without a connection
+
+- `LocalCopy` is what the server last said, in a SQLite database. After the first reading only changes are read.
+- `Waiting` is what people have done that the server has not answered yet, in order: an operation of the API and its
+  input. It survives an update of the app. When a new version changes the input of an operation, it adds a step to
+  `inputSteps` that rewrites what older versions left waiting, and that step stays for good.
+- `Lists` is what the screens show: the copy with the waiting changes on top, by the same
+  [rules for merging](MERGING.md) as the server's, written in Kotlin in `core/merge`. The files in `merge-cases/` and
+  `amount-cases/` hold both to them.
+- `Sync` sends what waits, and then reads what others have done. `Live` runs it while the app is open: when the server
+  says on `/api/events` that something has happened, when the phone gets a connection, and now and then. When the app
+  is put away with something waiting, Android runs it once there is a connection.
+- Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
+
+## How it updates
+
+Each time the app opens it asks the server for its version. If the server carries a newer app, the app says so above the
+lists. If the server no longer syncs with the version on the phone, the app says that instead, and works as without a
+connection until it is updated.
+
+The app downloads `/app/grotti.apk` from its own server and throws it away unless it has the hash that the server told
+of. Android then installs it, and only if it has the same id and is signed with the same key as the app on the phone.
+The first time, people have to allow Grotti to install apps.
+
+Every build of `develop` in CI has a higher version than the one before, so the test app is offered each of them. Builds
+that you make yourself all have the version in `package.json`. The test app is therefore also offered another build of
+its own version.
+
+## The permanent key
+
+Phones only update an app with one signed by the same key. So there is one key, made once, and never replaced. It is not
+in the repository, and no release carries an app until it exists.
+
+1. On your own computer, with Java or Docker installed, run `apps/android/new-key.sh ~/grotti-key.p12`.
+2. Save the file and the password that it shows somewhere safe outside of GitHub.
+3. Do what it says about GitHub: an environment named `release` that only `main` can use, with two secrets and a variable.
+
+At the next release CI builds the app without the key, and signs it in a job of its own that nothing else runs in. It
+stops if the app was signed by another key than `ANDROID_SIGNER` names.

@@ -1,0 +1,30 @@
+import type { OperationName } from './index.ts'
+
+export const notBuilt = {
+  me: [],
+  households: [],
+  invites: [],
+  lists: [],
+  items: ['replace_needs'],
+  comments: [],
+  pantry: [],
+  recipes: [],
+  ica: [
+    'get_ica_status',
+    'connect_ica',
+    'list_ica_lists',
+    'link_ica_list',
+    'unlink_ica_list',
+    'sync_ica_now',
+    'disconnect_ica',
+  ],
+  server: [],
+  versions: [],
+} as const satisfies Record<string, readonly OperationName[]>
+
+export type NotBuilt = (typeof notBuilt)[keyof typeof notBuilt][number]
+
+const names: readonly OperationName[] = Object.values(notBuilt).flat()
+
+export const isBuilt = (name: OperationName): name is Exclude<OperationName, NotBuilt> =>
+  !names.includes(name)

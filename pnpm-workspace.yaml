@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+  - tryouts
+
+minimumReleaseAge: 4320
+minimumReleaseAgeExclude:
+  - '@grotti/*'
+
+blockExoticSubdeps: true
+
+onlyBuiltDependencies:
+  - esbuild

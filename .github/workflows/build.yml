@@ -1,0 +1,266 @@
+name: Build
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: docker compose config -q
+      - name: A release has a version of its own
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: |
+          git fetch --depth 1 origin main
+          released=$({ git show FETCH_HEAD:package.json 2>/dev/null || true; } | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8') || '{}').version ?? ''")
+          version=$(node -p "require('./package.json').version")
+          echo "main has '$released', this release is '$version'"
+          test "$released" != "$version"
+
+  android:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The oldest supported Android app still works with this server
+        run: |
+          compare() {
+            go run github.com/oasdiff/oasdiff@v1.46.0 breaking "$1" openapi.json \
+              --fail-on ERR --severity-levels .github/oasdiff-levels.txt
+          }
+          compare openapi-oldest.json
+          git fetch --depth 1 origin main
+          if git show FETCH_HEAD:openapi.json > released.json 2>/dev/null; then
+            oldest=$(jq -r .info.version openapi-oldest.json)
+            released=$(jq -r .info.version released.json)
+            if [ "$(printf '%s\n' "$oldest" "$released" | sort -V | head -n 1)" = "$oldest" ]; then
+              compare released.json
+            fi
+          fi
+      - name: Give every build outside of main a version of its own
+        id: version
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "$GITHUB_REF" != refs/heads/main ]; then version="${version%.*}.$GITHUB_RUN_NUMBER"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Test, look for mistakes and build the app
+        working-directory: apps/android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :app:assembleRelease :updating:assembleDevelop
+        env:
+          GROTTI_VERSION: ${{ steps.version.outputs.version }}
+      - name: Try the commands that make a key and sign with it, with a key that is thrown away
+        run: apps/android/try-signing.sh apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-app
+          path: apps/android/app/build/outputs/apk/develop/app-develop.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: unsigned-app
+          path: apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+  sign:
+    needs: android
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-app
+      - name: Sign the app with the permanent key, if there is one
+        id: sign
+        run: |
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "::warning::There is no key to sign the app with, so this release carries no app. See docs/ANDROID.md."
+            exit 0
+          fi
+          apps/android/sign.sh app-release-unsigned.apk grotti.apk
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNER: ${{ vars.ANDROID_SIGNER }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: signed-app
+          path: grotti.apk
+          if-no-files-found: error
+
+  phone:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, target: default, looks: light update }
+          - { api: 36, target: google_apis, looks: light dark wide update }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Let the emulator use the machine's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try the app on a phone, with a real server
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: apps/android/try.sh ${{ matrix.looks }}
+        env:
+          GROTTI_VERSION: ${{ needs.android.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: phone-${{ matrix.api }}
+          path: |
+            shots
+            apps/android/app/build/reports/androidTests
+            apps/android/updating/build/reports/androidTests
+          if-no-files-found: ignore
+
+  image:
+    needs: [check, android, phone, sign]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TRIED: grotti:tried
+      PUBLISH: >-
+        ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.base_ref == 'main'
+        && github.event.pull_request.head.repo.full_name == github.repository) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Put the signed app in the image of a release
+        if: needs.sign.outputs.signed == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-app
+          path: apk
+      - name: Put the app for trying things out in every other image
+        if: github.ref != 'refs/heads/main'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-app
+          path: apk
+      - if: github.ref != 'refs/heads/main'
+        run: mv apk/app-develop.apk apk/grotti.apk
+      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=raw,value=${{ needs.android.outputs.version }},enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,format=long,enable=${{ github.event_name == 'push' }}
+      - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          pull: true
+          load: true
+          platforms: linux/amd64
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+            GROTTI_VERSION=${{ needs.android.outputs.version }}
+          tags: ${{ env.TRIED }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the image on an empty volume and look at it
+        run: pnpm tryout "$TRIED"
+        env:
+          BUILD_SHA: ${{ github.sha }}
+          GROTTI_VERSION: ${{ needs.android.outputs.version }}
+          EXPECT_APP: ${{ github.ref != 'refs/heads/main' || needs.sign.outputs.signed == 'true' }}
+          SHOTS: ${{ github.workspace }}/shots
+      - name: Connect a real Byggvir and shop from its recipes
+        run: pnpm tryout:byggvir ghcr.io/fiddur/byggvir:main
+        env:
+          SHOTS: ${{ github.workspace }}/shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: shots
+          if-no-files-found: ignore
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        if: env.PUBLISH == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish the image that was tried
+        if: env.PUBLISH == 'true'
+        run: |
+          while read -r tag; do
+            docker tag "$TRIED" "$tag"
+            docker push "$tag"
+          done <<< "$TAGS"
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}

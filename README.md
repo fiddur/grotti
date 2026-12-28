@@ -1,0 +1,60 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-on-dark.svg">
+  <img src="docs/images/logo.svg" alt="Grotti" height="72">
+</picture>
+
+Shopping lists that stay in step between everyone who shops, and a pantry that knows what is already at home.
+Self-hosted, on the web and Android, with the same functions for other apps and for assistants over MCP.
+
+> **Still growing.** Households, shared lists and recipes from [Byggvir](https://github.com/fiddur/byggvir) work on the
+> web. Assistants and other apps can use the pantry. Its pages on the web, and the Android app, come next.
+
+<p>
+  <img src="docs/images/list.png" alt="A shopping list in store order, with one thing open that shows its amount, recipe and comments" height="300">
+  <img src="docs/images/list-phone.png" alt="The same list on a phone without a connection, in dark mode" height="300">
+  <img src="docs/images/recipe.png" alt="A recipe from Byggvir, with what is at home and what is short" height="300">
+</p>
+
+- Someone ticks a thing off, and it shows at once for the others.
+- It works in a store without signal. Changes are merged when the connection is back.
+- What one removed and another changed stays, with a mark, until someone chooses.
+
+## Run it
+
+```sh
+curl -fO https://raw.githubusercontent.com/fiddur/grotti/main/docker-compose.yml
+docker compose up -d --wait
+docker compose logs grotti | grep "Setup code"
+```
+
+Then open it in a browser and make the first account with the setup code.
+
+The server needs:
+
+- **Docker** with Compose, on a 64-bit x86 machine.
+- **A volume** for `/data`, which Compose makes. Everything Grotti saves is there.
+- **HTTPS in front.** A reverse proxy handles the certificate and passes everything on to port 3000.
+
+There is no other database and nothing to configure in files. [Hosting](docs/HOSTING.md) has the Apache setup,
+ways to sign in, updates and backup.
+
+## Connect to it
+
+Assistants use `/mcp` on your server, scripts use an API key, and other apps ask you first. You pick what each may
+do, and on which lists. [The API](docs/API.md) has the details.
+
+## Work on it
+
+Node 24 and pnpm. The conventions are in [CLAUDE.md](CLAUDE.md).
+
+```sh
+pnpm install
+pnpm dev:backend   # http://localhost:3000
+pnpm dev:web       # http://localhost:5173, passes the rest on to the backend
+pnpm check && pnpm test
+```
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE). The fonts Figtree and Gabarito are under the
+[SIL Open Font License](apps/web/public/licences).

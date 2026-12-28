@@ -1,0 +1,248 @@
+import type {
+  Change,
+  Household,
+  HouseholdSummary,
+  Item,
+  ListSummary,
+  Me,
+  Notice,
+  Person,
+  RefusalCode,
+  Section,
+  ShoppingList,
+  SignInState,
+} from '@grotti/shared'
+
+import type { InputStep, Making, Waiting } from './waiting.ts'
+
+import { asWrittenNow } from './waiting.ts'
+
+export const SHAPE = 1
+
+export interface Known {
+  state: SignInState
+  me: Me | null
+  households: HouseholdSummary[]
+}
+
+export interface HeldList {
+  list: ListSummary
+  sections: Section[]
+  items: Item[]
+}
+
+export interface Copy {
+  shape: number
+  person: Person | null
+  known: Known | null
+  seen: number
+  read_by: string | null
+  read_at: string | null
+  clock: number
+  households: Household[]
+  notices: Notice[]
+  lists: HeldList[]
+  waiting: Waiting[]
+}
+
+export const emptyCopy: Copy = {
+  shape: SHAPE,
+  person: null,
+  known: null,
+  seen: 0,
+  read_by: null,
+  read_at: null,
+  clock: 0,
+  households: [],
+  notices: [],
+  lists: [],
+  waiting: [],
+}
+
+export const opened = (saved: Partial<Copy>, version: string, steps?: readonly InputStep[]): Copy => {
+  const { person = null, clock = 0, seen = 0, waiting = [] } = saved
+  const usable = saved.shape === SHAPE ? { ...emptyCopy, ...saved } : { ...emptyCopy, person, clock, seen }
+
+  return {
+    ...usable,
+    waiting: waiting.every((one) => one.version === version)
+      ? waiting
+      : waiting.map((one) => asWrittenNow(one, version, steps)),
+  }
+}
+
+export const isUnsent = ({ refused }: Waiting): boolean => refused === null
+
+export const unsentIn = ({ waiting }: Copy): Waiting[] => waiting.filter(isUnsent)
+
+export const refusedIn = ({ waiting }: Copy): Waiting[] => waiting.filter((one) => !isUnsent(one))
+
+export const withKnown = (copy: Copy, known: Known): Copy => {
+  const { me } = known
+  if (me === null) {
+    return unsentIn(copy).length === 0
+      ? { ...emptyCopy, clock: copy.clock, known }
+      : { ...copy, known, notices: [] }
+  }
+  const person = { id: me.id, name: me.name }
+
+  return copy.person !== null && copy.person.id !== me.id
+    ? { ...emptyCopy, clock: copy.clock, known, person }
+    : { ...copy, known, person }
+}
+
+export const cleared = ({ clock, known }: Copy): Copy => ({
+  ...emptyCopy,
+  clock,
+  known: known === null ? null : { state: { ...known.state, signed_in: false }, me: null, households: [] },
+})
+
+export interface Stamp {
+  id: string
+  at: number
+  version: string
+}
+
+const A_LITTLE = 10 * 1000
+
+const afterWhatIsShown = ({ lists, waiting }: Copy, { input }: Making, at: number): number => {
+  const list_id = 'list_id' in input ? input.list_id : undefined
+  const items = lists.flatMap((held) => (list_id === undefined || held.list.id === list_id ? held.items : []))
+  const shown = [
+    ...items.flatMap(({ touches }) => touches.map((one) => one.at)),
+    ...waiting.map((one) => one.made_at),
+  ]
+
+  return shown
+    .map((one) => Date.parse(one))
+    .filter((one) => one > at && one < at + A_LITTLE)
+    .reduce((latest, one) => Math.max(latest, one + 1), at)
+}
+
+export const withWaiting = (copy: Copy, { id, at, version }: Stamp, made: Making): Copy => ({
+  ...copy,
+  waiting: [
+    ...copy.waiting,
+    {
+      ...made,
+      id,
+      made_at: new Date(afterWhatIsShown(copy, made, at + copy.clock)).toISOString(),
+      seen: copy.seen,
+      version,
+      refused: null,
+    },
+  ],
+})
+
+export const withoutWaiting = (copy: Copy, ids: readonly string[]): Copy => ({
+  ...copy,
+  waiting: copy.waiting.filter(({ id }) => !ids.includes(id)),
+})
+
+export const withRefused = (copy: Copy, id: string, refused: RefusalCode): Copy => ({
+  ...copy,
+  waiting: copy.waiting.map((one) => (one.id === id ? { ...one, refused } : one)),
+})
+
+const withItem = (items: readonly Item[], item: Item): Item[] => {
+  const at = items.findIndex(({ id }) => id === item.id)
+  if (at === -1) return [...items.filter(({ id }) => !item.also_ids.includes(id)), item]
+  if ((items[at]?.seq ?? 0) > item.seq) return [...items]
+
+  return items.with(at, item).filter(({ id }) => !item.also_ids.includes(id))
+}
+
+const changeList = (copy: Copy, id: string | null, change: (held: HeldList) => HeldList): Copy => {
+  const at = copy.lists.findIndex(({ list }) => list.id === id)
+  const held = copy.lists[at]
+
+  return held === undefined ? copy : { ...copy, lists: copy.lists.with(at, change(held)) }
+}
+
+const latestIn = (item: Item, seen: number): Pick<ListSummary, 'latest'> | undefined => {
+  const done = [...item.touches, ...item.removals]
+    .filter(({ seq }) => seq > seen)
+    .toSorted((one, other) => one.seq - other.seq)
+    .at(-1)
+
+  return done === undefined
+    ? undefined
+    : { latest: { by: done.by, at: done.at, did: done.did, name: item.name } }
+}
+
+const withoutId = <One extends { id: string }>(all: readonly One[], id: string): One[] =>
+  all.filter((one) => one.id !== id)
+
+const replaced = <One extends { id: string }>(all: readonly One[], one: One): One[] => {
+  const at = all.findIndex(({ id }) => id === one.id)
+
+  return at === -1 ? [...all, one] : all.with(at, one)
+}
+
+export const withChange = (copy: Copy, change: Change): Copy => {
+  const { kind, id, item, list, household, notice } = change
+  switch (kind) {
+    case 'item':
+      return item === null
+        ? copy
+        : changeList(copy, item.list_id, (held) => ({
+            ...held,
+            list: { ...held.list, ...latestIn(item, copy.seen) },
+            items: withItem(held.items, item),
+          }))
+    case 'list':
+      return list === null
+        ? copy
+        : changeList(copy, id, (held) => (held.list.seq > list.seq ? held : { ...held, list }))
+    case 'list_gone':
+      return { ...copy, lists: copy.lists.filter((held) => held.list.id !== id) }
+    case 'household':
+      return household === null ? copy : { ...copy, households: replaced(copy.households, household) }
+    case 'household_gone':
+      return { ...copy, households: withoutId(copy.households, id) }
+    case 'notice':
+      return {
+        ...copy,
+        notices:
+          notice === null
+            ? withoutId(copy.notices, id)
+            : replaced(copy.notices, notice).toSorted((one, other) => (one.at < other.at ? 1 : -1)),
+      }
+    default:
+      return copy
+  }
+}
+
+export const withList = (copy: Copy, { list, sections, items, seen }: ShoppingList): Copy => {
+  const at = copy.lists.findIndex((held) => held.list.id === list.id)
+  const later = (copy.lists[at]?.items ?? []).filter(({ seq }) => seq > seen)
+  const read = { list, sections, items: later.reduce(withItem, items) }
+
+  return { ...copy, lists: at === -1 ? [...copy.lists, read] : copy.lists.with(at, read) }
+}
+
+export const withHousehold = (copy: Copy, household: Household): Copy => ({
+  ...copy,
+  households: replaced(copy.households, household),
+})
+
+export interface Everything {
+  seen: number
+  lists: ShoppingList[]
+  households: Household[]
+  notices: Notice[]
+}
+
+export const withEverything = (
+  copy: Copy,
+  build: string,
+  { seen, lists, households, notices }: Everything,
+): Copy => ({
+  ...copy,
+  seen,
+  read_by: build,
+  households,
+  notices,
+  lists: lists.map(({ list, sections, items }) => ({ list, sections, items })),
+  waiting: seen < copy.seen ? copy.waiting.map((one) => ({ ...one, seen: 0 })) : copy.waiting,
+})

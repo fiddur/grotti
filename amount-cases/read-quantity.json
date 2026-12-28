@@ -1,0 +1,159 @@
+[
+  {
+    "text": "300 g",
+    "quantity": {
+      "amount": 300,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "300g",
+    "quantity": {
+      "amount": 300,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "1,5",
+    "quantity": {
+      "amount": 1.5,
+      "unit": null
+    }
+  },
+  {
+    "text": "1.5",
+    "quantity": {
+      "amount": 1.5,
+      "unit": null
+    }
+  },
+  {
+    "text": "½",
+    "quantity": {
+      "amount": 0.5,
+      "unit": null
+    }
+  },
+  {
+    "text": "1 1/2 dl",
+    "quantity": {
+      "amount": 1.5,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "2 paket",
+    "quantity": {
+      "amount": 2,
+      "unit": "pkt"
+    }
+  },
+  {
+    "text": "2 Back",
+    "quantity": {
+      "amount": 2,
+      "unit": "Back"
+    }
+  },
+  {
+    "text": "2 stora backar",
+    "quantity": {
+      "amount": 2,
+      "unit": "stora backar"
+    }
+  },
+  {
+    "text": "1 000 g",
+    "quantity": {
+      "amount": 1000,
+      "unit": "g"
+    }
+  },
+  {
+    "text": "10 000",
+    "quantity": {
+      "amount": 10000,
+      "unit": null
+    }
+  },
+  {
+    "text": "10 000,5",
+    "quantity": {
+      "amount": 10000.5,
+      "unit": null
+    }
+  },
+  {
+    "text": "2-3 dl",
+    "quantity": {
+      "amount": 3,
+      "unit": "dl"
+    }
+  },
+  {
+    "text": "0",
+    "quantity": {
+      "amount": 0,
+      "unit": null
+    }
+  },
+  {
+    "text": "7up",
+    "quantity": null
+  },
+  {
+    "text": "196 st198 st",
+    "quantity": null
+  },
+  {
+    "text": "2 dl 3",
+    "quantity": null
+  },
+  {
+    "text": "3 dl + ½ pkt",
+    "quantity": null
+  },
+  {
+    "text": "3 dl ½ pkt",
+    "quantity": null
+  },
+  {
+    "text": "2-",
+    "quantity": null
+  },
+  {
+    "text": "2.",
+    "quantity": null
+  },
+  {
+    "text": "lite",
+    "quantity": null
+  },
+  {
+    "text": "",
+    "quantity": null
+  },
+  {
+    "text": "1/0",
+    "quantity": null
+  },
+  {
+    "text": "-2",
+    "quantity": null
+  },
+  {
+    "text": "1000001",
+    "quantity": null
+  },
+  {
+    "text": "2 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "quantity": {
+      "amount": 2,
+      "unit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "text": "2 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "quantity": null
+  }
+]

@@ -1,0 +1,142 @@
+package io.github.fiddur.grotti
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.core.net.toUri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val REFUSED = """{"error":"invalid_grant"}"""
+
+/** Signs in on a made-up server, without the browser, since what it shows is the server's own page. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class SignInTest {
+    @get:Rule(order = 0)
+    val look = Look()
+
+    @get:Rule(order = 1)
+    val rule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule(order = 9)
+    val picture = PictureOfFailure()
+
+    @get:Rule(order = 2)
+    val madeUp = MadeUpServer()
+
+    private val here get() = madeUp.address.removePrefix("http://")
+
+    private val phone get() = rule.activity.phone
+
+    private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
+
+    private fun waitFor(id: Int, vararg given: Any) =
+        rule.waitUntilExactlyOneExists(hasText(say(id, *given)), 20_000)
+
+    private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun signInByLink() {
+        rule.onNode(hasSetTextAction()).performTextReplacement(madeUp.phoneLink)
+        press(R.string.sign_in)
+    }
+
+    private fun open(link: String) = rule.activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+
+    private fun comeBack(answer: String) = open("${Account.SIGNED_IN}?$answer")
+
+    private fun openInApp(address: String) = open("grotti://connect?address=${Uri.encode(address)}")
+
+    @Before
+    fun startWithoutServer() = runBlocking { phone.leaveServer() }
+
+    @After
+    fun leave() = startWithoutServer()
+
+    @Test
+    fun aCodeThatHasBeenUsedCanBeFollowedByTheBrowser() {
+        madeUp.answer("/oauth/token", REFUSED, status = 400)
+        signInByLink()
+        waitFor(R.string.sign_in_used_up)
+        shoot("sign-in-used-up")
+        madeUp.answer("/oauth/token", """{"access_token":"a","refresh_token":"r","expires_in":3600}""")
+
+        val page = requireNotNull(phone.account.value).startSignIn().toUri()
+        assertEquals(Account.SIGNED_IN, page.getQueryParameter("redirect_uri"))
+        val state = page.getQueryParameter("state")
+
+        comeBack("error=access_denied&state=$state&iss=${madeUp.address}")
+        waitFor(R.string.sign_in_declined)
+
+        val again = requireNotNull(phone.account.value).startSignIn().toUri().getQueryParameter("state")
+        comeBack("code=code&state=$again&iss=${madeUp.address}")
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+        rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
+        waitFor(R.string.signed_in_as, "Elin", madeUp.address.removePrefix("http://"))
+    }
+
+    @Test
+    fun keepsWhatIsHereWhenTheServerEndsTheSignIn() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        madeUp.answer("/api/me", """{"error":"not_signed_in"}""", status = 401)
+        madeUp.answer("/api/households", """{"error":"not_signed_in"}""", status = 401)
+        madeUp.answer("/oauth/token", REFUSED, status = 400)
+        runBlocking { phone.account.value?.sync?.catchUp() }
+
+        waitFor(R.string.sign_in_again)
+        shoot("sign-in-again")
+    }
+
+    @Test
+    fun connectsToTheServerWhoseButtonWasPressed() {
+        openInApp(madeUp.address)
+
+        waitFor(R.string.sign_in_text, here)
+        assertEquals(madeUp.address, phone.server.value)
+
+        openInApp("https://other.invalid")
+        waitFor(R.string.no_answer, "other.invalid")
+        assertEquals(madeUp.address, phone.server.value)
+    }
+
+    @Test
+    fun aButtonOnAPageComesBeforeAnAddressThatDoesNotAnswer() {
+        rule.onNode(hasSetTextAction()).performTextReplacement("https://192.0.2.1")
+        press(R.string.sign_in)
+        openInApp(madeUp.address)
+
+        waitFor(R.string.sign_in_text, here)
+    }
+
+    @Test
+    fun asksToLeaveTheServerBeforeItConnectsToAnother() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        openInApp("https://other.invalid")
+        waitFor(R.string.leave_server_first, "other.invalid", here)
+        shoot("leave-server-first")
+        assertEquals(madeUp.address, phone.server.value)
+
+        press(R.string.leave_server)
+        waitFor(R.string.no_answer, "other.invalid")
+    }
+}

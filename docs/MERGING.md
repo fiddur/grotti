@@ -1,0 +1,111 @@
+# How changes are merged
+
+People change the same list at the same time, and some of them have no connection. These are the rules for what
+comes out of it. They are written once, in `packages/shared/src/merge`. The server uses them to decide, and the
+web app uses them to show changes that have not been sent yet on top of what the server last said. The Android
+app has the same rules in Kotlin.
+
+The cases in `merge-cases/` are for all three. A new rule gets a case there. Each case is a row of changes, in
+the order the server gets them, and what the item or thing looks like in the end. Only the fields that are named
+have to match.
+
+## What a change carries
+
+- **Who** made it.
+- **When** it was made, by the server's clock. The server moves it to after the last change they had seen, if a
+  slow clock says otherwise.
+- **What they had seen**: the number of the last change they knew of.
+- Its own number, `seq`, which the server gives it when it comes.
+
+A change _knows_ an earlier one if its maker had seen that number, or if the same person made it before. The
+same person can use several apps. `isSamePerson` tells.
+
+## Lists
+
+- **Ticks:** every person has their own tick. Taking ticks away only takes those that the person knew of, so a
+  tick made meanwhile still counts. Adding more of something that is ticked puts it back among what is left, if
+  the tick was known.
+- **Amounts:** everything that is added is kept as its own part and added up. Writing the whole amount replaces
+  the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
+  one wins. It also goes before what another app needs.
+- **Name and section:** each is by itself, and what was written last wins.
+- **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
+  it was if nothing has the new name. Only the server does this, since it knows the whole pantry.
+- **Comments:** all are kept.
+- **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
+  if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
+  has chosen, or taken away, is not changed by adding.
+- **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
+  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
+  counted as bought is needed again, and the purchase is forgotten. When it comes back because the app needs more,
+  what was bought still counts.
+
+## Taking something away
+
+Removing, clearing and putting away are the same here.
+
+- It is gone if whoever took it away knew everything that others had done to it.
+- Otherwise it is kept, with a mark that says who took it away and what the others did. It does not matter which
+  of them comes to the server first.
+- The mark goes away when someone who knows of it chooses to keep or to remove.
+- Of several removals, the last one is shown. One of them being made with full knowledge is enough.
+- Someone who knows that it is gone brings it back by doing something to it, without a mark. Adding the same
+  thing again makes a new item instead.
+- Someone who adds the same thing without knowing that somebody else took it away gets the mark. If they took it
+  away themselves, with another app, it becomes a new item.
+- What someone did later, with another app, goes before their own removal.
+- **Putting away** counts in the pantry even if the item is kept, since it has been bought. If somebody else has put
+  the same item away already, and the person did not know it, it is not counted again, unless someone ticked it off
+  between the two times. It does not matter which of them comes to the server first. If the item is kept and
+  somebody who knows it puts it away again, it has been bought again.
+- Keeping something that was cleared or put away also takes away its ticks, since more of it is wanted.
+
+## The pantry
+
+- **A count** says what there was at that moment. It replaces everything put in or taken out before it, whenever
+  that is sent. What comes after it is added. The last count wins.
+- **Moving** takes from one place and puts in another. More than there is cannot be taken out, so what is put in
+  later is all there.
+- **Used up** in one place works as taking something away, but only what others did in that place matters, and
+  only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
+  mark, and a later count settles it.
+- **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
+  it brings nothing back.
+- **Name, note and the other details:** each is by itself, and what was written last wins.
+- **The same thing added twice** becomes one thing. It is the same if the name of one is any name of the other. Two
+  things that only have another name in common are not the same. The id that was not used goes in `also_ids` and
+  still works. Adding one that is there already adds its names, and fills in what nobody has written: note, section
+  and density. Someone who knows that it was removed makes a new thing.
+- **What is put away** goes to the thing of the item, or else to the one with its name, by the same rule.
+- **An amount for a place that is gone**, from someone who did not know that, is there without a place. If the thing
+  is there without a place already, the amount is left out, since it may be the same one: what was in the place
+  went there.
+
+## The same moment
+
+If two things were written at the same moment, the one that knew of the other wins. If neither did, their values
+decide: the one that comes last when both are written as JSON. For the whole amount that is amount, unit and id,
+and for a count level, amount, unit and who counted.
+
+## What may depend on the order
+
+Changes that were made without knowing of each other give the same result in whatever order they come. A test
+plays random changes in random orders to check this. These are the exceptions, where what comes first to the
+server decides:
+
+- Someone removes a thing and adds the same thing again while offline, or adds it with one app and clears it with
+  another. It becomes a new item, or a part of the old one if that was kept meanwhile.
+- Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
+  item with the new name, or an item of its own.
+- Two people add the same thing with different sections, or as different things in the pantry. The first one
+  counts. The same goes for the note, section and density of a thing in the pantry.
+- Someone changes the names of a thing while somebody else adds the same thing. It may become a thing of its own,
+  or one without the names that were added.
+- Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It
+  is there either way, with or without a mark.
+- Someone moves everything from a place, or takes a place away, while others change what is there. What was there
+  when the move came is moved.
+- Two people put the same item away with different amounts or places. The first one counts.
+- Someone clears an item that another app needs while somebody else puts it away. If it is cleared first, it counts
+  both as bought and as at home.
+- One person uses two apps, and one of them is offline. What they put away with both is counted once.

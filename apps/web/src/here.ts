@@ -1,0 +1,36 @@
+import type { HouseholdSummary, Lang, ListPresence, Me, Say, SignInState } from '@grotti/shared'
+
+import type { Copy } from './copy/copy.ts'
+import type { Live, LiveNow } from './copy/live.ts'
+import type { ShownList } from './copy/shown.ts'
+
+export interface Words {
+  lang: Lang
+  say: Say
+}
+
+export interface Outer extends Words {
+  state: SignInState
+}
+
+export interface Here extends Outer {
+  me: Me
+  households: HouseholdSummary[]
+  household: HouseholdSummary | undefined
+  choose: (household_id: string) => void
+  refresh: () => Promise<void>
+  live: Live
+  copy: Copy
+  lists: ShownList[]
+  contact: LiveNow['contact']
+  present: ListPresence[]
+  sent: LiveNow['sent']
+}
+
+const KEPT = 'grotti_household'
+
+export const keptHousehold = (): string | null => localStorage.getItem(KEPT)
+
+export const keepHousehold = (household_id: string): void => localStorage.setItem(KEPT, household_id)
+
+export const INVITATION = 'grotti_invitation'
