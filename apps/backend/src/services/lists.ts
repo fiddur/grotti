@@ -112,10 +112,10 @@ const changingNames = (
   db: Database,
   { id: list_id, household_id }: SeenList['list'],
   { by, at }: Doing,
-  change: () => void,
+  rename: () => void,
 ): void => {
   const before = new Map(itemsOn(db, list_id, null).map((one) => [one.id, nameHere(one)]))
-  change()
+  rename()
   for (const one of itemsOn(db, list_id, null)) {
     if (before.get(one.id) !== nameHere(one)) {
       const about = { object_id: one.id, list_id, household_id }
@@ -133,9 +133,9 @@ export const updateList = (
   const { db } = call.deps
   const { list: before } = listSeen(db, call.viewer, list_id)
   if (name !== undefined || sort !== undefined || lang !== undefined) {
-    const change = () => db.update(list).set({ name, sort, lang }).where(eq(list.id, list_id)).run()
-    if (lang === undefined || lang === before.lang) change()
-    else changingNames(db, before, doing, change)
+    const save = () => db.update(list).set({ name, sort, lang }).where(eq(list.id, list_id)).run()
+    if (lang === undefined || lang === before.lang) save()
+    else changingNames(db, before, doing, save)
     logList(db, list_id, doing)
   }
 

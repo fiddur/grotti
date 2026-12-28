@@ -163,10 +163,10 @@ export const sectionOfThing = (db: Database, household_id: string, id: string): 
     .where(and(eq(thing.id, thingIdOf(db, id)), eq(thing.household_id, household_id)))
     .get()?.section_id ?? null
 
-const saveNames = (db: Database, thing: Thing): void => {
-  const { id: thing_id, other_names } = thing
+const saveNames = (db: Database, named: Thing): void => {
+  const { id: thing_id, other_names } = named
   db.delete(thingName).where(eq(thingName.thing_id, thing_id)).run()
-  for (const [position, name] of namesBeside(thing).entries()) {
+  for (const [position, name] of namesBeside(named).entries()) {
     const is_only_in_lang = !other_names.some((other) => isSameName(other, name))
     db.insert(thingName)
       .values({ thing_id, name, name_key: nameKey(name), position, is_only_in_lang })

@@ -28,8 +28,10 @@ const startTwo = async (lang: ListLang) => {
 }
 
 it('shows a thing by its name in the language of the list, before the server has answered too', async () => {
-  const { elin, maja, add, names } = await startTwo('en')
-  await elin.make(add('Mjölk'), add('Kex'))
+  const { house, elin, maja, add, names } = await startTwo('en')
+  await elin.make(add('Mjölk'))
+  house.pass(1)
+  await elin.make(add('Kex'))
   expect(names()[0]).toEqual(['milk', 'Kex'])
   await elin.catchUp()
   await maja.catchUp()

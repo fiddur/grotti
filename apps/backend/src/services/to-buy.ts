@@ -31,9 +31,9 @@ const isLoose = (db: Database) =>
 
 const itemsOf = (db: Database, thing_id: string) => onLists(db).where(eq(item.thing_id, thing_id)).all()
 
-const itemsWithout = (db: Database, thing: Thing) => {
-  const { household_id, name } = thing
-  const isNamed = inArray(item.name_key, [name, ...namesBeside(thing)].map(nameKey))
+const itemsWithout = (db: Database, named: Thing) => {
+  const { household_id, name } = named
+  const isNamed = inArray(item.name_key, [name, ...namesBeside(named)].map(nameKey))
 
   return onLists(db)
     .where(and(eq(list.household_id, household_id), isNamed, isLoose(db)))
