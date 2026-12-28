@@ -35,6 +35,9 @@ private val Thing.formerly: List<LangName>
 fun Thing.isFormerName(name: String): Boolean =
     !isCalled(name) && formerNames.orEmpty().any { nameKey(it.name) == nameKey(name) }
 
+private fun Thing.hasBeenMain(name: String): Boolean =
+    formerNames.orEmpty().any { it.lang == null && nameKey(it.name) == nameKey(name) }
+
 /** What has come instead of what was [written], if it is a name that the thing had. */
 private fun Thing.nameNow(written: String): String {
     if (!isFormerName(written)) return written
@@ -43,14 +46,14 @@ private fun Thing.nameNow(written: String): String {
     return langNames.orEmpty().find { it.lang == lang }?.name ?: name
 }
 
-/** What was [written] stays, unless it is a former name, is known to be in another language or is the main name. */
+/** What was [written] stays, unless it is a former name, is known to be in another language or is or was the main name. */
 fun Thing.nameIn(lang: Lang, written: String): String {
     val names = langNames.orEmpty()
     val now = nameNow(written)
     val isMain = nameKey(now) == nameKey(name)
     val known = names.langsOf(now)
     val own = if (known.isNotEmpty() || isMain) known else formerly.langsOf(now)
-    val isAnotherName = own.isEmpty() && !isMain
+    val isAnotherName = own.isEmpty() && !isMain && !hasBeenMain(now)
     if (lang in own || isAnotherName) return now
 
     return names.find { it.lang == lang }?.name ?: if (own.isNotEmpty() && names.langsOf(name).isEmpty()) name else now

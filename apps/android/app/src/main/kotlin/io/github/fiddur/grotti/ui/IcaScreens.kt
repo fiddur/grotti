@@ -40,6 +40,7 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.IcaWaitsFor
 import io.github.fiddur.grotti.core.MyIca
+import io.github.fiddur.grotti.core.isFromPantry
 import io.github.fiddur.grotti.core.linkTo
 import io.github.fiddur.grotti.core.mayStopIca
 import io.github.fiddur.grotti.core.namedAs

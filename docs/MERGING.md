@@ -136,7 +136,8 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
   of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
   that is out. All names are kept, and one note comes after the other. The name in a language that both have is the one
-  of the thing that is left, and the other's goes among the other names.
+  of the thing that is left, and the other's goes among the other names. A row that was written with the main name of
+  either shows the name in the language of its list, when there is one.
 - It is always at home if either was, and does not go into the pantry if either did not.
 - What the one that is left lacks, such as a section, a density or a name in a language, comes from the other. Comments are
   kept from both.
