@@ -90,7 +90,6 @@ export const ica = area({
     about: 'Sign out of ICA and stop all links that use the person’s ICA account.',
     needs: { all: ['account:write'] },
     reads: false,
-    asks_others: true,
     input: z.object({}),
     output: DoneSchema,
   },
