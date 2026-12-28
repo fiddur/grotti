@@ -1,14 +1,15 @@
 import type { ListSummary } from '@grotti/shared'
 
 import { hasRight } from '@grotti/shared'
-import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
-import { author, change, icaLink, item, itemPart, itemTick, needSet } from '../db/schema.ts'
+import { author, change, icaLink, item, itemPart, itemTick } from '../db/schema.ts'
 import { asAuthor } from './authors.ts'
+import { feedersOf } from './feeding.ts'
 import { readItems } from './items.ts'
 import { guestsOn, peopleOn, personById } from './people.ts'
 import { presenceOn } from './presence.ts'
@@ -46,14 +47,6 @@ const latestOn = (db: Database, list_id: string): ListSummary['latest'] => {
 
   return { by: asAuthor(last.author), at: last.change.made_at, did: last.change.did, name: last.name }
 }
-
-const feedersOf = (db: Database, list_id: string): ListSummary['fed_by'] =>
-  db
-    .select({ name: needSet.app_name, address: needSet.app_address, last_sent_at: needSet.replaced_at })
-    .from(needSet)
-    .where(eq(needSet.list_id, list_id))
-    .orderBy(asc(needSet.app_name))
-    .all()
 
 const NOBODY = {
   made_by: null,

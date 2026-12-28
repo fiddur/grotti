@@ -127,6 +127,15 @@ const isMore = ({ id, amount, unit }: ItemPart, { parts }: Item): boolean => {
   return before === undefined || before.unit !== unit || (amount ?? 0) > (before.amount ?? 0)
 }
 
+const changeNeeds = (item: Item, made: Made, { parts, drops }: ItemDeed & { did: 'needs' }): Item => {
+  const gone = new Set([...drops, ...parts.map(({ id }) => id)])
+  const changed = { ...item, parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...parts]) }
+
+  return parts.some((part) => isMore(part, item))
+    ? withTouch(withoutKnownTicks(changed, made), made, touchOf(made, 'needs'))
+    : changed
+}
+
 const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
   switch (deed.did) {
     case 'amount': {
@@ -148,17 +157,8 @@ const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
       )
     case 'comment_deleted':
       return withoutComment(item, deed.comment_id)
-    case 'needs': {
-      const gone = new Set([...deed.drops, ...deed.parts.map(({ id }) => id)])
-      const changed = {
-        ...item,
-        parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...deed.parts]),
-      }
-
-      return deed.parts.some((part) => isMore(part, item))
-        ? withTouch(changed, made, touchOf(made, 'needs'))
-        : changed
-    }
+    case 'needs':
+      return changeNeeds(item, made, deed)
     case 'kept':
       return keep(item, made)
     case 'removed':

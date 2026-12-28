@@ -13,6 +13,7 @@ The examples use `https://grotti.example.org`. Change it to your server.
 - [What each right gives](#what-each-right-gives)
 - [Reading and writing](#reading-and-writing)
 - [Following what happens](#following-what-happens)
+- [Keeping a list up to date](#keeping-a-list-up-to-date)
 - [Acting for people without an account](#acting-for-people-without-an-account)
 
 ## An API key
@@ -267,6 +268,51 @@ A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on thei
 
 Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
 the person connects it again.
+
+## Keeping a list up to date
+
+An app that plans, such as a meal planner for a camp, can keep what it needs on a list with `replace_needs`. It sends
+everything, every time something changes:
+
+```sh
+curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
+  https://grotti.example.org/api/lists/{list_id}/needs -d '{
+    "needs": [
+      { "key": "thursday/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
+      { "key": "friday/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
+      { "key": "wish/coffee", "name": "Coffee", "label": "14 want it" }
+    ]
+  }'
+```
+
+- It replaces what the same app sent before, and nothing else. Rice is one thing on the list, with both meals on it
+  and also what people add by hand. Sending the same again changes nothing.
+- `key` is yours, and tells one need from another. Send the same key for as long as it is the same need, also when the
+  amount or the label changes. What was bought is remembered by it.
+- Give `thing_id` when you know the thing in the pantry. Otherwise the name decides, by all the names of the thing.
+- Leave out a need when it is over, such as a meal that has been eaten. What was at home for it has been used, and
+  would otherwise be asked for again when more is needed.
+- What is no longer needed goes off the list. If it is ticked it stays until it is cleared, and if somebody has
+  written on it, it stays with a mark until someone chooses.
+
+Read the list to see how it goes. On each item:
+
+| Field     | What it tells                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `parts`   | Why it is there. Yours have `kind` `need` and your `label`                                           |
+| `total`   | How much is needed in all                                                                            |
+| `bought`  | What has been bought of what apps need, by whom. What was put in the pantry is counted there instead |
+| `to_buy`  | What is left to buy, without what was bought and what is at home. It changes when the pantry does    |
+| `enough`  | Nothing has to be bought                                                                             |
+| `ticks`   | Who has it in the cart                                                                               |
+| `removed` | It is off the list: bought and cleared, put away, or taken off by hand, which also counts as bought  |
+
+What has been bought and cleared comes back only when more is needed, and then only the rest is left to buy. At home,
+an amount counts, and so does plenty. That there is some, without an amount, takes nothing off. A purchase without an amount
+covers a need without one, and when an amount is needed later it is asked for.
+
+Grotti tells people which apps keep a list up to date, with a link to them. If the app is disconnected, what it needed stays on
+the list. When an app with the same name is let in on the list again, it goes on from there.
 
 ## Acting for people without an account
 

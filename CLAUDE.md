@@ -29,6 +29,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `routes/oauth.ts`. `services/apps.ts` is what is connected. Addresses from other people are only asked through
   `deps.ask_outside`, which stops at anything that is not on the open internet. Only a Byggvir that the superadmin has
   listed may be elsewhere (`is_trusted`).
+- `apps/backend/src/services/needs.ts` puts what another app needs on a list, and `feeding.ts` knows which apps do.
+  `bought.ts` notes what was bought for each need. An item with needs is kept after it is removed, so that it does
+  not come back.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.

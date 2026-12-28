@@ -13,6 +13,7 @@ import { rightsOf } from '../gateway/viewer.ts'
 import { refused } from '../refusal.ts'
 import { mintToken, newId } from '../tokens.ts'
 import { householdsSeen, listsSeen } from './access.ts'
+import { tellWhoWasFed } from './feeding.ts'
 import { settingsOf } from './settings.ts'
 import { changingPicks } from './sight.ts'
 
@@ -241,8 +242,8 @@ export const createApiKey = (
   return { app: described(db, viewer, connectedApp(db, viewer, id)), key: token }
 }
 
-export const disconnectApp = (db: Database, viewer: Viewer, id: string): void => {
-  db.delete(connection)
-    .where(eq(connection.id, connectedApp(db, viewer, id).id))
-    .run()
+export const disconnectApp = (db: Database, viewer: Viewer, id: string, doing: Doing): void => {
+  const { client_id } = connectedApp(db, viewer, id)
+  db.delete(connection).where(eq(connection.id, id)).run()
+  tellWhoWasFed(db, client_id ?? id, doing)
 }

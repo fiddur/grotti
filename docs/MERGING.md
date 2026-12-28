@@ -37,9 +37,21 @@ same person can use several apps. `isSamePerson` tells.
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
 - **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item. Needing less does not, so it brings nothing back. When a removed item comes back, what it
-  counted as bought is needed again, and the purchase is forgotten. When it comes back because the app needs more,
-  what was bought still counts.
+  something to the item, and puts it back among what is left if the app knew that it was ticked. Needing less does
+  not, so it brings nothing back. When a removed item comes back, what it counted as bought is needed again, and the
+  purchase is forgotten. When it comes back because the app needs more, what was bought still counts, and what people
+  had added to it before it was bought is gone.
+
+The server decides where each need goes when an app sends them:
+
+- A need with the same key stays on its item, also when a person has given the item another name. If the app means
+  something else by it now, it goes to another item, and what was bought for it is forgotten.
+- A new need goes to the item on the list that is the same thing. If that has been bought and cleared but is still
+  needed, it comes back with both.
+- If somebody has added the same thing after it was cleared, the needs move there when more is needed.
+- An item that nobody needs any more is removed. It stays if it is ticked, and with a mark if somebody else has
+  commented on it or changed it.
+- What an app needs is remembered on a removed item for as long as the app sends it, also after 30 days.
 
 ## Taking something away
 

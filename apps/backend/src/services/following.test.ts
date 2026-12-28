@@ -20,16 +20,32 @@ const randomFrom = (seed: number) => {
   }
 }
 
-const plainItem = ({ id, list_id, section_id, name, ticks, comments, kept, thing_id, to_buy }: Item) => ({
+const plainItem = ({
   id,
   list_id,
   section_id,
   name,
+  parts,
+  bought,
   ticks,
   comments,
   kept,
   thing_id,
   to_buy,
+  enough,
+}: Item) => ({
+  id,
+  list_id,
+  section_id,
+  name,
+  parts,
+  bought,
+  ticks,
+  comments,
+  kept,
+  thing_id,
+  to_buy,
+  enough,
 })
 
 const plainList = ({ id, name, seen_as, household_id, people }: ListSummary) => ({
@@ -243,6 +259,17 @@ const play = async (seed: number) => {
     await ask(pick([elin, maja]), 'put_away', { list_id: list, items, change })
   }
 
+  const sageBurner = makeApp(deps, elin, { rights: ['lists:write'], lists: 'every', name: 'Sage Burner' })
+  const plansMeals = async () => {
+    const names = ['Mjölk', 'Te', 'Ost'].filter(() => random(3) > 0)
+    const needs = names.map((name) => ({
+      key: `${name}/${random(2)}`,
+      name: pick([name, name, 'Bröd']),
+      ...pick([{}, { amount: 1 + random(4), unit: 'l' }]),
+    }))
+    await ask(sageBurner, 'replace_needs', { list_id: await listNow(), needs })
+  }
+
   const actions = [
     async () => {
       const home = pick([household_id, other])
@@ -288,7 +315,7 @@ const play = async (seed: number) => {
   ]
 
   const usual = [...actions, actions[0], actions[1], actions[1], actions[1]]
-  const all = [...usual, inPantry, inPantry, inPantry, putsAway, putsAway]
+  const all = [...usual, inPantry, inPantry, inPantry, putsAway, putsAway, plansMeals, plansMeals, plansMeals]
   for (let step = 0; step < 60; step += 1) {
     await pick(all.filter((one) => one !== undefined))().catch((failure: unknown) => {
       if (typeof failure !== 'object' || failure === null || !('refusal' in failure)) throw failure

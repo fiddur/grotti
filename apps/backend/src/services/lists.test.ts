@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
@@ -278,20 +277,23 @@ describe('an app', () => {
 })
 
 it('names the other apps that feed a list', async () => {
-  const { ask, db, maja, list_id } = openHouse()
-  db.insert(needSet)
-    .values({
-      id: 'n',
-      list_id,
-      app_key: 'byggvir',
-      app_name: 'Byggvir',
-      app_address: null,
-      replaced_at: '2026-12-27T12:00:00.000Z',
-    })
-    .run()
-  expect(db.select().from(list).where(eq(list.id, list_id)).all()).toHaveLength(1)
+  const now = new Date('2026-12-27T12:00:00.000Z')
+  const { ask, deps, elin, maja, list_id } = openHouse({ now: () => now })
+  const app = makeApp(deps, elin, { rights: ['lists:write'], lists: [list_id], name: 'Sage Burner' })
+  const fed = async () => (await ask(maja, 'get_list', { list_id })).list.fed_by
+  expect(await fed()).toEqual([])
+  await ask(app, 'replace_needs', { list_id, needs: [] })
+  expect(await fed()).toEqual([{ name: 'Sage Burner', address: null, last_sent_at: now.toISOString() }])
 
-  expect((await ask(maja, 'get_list', { list_id })).list.fed_by).toEqual([
-    { name: 'Byggvir', address: null, last_sent_at: '2026-12-27T12:00:00.000Z' },
+  await ask(elin, 'update_connected_app', { app_id: app.id, list_ids: [] })
+  expect(await fed()).toEqual([])
+  await ask(elin, 'update_connected_app', { app_id: app.id, list_ids: [list_id] })
+  expect(await fed()).toHaveLength(1)
+
+  const { seen } = await ask(maja, 'get_list', { list_id })
+  await ask(elin, 'disconnect_app', { app_id: app.id })
+  expect(await fed()).toEqual([])
+  expect((await ask(maja, 'get_changes', { after: seen })).changes).toMatchObject([
+    { kind: 'list', id: list_id, list: { fed_by: [] } },
   ])
 })

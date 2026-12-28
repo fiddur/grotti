@@ -119,7 +119,11 @@ private fun Item.withNeeds(made: Made, deed: ItemDeed.ChangeNeeds): Item {
     val gone = deed.drops + deed.parts.map { it.id }
     val changed = copy(parts = (parts.filter { it.id !in gone } + deed.parts).inOrder())
 
-    return if (deed.parts.any(::needsMoreIn)) changed.touched(made, Deed.NEEDS) else changed
+    return if (deed.parts.any(::needsMoreIn)) {
+        changed.withoutKnownTicks(made).touched(made, Deed.NEEDS)
+    } else {
+        changed
+    }
 }
 
 private fun Item.changed(made: Made, deed: ItemDeed): Item = when (deed) {

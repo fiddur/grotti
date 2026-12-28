@@ -485,6 +485,19 @@ export const needSet = sqliteTable(
   (table) => [uniqueIndex('need_set_idx').on(table.list_id, table.app_key)],
 )
 
+export const need = sqliteTable(
+  'need',
+  {
+    need_set_id: text('need_set_id')
+      .notNull()
+      .references(() => needSet.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    name_key: text('name_key').notNull(),
+    thing_id: text('thing_id'),
+  },
+  (table) => [primaryKey({ columns: [table.need_set_id, table.key] })],
+)
+
 export const needBought = sqliteTable(
   'need_bought',
   {

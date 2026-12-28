@@ -1,8 +1,8 @@
-import { and, eq, gte, isNotNull, isNull, lt, max, min } from 'drizzle-orm'
+import { and, eq, exists, gte, isNotNull, isNull, lt, max, min, not } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 
-import { change, item, list, notice, sentChange } from '../db/schema.ts'
+import { change, item, itemPart, list, notice, sentChange } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
 
@@ -44,8 +44,14 @@ export const prune = (db: Database, now: Date): void =>
         .run()
       pruneLists(db, before, now)
       pruneChanges(db, before)
+      const isNeeded = exists(
+        db
+          .select({ id: itemPart.id })
+          .from(itemPart)
+          .where(and(eq(itemPart.item_id, item.id), eq(itemPart.kind, 'need'))),
+      )
       db.delete(item)
-        .where(and(lt(item.removed_at, before), lt(item.seq, oldestSeq(db))))
+        .where(and(lt(item.removed_at, before), lt(item.seq, oldestSeq(db)), not(isNeeded)))
         .run()
     },
     { behavior: 'immediate' },

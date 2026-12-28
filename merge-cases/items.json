@@ -4442,6 +4442,245 @@
       }
     },
     {
+      "about": "an app that needs more of what is ticked puts it back among what is left",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 7,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": []
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [],
+          "parts": [
+            {
+              "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "a tick that the app did not know of stays when it needs more",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:04:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:04:00.000Z",
+                "amount": 7,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": []
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [
+            {
+              "seq": 2
+            }
+          ],
+          "parts": [
+            {
+              "amount": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "an app that needs less leaves the tick",
+      "changes": [
+        {
+          "seq": 1,
+          "by": "ada",
+          "at": "2026-12-27T12:00:00.000Z",
+          "seen": 0,
+          "item_id": null,
+          "deed": {
+            "did": "added",
+            "id": "hummus",
+            "name": "Kikärter",
+            "thing_id": null,
+            "section_id": null,
+            "part": {
+              "id": "n1",
+              "kind": "need",
+              "amount": 5,
+              "unit": "dl",
+              "label": "Hummus",
+              "url": null
+            }
+          }
+        },
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "item_id": "hummus",
+          "deed": {
+            "did": "ticked"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "ada",
+          "at": "2026-12-27T12:09:00.000Z",
+          "seen": 2,
+          "item_id": "hummus",
+          "deed": {
+            "did": "needs",
+            "parts": [
+              {
+                "id": "n1",
+                "seq": 3,
+                "kind": "need",
+                "by": {
+                  "id": "ada",
+                  "name": "Ada",
+                  "kind": "outside_person",
+                  "account_id": null,
+                  "through": "Sage Burner"
+                },
+                "at": "2026-12-27T12:09:00.000Z",
+                "amount": 2,
+                "unit": "dl",
+                "label": "Hummus",
+                "url": null
+              }
+            ],
+            "drops": []
+          }
+        }
+      ],
+      "items": {
+        "hummus": {
+          "ticks": [
+            {
+              "seq": 2
+            }
+          ],
+          "parts": [
+            {
+              "amount": 2
+            }
+          ]
+        }
+      }
+    },
+    {
       "about": "the first of two with the same name gets what is added",
       "changes": [
         {
