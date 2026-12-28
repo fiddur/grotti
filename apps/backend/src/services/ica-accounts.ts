@@ -10,15 +10,7 @@ import type { AskIca, IcaKeys } from './ica.ts'
 import { icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { icaStatus, isSignedInAtIca, markLinks, stopLink } from './ica-links.ts'
-import {
-  askIcaWith,
-  giveBackIcaKeys,
-  IcaKeysSchema,
-  listsAtIca,
-  personalNumberIn,
-  renewIcaKeys,
-  signInToIca,
-} from './ica.ts'
+import { askIcaWith, IcaKeysSchema, listsAtIca, personalNumberIn, renewIcaKeys, signInToIca } from './ica.ts'
 import { dropNotices, giveNotice } from './notices.ts'
 import { seal, unseal } from './secrets.ts'
 import { settingsOf } from './settings.ts'
@@ -108,10 +100,6 @@ export const askerFor =
     return askIcaWith(deps, await accessFor(deps, account_id, access), path, body)
   }
 
-const giveBack = (deps: Asker, keys: IcaKeys | undefined): void => {
-  if (keys !== undefined) void giveBackIcaKeys(deps, keys).catch(() => undefined)
-}
-
 export const connectIca = async (
   { deps, viewer, now }: SignedInCall,
   { personal_number: given, password }: ReadInputOf<'connect_ica'>,
@@ -126,7 +114,6 @@ export const connectIca = async (
   attempts.takeBack(purposeOf(account_id))
 
   return () => {
-    const before = keysOf(deps, account_id)
     const at = now.toISOString()
     const held = {
       refresh_secret: sealed(deps, account_id, keys),
@@ -139,28 +126,19 @@ export const connectIca = async (
       .run()
     markLinks(db, { account_id, state: 'waiting' }, { by: null, at })
     dropNotices(db, { app_stopped: ICA, account_id }, { by: null, at })
-    giveBack(deps, before)
 
     return icaStatus(db, viewer)
   }
-}
-
-export const keysToGiveBack = (deps: Asker, account_id: string): (() => void) => {
-  const keys = keysOf(deps, account_id)
-
-  return () => giveBack(deps, keys)
 }
 
 export const disconnectIca = ({ deps, viewer, now }: SignedInCall): { done: true } => {
   const { db } = deps
   const { id: account_id } = viewer.account
   const doing = { by: null, at: now.toISOString() }
-  const giveKeysBack = keysToGiveBack(deps, account_id)
   const links = db.select().from(icaLink).where(eq(icaLink.account_id, account_id)).all()
   for (const { list_id } of links) stopLink(db, list_id, doing)
   db.delete(icaConnection).where(eq(icaConnection.account_id, account_id)).run()
   dropNotices(db, { app_stopped: ICA, account_id }, doing)
-  giveKeysBack()
 
   return { done: true }
 }

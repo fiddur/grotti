@@ -11,6 +11,7 @@ import {
   setItemAmount,
   updateItem,
 } from '../services/list-items.ts'
+import { mergeItems } from '../services/merging.ts'
 import { replaceNeeds } from '../services/needs.ts'
 import { suggestThings } from '../services/suggestions.ts'
 
@@ -22,6 +23,7 @@ export const items = {
   tick_item: handle(operations.tick_item, (call, which) => changeItem(call, which, { did: 'ticked' })),
   untick_item: handle(operations.untick_item, (call, which) => changeItem(call, which, { did: 'unticked' })),
   remove_item: handle(operations.remove_item, removeItem),
+  merge_items: handle(operations.merge_items, mergeItems),
   resolve_kept: handle(operations.resolve_kept, resolveKept),
   clear_ticked: handle(operations.clear_ticked, clearTicked),
   replace_needs: handle(operations.replace_needs, replaceNeeds),

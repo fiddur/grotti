@@ -110,8 +110,14 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
     for (const one of things.values()) if (one.household_id === id) things.delete(one.id)
   }
 
+  const forgetMerged = ({ item, thing: found }: Change) => {
+    for (const id of item?.also_ids ?? []) items.delete(id)
+    for (const id of found?.also_ids ?? []) things.delete(id)
+  }
+
   const save = async (change: Change) => {
     const { kind, id, notice } = change
+    forgetMerged(change)
     saveObject(change)
     if (kind === 'notice' && notice === null) notices.delete(id)
     if (notice !== null) notices.set(id, notice)
@@ -240,7 +246,8 @@ const play = async (seed: number) => {
     const { things, places } = await ask(who, 'get_pantry', { household_id })
     const name = pick(['Mjölk', 'Te', 'Ost'])
     const stock = [{ amount: 1 + random(3), unit: pick(['l', 'kg']) }]
-    const which = { thing_id: pick(['thing-0', ...things.map(({ id }) => id)]), place_id: null }
+    const thing_ids = ['thing-0', ...things.map(({ id }) => id)]
+    const which = { thing_id: pick(thing_ids), place_id: null }
     await pick([
       () => ask(who, 'add_things', { household_id, things: [{ name, stock }] }),
       () => ask(who, 'add_things', { household_id, things: [{ name, other_names: ['Smör'] }] }),
@@ -248,6 +255,7 @@ const play = async (seed: number) => {
       () => ask(who, 'remove_thing', { thing_id: which.thing_id }),
       () => ask(who, 'restore_thing', { thing_id: which.thing_id }),
       () => ask(who, 'use_up', which),
+      () => ask(who, 'merge_things', { thing_id: which.thing_id, other_id: pick(thing_ids) }),
       () => ask(who, 'set_stock', { ...which, place_id: places[0]?.id ?? null, level: 'plenty' }),
     ])()
   }
@@ -306,6 +314,13 @@ const play = async (seed: number) => {
         () => ask(who, 'resolve_kept', { item_id, keep: pick([true, false]) }),
         () => ask(who, 'clear_ticked', { list_id: list }),
       ])()
+    },
+    async () => {
+      const list = await listNow()
+      const [item_id, other_id] = [await itemOn(list), await itemOn(list)]
+      if (item_id === undefined || other_id === undefined) return
+      const in_pantry_too = random(2) === 0
+      await ask(pick([elin, maja, nils]), 'merge_items', { list_id: list, item_id, other_id, in_pantry_too })
     },
     async () => ask(pick([elin, maja]), 'delete_list', { list_id }),
     async () => ask(elin, 'restore_list', { list_id }),
