@@ -133,6 +133,20 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `useDoing` runs what a button does and shows what went wrong. Pages without the menu use `Outside`.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
+- Nothing may move under a finger that is on its way down, whether someone else, the server or the app itself causes it:
+  - Rows that are used keep their places. What is ticked or removed, by anyone, shows where the row is, and the rows
+    only move when nobody has touched them for 4 seconds. Then the row nearest the last touch stays where it is on the
+    screen. Lists have it from `lists/still.ts` and `lists/places.ts`, and `core/Still.kt` and `core/Places.kt` in the
+    Android app. What someone does beside the rows shows at once.
+  - What was not there when the page opened goes last (`useInOrder`, `matchingAfter`, `oftenAfter`, and `SameOrder`,
+    `matching` and `oftenBought` in the Android app).
+  - Messages that come while a page is open lie on top of its end: `.on-top` on the web, `told` and `OnTop` in the
+    Android app. Only what is there when the page opens may push the rest down.
+  - Text that changes by itself, such as who is there now, has its room from the start and never gets another line.
+  - Where something can still move, a tap within half a second does nothing. On the web, give each row, card or offer
+    that can be pressed a `data-still` with a name that is unique on the page (`moved.ts`). In the Android app, give the
+    list `missingWhatJustMoved`, and a part that moves as a whole `missedWhenItMoves` (`ui/Still.kt`). A tryout or test
+    that presses such a thing waits first, with `untilStill`.
 - Nothing is fetched from other sites. The server's content security policy stops it.
 - Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
   `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.

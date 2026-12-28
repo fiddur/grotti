@@ -95,7 +95,7 @@ const toldBy = (here: Here, notice: Notice): Told | undefined => {
 
 const Shown = ({
   here: { say, live, contact },
-  notice: { id, kind },
+  notice: { id, kind, list_id },
   told,
 }: {
   here: Here
@@ -107,7 +107,7 @@ const Shown = ({
 
   return (
     <section
-      class={kind === 'app_stopped' ? 'notice' : 'notice for-later'}
+      class={`notice ${kind !== 'app_stopped' ? 'for-later' : list_id === null ? 'ica-stopped' : ''}`}
       role="status"
       data-still={`notice ${id}`}
     >
@@ -145,7 +145,7 @@ interface AtOpening {
   ids: ReadonlySet<string>
 }
 
-export const useNotices = ({ copy, lists }: Here): { first: Notice[]; later: Notice[] } => {
+export const useNotices = ({ copy }: Here): { first: Notice[]; later: Notice[] } => {
   const { path } = useLocation()
   const at_opening = useRef<AtOpening>()
   if (at_opening.current?.path !== path || copy.read_by === null) {
@@ -153,10 +153,8 @@ export const useNotices = ({ copy, lists }: Here): { first: Notice[]; later: Not
   }
   const { ids } = at_opening.current
   const isListOpen = (id: string) => `${path}/`.startsWith(`/lists/${id}/`)
-  const saysSignInAgain = () =>
-    path === '/account' || lists.some(({ list }) => list.ica_state === 'sign_in_again' && isListOpen(list.id))
   const isOnItsPage = ({ id, kind, list_id, thing_id }: Notice) => {
-    if (kind === 'app_stopped') return list_id === null && ids.has(id) && saysSignInAgain()
+    if (kind === 'app_stopped') return list_id === null && ids.has(id) && path === '/account'
 
     return (
       (list_id !== null && isListOpen(list_id)) ||

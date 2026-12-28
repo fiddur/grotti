@@ -884,3 +884,7 @@ nav a[aria-current] .count {
     display: none;
   }
 }
+
+.content:has(.ica-again) .ica-stopped {
+  display: none;
+}
