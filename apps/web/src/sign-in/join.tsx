@@ -13,6 +13,7 @@ import { INVITATION, keepHousehold } from '../here.ts'
 import { Icon } from '../icons.tsx'
 import { Outside } from '../outside.tsx'
 import { NotLoaded } from '../page.tsx'
+import { LegalLinks } from '../pages/legal.tsx'
 import { useSignOut } from '../sign-out.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
@@ -214,7 +215,14 @@ const Joining = ({
   return (
     <Outside
       title={say(`join_${offer.to}`, { who, name: offer.name })}
-      below={<OpenInApp outer={outer} token={token} />}
+      below={
+        <>
+          <OpenInApp outer={outer} token={token} />
+          <p class="links">
+            <LegalLinks say={say} />
+          </p>
+        </>
+      }
     >
       <Offer outer={outer} offer={offer} who={who} />
       {told === undefined ? null : <Problem>{told}</Problem>}

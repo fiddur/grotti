@@ -5,6 +5,7 @@ import type { Outer } from '../here.ts'
 
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { Outside } from '../outside.tsx'
+import { LegalLinks } from '../pages/legal.tsx'
 import { useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
 import { deviceName, makePasskey, passkeyProblem, signInWithPasskey } from './passkey.ts'
@@ -95,7 +96,14 @@ export const SignIn = ({ outer }: { outer: Outer }) => {
   return (
     <Outside
       title={say(is_new ? 'make_account' : 'sign_in')}
-      below={is_new ? undefined : <p>{say('new_here')}</p>}
+      below={
+        <>
+          {is_new ? null : <p>{say('new_here')}</p>}
+          <p class="links">
+            <LegalLinks say={say} />
+          </p>
+        </>
+      }
     >
       {is_new ? <NewAccount outer={outer} /> : <SignInForm outer={outer} />}
       {state.who_can_join === 'anyone' ? (

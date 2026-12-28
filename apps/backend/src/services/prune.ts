@@ -2,7 +2,7 @@ import { and, eq, exists, gte, isNotNull, isNull, lt, max, min, not } from 'driz
 
 import type { Database } from '../db/client.ts'
 
-import { change, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
+import { change, invite, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
 import { forgetUnfinished } from './oauth.ts'
@@ -51,6 +51,7 @@ export const prune = (db: Database, now: Date): void =>
       db.delete(notice)
         .where(and(isNotNull(notice.dismissed_at), lt(notice.dismissed_at, before)))
         .run()
+      db.delete(invite).where(lt(invite.expires_at, before)).run()
       pruneLists(db, before, now)
       pruneChanges(db, before)
       pruneNeeds(db, before)

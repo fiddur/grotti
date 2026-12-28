@@ -15,9 +15,11 @@
     <string name="on_this_phone">I telefonen</string>
     <string name="on_your_server">På servern</string>
     <string name="pantry">Skafferi</string>
+    <string name="privacy">Dina uppgifter</string>
     <string name="recipes">Recept</string>
     <string name="server_no_answer">Servern svarar inte just nu.</string>
     <string name="source_code">Källkod</string>
+    <string name="terms">Villkor</string>
     <string name="this_phone">Den här telefonen</string>
     <string name="connected_to">Ansluten till %1$s</string>
     <string name="whats_new">Nyheter</string>

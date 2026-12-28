@@ -15,10 +15,12 @@
     <string name="on_this_phone">On this phone</string>
     <string name="on_your_server">On your server</string>
     <string name="pantry">Pantry</string>
+    <string name="privacy">Privacy</string>
     <string name="recipes">Recipes</string>
     <string name="server_address_example" translatable="false">https://grotti.example.org</string>
     <string name="server_no_answer">The server does not answer right now.</string>
     <string name="source_code">Source code</string>
+    <string name="terms">Terms</string>
     <string name="this_phone">This phone</string>
     <string name="connected_to">Connected to %1$s</string>
     <string name="whats_new">What’s new</string>

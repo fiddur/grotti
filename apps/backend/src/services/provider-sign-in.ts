@@ -159,7 +159,7 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
   }
 
   const id = newId()
-  const name = spent.name ?? profile.name ?? profile.email ?? 'Grotti'
+  const name = spent.name ?? profile.name ?? 'Grotti'
   const entered = enterThrough(db, door, { id, name, lang: kept.lang, email: profile.email }, now)
   linkIdentity(db, id, profile, at)
 

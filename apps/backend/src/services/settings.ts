@@ -23,6 +23,8 @@ export type Settings = z.output<typeof SavedSchema>
 const defaults: Settings = {
   name: 'Grotti',
   address: null,
+  run_by: '',
+  contact_email: '',
   who_can_join: 'invited',
   byggvir_on: true,
   byggvir_any_address: true,

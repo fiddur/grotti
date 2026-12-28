@@ -47,6 +47,8 @@
     <string name="change_who">Välj vem som ser listan</string>
     <string name="choices_changed">Något du kan välja har ändrats sedan sidan öppnades. Se efter och försök igen.</string>
     <string name="code_old">Koden har gått ut.</string>
+    <string name="contact_email">E-post för frågor</string>
+    <string name="contact_email_text">Dit skriver den som undrar något om sina uppgifter. Den visas på samma sidor.</string>
     <string name="copied">Kopierat</string>
     <string name="copy">Kopiera</string>
     <string name="copy_link">Kopiera länken</string>
@@ -252,6 +254,8 @@
     <string name="roles">Roller</string>
     <string name="room">Rum</string>
     <string name="room_text">Platser i samma rum visas tillsammans. Kan lämnas tomt.</string>
+    <string name="run_by">Den som driver servern</string>
+    <string name="run_by_text">Ditt namn, eller namnet på er förening. Vem som helst kan läsa det på sidorna Dina uppgifter och Villkor.</string>
     <string name="runs">Sköter hushållet</string>
     <string name="scan_invitation">Skanna inbjudan</string>
     <string name="scan_invitation_prompt">Rikta kameran mot inbjudan.</string>

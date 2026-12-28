@@ -93,7 +93,7 @@ export const server = area({
     method: 'PATCH',
     path: '/api/server/settings',
     about:
-      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.',
+      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, who runs the server, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.',
     needs,
     reads: false,
     input: z.object({
@@ -105,6 +105,19 @@ export const server = area({
         .describe(
           'Passkeys only work on this address, so a new one means that everyone has to make a new passkey',
         ),
+      run_by: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .describe('Who runs the server. Anyone can read it on /privacy and /terms'),
+      contact_email: z
+        .string()
+        .trim()
+        .max(200)
+        .regex(/^(?:[^\s@]+@[^\s@]+)?$/)
+        .optional()
+        .describe('Where people ask about their data. Anyone can read it on /privacy and /terms'),
       who_can_join: WhoCanJoinSchema.optional(),
       byggvir_on: z.boolean().optional(),
       byggvir_any_address: z.boolean().optional(),
