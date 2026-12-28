@@ -15,6 +15,7 @@ const useClosing = (isOpen: boolean, close: () => void) => {
     if (!isOpen) return undefined
     const stop = new AbortController()
     const { signal } = stop
+    matchMedia('(max-width: 760px)').addEventListener('change', close, { signal })
     document.addEventListener(
       'pointerdown',
       ({ target }) => {
