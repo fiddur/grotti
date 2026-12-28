@@ -8,6 +8,7 @@ import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.merge.Count
 import io.github.fiddur.grotti.core.merge.compareTimes
+import io.github.fiddur.grotti.core.merge.isThere
 
 val Stock.isAtHome: Boolean
     get() = level == StockLevel.SOME || level == StockLevel.PLENTY
@@ -25,8 +26,8 @@ fun ShownPantry.inOrder(stock: List<Stock>): List<Stock> {
     return stock.sortedBy { one -> order.indexOf(one.placeId).let { if (it == -1) order.size else it } }
 }
 
-/** Where the thing is now. */
-fun ShownPantry.stockOf(thing: Thing): List<Stock> = inOrder(thing.stock.filter { it.isAtHome })
+/** Where the thing is now, also when nobody has counted it there. */
+fun ShownPantry.stockOf(thing: Thing): List<Stock> = inOrder(thing.stock.filter { it.isThere })
 
 fun Thing.inTotal(): AtHome {
     val there = stock.filter { it.isAtHome }
@@ -34,7 +35,7 @@ fun Thing.inTotal(): AtHome {
     return when {
         there.any { it.level == StockLevel.PLENTY } -> AtHome(StockLevel.PLENTY, emptyList())
         there.isNotEmpty() -> AtHome(StockLevel.SOME, addUp(there.flatMap { it.amounts }, gramsPerDl))
-        else -> AtHome(if (stock.isEmpty()) StockLevel.NOT_COUNTED else StockLevel.OUT, emptyList())
+        else -> AtHome(if (stock.isEmpty() || stock.any { it.isThere }) StockLevel.NOT_COUNTED else StockLevel.OUT, emptyList())
     }
 }
 
@@ -42,14 +43,21 @@ enum class HowLast { COUNTED, PUT_AWAY, USED_UP }
 
 data class LastDone(val by: Author, val at: String, val how: HowLast)
 
+/** Something that was only put in a spot or moved there has not been counted. */
+fun Stock.lastCount(): LastDone? {
+    val (by, at) = countedBy to countedAt
+
+    return if (countedLevel == StockLevel.NOT_COUNTED || by == null || at == null) null else LastDone(by, at, HowLast.COUNTED)
+}
+
 /** What was moved from there is not told, since the place it went to tells it. */
 fun Stock.lastDone(): LastDone? {
     usedUp?.let { return LastDone(it.by, it.at, HowLast.USED_UP) }
-    val (by, at) = countedBy to countedAt
+    val count = lastCount()
     val put = added.lastOrNull { it.amount.let { amount -> amount == null || amount > 0 } }
-    if (put != null && (at == null || compareTimes(put.at, at) >= 0)) return LastDone(put.by, put.at, HowLast.PUT_AWAY)
+    if (put != null && (count == null || compareTimes(put.at, count.at) >= 0)) return LastDone(put.by, put.at, HowLast.PUT_AWAY)
 
-    return if (by == null || at == null) null else LastDone(by, at, HowLast.COUNTED)
+    return count
 }
 
 /** Nothing is out, and no amount only says that there is some. */
@@ -90,12 +98,12 @@ fun readQuantities(text: String): List<Quantity>? {
 
 /** The ids of what is counted in a place: first what is there, and then what has been. */
 fun ShownPantry.toCount(placeId: String?): List<String> {
-    val (there, gone) = things.filter { it.stockAt(placeId) != null }.partition { it.stockAt(placeId)?.isAtHome == true }
+    val (there, gone) = things.filter { it.stockAt(placeId) != null }.partition { it.stockAt(placeId)?.isThere == true }
 
     return (there + gone).map { it.id }
 }
 
-fun ShownPantry.countIn(placeId: String?): Int = things.count { it.stockAt(placeId)?.isAtHome == true }
+fun ShownPantry.countIn(placeId: String?): Int = things.count { it.stockAt(placeId)?.isThere == true }
 
 private fun namesIn(text: String): List<String> =
     text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.associateBy(::nameKey).values.toList()

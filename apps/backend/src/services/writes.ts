@@ -118,7 +118,7 @@ const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
   return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text: label }
 }
 
-type PlainDeed = Exclude<AnyDeed['did'], 'comment_deleted'>
+type PlainDeed = Exclude<AnyDeed['did'], 'comment_deleted' | 'spot'>
 
 const loggedAs = (did: PlainDeed): Deed => {
   if (did === 'place_removed') return 'moved'
@@ -147,6 +147,8 @@ const whatWasDone = (deed: AnyDeed): Logged => {
     case 'used_up':
     case 'kept_there':
       return { did: deed.did, place_id: deed.place_id }
+    case 'spot':
+      return { did: 'details', place_id: deed.place_id }
     case 'comment_deleted':
       return {}
     default:
@@ -263,19 +265,24 @@ const itemWriteChecked = (db: Database, wanted: ItemWrite, checked: Checked): It
 
 const thingDeedChecked = (deed: ThingDeed, checked: Checked): ThingDeed => {
   const { orNone, orRefused } = checked
+  const whereItGoes = (wanted: string | null, spot: string | undefined) => {
+    const place_id = orNone(place, wanted)
+
+    return { place_id, spot: place_id === wanted ? spot : undefined }
+  }
   switch (deed.did) {
     case 'added':
     case 'details':
       return { ...deed, details: withDetailsChecked(deed.details, checked) }
     case 'put_away':
-      return { ...deed, place_id: orNone(place, deed.place_id) }
-    case 'moved':
-      return {
-        ...deed,
-        from_place_id: orRefused(place, deed.from_place_id),
-        to_place_id: orNone(place, deed.to_place_id),
-      }
+      return { ...deed, ...whereItGoes(deed.place_id, deed.spot) }
+    case 'moved': {
+      const { place_id, spot } = whereItGoes(deed.to_place_id, deed.spot)
+
+      return { ...deed, from_place_id: orRefused(place, deed.from_place_id), to_place_id: place_id, spot }
+    }
     case 'counted':
+    case 'spot':
     case 'used_up':
     case 'kept_there':
     case 'place_removed':

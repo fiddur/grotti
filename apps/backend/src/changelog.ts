@@ -17,6 +17,18 @@ export const releases: Release[] = [
         sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
         en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
       },
+      {
+        sv: 'Skafferiet vet var på platsen varje vara finns, till exempel i vilken låda. Skriv A, B eller vad du vill, så visas platsen låda för låda. Du kan söka på den, inventera en i taget och ändra den utan att röra mängden',
+        en: 'The pantry knows where in a place each thing is, for example in which box. Write A, B or whatever you like, and the place is shown box by box. You can search for it, count one at a time and change it without touching the amount',
+      },
+      {
+        sv: 'Lägg till en vara på en lista med ett tryck, direkt från skafferiet när det visas efter vara. Du väljer listan en gång för alla rader, och kan ångra på samma ställe',
+        en: 'Put a thing on a list with one tap, straight from the pantry when it is shown by thing. You choose the list once for all rows, and can undo it in the same place',
+      },
+      {
+        sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
+        en: 'See one room at a time in the pantry, and sort by name or by where the things are',
+      },
     ],
   },
   {

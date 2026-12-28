@@ -265,6 +265,11 @@ thing, nothing is added. One call takes at most 3000 amounts in all, and
 makes at most 200 new places. A place given without its room is the one without a room, when several have the name. A note, a section or a density that a thing has
 already is kept: change it with `update_thing`.
 
+`spot` says where in the place a thing is, such as a box or a shelf, in at most 100 characters. A thing has one spot in each
+place. Write several with a comma between them, such as `A, B`, and the apps show the thing in both. To change only the
+spot, call `set_stock` with `spot` and without `level`: what was counted stays as it was. An empty `spot` takes it away.
+`move_stock` takes the spot in the new place.
+
 ## Names in several languages
 
 A thing in the pantry has one `name`, and can have one more for each language in `lang_names`:

@@ -41,7 +41,9 @@ sealed interface ThingDeed {
         val addedId: String,
         val amount: Double?,
         val unit: String?,
+        val spot: String? = null,
     ) : ThingDeed
+    data class WriteSpot(val placeId: String?, val spot: String) : ThingDeed
     data class UseUp(val placeId: String?) : ThingDeed
     data class KeepThere(val placeId: String?) : ThingDeed
     data class AddComment(val commentId: String, val text: String) : ThingDeed
@@ -161,10 +163,12 @@ private fun Thing.withAllMoved(made: Made, deed: ThingDeed.Move): Thing {
                 stock.withAdded(made, seq, StockAdded("${deed.addedId}-$at", made.by, made.at, amount, unit))
             }
 
+        StockLevel.NOT_COUNTED -> if (from.isThere && !to.isThere) to.counted(made, seq, Count(StockLevel.NOT_COUNTED)) else to
+
         else -> to
     }
 
-    return with(from.counted(made, seq, Count(StockLevel.OUT))).with(there)
+    return with(from.counted(made, seq, Count(StockLevel.OUT))).with(there.withSpot(made, seq, deed.spot))
 }
 
 private fun Thing.withStockMoved(made: Made, deed: ThingDeed.Move): Thing {
@@ -173,7 +177,7 @@ private fun Thing.withStockMoved(made: Made, deed: ThingDeed.Move): Thing {
     val put = StockAdded("${deed.addedId}-in", made.by, made.at, amount, deed.unit)
 
     return with(withLevels().stockIn(deed.fromPlaceId).withAdded(made, seq, out))
-        .with(stockIn(deed.toPlaceId).withAdded(made, seq, put))
+        .with(stockIn(deed.toPlaceId).withAdded(made, seq, put).withSpot(made, seq, deed.spot))
 }
 
 private fun Thing.moved(made: Made, deed: ThingDeed.Move): Thing {
@@ -216,6 +220,9 @@ private fun Thing.changed(made: Made, deed: ThingDeed): Thing = when (deed) {
     is ThingDeed.PutIn -> withPutIn(made, deed)
 
     is ThingDeed.Move -> moved(made, deed)
+
+    is ThingDeed.WriteSpot ->
+        with(stockIn(deed.placeId).withSpot(made, seq, deed.spot)).held { withTouch(made, touchOf(made, Deed.DETAILS)) }
 
     is ThingDeed.UseUp ->
         with(stockIn(deed.placeId)).held { withRemoval(removalOf(made, Deed.USED_UP, deed.placeId)) }

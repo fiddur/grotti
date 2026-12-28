@@ -3,6 +3,7 @@ import type { Author, Item, LangName, Made, Purchase, Stock, Thing, Tick } from 
 import {
   addUp,
   emptied,
+  isThere,
   joinedParts,
   langNameField,
   nameKey,
@@ -87,11 +88,19 @@ const withoutUsedUp =
     return used_up === null ? stock : { ...emptied(stock, used_up), used_up: null }
   }
 
-const spotOfBoth = (one: Stock, other: Stock): Pick<Stock, 'spot' | 'spot_at'> => ({
-  spot: [...new Set([one.spot, other.spot])].filter((spot) => spot !== '').join(', '),
+const isFirst = (part: string, at: number, parts: readonly string[]): boolean =>
+  parts.findIndex((earlier) => nameKey(earlier) === nameKey(part)) === at
+
+const spotOfAll = (stocks: readonly Stock[]): Pick<Stock, 'spot' | 'spot_at'> => ({
+  spot: stocks
+    .flatMap(({ spot }) => spot.split(','))
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .filter(isFirst)
+    .join(', '),
   spot_at:
-    [one.spot_at, other.spot_at]
-      .flatMap((at) => at ?? [])
+    stocks
+      .flatMap(({ spot_at }) => spot_at ?? [])
       .toSorted((first, second) => Date.parse(first) - Date.parse(second))
       .at(-1) ?? null,
 })
@@ -109,7 +118,8 @@ const amountsOfBoth = (both: readonly Stock[], grams_per_dl: number | null): Pur
 const inOnePlace = (one: Stock, other: Stock, id: string, grams_per_dl: number | null): Stock => {
   const both = [one, other]
   const last = lastDoneTo(both)
-  const level = levels.find((wanted) => both.some((stock) => stock.level === wanted)) ?? 'not_counted'
+  const told = both.some(isThere) ? both.filter(isThere) : both
+  const level = levels.find((wanted) => told.some((stock) => stock.level === wanted)) ?? 'not_counted'
   const [first, ...rest] = level === 'some' ? amountsOfBoth(both, grams_per_dl) : []
 
   return {
@@ -121,7 +131,7 @@ const inOnePlace = (one: Stock, other: Stock, id: string, grams_per_dl: number |
     counted_at: last?.at ?? null,
     added:
       last === undefined ? [] : rest.map((quantity, at) => ({ id: `${id}-${at}`, ...last, ...quantity })),
-    ...spotOfBoth(one, other),
+    ...spotOfAll(told),
   }
 }
 

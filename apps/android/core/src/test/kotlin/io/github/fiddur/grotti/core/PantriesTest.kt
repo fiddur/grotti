@@ -82,6 +82,40 @@ class PantriesTest {
     }
 
     @Test
+    fun `where in a place it is changes without counting it, and goes along when it is moved or put away`() {
+        pantry.putInSpot("rice", "larder", "B")
+        val rice = thingNamed("Rice").stockAt("larder")
+
+        assertEquals("B", rice?.spot)
+        assertEquals(listOf(Quantity(300.0, "g")), rice?.amounts)
+        assertEquals(setOf("thing_id", "place_id", "spot"), waiting.unsent().single().input.keys)
+
+        pantry.move("rice", "larder", "fridge", null, "Top")
+        pantry.count("milk-thing", "fridge", countOf(null), "Door")
+
+        assertEquals("Top", thingNamed("Rice").stockAt("fridge")?.spot)
+        assertEquals("Door", thingNamed("Milk").stockAt("fridge")?.spot)
+
+        val milk = item("milk", name = "Milk").copy(thingId = "milk-thing")
+        lists.tick("week", "milk")
+        pantry.putAway("home", "week", listOf(ToPutAway(milk, Goes.In("fridge", "Bottom"), emptyList())))
+
+        assertEquals("Bottom", thingNamed("Milk").stockAt("fridge")?.spot)
+
+        pantry.add("home", "tea", "Tea", "larder", countOf(null), "C")
+
+        assertEquals("C", thingNamed("Tea").stockAt("larder")?.spot)
+    }
+
+    @Test
+    fun `what goes nowhere in particular is put away without a spot`() {
+        val milk = item("milk", name = "Milk").copy(thingId = "milk-thing")
+        pantry.putAway("home", "week", listOf(ToPutAway(milk, Goes.In(null, "B"), emptyList())))
+
+        assertEquals("""[{"item_id":"milk"}]""", waiting.unsent().single().input["items"].toString())
+    }
+
+    @Test
     fun `shows what is there by name in Swedish, and tells what has not been read`() {
         copy.take(listOf(changed(thing("a", 6, "Ägg")), changed(thing("b", 6, "Ål")), changed(thing("c", 6, "banan"))))
 

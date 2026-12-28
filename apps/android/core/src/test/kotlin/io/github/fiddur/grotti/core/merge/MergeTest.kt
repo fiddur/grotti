@@ -198,7 +198,10 @@ private fun thingDeedIn(deed: JsonObject): ThingDeed {
             deed.text("added_id"),
             deed.amount(),
             unit(),
+            spot(),
         )
+
+        "spot" -> ThingDeed.WriteSpot(place(), deed.text("spot"))
 
         "used_up" -> ThingDeed.UseUp(place())
 

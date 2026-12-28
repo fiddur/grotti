@@ -20,7 +20,7 @@ import {
   withTouch,
 } from './held.ts'
 import { withComment, withoutComment } from './items.ts'
-import { count, emptied, emptyStock, putIn, setSpot, withAmounts } from './stock.ts'
+import { count, emptied, emptyStock, isThere, putIn, setSpot, withAmounts } from './stock.ts'
 
 type Place = string | null
 
@@ -88,7 +88,9 @@ export type ThingDeed =
       added_id: string
       amount: number | null
       unit: string | null
+      spot?: string
     }
+  | { did: 'spot'; place_id: Place; spot: string }
   | { did: 'used_up' | 'kept_there'; place_id: Place }
   | { did: 'commented'; comment_id: string; text: string }
   | { did: 'comment_deleted'; comment_id: string }
@@ -250,6 +252,9 @@ const moveAll = (from: Stock, to: Stock, made: Made, seq: number, added_id: stri
   if (from.level === 'plenty') {
     return [emptyFrom, count(to, made, seq, { level: 'plenty', amount: null, unit: null })]
   }
+  if (from.level === 'not_counted' && isThere(from) && !isThere(to)) {
+    return [emptyFrom, count(to, made, seq, { level: 'not_counted', amount: null, unit: null })]
+  }
   if (from.level !== 'some') return [emptyFrom, to]
 
   const moved = from.amounts.length === 0 ? [{ amount: null, unit: null }] : from.amounts
@@ -265,7 +270,7 @@ const moveAll = (from: Stock, to: Stock, made: Made, seq: number, added_id: stri
 }
 
 const moveStock = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
-  const { from_place_id, to_place_id, added_id, amount, unit } = deed
+  const { from_place_id, to_place_id, added_id, amount, unit, spot } = deed
   const { by, at } = made
   const from = stockIn(withLevels(thing), from_place_id)
   const to = stockIn(thing, to_place_id)
@@ -277,7 +282,7 @@ const moveStock = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' })
           putIn(to, made, thing.seq, { id: `${added_id}-in`, by, at, amount, unit }),
         ]
 
-  return withStock(withStock(thing, left), there)
+  return withStock(withStock(thing, left), setSpot(there, made, thing.seq, spot))
 }
 
 const move = (thing: Thing, made: Made, deed: ThingDeed & { did: 'moved' }): Thing => {
@@ -312,16 +317,12 @@ const removePlace = (thing: Thing, made: Made, deed: ThingDeed & { did: 'place_r
   }
 }
 
-const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
+type DeedInPlace = ThingDeed & {
+  did: 'counted' | 'put_away' | 'moved' | 'spot' | 'used_up' | 'kept_there' | 'place_removed'
+}
+
+const changeInPlace = (thing: Thing, made: Made, deed: DeedInPlace): Thing => {
   switch (deed.did) {
-    case 'added':
-      return addAgain(thing, made, deed)
-    case 'details':
-      return withTouch(
-        write(thing, made, deed.details),
-        made,
-        touchOf(made, 'details', { text: deed.details.name ?? null }),
-      )
     case 'counted': {
       const { place_id, amount, unit, spot } = deed
       const touched = touchPlace(thing, made, touchOf(made, 'counted', { place_id, amount, unit }))
@@ -333,10 +334,33 @@ const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
       return putAway(thing, made, deed)
     case 'moved':
       return move(thing, made, deed)
+    case 'spot':
+      return withTouch(
+        withStock(thing, setSpot(stockIn(thing, deed.place_id), made, thing.seq, deed.spot)),
+        made,
+        touchOf(made, 'details', { text: null }),
+      )
     case 'used_up':
       return withRemoval(
         withStock(thing, stockIn(thing, deed.place_id)),
         removalOf(made, 'used_up', deed.place_id),
+      )
+    case 'kept_there':
+      return withPlaceKept(thing, made, deed.place_id)
+    case 'place_removed':
+      return removePlace(thing, made, deed)
+  }
+}
+
+const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
+  switch (deed.did) {
+    case 'added':
+      return addAgain(thing, made, deed)
+    case 'details':
+      return withTouch(
+        write(thing, made, deed.details),
+        made,
+        touchOf(made, 'details', { text: deed.details.name ?? null }),
       )
     case 'commented':
       return withTouch(
@@ -348,14 +372,12 @@ const change = (thing: Thing, made: Made, deed: ThingDeed): Thing => {
       return withoutComment(thing, deed.comment_id)
     case 'kept':
       return withKept(thing, made)
-    case 'kept_there':
-      return withPlaceKept(thing, made, deed.place_id)
     case 'restored':
       return withTouch(thing, made, touchOf(made, 'restored'))
     case 'removed':
       return withRemoval(thing, removalOf(made, 'removed'))
-    case 'place_removed':
-      return removePlace(thing, made, deed)
+    default:
+      return changeInPlace(thing, made, deed)
   }
 }
 

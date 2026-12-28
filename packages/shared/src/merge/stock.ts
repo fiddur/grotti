@@ -41,6 +41,9 @@ export const emptyStock = (place_id: string | null): Stock => ({
   spot_at: null,
 })
 
+export const isThere = ({ level, counted_at, spot }: Pick<Stock, 'level' | 'counted_at' | 'spot'>): boolean =>
+  level === 'not_counted' ? counted_at !== null || spot !== '' : level !== 'out'
+
 const quantityOf = ({ amount, unit }: { amount: number | null; unit: string | null }): Quantity[] =>
   amount === null ? [] : [{ amount, unit }]
 
@@ -54,9 +57,9 @@ const whatIsThere = (stock: Stock, grams_per_dl: number | null): Pick<Stock, 'le
     (there, one) => addUp([...there, ...quantityOf(one)], grams_per_dl).filter(({ amount }) => amount > 0),
     [],
   )
-  const isThere = amounts.length > 0 || all.some(({ amount }) => amount === null)
+  const hasSome = amounts.length > 0 || all.some(({ amount }) => amount === null)
 
-  if (isThere) return { level: 'some', amounts }
+  if (hasSome) return { level: 'some', amounts }
 
   return { level: stock.counted_level === 'not_counted' ? 'not_counted' : 'out', amounts }
 }

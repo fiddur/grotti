@@ -281,12 +281,12 @@ const isSameStock = (one: Stock, other: Stock): boolean =>
 const isCountedSince = (before: Stock, now: Stock): boolean =>
   countOf(before) !== countOf(now) || now.used_up !== null
 
-const whenCountedSince = (deed: ThingDeed, now: Stock, usual: Stock): Stock => {
-  if (deed.did === 'counted' && now.level !== 'out') {
-    return { ...now, spot: usual.spot, spot_at: usual.spot_at }
-  }
+type Where = Pick<Stock, 'spot' | 'spot_at'>
 
-  return deed.did === 'moved' && deed.amount === null ? now : usual
+const whenCountedSince = (deed: ThingDeed, now: Stock, usual: Stock, where: Where): Stock => {
+  if (deed.did === 'moved' && deed.amount === null) return now
+
+  return { ...(deed.did === 'counted' && now.level !== 'out' ? now : usual), ...where }
 }
 
 const stockOnto = (
@@ -298,15 +298,14 @@ const stockOnto = (
   [...new Set([...now.stock, ...is].map(({ place_id }) => place_id))].flatMap((place_id) => {
     const [before, after, current] = [was, is, now.stock].map((all) => stockIn(all, place_id))
     if (before === undefined || after === undefined || current === undefined) return []
-    if (isCountedSince(before, current)) {
-      return [whenCountedSince(deed, current, stockIn(usual.stock, place_id))]
-    }
-    if (isSameStock(before, after)) return [current]
+    const whole = stockIn(usual.stock, place_id)
+    const isLeft = is.some((one) => one.place_id === place_id)
+    const { spot, spot_at } = isLeft && current.spot === before.spot ? after : whole
+    if (isCountedSince(before, current)) return [whenCountedSince(deed, current, whole, { spot, spot_at })]
+    if (isSameStock(before, after)) return [{ ...current, spot, spot_at }]
     const since = current.added.filter(({ id }) => !before.added.some((one) => one.id === id))
-    const isThere = is.some((one) => one.place_id === place_id) || since.length > 0
-    const { spot, spot_at } = current.spot === before.spot ? after : current
 
-    return isThere ? [{ ...after, spot, spot_at, added: [...after.added, ...since] }] : []
+    return isLeft || since.length > 0 ? [{ ...after, spot, spot_at, added: [...after.added, ...since] }] : []
   })
 
 const isStillAsJoined = (was: readonly Stock[], now: Thing, place_id: string | null): boolean =>
