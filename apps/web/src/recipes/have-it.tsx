@@ -38,7 +38,7 @@ const Things = ({
       <TextField label={say('recipe_find_thing')} type="search" value={q} onValue={setQ} autocomplete="off" />
       {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
       {found.length === 0 ? <p class="soft">{say('recipe_no_such_thing')}</p> : null}
-      <ul class="rows things">
+      <ul class="rows to-choose">
         {found.map((thing) => (
           <li key={thing.id}>
             <button

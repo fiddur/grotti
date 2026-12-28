@@ -18,6 +18,11 @@ const roomsOf = (places: readonly Place[]): { room: string; places: Place[] }[] 
     places: places.filter((place) => place.room === room),
   }))
 
+const changeOf = (place: Place, { name, room }: Pick<Place, 'name' | 'room'>) => ({
+  ...(name.trim() === place.name ? {} : { name }),
+  ...(room.trim() === place.room ? {} : { room }),
+})
+
 type Move = (order: Place[], moved: Place) => Promise<void>
 
 const PlaceForm = ({
@@ -33,11 +38,11 @@ const PlaceForm = ({
   const [isRemoving, setRemoving] = useState(false)
   const doing = useDoing(say)
   const save = async () => {
-    put(
-      place === undefined
-        ? await call('add_place', { household_id, name, room })
-        : await call('update_place', { place_id: place.id, name, room }),
-    )
+    if (place === undefined) put(await call('add_place', { household_id, name, room }))
+    else {
+      const change = changeOf(place, { name, room })
+      if (Object.keys(change).length > 0) put(await call('update_place', { place_id: place.id, ...change }))
+    }
     onClose()
   }
 

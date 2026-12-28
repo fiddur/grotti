@@ -8,6 +8,7 @@ import { Card, Loaded, Page } from '../page.tsx'
 import { NotFound } from '../pages/not-found.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { AndroidApp } from './android-app.tsx'
+import { AssistantsAndApps } from './assistants-and-apps.tsx'
 import { ByggvirServers } from './byggvir.tsx'
 import { Email } from './email.tsx'
 import { ServerTabs } from './tabs.tsx'
@@ -22,6 +23,11 @@ export interface Setting {
   here: Here
   settings: ServerSettings
   update: (change: InputOf<'update_server_settings'>, secrets?: Secrets) => Promise<ServerSettings>
+  updateSeen: (
+    seen: ServerSettings,
+    change: InputOf<'update_server_settings'>,
+    secrets: Secrets,
+  ) => Promise<boolean>
 }
 
 const WhoJoins = ({ here: { say }, settings, update }: Setting) => {
@@ -58,13 +64,24 @@ const Settings = ({ here }: { here: Here }) => {
 
     return saved
   }
+  const updateSeen: Setting['updateSeen'] = async (seen, change, secrets) => {
+    const now = await call('get_server_settings', {})
+    asked.put(now)
+    const before = new Map<string, unknown>(Object.entries(seen))
+    const isAsSeen = Object.entries(now).every(
+      ([name, value]) => !Object.hasOwn(change, name) || value === before.get(name),
+    )
+    if (isAsSeen) await update(change, secrets)
+
+    return isAsSeen
+  }
 
   return (
     <Page title={say('settings')} text={state.name}>
       <ServerTabs here={here} on="settings" />
       <Loaded asked={asked} say={say}>
         {(settings) => {
-          const all = { here, settings, update }
+          const all = { here, settings, update, updateSeen }
 
           return (
             <div class="columns">
@@ -76,6 +93,7 @@ const Settings = ({ here }: { here: Here }) => {
               </div>
               <div>
                 <Email {...all} />
+                <AssistantsAndApps {...all} />
                 {version.state === 'ready' && version.value.android_app !== null ? (
                   <AndroidApp {...all} version={version.value} />
                 ) : null}

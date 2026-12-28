@@ -45,18 +45,21 @@ const SetUpGoogle = (all: Setting & { onClose: () => void }) => {
   const {
     here: { say },
     settings,
-    update,
+    updateSeen,
     onClose,
   } = all
-  const [client_id, setClientId] = useState(settings.google_client_id ?? '')
+  const [before] = useState(settings)
+  const [client_id, setClientId] = useState(before.google_client_id ?? '')
   const [secret, setSecret] = useState('')
   const doing = useDoing(say)
   const save = async () => {
-    await update(
+    const isSaved = await updateSeen(
+      before,
       { google_on: true, google_client_id: client_id },
       secret === '' ? {} : { google_client_secret: secret },
     )
-    onClose()
+    if (isSaved) onClose()
+    else doing.setProblem(say('changed_meanwhile'))
   }
 
   return (
@@ -85,20 +88,28 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
   const {
     here: { say },
     settings,
-    update,
+    updateSeen,
     onClose,
   } = all
-  const [name, setName] = useState(settings.oidc_name ?? '')
-  const [address, setAddress] = useState(settings.oidc_address ?? '')
-  const [client_id, setClientId] = useState(settings.oidc_client_id ?? '')
+  const [before] = useState(settings)
+  const [name, setName] = useState(before.oidc_name ?? '')
+  const [address, setAddress] = useState(before.oidc_address ?? '')
+  const [client_id, setClientId] = useState(before.oidc_client_id ?? '')
   const [secret, setSecret] = useState('')
   const doing = useDoing(say)
   const save = async () => {
-    await update(
-      { oidc_on: true, oidc_name: name, oidc_address: address.trim(), oidc_client_id: client_id },
+    const isSaved = await updateSeen(
+      before,
+      {
+        oidc_on: true,
+        oidc_name: name,
+        oidc_address: address.trim(),
+        oidc_client_id: client_id,
+      },
       secret === '' ? {} : { oidc_client_secret: secret },
     )
-    onClose()
+    if (isSaved) onClose()
+    else doing.setProblem(say('changed_meanwhile'))
   }
 
   return (
