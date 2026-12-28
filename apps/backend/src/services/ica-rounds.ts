@@ -56,7 +56,7 @@ export const syncNow = async (
   if (link === undefined) throw refused('not_found', 'The list is not linked to ICA')
   await runRound(deps, link)
 
-  return linkIn(db, list_id)
+  return linkIn(db, viewer, list_id)
 }
 
 export const linkList = async (
@@ -85,7 +85,7 @@ export const linkList = async (
     const doing = { by: authorOf(db, call).id, at: now.toISOString() }
     startLink(db, { list_id, account_id, ica_list_id: chosen.id, ica_name: chosen.name }, doing)
 
-    return linkIn(db, list_id)
+    return linkIn(db, viewer, list_id)
   }
 }
 
