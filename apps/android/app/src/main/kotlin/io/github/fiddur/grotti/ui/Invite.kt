@@ -181,6 +181,7 @@ private fun Waiting(account: Account, waiting: Reading<List<Invite>>, except: St
                                 stringResource(R.string.invite_stop),
                                 { stopping.ask { this.invites.revokeInvite(invite.id) } },
                                 enabled = isOn(account) && !stopping.isBusy,
+                                about = invite.email ?: until,
                             )
                         },
                     )

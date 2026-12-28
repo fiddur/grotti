@@ -1,10 +1,10 @@
-import { isBuilt, type OperationName, operationNames } from '@grotti/shared/operations'
+import { areas, isBuilt, type OperationName, operationNames } from '@grotti/shared/operations'
 import { globSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
 type Reasons = Partial<Record<OperationName, string>>
 
-const pantry = 'The pantry comes to the Android app after it is done on the web.'
+const pantry = 'The pantry comes to the Android app next.'
 const recipes = 'Recipes come to the Android app together with the pantry.'
 
 const onlyWeb: Reasons = {
@@ -12,6 +12,12 @@ const onlyWeb: Reasons = {
   get_pantry: pantry,
   get_thing: pantry,
   update_thing: pantry,
+  add_things: pantry,
+  remove_thing: pantry,
+  restore_thing: pantry,
+  set_stock: pantry,
+  move_stock: pantry,
+  use_up: pantry,
   list_recipe_sources: recipes,
   connect_recipe_source: recipes,
   disconnect_recipe_source: recipes,
@@ -27,12 +33,6 @@ const onlyAndroid: Reasons = {
 
 const neither: Reasons = {
   find_things: 'Both apps have the whole pantry, and look in it themselves. It is for other apps.',
-  add_things: pantry,
-  remove_thing: pantry,
-  restore_thing: pantry,
-  set_stock: pantry,
-  move_stock: pantry,
-  use_up: pantry,
 }
 
 const signedOut = 'Signing in happens in the browser, also for the app, which never sees a passkey.'
@@ -65,10 +65,12 @@ const read = (files: string): string =>
 const web = read('web/src/**/*.{ts,tsx}')
 const android = read('android/{app,core}/src/main/**/*.kt')
 
-const called = web.replaceAll(/(Input|Output)Of<'\w+'>/g, '')
+const called = [...web.matchAll(/(?:\bcall\(|\boperation: )([^,{}]*)/g)].map(([, names]) => names).join()
+const areaOf = (name: string) => Object.entries(areas).find(([, operations]) => name in operations)?.[0]
 const camelCase = (name: string) => name.replaceAll(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
 const isOnWeb = (name: string) => called.includes(`'${name}'`)
-const isOnAndroid = (name: string) => android.includes(`.${camelCase(name)}(`)
+const isOnAndroid = (name: string) =>
+  new RegExp(`\\b${areaOf(name)}\\s*\\.${camelCase(name)}\\(`).test(android)
 
 it('finds what the apps use', () => {
   expect(isOnWeb('create_list')).toBe(true)
@@ -95,8 +97,8 @@ it('has a reason for each built operation that neither app uses', () => {
 })
 
 it('has a reason for each address that is not an operation and that only the web app asks', () => {
-  const asked = [...web.matchAll(/\bask(?:<[^(]*>)?\(\s*'[A-Z]+',\s*(['`])(.*?)\1/g)]
-    .map(([, , address = '']) => address.replace(/\?.*$/, '').replaceAll(/\$\{\w+\}/g, '{}'))
+  const asked = [...web.matchAll(/['"`](\/(?:api|oauth)\/(?:[\w/-]|\$\{\w+\})*)/g)]
+    .map(([, address = '']) => address.replaceAll(/\$\{\w+\}/g, '{}'))
     .filter((address) => !android.includes(address))
 
   expect([...new Set(asked)].toSorted()).toEqual(Object.keys(onlyBrowser).toSorted())

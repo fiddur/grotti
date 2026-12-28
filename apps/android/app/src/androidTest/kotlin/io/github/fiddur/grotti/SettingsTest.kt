@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
@@ -96,7 +98,10 @@ class SettingsTest {
     }
 
     @Before
-    fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
+    fun startWithoutServer() = runBlocking {
+        rule.activity.phone.forgetInvitation()
+        rule.activity.phone.leaveServer()
+    }
 
     @After
     fun leave() = startWithoutServer()
@@ -213,7 +218,7 @@ class SettingsTest {
     private fun turnsOffAndOn(id: Int, isOn: ServerSettings.() -> Boolean) {
         press(id)
         waitOnServer("It is off") { !server.getServerSettings().isOn() }
-        rule.waitForIdle()
+        waitFor(hasText(say(id)) and isOff() and isEnabled())
         press(id)
         waitOnServer("It is on") { server.getServerSettings().isOn() }
     }

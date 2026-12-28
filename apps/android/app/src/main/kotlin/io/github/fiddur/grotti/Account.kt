@@ -124,6 +124,9 @@ class Account(
     /** Changes are saved one after the other, in the order that they were made. */
     private val desk = Dispatchers.IO.limitedParallelism(1)
 
+    /** By the server's clock. */
+    fun now(): Instant = clock.now()
+
     /** As the author of what is done here. */
     val me: Author?
         get() = copy.person?.let(::authorOf)

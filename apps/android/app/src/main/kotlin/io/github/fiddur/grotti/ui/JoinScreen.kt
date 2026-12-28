@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +84,7 @@ fun InvitedOutside(
     problem: String?,
     onJoin: () -> Unit,
     onHasAccount: () -> Unit,
+    above: @Composable () -> Unit,
 ) {
     val offered = offered(phone, account, by, open = true)
     val found = offered.value
@@ -95,6 +97,7 @@ fun InvitedOutside(
             else -> stringResource(R.string.connect_headline)
         },
     ) {
+        above()
         (problem ?: offered.problem)?.let { Problem(it) }
         when {
             offer != null -> {
@@ -116,7 +119,7 @@ fun InvitedOutside(
 private suspend fun Grotti.fetch(account: Account, joined: Joined) = try {
     joined.householdId?.let { id ->
         val household = households.getHousehold(id)
-        account.sync.put { take(household) }
+        account.sync.put { show(household) }
         account.chooseHousehold(id)
     }
     joined.listId?.let { id ->
@@ -132,18 +135,10 @@ private suspend fun Grotti.fetch(account: Account, joined: Joined) = try {
 @Composable
 fun JoinScreen(phone: Phone, account: Account, onJoined: (listId: String?) -> Unit, onBack: () -> Unit) {
     val invited by phone.invited.collectAsStateWithLifecycle()
-    val leave = {
-        phone.forgetInvitation()
-        onBack()
-    }
 
-    BackHandler(onBack = leave)
-    when (val now = invited) {
+    when (val by = invited?.by) {
         null -> LaunchedEffect(Unit) { onBack() }
-
-        else -> ScrolledPage(stringResource(R.string.invitation), leave, hostIn(now.by.address)) {
-            Joining(phone, account, now.by, onJoined, leave)
-        }
+        else -> key(by) { Joining(phone, account, by, onJoined, onBack) }
     }
 }
 
@@ -153,47 +148,62 @@ private fun Joining(
     account: Account,
     by: Invitation,
     onJoined: (listId: String?) -> Unit,
-    onLeave: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val offered = offered(phone, account, by, open = false)
-    val me by account.here { me }
     val joining = asking<Joined>(account, mapOf(RefusalCode.NOT_FOUND to R.string.invite_gone)) {
-        phone.forgetInvitation()
-        onJoined(it.listId)
+        if (phone.invited.value?.by == by) {
+            phone.forgetInvitation()
+            onJoined(it.listId)
+        }
+    }
+    val leave = {
+        if (!joining.isBusy) {
+            phone.forgetInvitation()
+            onBack()
+        }
     }
 
-    Loaded(account, offered) { (offer) ->
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(
-                offer?.let { titleOf(it) } ?: stringResource(R.string.invite_gone),
-                Modifier.padding(horizontal = 4.dp).semantics { heading() },
-                style = Type.display,
-            )
-            Text(
-                offer?.let { textOf(it) } ?: stringResource(R.string.invite_gone_text),
-                Modifier.padding(horizontal = 4.dp),
-                color = colors.textSoft,
-            )
-            if (offer != null) {
-                joining.problem?.let { Problem(it) }
-                MainButton(
-                    stringResource(R.string.join_as, me?.name.orEmpty()),
-                    {
-                        joining.ask {
-                            invites.acceptInvite(AcceptInviteInput(by.token)).also { fetch(account, it) }
-                        }
-                    },
-                    Modifier.fillMaxWidth(),
-                    enabled = isOn(account) && !joining.isBusy,
-                )
-            }
-            PlainButton(
-                stringResource(if (offer == null) R.string.close else R.string.not_now),
-                onLeave,
+    BackHandler(onBack = leave)
+    ScrolledPage(stringResource(R.string.invitation), leave, hostIn(by.address)) {
+        Loaded(account, offered) { (offer) -> Offer(account, by, offer, joining, leave) }
+    }
+}
+
+@Composable
+private fun Offer(account: Account, by: Invitation, offer: InviteOffer?, joining: Asking<Joined>, onLeave: () -> Unit) {
+    val me by account.here { me }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            offer?.let { titleOf(it) } ?: stringResource(R.string.invite_gone),
+            Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            style = Type.display,
+        )
+        Text(
+            offer?.let { textOf(it) } ?: stringResource(R.string.invite_gone_text),
+            Modifier.padding(horizontal = 4.dp),
+            color = colors.textSoft,
+        )
+        if (offer != null) {
+            joining.problem?.let { Problem(it) }
+            MainButton(
+                stringResource(R.string.join_as, me?.name.orEmpty()),
+                {
+                    joining.ask {
+                        invites.acceptInvite(AcceptInviteInput(by.token)).also { fetch(account, it) }
+                    }
+                },
                 Modifier.fillMaxWidth(),
-                enabled = !joining.isBusy,
+                enabled = isOn(account) && !joining.isBusy,
             )
         }
+        PlainButton(
+            stringResource(if (offer == null) R.string.close else R.string.not_now),
+            onLeave,
+            Modifier.fillMaxWidth(),
+            enabled = !joining.isBusy,
+        )
     }
 }
 
@@ -211,7 +221,7 @@ fun StartHousehold(phone: Phone, account: Account, onDone: () -> Unit) {
         if (canStart) {
             starting.ask {
                 val made = households.createHousehold(CreateHouseholdInput(name.trim()))
-                account.sync.put { take(made) }
+                account.sync.put { show(made) }
                 account.chooseHousehold(made.id)
             }
         }

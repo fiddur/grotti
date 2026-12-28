@@ -85,7 +85,7 @@ private fun counted(every: Boolean, picked: List<Picked>, all: Int, none: Int, s
 
 @Composable
 private fun mayDo(app: ConnectedApp): List<String> {
-    val lists = counted(app.everyList, app.lists, R.string.all_lists, R.string.no_lists, R.string.some_lists)
+    val lists = counted(app.everyList, app.lists, R.string.all_lists, R.string.no_list, R.string.some_lists)
     val households = counted(
         app.everyHousehold,
         app.households,
@@ -188,7 +188,7 @@ private fun AppRow(account: Account, app: ConnectedApp, onOpen: (SettingsPage) -
             app.name,
             summaryOf(app),
             { Drawing(iconOf(app.kind)) },
-            beside = { TextAction(stringResource(R.string.sign_out), onEnd, enabled = isOn(account)) },
+            beside = { TextAction(stringResource(R.string.sign_out), onEnd, enabled = isOn(account), about = app.name) },
         )
     } else {
         GoTo(iconOf(app.kind), app.name, summaryOf(app)) { onOpen(SettingsPage.OneApp(app.id)) }
@@ -200,7 +200,7 @@ private fun EndApp(account: Account, app: ConnectedApp, onClose: () -> Unit, onE
     val ending = asking<Unit>(account) { onEnded() }
 
     Ask(
-        stringResource(R.string.remove_way, app.name),
+        stringResource(if (app.kind == AppKind.PHONE) R.string.sign_out_app else R.string.remove_way, app.name),
         stringResource(R.string.stops_at_once),
         yes = stringResource(if (app.kind == AppKind.PHONE) R.string.sign_out else R.string.remove),
         no = stringResource(R.string.keep),

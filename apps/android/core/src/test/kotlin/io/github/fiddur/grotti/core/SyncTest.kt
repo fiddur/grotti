@@ -385,6 +385,31 @@ class SyncTest {
     }
 
     @Test
+    fun `shows a household as a change was answered, and then reads it again`() {
+        catchUp()
+        copy.show(household("answered"))
+        assertEquals(listOf("answered"), copy.households().single().sections.map { it.name })
+        changes(after = 5, Changes(emptyList(), 5, more = false, startOver = false))
+        answer("GET /api/households/home", household("newer"))
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(listOf("newer"), copy.households().single().sections.map { it.name })
+        assertEquals(emptyList(), copy.unreadHouseholds)
+    }
+
+    @Test
+    fun `does not keep a household that an answer brought back after it was left`() {
+        catchUp()
+        copy.householdGone("home")
+        copy.show(household("answered"))
+        changes(after = 5, Changes(emptyList(), 5, more = false, startOver = false))
+        answers["GET /api/households/home"] = { refusal(404, "not_found") }
+
+        assertEquals(Contact.GOOD, catchUp())
+        assertEquals(emptyList(), copy.households())
+    }
+
+    @Test
     fun `has not seen a list that it has yet to read`() {
         catchUp()
         val added = change(ChangeKind.LIST_ADDED, "week", 50, list = list("week", seq = 50))

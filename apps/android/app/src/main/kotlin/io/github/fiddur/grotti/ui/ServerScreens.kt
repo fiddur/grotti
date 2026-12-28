@@ -1,11 +1,13 @@
 package io.github.fiddur.grotti.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -266,18 +268,21 @@ fun ServerWaysScreen(account: Account, onBack: () -> Unit) {
     }
 }
 
+/** The server takes a few signs that a [URI] does not. */
+private fun uriOf(address: String) = URI(Uri.encode(address, ":/?#[]@!$&'()*+,;=%"))
+
 /** As people write it, or null when it cannot be an address. */
 private fun webAddress(written: String): URI? {
     val address = written.trim()
 
     return try {
-        URI(if (address.contains("://")) address else "https://$address").takeIf { it.host != null }
+        uriOf(if (address.contains("://")) address else "https://$address").takeIf { it.rawAuthority != null }
     } catch (_: URISyntaxException) {
         null
     }
 }
 
-private suspend fun Grotti.listed(): List<URI> = server.getServerSettings().byggvirAddresses.map(::URI)
+private suspend fun Grotti.listed(): List<String> = server.getServerSettings().byggvirAddresses
 
 @Composable
 fun ServerByggvirScreen(account: Account, onBack: () -> Unit) = SettingPage(account, "Byggvir", onBack) { setting ->
@@ -317,7 +322,7 @@ fun ServerByggvirScreen(account: Account, onBack: () -> Unit) = SettingPage(acco
                                 stringResource(R.string.byggvir_remove_server, shown),
                                 {
                                     setting.changeBy {
-                                        UpdateServerSettingsInput(byggvirAddresses = listed() - URI(address))
+                                        UpdateServerSettingsInput(byggvirAddresses = (listed() - address).map(::uriOf))
                                     }
                                 },
                                 enabled = setting.canChange,
@@ -333,16 +338,21 @@ fun ServerByggvirScreen(account: Account, onBack: () -> Unit) = SettingPage(acco
 
 @Composable
 private fun AddByggvir(setting: Setting) {
-    var written by rememberSaveable(setting.now.byggvirAddresses.size) { mutableStateOf("") }
+    val addresses = setting.now.byggvirAddresses
+    var written by rememberSaveable { mutableStateOf("") }
     var isWrong by rememberSaveable { mutableStateOf(false) }
     val add = {
         val address = webAddress(written)
         isWrong = address == null
         if (address != null && setting.canChange) {
-            setting.changeBy { UpdateServerSettingsInput(byggvirAddresses = listed() + address) }
+            setting.changeBy { UpdateServerSettingsInput(byggvirAddresses = listed().map(::uriOf) + address) }
         }
     }
 
+    LaunchedEffect(addresses) {
+        val added = webAddress(written)?.toString()?.trimEnd('/')
+        if (addresses.any { it.equals(added, ignoreCase = true) }) written = ""
+    }
     Card {
         Field(
             written,

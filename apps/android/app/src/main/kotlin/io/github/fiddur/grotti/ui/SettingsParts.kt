@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
@@ -141,8 +143,16 @@ fun Told(
 }
 
 @Composable
-fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = true, isWarning: Boolean = false) =
-    TextButton(onClick, Modifier.heightIn(min = 48.dp), enabled) {
+fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    isWarning: Boolean = false,
+    about: String? = null,
+) {
+    val name = if (about == null) Modifier else Modifier.semantics { contentDescription = "$text: $about" }
+
+    TextButton(onClick, name.heightIn(min = 48.dp), enabled) {
         Text(
             text,
             style = Type.strong,
@@ -153,6 +163,7 @@ fun TextAction(text: String, onClick: () -> Unit, enabled: Boolean = true, isWar
             },
         )
     }
+}
 
 @Composable
 private fun Toggled(

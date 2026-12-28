@@ -145,7 +145,7 @@ private fun GoneUser() = Intro(stringResource(R.string.user_gone))
 private fun AboutUser(account: Account, looking: Looking, user: User, read: Reading<Looking>, onBack: () -> Unit) {
     val isAbove = looking.myRole == ServerRole.SUPERADMIN
     val isMe = user.id == looking.myId
-    val change = { changed: User -> read.put(Looking(changed, looking.myId, looking.myRole)) }
+    val change = { changed: User -> read.put(Looking(changed, looking.myId, if (isMe) changed.role else looking.myRole)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card {

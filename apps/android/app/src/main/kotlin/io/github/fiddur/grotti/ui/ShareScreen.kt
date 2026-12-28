@@ -86,6 +86,7 @@ private fun Seers(account: Account, list: ListSummary, household: Household?, ho
                                             }
                                         },
                                         enabled = canChange && !removing.isBusy,
+                                        about = guest.person.name,
                                     )
                                 }
                             },

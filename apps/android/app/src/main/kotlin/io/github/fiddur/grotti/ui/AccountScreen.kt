@@ -190,6 +190,7 @@ fun WaysScreen(account: Account, onBack: () -> Unit) {
                                         removing = way.id
                                     },
                                     enabled = isOn(account),
+                                    about = way.name,
                                 )
                             },
                         )
@@ -223,7 +224,7 @@ fun OtherPhoneScreen(account: Account, onBack: () -> Unit) {
     LaunchedEffect(now) {
         if (now != null) {
             isOld = false
-            delay(Duration.between(Instant.now(), instantOf(now.expiresAt)).toMillis())
+            delay(Duration.between(account.now(), instantOf(now.expiresAt)).toMillis())
             isOld = true
         }
     }

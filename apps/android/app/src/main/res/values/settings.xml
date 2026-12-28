@@ -168,6 +168,7 @@
     <string name="new_members_too">%1$s. New members get it too.</string>
     <string name="no_households">no household</string>
     <string name="no_households_yet">You are not in a household yet.</string>
+    <string name="no_list">no list</string>
     <string name="no_lists_yet">You have no lists yet. Pick them in your account when you have made some.</string>
     <string name="no_places">The fridge, the freezer, the larder, the shelf in the cellar. Add the places where you keep things, and the pantry can say where everything is.</string>
     <string name="no_places_member">No places yet. Those who run the household can add them.</string>
@@ -266,6 +267,7 @@
     <string name="share">Share</string>
     <string name="show_code">Show the code</string>
     <string name="sign_out">Sign out</string>
+    <string name="sign_out_app">Sign out %1$s?</string>
     <string name="signs_in_with">Signs in with</string>
     <string name="some_households">%1$s households</string>
     <string name="some_lists">%1$s lists</string>

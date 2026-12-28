@@ -69,6 +69,12 @@ fun Sortable(items: List<Sorted>, failure: String?, onOpen: ((id: String) -> Uni
         if (what != items) onOrder?.invoke(what.map { it.id }, moved)
     }
     LaunchedEffect(failure) { if (failure != null) order = items }
+    LaunchedEffect(canMove) {
+        if (!canMove && dragged.id != null) {
+            dragged.id = null
+            order = items
+        }
+    }
 
     val drag = { id: String, distance: Float ->
         dragged.by += distance

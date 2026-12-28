@@ -168,6 +168,7 @@
     <string name="new_members_too">%1$s. Nya medlemmar ser den också.</string>
     <string name="no_households">inget hushåll</string>
     <string name="no_households_yet">Du är inte med i något hushåll än.</string>
+    <string name="no_list">ingen lista</string>
     <string name="no_lists_yet">Du har inga listor än. Välj dem i ditt konto när du har gjort några.</string>
     <string name="no_places">Kylen, frysen, skafferiet, källarhyllan. Lägg till ställena där ni har saker, så säger skafferiet var allt finns.</string>
     <string name="no_places_member">Inga platser än. De som sköter hushållet kan lägga till dem.</string>
@@ -266,6 +267,7 @@
     <string name="share">Dela</string>
     <string name="show_code">Visa koden</string>
     <string name="sign_out">Logga ut</string>
+    <string name="sign_out_app">Logga ut %1$s?</string>
     <string name="signs_in_with">Loggar in med</string>
     <string name="some_households">%1$s hushåll</string>
     <string name="some_lists">%1$s listor</string>

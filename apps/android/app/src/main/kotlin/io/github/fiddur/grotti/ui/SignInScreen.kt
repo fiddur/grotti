@@ -2,12 +2,14 @@ package io.github.fiddur.grotti.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,7 +81,7 @@ fun SignInScreen(phone: Phone, account: Account, address: String, silent: String
     val context = LocalContext.current
     val asked by phone.asked.collectAsStateWithLifecycle()
     val invited by phone.invited.collectAsStateWithLifecycle()
-    var hasAccount by rememberSaveable { mutableStateOf(false) }
+    var hasAccount by rememberSaveable(invited?.by, invited?.times) { mutableStateOf(false) }
     val by = invited?.by?.takeIf { it.address == address && !hasAccount }
     val door = signInDoor(phone, account, address, by)
     var isFirst by rememberSaveable { mutableStateOf(phone.isNewServer) }
@@ -90,14 +92,30 @@ fun SignInScreen(phone: Phone, account: Account, address: String, silent: String
         isFirst = false
     }
 
+    val updateFirst = @Composable {
+        if (update is Update.Needed) UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
+    }
+
     if (by != null) {
         val problem = door.problem ?: silent?.let { stringResource(R.string.no_answer, hostIn(it)) }
-        InvitedOutside(phone, account, by, problem, onJoin = door.open, onHasAccount = { hasAccount = true })
+        key(by) {
+            InvitedOutside(
+                phone,
+                account,
+                by,
+                problem,
+                onJoin = door.open,
+                onHasAccount = { hasAccount = true },
+                above = updateFirst,
+            )
+        }
 
         return
     }
+    val isInvitedHere = hasAccount && invited?.by?.address == address
+    BackHandler(isInvitedHere) { hasAccount = false }
     OutsidePage(stringResource(R.string.sign_in_headline)) {
-        if (update is Update.Needed) UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
+        updateFirst()
         val problem = door.problem ?: silent?.let { stringResource(R.string.no_answer, hostIn(it)) }
         problem?.let { Problem(it) }
         Text(stringResource(R.string.sign_in_text, hostIn(address)), color = colors.textSoft)
@@ -107,5 +125,6 @@ fun SignInScreen(phone: Phone, account: Account, address: String, silent: String
             onClick = { context.scope.launch { phone.leaveServer() } },
             modifier = Modifier.fillMaxWidth(),
         )
+        if (isInvitedHere) TextAction(stringResource(R.string.invitation), { hasAccount = false })
     }
 }

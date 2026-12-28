@@ -50,7 +50,8 @@ sealed interface Connecting {
 }
 
 /** [isInBrowser] when the person went on in the browser, and has perhaps used it there. */
-data class Invited(val by: Invitation, val isInBrowser: Boolean = false)
+/** [times] is how often the invitation has been opened, so that it shows again when someone opens it once more. */
+data class Invited(val by: Invitation, val isInBrowser: Boolean = false, val times: Int = 0)
 
 /** What the server said when it was last asked, and what that means for this app. */
 data class Asked(val answer: Answer, val update: Update)
@@ -130,7 +131,7 @@ class Phone(
     }
 
     fun invite(by: Invitation) {
-        keep(Invited(by))
+        keep(Invited(by, times = (lastInvited.value?.times ?: 0) + 1))
         if (by.address != currentServer.value) wantedServer.value = by.address
     }
 

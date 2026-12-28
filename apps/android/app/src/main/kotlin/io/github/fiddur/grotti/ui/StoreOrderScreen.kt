@@ -51,7 +51,7 @@ private fun ordering(account: Account, householdId: String, onDone: () -> Unit =
             val now = households.getHousehold(householdId)
             val sections = change(now.sections.map { it.asInput() })
             val saved = sections?.let { households.setStoreOrder(householdId, SetStoreOrderInput(it)) }
-            account.sync.put { take(saved ?: now) }
+            account.sync.put { show(saved ?: now) }
 
             saved != null
         }

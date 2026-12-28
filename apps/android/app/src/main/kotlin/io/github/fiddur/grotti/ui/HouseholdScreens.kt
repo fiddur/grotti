@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -137,7 +138,7 @@ fun LeaveHousehold(account: Account, household: Household, onClose: () -> Unit) 
             leaving.ask {
                 val now = households.getHousehold(household.id)
                 val isAsShown = (now.members.size == 1) == isLast
-                account.sync.put { take(now) }
+                account.sync.put { show(now) }
                 if (isAsShown) {
                     households.leaveHousehold(household.id, LeaveHouseholdInput(andDelete = true).takeIf { isLast })
                     account.sync.put { householdGone(household.id) }
@@ -173,7 +174,7 @@ fun MemberScreen(account: Account, householdId: String, personId: String, onBack
             if (role != member.role) {
                 changing.ask {
                     households.setMemberRole(householdId, personId, SetMemberRoleInput(role))
-                        .also { account.sync.put { take(it) } }
+                        .also { account.sync.put { show(it) } }
                 }
             }
         }
@@ -198,7 +199,7 @@ fun MemberScreen(account: Account, householdId: String, personId: String, onBack
             onYes = {
                 removing.ask {
                     val left = households.removeMember(householdId, personId)
-                    account.sync.put { take(left) }
+                    account.sync.put { show(left) }
                 }
             },
             onNo = { isRemoving = false },
@@ -228,7 +229,7 @@ private fun About(account: Account, household: Household) {
     val canChange = isOn(account) && !changing.isBusy
     val change = { input: UpdateHouseholdInput ->
         changing.ask {
-            households.updateHousehold(household.id, input).also { account.sync.put { take(it) } }
+            households.updateHousehold(household.id, input).also { account.sync.put { show(it) } }
         }
     }
 
@@ -251,15 +252,17 @@ private fun About(account: Account, household: Household) {
     }
 }
 
-/** A name that is saved by itself, when it is another than [before]. */
+/** A name that is saved by itself. It follows [before], which others may change, until someone writes. */
 @Composable
 fun NameField(label: String, before: String, canSave: Boolean, below: String? = null, onSave: (String) -> Unit) {
-    var name by rememberSaveable(before) { mutableStateOf(before) }
+    var written by rememberSaveable { mutableStateOf<String?>(null) }
+    val name = written ?: before
     val isNew = name.isNotBlank() && name.trim() != before
     val save = { if (isNew && canSave) onSave(name.trim()) }
+    LaunchedEffect(before) { if (written?.trim() == before) written = null }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Field(name, { name = it }, Modifier.fillMaxWidth(), label = label, below = below, onEnter = save)
+        Field(name, { written = it }, Modifier.fillMaxWidth(), label = label, below = below, onEnter = save)
         if (isNew) MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = canSave)
     }
 }

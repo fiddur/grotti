@@ -36,7 +36,7 @@ private fun moving(account: Account, householdId: String): Moving {
         asking.ask {
             val now = households.getHousehold(householdId).places.map { it.id }
             val placed = pantry.updatePlace(moved, UpdatePlaceInput(position = indexAmong(now, order, moved)))
-            account.sync.put { take(placed) }
+            account.sync.put { show(placed) }
         }
     }
 }
@@ -129,7 +129,7 @@ private fun PlaceForm(account: Account, household: Household, place: Place?, onD
                     } else {
                         pantry.updatePlace(place.id, change)
                     }
-                account.sync.put { take(changed) }
+                account.sync.put { show(changed) }
             }
         }
     }
@@ -186,7 +186,7 @@ private fun PlaceForm(account: Account, household: Household, place: Place?, onD
             onYes = {
                 saving.ask {
                     val left = pantry.removePlace(place.id)
-                    account.sync.put { take(left) }
+                    account.sync.put { show(left) }
                 }
             },
             onNo = { isRemoving = false },
