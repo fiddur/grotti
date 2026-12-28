@@ -23,6 +23,9 @@ is called. The one who linked it and those who may manage the list can take the 
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
 server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
+The key is renewed every few minutes, and ICA takes each one only once. ICA has no way to take a key back, so signing out
+of ICA deletes it here and nothing more.
+
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.
 
@@ -46,7 +49,8 @@ meanwhile is sent then.
 - A removal in ICA counts as made when Grotti last saw the row there, since ICA does not tell. What was done here after that
   goes before it.
 - If five or more things that are not ticked vanish from ICA at once, and they are at least half of the list, Grotti waits three
-  minutes and asks four times before it believes it. What is written there meanwhile with the same name is the same thing.
+  minutes and asks four times before it believes it. The same goes when ICA says that the whole list is empty and two or
+  more things were on it, ticked or not. What is written there meanwhile with the same name is the same thing.
 - If the answer from ICA lacks something that has to be there, such as the rows, their names or all of their amounts, nothing
   is changed on either side, and Grotti tries again more and more seldom.
 - A row that ICA does not take is sent three times, then three times more as a new row. After that it rests until the thing

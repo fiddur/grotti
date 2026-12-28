@@ -70,6 +70,7 @@ const LONGEST_UNIT = 40
 const MOST = 1_000_000
 const PIECES = 'st'
 const MANY = 5
+const SOME = 2
 const HOLD = 3 * 60 * 1000
 const READS = 4
 const TRIES = 3
@@ -314,7 +315,8 @@ export const takeIn = (
   const met_items = new Set(met.map(({ pair }) => pair.item_id))
   const left = missing.filter(({ item_id }) => !met_items.has(item_id))
   const gone = left.filter((pair) => pair.theirs !== null)
-  const holding = isManyAtOnce(gone, pairs) ? heldFor(held, now) : null
+  const was_emptied = (theirs.length === 0 || held !== null) && gone.length >= SOME
+  const holding = was_emptied || isManyAtOnce(gone, pairs) ? heldFor(held, now) : null
   const is_held = holding !== null && isStillHeld(holding, now)
   const isBoughtAgain = ({ item_id }: Pair): boolean => {
     const one = items.get(item_id)
@@ -503,7 +505,7 @@ export const settle = (
     ...agreed,
     seen,
     read_at: agreed.held === null ? read_at : agreed.read_at,
-    leaving: agreed.leaving.filter((id) => rows.has(id)),
+    leaving: agreed.held === null ? agreed.leaving.filter((id) => rows.has(id)) : agreed.leaving,
     pairs: agreed.pairs.map((pair) => {
       const [one, row] = [items.get(pair.item_id), rows.get(pair.row_id)]
       if (one === undefined) return pair
