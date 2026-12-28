@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { AuthorSchema, ItemPartSchema, StockLevelSchema, TimeSchema } from '../schemas/index.ts'
+import {
+  AuthorSchema,
+  ItemPartSchema,
+  QuantitySchema,
+  StockLevelSchema,
+  TimeSchema,
+} from '../schemas/index.ts'
 
 const amount = { amount: z.number().nullable(), unit: z.string().nullable() }
 const place = z.string().nullable()
@@ -164,6 +170,19 @@ export const PutAwayCasesSchema = z.array(
     seen: z.int(),
     off_the_list: z.boolean(),
     already: z.boolean(),
+  }),
+)
+
+const PartsSchema = z.array(z.strictObject({ id: z.string(), kind: ItemPartSchema.shape.kind, ...amount }))
+
+export const JoinedCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    one: PartsSchema,
+    other: PartsSchema,
+    at_home: z.array(QuantitySchema),
+    parts: z.array(z.string()),
+    to_buy: z.array(QuantitySchema),
   }),
 )
 

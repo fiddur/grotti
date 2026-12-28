@@ -24,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.StillWaiting
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
@@ -144,7 +145,12 @@ private fun textOf(failure: Exception, said: Map<RefusalCode, Int>): String {
             RefusalCode.BAD_REQUEST -> R.string.ask_wrong
             RefusalCode.CONFLICT -> R.string.ask_conflict
             RefusalCode.TOO_MANY -> R.string.ask_too_many
-            null -> if (failure is IOException) R.string.ask_no_connection else R.string.ask_failed
+            null -> when (failure) {
+                is StillWaiting -> R.string.merge_waits
+                is IOException -> R.string.ask_no_connection
+                else -> R.string.ask_failed
+            }
+
             else -> R.string.ask_failed
         },
     )

@@ -1,4 +1,4 @@
-import type { Kept, Removal, Right } from '@grotti/shared'
+import type { Item, Kept, Removal, Right, Thing } from '@grotti/shared'
 
 import { deeds, langs } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
@@ -398,6 +398,19 @@ export const thingAlias = sqliteTable(
   (table) => [index('thing_alias_idx').on(table.thing_id)],
 )
 
+export const joinedThings = sqliteTable(
+  'joined_things',
+  {
+    seq: integer('seq').primaryKey(),
+    thing_id: text('thing_id')
+      .notNull()
+      .references(() => thing.id, { onDelete: 'cascade' }),
+    one: json<Thing>('one').notNull(),
+    other: json<Thing>('other').notNull(),
+  },
+  (table) => [index('joined_things_idx').on(table.thing_id)],
+)
+
 export const stock = sqliteTable(
   'stock',
   {
@@ -470,6 +483,19 @@ export const itemAlias = sqliteTable(
       .references(() => item.id, { onDelete: 'cascade' }),
   },
   (table) => [index('item_alias_idx').on(table.item_id)],
+)
+
+export const joinedItems = sqliteTable(
+  'joined_items',
+  {
+    seq: integer('seq').primaryKey(),
+    item_id: text('item_id')
+      .notNull()
+      .references(() => item.id, { onDelete: 'cascade' }),
+    one: json<Item>('one').notNull(),
+    other: json<Item>('other').notNull(),
+  },
+  (table) => [index('joined_items_idx').on(table.item_id)],
 )
 
 export const needSet = sqliteTable(

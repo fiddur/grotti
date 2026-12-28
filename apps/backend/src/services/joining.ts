@@ -1,51 +1,55 @@
-import type { Author, Item, ItemPart, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
+import type { Author, Item, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
 
-import { addUp, nameKey, touchOf, withLevels, withTouch } from '@grotti/shared'
+import { addUp, joinedParts, withLevels, withNames } from '@grotti/shared'
 
-import { newId } from '../tokens.ts'
-
-const isTotal = ({ kind }: ItemPart): boolean => kind === 'total'
-
-const isLasting = ({ kind }: ItemPart): boolean => kind === 'recipe' || kind === 'need'
-
-const partsOfBoth = (item: Item, other: Item, { seq, by, at }: Made): ItemPart[] => {
-  const all = [...item.parts, ...other.parts]
-  if (!all.some(isTotal)) return all
-  const [first = { amount: null, unit: null }, ...rest] = addUp([...item.to_buy, ...other.to_buy], null)
-  const written = { seq, by, at, label: null, url: null }
-
-  return [
-    ...all
-      .filter(isLasting)
-      .map((part) => (part.kind === 'recipe' ? { ...part, amount: null, unit: null } : part)),
-    { ...written, ...first, id: newId(), kind: 'total' },
-    ...rest.map((one) => ({ ...written, ...one, id: newId(), kind: 'added' as const })),
-  ]
+export interface Sides<Row> {
+  one: Row
+  other: Row
 }
 
-const ticksOfBoth = (item: Item, other: Item): Tick[] =>
-  item.ticks.length === 0 || other.ticks.length === 0
-    ? []
-    : [...new Map([...other.ticks, ...item.ticks].map((tick) => [tick.by.id, tick])).values()]
+export const isGone = ({ removed }: Pick<Item | Thing, 'removed'>): boolean => removed !== null
 
-const idsOfBoth = (one: Item | Thing, other: Item | Thing): string[] =>
+const withNeedsOnly = (item: Item): Item => ({
+  ...item,
+  parts: item.parts.filter(({ kind }) => kind === 'need'),
+  to_buy: [],
+})
+
+const ticksOfBoth = (sides: Sides<Item>): Tick[] => {
+  const there = [sides.other, sides.one].filter((side) => !isGone(side))
+
+  return there.some(({ ticks }) => ticks.length === 0)
+    ? []
+    : [...new Map(there.flatMap(({ ticks }) => ticks).map((tick) => [tick.by.id, tick])).values()]
+}
+
+export const onListOfBoth = ({ one, other }: Sides<Item>): Pick<Item, 'parts' | 'ticks'> => {
+  const [first, second] = [one, other].map((side) => (isGone(side) ? withNeedsOnly(side) : side))
+
+  return {
+    parts: first === undefined || second === undefined ? [] : joinedParts(first, second),
+    ticks: ticksOfBoth({ one, other }),
+  }
+}
+
+const idsOfBoth = ({ one, other }: Sides<Item | Thing>): string[] =>
   [...one.also_ids, other.id, ...other.also_ids].toSorted()
 
 export const joinedItem = (item: Item, other: Item, made: Made): Item => {
-  const both = {
+  const sides = { one: item, other }
+
+  return {
     ...item,
+    ...onListOfBoth(sides),
     seq: made.seq,
-    thing_id: item.thing_id ?? other.thing_id,
     section_id: item.section_id ?? other.section_id,
-    parts: partsOfBoth(item, other, made),
-    ticks: ticksOfBoth(item, other),
     comments: [...item.comments, ...other.comments],
-    also_ids: idsOfBoth(item, other),
+    kept: null,
+    also_ids: idsOfBoth(sides),
     touches: [...item.touches, ...other.touches],
+    removals: [],
     written: { ...item.written, name: made.at },
   }
-
-  return withTouch(both, made, touchOf(made, 'details'))
 }
 
 const levels = ['plenty', 'some', 'out', 'not_counted'] as const
@@ -78,8 +82,14 @@ const withoutUsedUp = (stock: Stock): Stock =>
         used_up: null,
       }
 
-const spotOfBoth = (one: Stock, other: Stock): string =>
-  [...new Set([one.spot, other.spot])].filter((spot) => spot !== '').join(', ')
+const spotOfBoth = (one: Stock, other: Stock): Pick<Stock, 'spot' | 'spot_at'> => ({
+  spot: [...new Set([one.spot, other.spot])].filter((spot) => spot !== '').join(', '),
+  spot_at:
+    [one.spot_at, other.spot_at]
+      .flatMap((at) => at ?? [])
+      .toSorted((first, second) => Date.parse(first) - Date.parse(second))
+      .at(-1) ?? null,
+})
 
 const amountsOfBoth = (both: readonly Stock[], grams_per_dl: number | null): Purchase[] => {
   const some = both.filter(({ level }) => level === 'some')
@@ -91,8 +101,8 @@ const amountsOfBoth = (both: readonly Stock[], grams_per_dl: number | null): Pur
   return some.some(({ amounts }) => amounts.length === 0) ? [...known, { amount: null, unit: null }] : known
 }
 
-const stockOfBoth = (one: Stock, other: Stock, made: Made, grams_per_dl: number | null): Stock => {
-  const both = [withoutUsedUp(one), withoutUsedUp(other)]
+const inOnePlace = (one: Stock, other: Stock, id: string, grams_per_dl: number | null): Stock => {
+  const both = [one, other]
   const last = lastDoneTo(both)
   const level = levels.find((wanted) => both.some((stock) => stock.level === wanted)) ?? 'not_counted'
   const [first, ...rest] = level === 'some' ? amountsOfBoth(both, grams_per_dl) : []
@@ -104,44 +114,52 @@ const stockOfBoth = (one: Stock, other: Stock, made: Made, grams_per_dl: number 
     counted_unit: first?.unit ?? null,
     counted_by: last?.by ?? null,
     counted_at: last?.at ?? null,
-    added: last === undefined ? [] : rest.map((quantity) => ({ id: newId(), ...last, ...quantity })),
-    used_up: null,
-    spot: spotOfBoth(one, other),
-    spot_at: one.spot_at === null && other.spot_at === null ? null : made.at,
+    added:
+      last === undefined ? [] : rest.map((quantity, at) => ({ id: `${id}-${at}`, ...last, ...quantity })),
+    ...spotOfBoth(one, other),
   }
 }
 
+const densityOfBoth = ({ one, other }: Sides<Thing>): number | null => one.grams_per_dl ?? other.grams_per_dl
+
+export const stockOfBoth = (sides: Sides<Thing>): Stock[] => {
+  const { one, other } = sides
+  const stockOf = (side: Thing): Stock[] => (isGone(side) ? [] : side.stock.map(withoutUsedUp))
+  const theirs = new Map(stockOf(other).map((stock) => [stock.place_id, stock]))
+  const own = stockOf(one)
+  const isOwn = new Set(own.map(({ place_id }) => place_id))
+
+  return [
+    ...own.map((stock) => {
+      const there = theirs.get(stock.place_id)
+
+      return there === undefined
+        ? stock
+        : inOnePlace(stock, there, `${other.id}-in-${stock.place_id ?? ''}`, densityOfBoth(sides))
+    }),
+    ...[...theirs.values()].filter(({ place_id }) => !isOwn.has(place_id)),
+  ]
+}
+
 export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
-  const grams_per_dl = thing.grams_per_dl ?? other.grams_per_dl
-  const theirs = new Map(other.stock.map((stock) => [stock.place_id, stock]))
-  const own = new Set(thing.stock.map(({ place_id }) => place_id))
-  const known = new Set([thing.name, ...thing.other_names].map(nameKey))
-  const names = new Map([other.name, ...other.other_names].map((name) => [nameKey(name), name]))
-  const both = {
+  const sides = { one: thing, other }
+
+  return withLevels({
     ...thing,
     seq: made.seq,
-    other_names: [
-      ...thing.other_names,
-      ...[...names].flatMap(([key, name]) => (known.has(key) ? [] : [name])),
-    ],
+    other_names: withNames(thing, [other.name, ...other.other_names]),
     note: [...new Set([thing.note, other.note])].filter((note) => note !== '').join('\n'),
     section_id: thing.section_id ?? other.section_id,
     usual_place_id: thing.usual_place_id ?? other.usual_place_id,
-    grams_per_dl,
-    stock: [
-      ...thing.stock.map((stock) => {
-        const there = theirs.get(stock.place_id)
-
-        return there === undefined ? stock : stockOfBoth(stock, there, made, grams_per_dl)
-      }),
-      ...other.stock.filter(({ place_id }) => !own.has(place_id)).map(withoutUsedUp),
-    ],
+    skips_pantry: thing.skips_pantry || other.skips_pantry,
+    always_at_home: thing.always_at_home || other.always_at_home,
+    grams_per_dl: densityOfBoth(sides),
+    stock: stockOfBoth(sides),
     comments: [...thing.comments, ...other.comments],
-    also_ids: idsOfBoth(thing, other),
+    kept: null,
+    also_ids: idsOfBoth(sides),
     touches: [...thing.touches, ...other.touches],
-    removals: thing.removals.filter(({ did, place_id }) => did !== 'used_up' || !theirs.has(place_id)),
+    removals: [],
     written: { ...thing.written, name: made.at, other_names: made.at },
-  }
-
-  return withLevels(withTouch(both, made, touchOf(made, 'details')))
+  })
 }

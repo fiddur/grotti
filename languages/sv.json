@@ -371,7 +371,8 @@
     "merge_no_undo": "Det går inte att ångra.",
     "merge_do": "Slå ihop",
     "merge_back": "Välj en annan",
-    "merge_gone": "En av dem finns inte längre. Gå tillbaka och försök igen."
+    "merge_gone": "En av dem finns inte längre. Gå tillbaka och försök igen.",
+    "merge_waits": "Något du har ändrat på en av dem har inte skickats än. Försök igen om en stund."
   },
   "recipes": {
     "recipes": "Recept",
