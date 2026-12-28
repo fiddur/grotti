@@ -99,10 +99,20 @@ fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y
     }
 }
 
-/** For half a second after all of it has moved or changed size, a finger that comes down here was on its way elsewhere. */
+/**
+ * For half a second after all of it has moved, changed size or got something else to show, a finger that comes down here
+ * was on its way elsewhere.
+ */
 @Composable
-fun Modifier.missedWhenItMoves(): Modifier {
+fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
     val changed = remember { longArrayOf(0) }
+    val showed = remember { arrayOf(shows) }
+    if (showed[0] != shows) {
+        SideEffect {
+            changed[0] = SystemClock.elapsedRealtime()
+            showed[0] = shows
+        }
+    }
     val was = remember { arrayOfNulls<Rect>(1) }
 
     return onGloballyPositioned {

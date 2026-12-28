@@ -423,7 +423,7 @@ const lookAtList = async (
   await settled(page)
   const field = page.getByLabel(say('add_to_list'), { exact: true })
   await field.fill('3 dl mi')
-  await page.locator('.offers').waitFor()
+  await page.getByRole('list', { name: say('suggestions') }).waitFor()
   await page.waitForTimeout(400)
   await shoot('list-add')
   await page.goto(`/lists/${list_id}`)

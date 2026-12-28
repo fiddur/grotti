@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
@@ -1667,7 +1667,7 @@
           "items"
         ],
         "summary": "Change the name of an item, or the section of the store it is in",
-        "description": "Change the name of an item, or the section of the store it is in.\n\nNeeds the right lists:write.",
+        "description": "Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -8558,6 +8558,12 @@
             "description": "An empty text: no section",
             "type": "string",
             "pattern": "^[\\w-]{0,60}$"
+          },
+          "section_name": {
+            "description": "The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",

@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
+        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-28',
     notes: [
@@ -14,12 +24,16 @@ export const releases: Release[] = [
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
       },
       {
-        sv: 'En vara i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
-        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
-      },
-      {
         sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
         en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
+      },
+      {
+        sv: 'Skapa en ny avdelning direkt där du väljer avdelning för en vara. Den används för varan på en gång och läggs sist i butiksordningen. Det går också utan anslutning. Bara den som är ansvarig för hushållet kan skapa avdelningar',
+        en: 'Make a new section right where you choose the section of a thing. The thing goes there at once, and the section is put last in the order of the store. It works without a connection too. Only those who run the household can make sections',
+      },
+      {
+        sv: 'Du ser listan växa när du lägger till varor, också på telefonen. Det du nyss har lagt till ligger överst, närmast fältet, och varorna hamnar i sina avdelningar när du är klar',
+        en: 'You see the list grow while you add things, on the phone too. What you have just added is at the top, by the field, and things go to their sections when you are done',
       },
       {
         sv: 'Skafferiet vet var på platsen varje vara finns, till exempel i vilken låda. Skriv A, B eller vad du vill, så visas platsen låda för låda. Du kan söka på den, inventera en i taget och ändra den utan att röra mängden',

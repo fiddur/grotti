@@ -259,6 +259,8 @@ const lookOf = (item: Item, is_gone: boolean, isOpen: boolean): string => {
 
 const titleOf = ({ say }: Here, { kind, name }: PlacedGroup): string | undefined => {
   switch (kind) {
+    case 'landed':
+      return say('just_added')
     case 'kept':
       return say('needs_a_look')
     case 'section':
