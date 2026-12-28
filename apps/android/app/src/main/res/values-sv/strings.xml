@@ -147,6 +147,8 @@
     <string name="did_commented_gone">%1$s skrev en kommentar</string>
     <string name="did_details">%1$s ändrade namn eller avdelning</string>
     <string name="did_kept">%1$s valde att behålla %2$s</string>
+    <string name="did_need">%1$s behöver %2$s</string>
+    <string name="did_need_no_more">%1$s behöver inte %2$s längre</string>
     <string name="did_no_amount">%1$s tog bort mängden</string>
     <string name="did_other">%1$s ändrade %2$s</string>
     <string name="did_put_away">%1$s ställde undan %2$s</string>

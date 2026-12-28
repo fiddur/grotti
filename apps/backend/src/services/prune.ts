@@ -2,7 +2,7 @@ import { and, eq, exists, gte, isNotNull, isNull, lt, max, min, not } from 'driz
 
 import type { Database } from '../db/client.ts'
 
-import { change, item, itemPart, list, notice, sentChange } from '../db/schema.ts'
+import { change, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
 
@@ -34,6 +34,14 @@ const pruneLists = (db: Database, before: string, now: Date): void => {
   for (const { id, account_id } of notices) logNotice(db, id, account_id, { by: null, at: now.toISOString() })
 }
 
+const pruneNeeds = (db: Database, before: string): void => {
+  for (const { need_set_id, key } of db.delete(need).where(lt(need.gone_at, before)).returning().all()) {
+    db.delete(needBought)
+      .where(and(eq(needBought.need_set_id, need_set_id), eq(needBought.need_key, key)))
+      .run()
+  }
+}
+
 export const prune = (db: Database, now: Date): void =>
   db.transaction(
     () => {
@@ -44,6 +52,7 @@ export const prune = (db: Database, now: Date): void =>
         .run()
       pruneLists(db, before, now)
       pruneChanges(db, before)
+      pruneNeeds(db, before)
       const isNeeded = exists(
         db
           .select({ id: itemPart.id })

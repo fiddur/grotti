@@ -494,6 +494,7 @@ export const need = sqliteTable(
     key: text('key').notNull(),
     name_key: text('name_key').notNull(),
     thing_id: text('thing_id'),
+    gone_at: text('gone_at'),
   },
   (table) => [primaryKey({ columns: [table.need_set_id, table.key] })],
 )

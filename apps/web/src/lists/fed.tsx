@@ -6,7 +6,7 @@ import { Icon } from '../icons.tsx'
 
 export const FedBy = ({ here: { say }, list }: { here: Here; list: ListSummary }) =>
   list.fed_by.map(({ name, address }) => (
-    <aside key={name} class="fed-by">
+    <aside key={`${name} ${address ?? ''}`} class="fed-by">
       <Icon name="link" />
       <p>
         <strong>{say('fed_by', { app: name })}</strong> <span class="wide-only">{say('fed_by_text')}</span>

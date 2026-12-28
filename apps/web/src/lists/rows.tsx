@@ -8,7 +8,7 @@ import { isTicked } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
-import { figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
+import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
 import { groupsOf } from './groups.ts'
 import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
 
@@ -36,7 +36,9 @@ const WhyThere = ({ here, shown, item, inColumns }: InRow) => {
     ) : (
       <>
         <span class="sub without-columns">{text}</span>
-        <span class="sub with-columns">{figures.reasons}</span>
+        <span class="sub with-columns">
+          {[figures.reasons, boughtText(here, figures)].filter(Boolean).join(', ')}
+        </span>
       </>
     )
   }

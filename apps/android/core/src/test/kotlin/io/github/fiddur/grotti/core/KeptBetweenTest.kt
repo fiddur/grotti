@@ -35,4 +35,17 @@ class KeptBetweenTest {
         assertEquals(KeptBetween(Between.Other("Elin"), other), kept.between(null))
         assertEquals(KeptBetween(me, Between.Other(null)), kept.copy(because = emptyList()).between(elin))
     }
+
+    @Test
+    fun `names the app, not who connected it, when it is about what the app needs`() {
+        val burner = elin.copy(id = "elin-burner", through = "Sage Burner")
+        val comment = touch(elin, "2026-12-27T14:36:00.000Z").copy(did = Deed.COMMENTED)
+        val gone = Kept(Removal(4, 1, burner, "2026-12-27T14:37:00.000Z", Deed.NEEDS, null), listOf(comment))
+        val cleared = Kept(kept.removal, listOf(touch(burner, "2026-12-27T14:36:00.000Z").copy(did = Deed.NEEDS)))
+        val app = Between.Other("Sage Burner")
+
+        assertEquals(KeptBetween(app, Between.Me), gone.between(elin))
+        assertEquals(KeptBetween(Between.Me, app), cleared.between(elin))
+        assertEquals(listOf("Elin" to false, "Sage Burner" to true), gone.deeds().map { it.by.name to it.isRemoval })
+    }
 }

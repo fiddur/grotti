@@ -48,12 +48,13 @@ const plainItem = ({
   enough,
 })
 
-const plainList = ({ id, name, seen_as, household_id, people }: ListSummary) => ({
+const plainList = ({ id, name, seen_as, household_id, people, fed_by }: ListSummary) => ({
   id,
   name,
   seen_as,
   household_id,
   people,
+  fed_by: fed_by.map((app) => [app.name, app.address]),
 })
 
 const sorted = <One extends { id: string }>(all: Iterable<One>) =>
@@ -269,6 +270,11 @@ const play = async (seed: number) => {
     }))
     await ask(sageBurner, 'replace_needs', { list_id: await listNow(), needs })
   }
+  const maySend = async () => {
+    const reaches = [{ list_ids: [] }, { every_list: true }, { rights: ['lists:read' as const] }]
+    const app_id = sageBurner.id
+    await ask(elin, 'update_connected_app', { app_id, rights: ['lists:write'], ...pick(reaches) })
+  }
 
   const actions = [
     async () => {
@@ -315,7 +321,8 @@ const play = async (seed: number) => {
   ]
 
   const usual = [...actions, actions[0], actions[1], actions[1], actions[1]]
-  const all = [...usual, inPantry, inPantry, inPantry, putsAway, putsAway, plansMeals, plansMeals, plansMeals]
+  const meals = [plansMeals, plansMeals, plansMeals, plansMeals, maySend, maySend]
+  const all = [...usual, inPantry, inPantry, inPantry, putsAway, putsAway, ...meals]
   for (let step = 0; step < 60; step += 1) {
     await pick(all.filter((one) => one !== undefined))().catch((failure: unknown) => {
       if (typeof failure !== 'object' || failure === null || !('refusal' in failure)) throw failure

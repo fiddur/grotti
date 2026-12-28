@@ -13,9 +13,8 @@ import { rightsOf } from '../gateway/viewer.ts'
 import { refused } from '../refusal.ts'
 import { mintToken, newId } from '../tokens.ts'
 import { householdsSeen, listsSeen } from './access.ts'
-import { tellWhoWasFed } from './feeding.ts'
 import { settingsOf } from './settings.ts'
-import { changingPicks } from './sight.ts'
+import { changingFeeders, changingPicks } from './sight.ts'
 
 type Row = typeof connection.$inferSelect
 
@@ -243,7 +242,6 @@ export const createApiKey = (
 }
 
 export const disconnectApp = (db: Database, viewer: Viewer, id: string, doing: Doing): void => {
-  const { client_id } = connectedApp(db, viewer, id)
-  db.delete(connection).where(eq(connection.id, id)).run()
-  tellWhoWasFed(db, client_id ?? id, doing)
+  connectedApp(db, viewer, id)
+  changingFeeders(db, doing, () => db.delete(connection).where(eq(connection.id, id)).run())
 }

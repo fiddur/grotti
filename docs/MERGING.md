@@ -36,22 +36,30 @@ same person can use several apps. `isSamePerson` tells.
 - **The same thing added twice** becomes one item. It is the same if it is the same thing in the pantry, or else
   if the name is the same. The id that was not used goes in `also_ids` and still works. A section that someone
   has chosen, or taken away, is not changed by adding.
-- **What another app needs** is kept up to date by that app. Needing more, or in another unit, counts as doing
-  something to the item, and puts it back among what is left if the app knew that it was ticked. Needing less does
-  not, so it brings nothing back. When a removed item comes back, what it counted as bought is needed again, and the
+- **What another app needs** is kept up to date by that app. Needing more counts as doing something to the item, and
+  puts it back among what is left if the app knew that it was ticked. Needing less does not, and neither does the
+  same amount in another unit. When a removed item comes back, what it counted as bought is needed again, and the
   purchase is forgotten. When it comes back because the app needs more, what was bought still counts, and what people
   had added to it before it was bought is gone.
+- **An app is not the person who connected it** when it sends what it needs. Neither knows what the other did unless
+  they had seen its number. Whatever apps need or no longer need, they know of each other.
 
 The server decides where each need goes when an app sends them:
 
 - A need with the same key stays on its item, also when a person has given the item another name. If the app means
   something else by it now, it goes to another item, and what was bought for it is forgotten.
 - A new need goes to the item on the list that is the same thing. If that has been bought and cleared but is still
-  needed, it comes back with both.
+  needed, by this app or another, it comes back with both.
+- A need that has been bought and cleared stays away for as long as there is nothing left to buy, counting what was
+  bought and what is at home. It may go down and up, be left out and sent again, or change its unit.
+- What was bought without an amount does not count when an amount is needed, whichever app needs it.
 - If somebody has added the same thing after it was cleared, the needs move there when more is needed.
-- An item that nobody needs any more is removed. It stays if it is ticked, and with a mark if somebody else has
-  commented on it or changed it.
-- What an app needs is remembered on a removed item for as long as the app sends it, also after 30 days.
+- If two items on the list have become the same thing in the pantry, the needs move to the first of them, so that
+  what is at home counts once. An item that is ticked stays as it is, unless more is needed of it.
+- An item that nobody needs any more is removed. It stays if it is ticked, and with a mark if somebody has commented
+  on it, changed its name or section, or chosen to keep it. The mark goes away if an app needs it again.
+- What an app needs is remembered on a removed item for as long as the app sends it, also after 30 days. What was
+  bought for a need that is no longer sent is forgotten after 30 days.
 
 ## Taking something away
 

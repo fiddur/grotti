@@ -3,6 +3,7 @@ import type {
   AddedThing,
   Change,
   Comment,
+  Deed,
   Item,
   ItemWrite,
   Made,
@@ -92,9 +93,17 @@ type Logged = Pick<NewChange, 'did' | 'amount' | 'unit' | 'text' | 'place_id'>
 const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
   if ('details' in deed) return { did: 'added', text: deed.name }
 
-  const { amount, unit, label } = deed.part
+  const { kind, amount, unit, label } = deed.part
 
-  return { did: 'added', amount, unit, text: label }
+  return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text: label }
+}
+
+type PlainDeed = Exclude<AnyDeed['did'], 'comment_deleted'>
+
+const loggedAs = (did: PlainDeed): Deed => {
+  if (did === 'place_removed') return 'moved'
+
+  return did === 'not_needed' ? 'needs' : did
 }
 
 const whatWasDone = (deed: AnyDeed): Logged => {
@@ -118,12 +127,10 @@ const whatWasDone = (deed: AnyDeed): Logged => {
     case 'used_up':
     case 'kept_there':
       return { did: deed.did, place_id: deed.place_id }
-    case 'place_removed':
-      return { did: 'moved' }
     case 'comment_deleted':
       return {}
     default:
-      return { did: deed.did }
+      return { did: loggedAs(deed.did) }
   }
 }
 

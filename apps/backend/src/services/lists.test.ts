@@ -290,6 +290,12 @@ it('names the other apps that feed a list', async () => {
   await ask(elin, 'update_connected_app', { app_id: app.id, list_ids: [list_id] })
   expect(await fed()).toHaveLength(1)
 
+  const twin = makeApp(deps, maja, { rights: ['lists:write'], lists: [list_id], name: 'Sage Burner' })
+  await ask(twin, 'replace_needs', { list_id, needs: [] })
+  expect(await fed()).toHaveLength(1)
+  await ask(maja, 'disconnect_app', { app_id: twin.id })
+  expect(await fed()).toHaveLength(1)
+
   const { seen } = await ask(maja, 'get_list', { list_id })
   await ask(elin, 'disconnect_app', { app_id: app.id })
   expect(await fed()).toEqual([])

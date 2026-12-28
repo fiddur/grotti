@@ -148,6 +148,8 @@
     <string name="did_commented_gone">%1$s wrote a comment</string>
     <string name="did_details">%1$s changed the name or the section</string>
     <string name="did_kept">%1$s chose to keep %2$s</string>
+    <string name="did_need">%1$s needs %2$s</string>
+    <string name="did_need_no_more">%1$s does not need %2$s any more</string>
     <string name="did_no_amount">%1$s took the amount away</string>
     <string name="did_other">%1$s changed %2$s</string>
     <string name="did_put_away">%1$s put %2$s away</string>

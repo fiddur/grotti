@@ -1,4 +1,4 @@
-import type { Item } from '@grotti/shared'
+import type { Item, Purchase } from '@grotti/shared'
 
 import { leftOfEachNeed, nameKey } from '@grotti/shared'
 import { and, eq } from 'drizzle-orm'
@@ -14,6 +14,32 @@ import { readThings } from './things.ts'
 
 type ListRow = Pick<SeenList['list'], 'id' | 'household_id' | 'made_by'>
 
+export interface NeedOf extends Purchase {
+  need_set_id: string | null
+  need_key: string | null
+}
+
+export const leftOfThese = (
+  db: Database,
+  needs: readonly NeedOf[],
+  thing_id: string | null,
+  counts: (purchase: Purchase) => boolean = () => true,
+): Purchase[][] => {
+  const [home] = thing_id === null ? [] : readThings(db, [thing_id])
+  const boughtFor = ({ need_set_id, need_key }: NeedOf) =>
+    db
+      .select()
+      .from(needBought)
+      .where(and(eq(needBought.need_set_id, need_set_id ?? ''), eq(needBought.need_key, need_key ?? '')))
+      .all()
+      .filter(counts)
+
+  return leftOfEachNeed(
+    needs.map((need) => ({ amount: need.amount, unit: need.unit, bought: boughtFor(need) })),
+    { stock: home?.removed === null ? home.stock : [], grams_per_dl: home?.grams_per_dl ?? null },
+  )
+}
+
 export const settleNeeds = (
   db: Database,
   call: SignedInCall,
@@ -28,18 +54,7 @@ export const settleNeeds = (
     .where(and(eq(itemPart.item_id, id), eq(itemPart.kind, 'need')))
     .orderBy(itemPart.at, itemPart.id)
     .all()
-  const [home] = thing_id === null ? [] : readThings(db, [thing_id])
-
-  const earlierFor = ({ need_set_id, need_key }: (typeof needs)[number]) =>
-    db
-      .select()
-      .from(needBought)
-      .where(and(eq(needBought.need_set_id, need_set_id ?? ''), eq(needBought.need_key, need_key ?? '')))
-      .all()
-  const left = leftOfEachNeed(
-    needs.map((need) => ({ amount: need.amount, unit: need.unit, bought: earlierFor(need) })),
-    { stock: home?.removed === null ? home.stock : [], grams_per_dl: home?.grams_per_dl ?? null },
-  )
+  const left = leftOfThese(db, needs, thing_id)
 
   for (const [place, { id: part_id, need_set_id, need_key }] of needs.entries()) {
     if (need_set_id === null || need_key === null || !isSettled(part_id)) continue

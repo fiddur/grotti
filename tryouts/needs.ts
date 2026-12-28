@@ -1,7 +1,7 @@
 import type { Page } from 'playwright-core'
 
 import { answerOf, textIn } from './asking.ts'
-import { inGroup, makeList, openList, thing, tick } from './shopping.ts'
+import { comment, inGroup, makeList, openItem, openList, thing, tick } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -87,8 +87,22 @@ export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page
   await send([rice(9), ...others])
   await thing(shopper, 'Rice').getByText('12 kg needed, 2 kg at home, 6 kg bought').waitFor()
   await amountOf(owner, 'Rice').getByText('4 kg', { exact: true }).waitFor()
+  await thing(owner, 'Rice')
+    .getByText(/on (Thursday|Friday), 6 kg bought$/)
+    .waitFor()
   await thing(owner, 'Candles').waitFor({ state: 'detached' })
   ok(true, 'when a meal grows only the rest is left to buy, and what nobody needs is gone')
+
+  await comment(shopper, 'Coffee', 'The dark one')
+  await send([rice(9), ...others.filter(({ name }) => name !== 'Coffee')])
+  await shopper.getByText(`Removed by ${APP}, changed by you`).waitFor()
+  await openItem(owner, 'Coffee')
+  await owner.getByText(`${APP} does not need Coffee any more`).waitFor()
+  await shoot(owner, 'needs-no-more')
+  await openList(owner, BURN)
+  await send([rice(9), ...others])
+  await shopper.getByText(`Removed by ${APP}, changed by you`).waitFor({ state: 'detached' })
+  ok(true, 'what someone has written on stays with a mark, until the app needs it again')
 
   const oats = await thing(owner, 'Oats').getByRole('link', { name: 'Count it first?' }).getAttribute('href')
   await asApp(owner, key, 'PUT', `/api/things/${oats?.split('/').at(-1)}/stock`, {

@@ -1,5 +1,6 @@
 import type { Notice, Say } from '@grotti/shared'
 
+import { doerOf } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 
 import type { Here } from './here.ts'
@@ -35,13 +36,14 @@ const keptNotice = (here: Here, notice: Notice): Told | undefined => {
   if (kept === null || href === undefined) return undefined
   const { removal, because } = kept
   const isUsedUp = removal.did === 'used_up'
-  const other = because.find(({ by }) => !isMe(here, by))?.by
-  const title = isMe(here, removal.by)
+  const remover = doerOf(removal)
+  const other = because.map(doerOf).find((by) => !isMe(here, by))
+  const title = isMe(here, remover)
     ? say(isUsedUp ? 'notice_used_up_theirs' : 'notice_kept_theirs', {
         who: nameIn({ by: other ?? null }, say),
         name,
       })
-    : say(isUsedUp ? 'notice_used_up_yours' : 'notice_kept_yours', { who: nameOf(here, removal.by), name })
+    : say(isUsedUp ? 'notice_used_up_yours' : 'notice_kept_yours', { who: nameOf(here, remover), name })
 
   return {
     icon: thing_id === null ? 'lists' : 'pantry',

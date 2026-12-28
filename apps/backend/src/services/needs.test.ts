@@ -240,6 +240,65 @@ describe('what has been bought', () => {
     expect((await items()).map(({ name }) => name)).toEqual(['Bönor'])
   })
 
+  it.each([
+    { how: 'down and up again', later: [[rice(3)], [rice(5)]] },
+    { how: 'away and back', later: [[], [rice(5)]] },
+    { how: 'to the same in another unit', later: [[{ ...rice(5000), unit: 'g' }], [rice(5)]] },
+    { how: 'to no amount and back', later: [[{ key: 'rice/thursday', name: 'Ris' }], [rice(5)]] },
+    { how: 'away and back as less', later: [[], [rice(2)], []] },
+  ])('stays bought when the meal changes $how', async ({ later }) => {
+    const { send, buyAndClear, items } = openBurn()
+    await send([rice(5)])
+    await buyAndClear('Ris')
+    for (const needs of later) {
+      await send(needs)
+      expect(await items()).toEqual([])
+    }
+  })
+
+  it('is enough for more when the pantry has the rest', async () => {
+    const { ask, elin, send, buyAndClear, haveAtHome, items, shown } = openBurn()
+    const thing_id = await haveAtHome('Ris', 2, 'kg')
+    await send([rice(5)])
+    await buyAndClear('Ris')
+    await ask(elin, 'set_stock', { thing_id, place_id: null, level: 'some', amount: 4, unit: 'kg' })
+    await send([rice(6)])
+    expect(await items()).toEqual([])
+    await send([rice(8)])
+
+    expect(await shown()).toEqual([{ name: 'Ris', total: '8 kg', left: '1 kg' }])
+  })
+
+  it('is on the same item when a meal that had been cancelled comes back as more', async () => {
+    const { send, buyAndClear, the, shown } = openBurn()
+    await send([rice(5)])
+    const id = await buyAndClear('Ris')
+    await send([rice(7)])
+    await send([])
+    expect(await shown()).toEqual([])
+    await send([rice(7)])
+
+    expect(await shown()).toEqual([{ name: 'Ris', total: '7 kg', left: '2 kg' }])
+    expect(await the('Ris')).toMatchObject({ id, kept: null })
+  })
+
+  it('is forgotten when nobody has needed it for a month', async () => {
+    const { send, buyAndClear, clock, db, deps, shown } = openBurn()
+    await send([rice(5)])
+    await buyAndClear('Ris')
+    await send([])
+    await send([])
+    clock.now += 20 * DAY
+    prune(db, deps.now())
+    expect(db.select().from(needBought).all()).toHaveLength(1)
+    clock.now += 20 * DAY
+    prune(db, deps.now())
+    expect(db.select().from(needBought).all()).toEqual([])
+    await send([rice(5)])
+
+    expect(await shown()).toEqual([{ name: 'Ris', total: '5 kg', left: '5 kg' }])
+  })
+
   it('is taken off when more is needed, by the same meal or another', async () => {
     const { send, buyAndClear, the, shown } = openBurn()
     await send([rice(5)])
@@ -305,6 +364,32 @@ describe('what has been bought', () => {
     expect(await shown()).toEqual([{ name: 'Kaffe', total: '5 kg', left: '5 kg' }])
   })
 
+  it('without an amount does not count for what another app needs an amount of', async () => {
+    const house = openBurn()
+    const { ask, db, list_id, send, buyAndClear, shown } = house
+    const byggvir = sageBurnerFor(house, 'Byggvir')
+    const sendOther = (needs: Needs) => ask(byggvir, 'replace_needs', { list_id, needs })
+    await send([{ key: 'coffee', name: 'Kaffe' }])
+    await sendOther([{ key: 'cake', name: 'Kaffe' }])
+    await buyAndClear('Kaffe')
+    await sendOther([{ key: 'cake', name: 'Kaffe' }])
+    expect(await shown()).toEqual([])
+    await sendOther([{ key: 'cake', name: 'Kaffe', amount: 5, unit: 'kg' }])
+
+    expect(await shown()).toEqual([{ name: 'Kaffe', total: '5 kg', left: '5 kg' }])
+    expect(db.select().from(needBought).all()).toEqual([])
+  })
+
+  it('stays when another app needs more, and both are on the item', async () => {
+    const house = openBurn()
+    const { ask, list_id, send, buyAndClear, shown } = house
+    await send([rice(5)])
+    await buyAndClear('Ris')
+    await ask(sageBurnerFor(house, 'Byggvir'), 'replace_needs', { list_id, needs: [rice(2)] })
+
+    expect(await shown()).toEqual([{ name: 'Ris', total: '7 kg', left: '2 kg' }])
+  })
+
   it('counts again when a meal is brought back, but not for another meal', async () => {
     const { send, buyAndClear, shown, db } = openBurn()
     await send([rice(5)])
@@ -327,14 +412,16 @@ describe('what has been bought', () => {
   })
 
   it('stays bought for as long as it is needed, also when the rest is forgotten', async () => {
-    const { db, clock, deps, send, buyAndClear, items } = openBurn()
+    const { ask, db, elin, list_id, clock, deps, send, buyAndClear, items } = openBurn()
     await send([rice(5), { key: 'beans', name: 'Bönor' }])
     await buyAndClear('Ris')
     clock.now += 40 * DAY
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Bönor' }] })
     prune(db, deps.now())
     await send([rice(5), { key: 'beans', name: 'Bönor' }])
     expect((await items()).map(({ name }) => name)).toEqual(['Bönor'])
 
+    await ask(elin, 'remove_item', { list_id, item_id: (await items())[0]?.id ?? '' })
     await send([])
     clock.now += 40 * DAY
     await send([{ key: 'oil', name: 'Olja' }])
@@ -372,11 +459,148 @@ describe('what is no longer needed', () => {
     expect((await shown()).map(({ name }) => name)).toEqual(['Bönor', 'Ris'])
     expect(await the('Ris')).toMatchObject({
       parts: [],
-      kept: { removal: { did: 'removed' }, because: [{ did: 'commented' }] },
+      kept: { removal: { did: 'needs' }, because: [{ did: 'commented' }] },
     })
     expect(await the('Bönor')).toMatchObject({ kept: null, parts: [], ticks: [{ by: { name: 'Maja Ek' } }] })
     await send([rice(5)])
     expect((await the('Ris')).kept).toBeNull()
+  })
+})
+
+describe('what the person who connected the app does', () => {
+  it('is not known to the app, so it is marked when it is no longer needed', async () => {
+    const { ask, send, elin, maja, the } = openBurn()
+    await send([rice(5)])
+    await ask(elin, 'add_comment', { item_id: (await the('Ris')).id, text: 'Det röda' })
+    await send([rice(6)])
+    await send([])
+
+    expect((await the('Ris')).kept).toMatchObject({
+      removal: { did: 'needs', by: { through: 'Sage Burner' } },
+      because: [{ did: 'commented', by: { name: 'Elin Ek', through: null } }],
+    })
+    expect((await ask(elin, 'list_notices', {})).notices).toMatchObject([{ kind: 'item_kept' }])
+    expect((await ask(maja, 'list_notices', {})).notices).toEqual([])
+  })
+
+  it('does not clear what the app added while they had no connection', async () => {
+    const { ask, clock, db, send, elin, list_id, the } = openBurn()
+    await send([rice(5)])
+    const { seen } = await ask(elin, 'get_list', { list_id })
+    const { id } = await the('Ris')
+    const made = () => ({ id: newId(), made_at: new Date((clock.now += 1000)).toISOString(), seen })
+    await send([rice(7)])
+    await ask(elin, 'tick_item', { list_id, item_id: id, change: made() })
+    await ask(elin, 'clear_ticked', { list_id, item_ids: [id], change: made() })
+
+    expect(await the('Ris')).toMatchObject({
+      total: [{ amount: 7 }],
+      kept: { removal: { did: 'cleared' }, because: [{ did: 'needs' }] },
+    })
+    expect(db.select().from(needBought).all()).toEqual([])
+  })
+})
+
+describe('what nobody needs any more', () => {
+  it('is gone without a mark when people have only ticked it', async () => {
+    const { ask, send, maja, list_id, buy, buyAndClear, items } = openBurn()
+    await send([rice(5)])
+    const item_id = await buy('Ris')
+    await ask(maja, 'untick_item', { list_id, item_id })
+    await send([])
+    expect(await items()).toEqual([])
+
+    await send([rice(5)])
+    await buyAndClear('Ris')
+    await send([rice(7)])
+    await send([])
+    expect(await items()).toEqual([])
+  })
+
+  it('goes from the cart when somebody takes the tick back', async () => {
+    const { ask, send, maja, list_id, buy, items } = openBurn()
+    await send([rice(5)])
+    const item_id = await buy('Ris')
+    await send([])
+    expect(await items()).toHaveLength(1)
+    await ask(maja, 'untick_item', { list_id, item_id })
+    await send([])
+
+    expect(await items()).toEqual([])
+  })
+
+  it('stays when somebody has chosen to keep it', async () => {
+    const { ask, send, maja, the, items } = openBurn()
+    await send([rice(5)])
+    const { id: item_id } = await the('Ris')
+    await ask(maja, 'add_comment', { item_id, text: 'Till frukosten' })
+    await send([])
+    await ask(maja, 'resolve_kept', { item_id, keep: true })
+    await send([])
+
+    expect(await items()).toMatchObject([{ id: item_id, kept: null, parts: [] }])
+  })
+
+  it('loses its mark when the app needs it again, also with a new key', async () => {
+    const house = openBurn()
+    const { ask, app, send, elin, maja, list_id, the } = house
+    await send([rice(5)])
+    await ask(maja, 'add_comment', { item_id: (await the('Ris')).id, text: 'Det röda' })
+    await send([])
+    await ask(elin, 'disconnect_app', { app_id: app.id })
+    await ask(sageBurnerFor(house), 'replace_needs', { list_id, needs: [rice(5)] })
+
+    expect(await the('Ris')).toMatchObject({ kept: null, comments: [{ text: 'Det röda' }] })
+  })
+})
+
+describe('two items that turn out to be the same thing', () => {
+  const twoNames = async () => {
+    const house = openBurn()
+    const needs = [rice(5), { ...rice(3, 'rice/friday'), name: 'Rice' }]
+    await house.send(needs)
+    const stock = [{ amount: 2, unit: 'kg' }]
+    const things = [{ name: 'Ris', other_names: ['Rice'], stock }]
+    const { household_id } = house
+
+    return {
+      ...house,
+      needs,
+      nameBoth: () => house.ask(house.elin, 'add_things', { household_id, things }),
+    }
+  }
+
+  it('become one, so that what is at home counts once', async () => {
+    const { send, needs, nameBoth, shown } = await twoNames()
+    await nameBoth()
+    await send(needs)
+
+    expect(await shown()).toMatchObject([{ total: '8 kg', left: '6 kg' }])
+    expect(await send(needs)).toEqual([])
+  })
+
+  it('become one when more is needed of both, whether they were bought or in the cart', async () => {
+    const { send, nameBoth, buy, buyAndClear, shown, needs } = await twoNames()
+    await nameBoth()
+    await buyAndClear('Ris')
+    await buyAndClear('Rice')
+    const more = needs.map((one) => ({ ...one, amount: one.amount + 1 }))
+    await send(more)
+    expect(await shown()).toHaveLength(1)
+    expect(await send(more)).toEqual([])
+
+    await buy('Ris')
+    await send(more.map((one) => ({ ...one, amount: one.amount + 1 })))
+    expect(await shown()).toMatchObject([{ total: '12 kg' }])
+  })
+
+  it('stay two while one of them is in the cart', async () => {
+    const { send, needs, nameBoth, buy, shown } = await twoNames()
+    await nameBoth()
+    await buy('Rice')
+    await send(needs)
+
+    expect(await shown()).toHaveLength(2)
   })
 })
 

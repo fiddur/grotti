@@ -282,9 +282,9 @@ everything, every time something changes:
 curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
   https://grotti.example.org/api/lists/{list_id}/needs -d '{
     "needs": [
-      { "key": "thursday/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
-      { "key": "friday/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
-      { "key": "wish/coffee", "name": "Coffee", "label": "14 want it" }
+      { "key": "2027-06-24/dinner/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
+      { "key": "2027-06-25/dinner/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
+      { "key": "2027-midsummer/wish/coffee", "name": "Coffee", "label": "14 want it" }
     ]
   }'
 ```
@@ -292,14 +292,16 @@ curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
 - It replaces what the same app sent before, and nothing else. Rice is one thing on the list, with both meals on it
   and also what people add by hand. Sending the same again changes nothing.
 - `key` is yours, and tells one need from another. Send the same key for as long as it is the same need, also when the
-  amount or the label changes. What was bought is remembered by it.
+  amount or the label changes. What was bought is remembered by it, so never use a key again for another occasion, or
+  next year's rice counts as bought already. A date or an id of your own in it takes care of that.
 - Give `thing_id` when you know the thing in the pantry. Otherwise the name decides, by all the names of the thing.
 - Leave out a need when it is over, such as a meal that has been eaten. What was at home for it has been used, and
   would otherwise be asked for again when more is needed.
 - What is no longer needed goes off the list. If it is ticked it stays until it is cleared, and if somebody has
-  written on it, it stays with a mark until someone chooses.
+  written on it, it stays with a mark until someone chooses or you need it again.
 
-Read the list to see how it goes. On each item:
+Read the list to see how it goes. `get_list` has only what is on it now. An item that has gone off it comes with
+`removed` in `get_changes` and in the answer to `replace_needs`. On each item:
 
 | Field     | What it tells                                                                                        |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -311,8 +313,9 @@ Read the list to see how it goes. On each item:
 | `ticks`   | Who has it in the cart                                                                               |
 | `removed` | It is off the list: bought and cleared, put away, or taken off by hand, which also counts as bought  |
 
-What has been bought and cleared comes back only when more is needed, and then only the rest is left to buy. At home,
-an amount counts, and so does plenty. That there is some, without an amount, takes nothing off. A purchase without an amount
+What has been bought and cleared comes back only when there is something left to buy of it, and then only the rest is
+left to buy. A meal can change back and forth, or be cancelled and planned again within 30 days. At home, an amount
+counts, and so does plenty. That there is some, without an amount, takes nothing off. A purchase without an amount
 covers a need without one, and when an amount is needed later it is asked for.
 
 Grotti tells people which apps keep a list up to date, with a link to them. If the app is disconnected, what it needed stays on

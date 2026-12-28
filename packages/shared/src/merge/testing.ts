@@ -37,7 +37,9 @@ const ItemDeedSchema = z.discriminatedUnion('did', [
     did: z.literal('needs'),
     parts: z.array(ItemPartSchema),
     drops: z.array(z.string()),
+    needs_more: z.boolean(),
   }),
+  z.strictObject({ did: z.literal('not_needed') }),
 ])
 
 const ThingDeedSchema = z.discriminatedUnion('did', [

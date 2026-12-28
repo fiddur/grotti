@@ -17,6 +17,7 @@ import { appOptions, mustBeGivable, picksOf, savePicks } from './apps.ts'
 import { spendLink } from './links.ts'
 import { clientOf, isKnownClient, isSameRedirect, PHONE, siteOf } from './oauth-clients.ts'
 import { settingsOf } from './settings.ts'
+import { changingFeeders } from './sight.ts'
 
 const MINUTE = 60 * 1000
 
@@ -310,7 +311,7 @@ export const decide = async (
 
   db.transaction(
     () => {
-      forgetUnfinished(db, now)
+      changingFeeders(db, { by: null, at: now.toISOString() }, () => forgetUnfinished(db, now))
       db.insert(connection)
         .values({
           id,
@@ -511,21 +512,30 @@ export const giveTokens = (
   if (!isOwnResource(address, given.resource)) return { error: 'invalid_target' }
   if (!isKnownClient(deps.db, given.client_id ?? '')) return { error: 'invalid_client' }
 
-  return deps.db.transaction(() => way(deps, given), { behavior: 'immediate' }) ?? { error: 'invalid_grant' }
+  const { db } = deps
+  const doing = { by: null, at: deps.now().toISOString() }
+  const answered = db.transaction(() => changingFeeders(db, doing, () => way(deps, given)), {
+    behavior: 'immediate',
+  })
+
+  return answered ?? { error: 'invalid_grant' }
 }
 
-export const revokeToken = (db: Database, token: string): void => {
+export const revokeToken = ({ db, now }: Pick<Deps, 'db' | 'now'>, token: string): void => {
   const token_hash = digestOf(token)
-  db.delete(connection)
-    .where(
-      and(
-        ne(connection.kind, 'key'),
-        or(
-          eq(connection.access_hash, token_hash),
-          eq(connection.refresh_hash, token_hash),
-          eq(connection.earlier_refresh_hash, token_hash),
-        ),
+  const isMeant = and(
+    ne(connection.kind, 'key'),
+    or(
+      eq(connection.access_hash, token_hash),
+      eq(connection.refresh_hash, token_hash),
+      eq(connection.earlier_refresh_hash, token_hash),
+    ),
+  )
+  db.transaction(
+    () =>
+      changingFeeders(db, { by: null, at: now().toISOString() }, () =>
+        db.delete(connection).where(isMeant).run(),
       ),
-    )
-    .run()
+    { behavior: 'immediate' },
+  )
 }

@@ -9,7 +9,7 @@ import type { SeenList } from './access.ts'
 
 import { author, change, icaLink, item, itemPart, itemTick } from '../db/schema.ts'
 import { asAuthor } from './authors.ts'
-import { feedersOf } from './feeding.ts'
+import { feedersOf } from './feeders.ts'
 import { readItems } from './items.ts'
 import { guestsOn, peopleOn, personById } from './people.ts'
 import { presenceOn } from './presence.ts'

@@ -77,15 +77,21 @@ export const figuresOf = (here: Reading, shown: ShownList, item: Item): Figures 
       }
     : undefined
 
-export const figuresIn = ({ say }: Reading, { reasons, needed, home, bought }: Figures): string =>
-  [
+export const boughtText = ({ say }: Pick<Here, 'say'>, { bought }: Figures): string | undefined => {
+  if (bought === undefined) return undefined
+
+  return bought === '' ? say('bought_plain') : say('bought_amount', { amount: bought })
+}
+
+export const figuresIn = (here: Reading, figures: Figures): string => {
+  const { say } = here
+  const { reasons, needed, home } = figures
+
+  return [
     needed === '' ? reasons || say('needed_plain') : say('needed_amount', { amount: needed }),
     home?.within,
-    bought === undefined
-      ? undefined
-      : bought === ''
-        ? say('bought_plain')
-        : say('bought_amount', { amount: bought }),
+    boughtText(here, figures),
   ]
     .filter((text) => text !== undefined)
     .join(', ')
+}

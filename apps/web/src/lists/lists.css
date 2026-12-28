@@ -418,21 +418,23 @@ nav a[aria-current] .count {
 
 .fed-by {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 6px 14px;
   padding: 14px 18px;
   border-radius: 14px;
   background: var(--chip);
 }
 
 .fed-by p {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .fed-by a {
-  flex: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .with-columns {

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "bd7383d9-eb0c-46e7-8ada-27123e097f55",
+  "id": "66ffc4a4-aa00-4c18-bc8a-f5126ed14694",
   "prevIds": ["a9ef80dd-d78e-40e2-94ad-d8d3a768203d"],
   "ddl": [
     {
@@ -1869,6 +1869,16 @@
       "default": null,
       "generated": null,
       "name": "thing_id",
+      "entityType": "columns",
+      "table": "need"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "gone_at",
       "entityType": "columns",
       "table": "need"
     },

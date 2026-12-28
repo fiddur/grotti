@@ -199,6 +199,8 @@ fun textOf(done: DoneTo, name: String, me: Author?, showing: Showing): String {
 
         Deed.KEPT -> stringResource(R.string.did_kept, who, name)
 
+        Deed.NEEDS -> stringResource(if (done.isRemoval) R.string.did_need_no_more else R.string.did_need, who, name)
+
         else -> stringResource(R.string.did_other, who, name)
     }
 }

@@ -1,6 +1,6 @@
 import type { Author, Kept, Person, Quantity, TextKey, Touch } from '@grotti/shared'
 
-import { isSamePerson, showQuantities } from '@grotti/shared'
+import { doerOf, isSamePerson, showQuantities } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -71,13 +71,14 @@ export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): 
 
 export const keptBetween = (here: Here, { removal, because }: Kept): string => {
   const { say } = here
-  const others = because.filter(({ by }) => !isSamePerson(by, removal.by))
-  const other = (others.find(({ by }) => isMe(here, by)) ?? others[0])?.by
-  const [who, name] = [nameOf(here, removal.by), other === undefined ? say('someone') : nameOf(here, other)]
+  const remover = doerOf(removal)
+  const others = because.map(doerOf).filter((by) => !isSamePerson(by, remover))
+  const other = others.find((by) => isMe(here, by)) ?? others[0]
+  const [who, name] = [nameOf(here, remover), other === undefined ? say('someone') : nameOf(here, other)]
   if (removal.did === 'used_up') {
-    return say('used_up_by_changed_by', { who: whoIs(here, removal.by), other: name })
+    return say('used_up_by_changed_by', { who: whoIs(here, remover), other: name })
   }
-  if (isMe(here, removal.by)) return say('removed_by_you_changed_by', { other: name })
+  if (isMe(here, remover)) return say('removed_by_you_changed_by', { other: name })
 
   return other !== undefined && isMe(here, other)
     ? say('removed_by_changed_by_you', { who })
@@ -101,7 +102,7 @@ export const deedOf = (
   name: string,
 ): string => {
   const { say } = here
-  const who = whoIs(here, by)
+  const who = whoIs(here, doerOf({ by, did }))
   const how_much =
     amount === null || amount === undefined
       ? undefined
@@ -111,6 +112,7 @@ export const deedOf = (
       ? say('did_commented_gone', { who })
       : say('did_commented', { who, text })
   }
+  if (did === 'needs') return say(amount === undefined ? 'did_need_no_more' : 'did_need', { who, name })
   if (did === 'amount') {
     return how_much === undefined
       ? say('did_no_amount', { who })

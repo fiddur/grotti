@@ -179,6 +179,8 @@ export const lists = area({
     did_commented: '{who} skrev: ”{text}”',
     did_commented_gone: '{who} skrev en kommentar',
     did_kept: '{who} valde att behålla {name}',
+    did_need: '{who} behöver {name}',
+    did_need_no_more: '{who} behöver inte {name} längre',
     did_other: '{who} ändrade {name}',
 
     no_connection: 'Ingen anslutning.',
@@ -399,6 +401,8 @@ export const lists = area({
     did_commented: '{who} wrote: “{text}”',
     did_commented_gone: '{who} wrote a comment',
     did_kept: '{who} chose to keep {name}',
+    did_need: '{who} needs {name}',
+    did_need_no_more: '{who} does not need {name} any more',
     did_other: '{who} changed {name}',
 
     no_connection: 'No connection.',
