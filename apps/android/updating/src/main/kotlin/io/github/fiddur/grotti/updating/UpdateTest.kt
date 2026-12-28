@@ -1,5 +1,9 @@
 package io.github.fiddur.grotti.updating
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,12 +20,15 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 private const val APP = "io.github.fiddur.grotti.develop"
@@ -49,6 +56,23 @@ class UpdateTest {
         instrumentation.context.packageManager.getPackageInfo(APP, 0).versionName
     } catch (_: PackageManager.NameNotFoundException) {
         null
+    }
+
+    /**
+     * Counts down when Android has put a new version of the app in. That is after it has the new version, and after it has
+     * closed the app, also one that was opened in between.
+     */
+    private fun whenReplaced(): CountDownLatch {
+        val replaced = CountDownLatch(1)
+        val hears = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.data?.schemeSpecificPart == APP) replaced.countDown()
+            }
+        }
+        val news = IntentFilter(Intent.ACTION_PACKAGE_REPLACED).apply { addDataScheme("package") }
+        instrumentation.context.registerReceiver(hears, news)
+
+        return replaced
     }
 
     private fun find(what: BySelector, wait: Long = WAIT): UiObject2 {
@@ -168,9 +192,11 @@ class UpdateTest {
         find(By.checkable(true)).click()
         find(By.checked(true))
         shoot("update-setting")
+        val replaced = whenReplaced()
         device.pressBack()
         pressWhenAsked(newVersion)
         assertEquals(newVersion, version())
+        assertTrue("Android never finished the update", replaced.await(WAIT, TimeUnit.MILLISECONDS))
 
         device.pressHome()
         open()
