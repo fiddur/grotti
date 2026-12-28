@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
@@ -38,6 +38,16 @@ const tickAt = async (page: Page, name: string) => {
 }
 
 const ticked = (page: Page): Promise<string[]> => page.locator('.thing.ticked strong').allTextContents()
+
+const LONG_ENOUGH = 20_000
+
+const seenAtOnce = async (what: Locator, is_there = true) => {
+  const deadline = Date.now() + LONG_ENOUGH
+  while ((await what.count()) > 0 !== is_there) {
+    if (Date.now() > deadline) throw new Error(`Gave up waiting for ${String(what)}`)
+    await what.page().waitForTimeout(10)
+  }
+}
 
 const staysWhile = async (ok: Ok, page: Page, what: string, act: () => Promise<unknown>) => {
   const before = await topOf(page, 'thing 08')
@@ -110,7 +120,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await untilStill(page)
   const both = await tickAt(page, 'thing 07')
   await tick(olle.page, 'thing 07')
-  await thing(page, 'thing 07').getByText('Ticked off by Olle').waitFor()
+  await seenAtOnce(thing(page, 'thing 07').getByText('Ticked off by Olle'))
   await page.mouse.click(both.x, both.y)
   await page.waitForTimeout(300)
   ok((await ticked(page)).includes('thing 07'), 'a tap on what somebody else just ticked leaves it ticked')
@@ -142,9 +152,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await tick(page, 'thing 10')
   await staysWhile(ok, page, 'the connection is back', () => connect(elin))
   const close = await page.locator('.sent-now .round').boundingBox()
-  await staysWhile(ok, page, 'it is told so no more', () =>
-    page.locator('.sent-now').waitFor({ state: 'detached', timeout: 20_000 }),
-  )
+  await staysWhile(ok, page, 'it is told so no more', () => seenAtOnce(page.locator('.sent-now'), false))
   const were = await ticked(page)
   await page.mouse.click((close?.x ?? 0) + 10, (close?.y ?? 0) + 10)
   await page.waitForTimeout(300)
@@ -162,8 +170,9 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await tick(olle.page, 'thing 01')
   await thing(page, 'thing 01').getByText('Ticked off by Olle').waitFor({ state: 'attached' })
   await looksOften(page)
-  await inGroup(page, 'In the cart', 'thing 01').waitFor()
+  await seenAtOnce(inGroup(page, 'In the cart', 'thing 01'))
   await page.mouse.click(goal.x, goal.y)
+  await page.waitForTimeout(300)
   const more = (await ticked(page)).filter((name) => !before.includes(name) && name !== 'thing 01')
   ok(
     more.every((name) => name === 'thing 08'),
@@ -176,7 +185,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   const above = await tickAt(page, 'thing 09')
   const lower = await tickAt(page, 'thing 11')
   await page.mouse.click(lower.x, lower.y + 20)
-  await inGroup(page, 'In the cart', 'thing 11').waitFor()
+  await seenAtOnce(inGroup(page, 'In the cart', 'thing 11'))
   await page.mouse.click(above.x, above.y)
   await page.waitForTimeout(300)
   const all = await ticked(page)

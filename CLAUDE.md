@@ -154,7 +154,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
     that can be pressed a `data-still` with a name that is unique on the page (`moved.ts`). In the Android app, give the
     list `missingWhatJustMoved`, a part that moves as a whole `missedWhenItMoves`, and what stands under something that
     comes and goes `missedWhenPushed` (`ui/Still.kt`). A tryout or test that presses such a thing waits first, with
-    `untilStill`.
+    `untilStill`. One that taps within that half second looks with `seenAtOnce` first, since Playwright's own waits may see
+    a change half a second late.
   - The same goes for a button that somebody else can turn into its opposite, such as a tick (`lists/turns.ts` and
     `core/Turns.kt`).
 - Nothing is fetched from other sites. The server's content security policy stops it.
