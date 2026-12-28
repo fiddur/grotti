@@ -34,7 +34,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,8 +43,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.fiddur.grotti.core.Area
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.JustMoved
+import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.Spot
 
 private val FAR = 8.dp
@@ -138,31 +140,18 @@ fun Modifier.missedWhenPushed(): Modifier {
     }
 }
 
-/** Where [OnTop] lies on a page, and where it lay before it got lower or went away. */
-class Lying {
-    private var now: Rect? = null
-    private var before: Rect? = null
-    private var leftAt = 0L
-
-    fun at(next: Rect, far: Float) {
-        val was = now
-        if (was != null && was.height > 0 && next.top > was.top + far) {
-            before = was
-            leftAt = SystemClock.elapsedRealtime()
-        }
-        now = next
-    }
-
-    fun justLeft(place: Offset): Boolean =
-        SystemClock.elapsedRealtime() - leftAt < JUST_NOW && before?.contains(place) == true && now?.contains(place) != true
-}
-
 /** For what [OnTop] lies on. A finger that was on its way to a message that has just gone does nothing to what was under it. */
 @Composable
 fun Modifier.missedWhereItLay(lying: Lying): Modifier = watchingTouches(lying) { event ->
-    if (event.type == PointerEventType.Press && lying.justLeft(event.changes.first().position)) {
-        event.changes.forEach { it.consume() }
-    }
+    val (x, y) = event.changes.first().position
+    if (event.type == PointerEventType.Press && lying.justLeft(x, y)) event.changes.forEach { it.consume() }
+}
+
+/** Also of what has no height, for which boundsInParent only tells of nothing at all. */
+private fun LayoutCoordinates.area(): Area {
+    val (left, top) = positionInParent()
+
+    return Area(left, top, left + size.width, top + size.height)
 }
 
 /** Something to tell. [isLate] is for what never is a part of the page, since it comes and goes by itself. */
@@ -216,7 +205,7 @@ fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modi
             .fillMaxWidth()
             .heightIn(max = most)
             .onSizeChanged { covered.by(with(density) { it.height.toDp() }) }
-            .onGloballyPositioned { lying.at(it.boundsInParent(), far) }
+            .onGloballyPositioned { lying.at(it.area(), far) }
             .missedWhenItMoves()
             .verticalScroll(rememberScrollState(), reverseScrolling = true)
             .padding(horizontal = 12.dp),

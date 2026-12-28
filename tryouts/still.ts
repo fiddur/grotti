@@ -66,14 +66,14 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await connect(olle)
   await page.locator('.on-top .notice').waitFor()
   await untilStill(page)
-  const goal = await tickAt(page, 'thing 10')
+  const goal = await tickAt(page, 'thing 06')
   await staysWhile(ok, page, 'an item opens beside the list', async () => {
-    await thing(page, 'thing 11').getByRole('link', { name: 'thing 11', exact: true }).click()
+    await thing(page, 'thing 09').getByRole('link', { name: 'thing 09', exact: true }).click()
     await page.locator('.panel').waitFor()
   })
   await page.mouse.click(goal.x, goal.y)
   await page.waitForTimeout(300)
-  const isTicked = (await ticked(page)).includes('thing 10')
+  const isTicked = (await ticked(page)).includes('thing 06')
   ok(isTicked, 'a tap just after an item opens beside the list ticks the right row')
   await page.locator('.on-top .notice').getByRole('button', { name: 'Got it' }).click()
 }
@@ -169,6 +169,18 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
     more.every((name) => name === 'thing 08'),
     `a tap just when rows move ticks nothing else (${more.join()})`,
   )
+
+  await untilStill(page)
+  await page.evaluate(() => scrollTo(0, 200))
+  await untilStill(page)
+  const above = await tickAt(page, 'thing 09')
+  const lower = await tickAt(page, 'thing 11')
+  await page.mouse.click(lower.x, lower.y + 20)
+  await inGroup(page, 'In the cart', 'thing 11').waitFor()
+  await page.mouse.click(above.x, above.y)
+  await page.waitForTimeout(300)
+  const all = await ticked(page)
+  ok(!all.includes('thing 08'), 'a tap on a row that the page has just scrolled away ticks no other row')
 
   await page.setViewportSize(wide)
   await opensBeside(ok, elin, olle)

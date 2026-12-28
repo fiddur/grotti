@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,7 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
 import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.RecipeSummary
+import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -116,7 +118,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
         },
     )
     val covered = remember(tab) { Covered() }
-    val lying = remember { Lying() }
+    val lying = remember { Lying(SystemClock::elapsedRealtime) }
     val notices: @Composable () -> Unit = {
         if (told.first.isNotEmpty()) Box(Modifier.padding(bottom = 12.dp)) { Messages(told.first) }
     }
