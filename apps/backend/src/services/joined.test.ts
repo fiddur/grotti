@@ -468,6 +468,78 @@ describe('a change to one of two things that have been made one meanwhile', () =
     expect((await thingCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
   })
 
+  it.each<[string, string, (pantry: OpenPantry) => Promise<unknown>]>([
+    [
+      'puts the other in another box',
+      'A, C',
+      async ({ ask, maja, ids, late }) =>
+        ask(maja, 'set_stock', { thing_id: ids.Milk, ...nowhere, spot: 'C', ...late() }),
+    ],
+    [
+      'puts the one that is left in another box',
+      'C, B',
+      async ({ ask, maja, ids, late }) =>
+        ask(maja, 'set_stock', { thing_id: ids.Mjölk, ...nowhere, spot: 'C', ...late() }),
+    ],
+    [
+      'takes both out of their boxes',
+      '',
+      async ({ ask, maja, ids, late }) => {
+        await ask(maja, 'set_stock', { thing_id: ids.Mjölk, ...nowhere, spot: '', ...late() })
+        await ask(maja, 'set_stock', { thing_id: ids.Milk, ...nowhere, spot: '', ...late(later(1)) })
+      },
+    ],
+    [
+      'puts the other in another box after somebody has counted them together',
+      'A, C',
+      async ({ ask, elin, maja, ids, late }) => {
+        await ask(elin, 'set_stock', { thing_id: ids.Mjölk, ...nowhere, level: 'some', ...litres(6) })
+        await ask(maja, 'set_stock', { thing_id: ids.Milk, ...nowhere, spot: 'C', ...late() })
+      },
+    ],
+    [
+      'said it before somebody chose a box for them together',
+      'D',
+      async ({ ask, elin, maja, ids, late }) => {
+        const before = late(later(-1))
+        await ask(elin, 'set_stock', { thing_id: ids.Mjölk, ...nowhere, spot: 'D' })
+        await ask(maja, 'set_stock', { thing_id: ids.Milk, ...nowhere, spot: 'C', ...before })
+      },
+    ],
+    [
+      'says it after somebody chose a box for them together',
+      'C',
+      async ({ ask, elin, maja, ids, late }) => {
+        await ask(elin, 'set_stock', { thing_id: ids.Mjölk, ...nowhere, spot: 'D' })
+        await ask(maja, 'set_stock', { thing_id: ids.Milk, ...nowhere, spot: 'C', ...late(later(1)) })
+      },
+    ],
+  ])('leaves the box of the other and the amount: someone %s', async (_, spot, change) => {
+    const pantry = await openPantry([{ ...litres(5), spot: 'A' }], [{ ...litres(1), spot: 'B' }])
+    await pantry.mergeBoth()
+    await change(pantry)
+
+    expect((await pantry.thingCalled('Mjölk')).stock).toMatchObject([{ spot, amounts: [litres(6)] }])
+  })
+
+  it('moves only the one that somebody moved to a box in another place', async () => {
+    const { ask, maja, ids, late, mergeBoth, place, thingCalled } = await openPantry(
+      [{ ...litres(5), spot: 'A' }],
+      [{ ...litres(1), spot: 'B' }],
+    )
+    const cellar = await place('Källaren')
+    await mergeBoth()
+    const where = { from_place_id: null, to_place_id: cellar, spot: 'C' }
+    await ask(maja, 'move_stock', { thing_id: ids.Milk, ...where, ...late() })
+
+    const { stock } = await thingCalled('Mjölk')
+    expect(stock.find(({ place_id }) => place_id === null)).toMatchObject({ spot: 'A', amounts: [litres(5)] })
+    expect(stock.find(({ place_id }) => place_id === cellar)).toMatchObject({
+      spot: 'C',
+      amounts: [litres(1)],
+    })
+  })
+
   it('does not take away the names of the other when somebody writes other names', async () => {
     const { ask, maja, ids, late, mergeBoth, thingCalled } = await openPantry([], [])
     await mergeBoth()

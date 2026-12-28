@@ -128,7 +128,8 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
   is left.
 - The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
-  of them is in stays as it is. All names are kept, and one note comes after the other.
+  of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
+  that is out. All names are kept, and one note comes after the other.
 - It is always at home if either was, and does not go into the pantry if either did not.
 - What the one that is left lacks, such as a section or a density, comes from the other. Comments are kept from both.
 - A mark on either, because somebody removed it, is taken away. Whoever merges them wants to have it.
@@ -143,6 +144,7 @@ A change to one of the two, made by someone who did not know that they had becom
 was about, and passes on what that alters. The result is the same as if the change had come before the merge:
 
 - A new amount or count replaces only what that one had, and the other's stays.
+- Another box replaces only the one that it was in, and the amount stays.
 - Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, the
   row stays as it was, with a mark.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone.
