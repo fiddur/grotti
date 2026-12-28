@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,7 @@ import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.NameWritten
 import io.github.fiddur.grotti.core.NewDetails
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
@@ -57,7 +59,7 @@ fun ItemScreen(
     account: Account,
     listId: String,
     itemId: String,
-    onDetails: () -> Unit,
+    onSection: () -> Unit,
     onThing: (thingId: String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -102,9 +104,10 @@ fun ItemScreen(
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
+            Name(item, make)
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
-            PlainButton(stringResource(R.string.name_and_section), onDetails)
+            PlainButton(stringResource(R.string.section), onSection)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
         }
@@ -122,6 +125,33 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
     } else {
         stringResource(R.string.item_where, section, nameOf(adder))
     }
+}
+
+/** What is written is saved when someone is done with it, also by leaving the page. */
+@Composable
+private fun Name(item: Item, make: Make) {
+    val focus = LocalFocusManager.current
+    var written by rememberSaveable(stateSaver = nameInBundle) { mutableStateOf(NameWritten(item.name)) }
+    val save = {
+        val (after, name) = written.done(item.name)
+        written = after
+        if (name != null) {
+            // Something that has just been removed would come back by this.
+            make { if (list(item.listId)?.item(item.id) != null) update(item.listId, item.id, NewDetails(name, null)) }
+        }
+    }
+    val latest by rememberUpdatedState(save)
+
+    LaunchedEffect(item.name) { written = written.follow(item.name) }
+    LifecycleStartEffect(Unit) { onStopOrDispose { latest() } }
+
+    Field(
+        written.text,
+        { written = written.write(it) },
+        Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) latest() },
+        label = stringResource(R.string.name),
+        onEnter = { focus.clearFocus() },
+    )
 }
 
 @Composable
@@ -195,7 +225,7 @@ private fun Part(part: ItemPart, me: Author?, showing: Showing) {
 }
 
 @Composable
-fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -> Unit) {
+fun SectionScreen(account: Account, listId: String, itemId: String, onBack: () -> Unit) {
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown
@@ -203,12 +233,12 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
     val make = making(account)
 
     FullPage {
-        PageHeader(stringResource(R.string.name_and_section), item?.name.orEmpty(), onBack)
+        PageHeader(stringResource(R.string.section), item?.name.orEmpty(), onBack)
         if (shown == null || item == null) {
             Said(stringResource(if (shown == null) R.string.list_gone else R.string.item_gone))
         } else {
-            Details(shown, item) { change ->
-                if (change != null) make { update(listId, item.id, change) }
+            Sections(shown, item) { section ->
+                if (section != null) make { update(listId, item.id, NewDetails(null, section)) }
                 onBack()
             }
         }
@@ -217,31 +247,28 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
 
 private const val NO_SECTION = ""
 
-/** Only what was changed here is sent, so that it does not undo what others change meanwhile. */
+private val nameInBundle = listSaver<NameWritten, Any>(
+    save = { listOf(it.text, it.settled, it.isSent) },
+    restore = { (text, settled, isSent) -> NameWritten(text as String, settled as String, isSent as Boolean) },
+)
+
+/** Nothing is sent if the section is the same as before, so that it does not undo what others change meanwhile. */
 @Composable
-private fun Details(shown: ShownList, item: Item, onSave: (NewDetails?) -> Unit) {
-    val nameBefore = rememberSaveable { item.name }
-    val sectionBefore = rememberSaveable { item.sectionId ?: NO_SECTION }
-    var name by rememberSaveable { mutableStateOf(nameBefore) }
-    var section by rememberSaveable { mutableStateOf(sectionBefore) }
-    val save = {
-        val newName = name.trim().takeIf { it != nameBefore }
-        val newSection = section.takeIf { it != sectionBefore }
-        if (name.isNotBlank()) onSave(if (newName == null && newSection == null) null else NewDetails(newName, newSection))
-    }
+private fun Sections(shown: ShownList, item: Item, onSave: (String?) -> Unit) {
+    val before = rememberSaveable { item.sectionId ?: NO_SECTION }
+    var section by rememberSaveable { mutableStateOf(before) }
     val sections = remember(shown.sections) { shown.sections.map { it.id to it.name } }
 
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Field(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.name), onEnter = save)
         Choice(
             stringResource(R.string.section),
             listOf(NO_SECTION to stringResource(R.string.no_section)) + sections,
             section,
             onChoose = { section = it },
         )
-        MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = name.isNotBlank())
+        MainButton(stringResource(R.string.save), { onSave(section.takeIf { it != before }) }, Modifier.fillMaxWidth())
     }
 }
