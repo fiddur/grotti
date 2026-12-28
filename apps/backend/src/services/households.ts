@@ -1,4 +1,4 @@
-import type { Household, HouseholdRole, HouseholdSummary, Lang } from '@grotti/shared'
+import type { Household, HouseholdRole, HouseholdSummary } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { sayIn } from '@grotti/shared'
@@ -25,6 +25,7 @@ import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun, householdSeen, householdsSeen } from './access.ts'
 import { logChange } from './changes.ts'
+import { langOf } from './languages.ts'
 import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
 
 const usualSections = [
@@ -103,20 +104,16 @@ export const listHouseholds = (db: Database, viewer: Viewer): HouseholdSummary[]
     }))
     .toSorted((one, other) => one.name.localeCompare(other.name, 'sv'))
 
-export const createHousehold = (
-  db: Database,
-  viewer: Viewer,
-  { name, lang }: { name: string; lang: Lang },
-  doing: Doing,
-): Household => {
+export const createHousehold = (db: Database, viewer: Viewer, name: string, doing: Doing): Household => {
   const id = newId()
   const account_id = viewer.account.id
+  const say = sayIn(langOf(db, viewer.account))
   changingSight(db, [account_id], doing, () => {
     db.insert(household).values({ id, name, created_at: doing.at }).run()
     db.insert(member).values({ household_id: id, account_id, role: 'runs', joined_at: doing.at }).run()
     for (const [position, key] of usualSections.entries()) {
       db.insert(section)
-        .values({ id: newId(), household_id: id, name: sayIn(lang)(key), position })
+        .values({ id: newId(), household_id: id, name: say(key), position })
         .run()
     }
     if (viewer.connection !== null && !viewer.connection.every_household) {

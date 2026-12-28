@@ -11,6 +11,7 @@ import io.github.fiddur.grotti.api.models.HouseholdRole
 import io.github.fiddur.grotti.api.models.HouseholdSummary
 import io.github.fiddur.grotti.api.models.Households
 import io.github.fiddur.grotti.api.models.Kept
+import io.github.fiddur.grotti.api.models.LangFrom
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.api.models.Notices
@@ -292,6 +293,18 @@ class SyncTest {
 
         assertEquals(emptyList(), asked.filter { it.startsWith("POST") })
         assertEquals("olle", copy.person?.id)
+    }
+
+    @Test
+    fun `asks who it is again when that is in doubt, and not otherwise`() {
+        catchUp()
+        answer("GET /api/me", me().copy(langFrom = LangFrom.PERSON))
+        catchUp()
+        assertEquals(AS_PHONE, copy.language)
+
+        sync.doubt()
+        catchUp()
+        assertEquals("sv", copy.language)
     }
 
     @Test

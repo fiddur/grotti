@@ -67,6 +67,14 @@ phone too. The phone keeps the invitation until it is used or turned down.
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
 phone without them.
 
+## Which language it speaks
+
+The one that the person has chosen on their account, or else the server's default. When there is neither, and before
+someone has signed in, it speaks the language of the phone. The app asks for it each time that it is opened. From
+Android 13 on it tells the phone, which keeps a language for each app, so what someone then chooses in the phone's
+settings holds until the account changes. Before Android 13 it loads its own texts in that language, in `Speaking.kt`:
+every activity and service with texts has to go through `inItsLanguage`.
+
 ## How a Byggvir is connected
 
 The app asks the server for the address where the person says yes, and opens it in the phone's browser. Byggvir sends

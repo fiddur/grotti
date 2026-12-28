@@ -11,6 +11,7 @@ export interface Words {
 
 export interface Outer extends Words {
   state: SignInState
+  chooseLang: ((lang: Lang) => void) | undefined
 }
 
 export interface Here extends Outer {

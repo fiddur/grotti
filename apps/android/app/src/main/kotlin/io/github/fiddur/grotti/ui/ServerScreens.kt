@@ -25,6 +25,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.infrastructure.ServerException
+import io.github.fiddur.grotti.api.models.LangChoice
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.SendTestEmailInput
 import io.github.fiddur.grotti.api.models.ServerRole
@@ -162,6 +163,9 @@ private fun SettingPage(
 ) {
     val settings = reading(account) { server.getServerSettings() }
     val changing = asking<ServerSettings>(account, said) { settings.put(it) }
+    val save = { made: suspend Grotti.() -> UpdateServerSettingsInput ->
+        changing.ask { server.updateServerSettings(made()).also { account.sync.doubt() } }
+    }
 
     ScrolledPage(title, onBack, hostIn(account.address)) {
         Loaded(account, settings) { now ->
@@ -171,8 +175,8 @@ private fun SettingPage(
                     Setting(
                         now,
                         isOn(account) && !changing.isBusy,
-                        change = { input -> changing.ask { server.updateServerSettings(input) } },
-                        changeBy = { made -> changing.ask { server.updateServerSettings(made()) } },
+                        change = { input -> save { input } },
+                        changeBy = { made -> save(made) },
                     ),
                 )
                 NeedsConnection(account)
@@ -202,7 +206,21 @@ fun ServerNameScreen(account: Account, onBack: () -> Unit) =
             canBeEmpty = true,
             kind = KeyboardType.Email,
         ) { setting.change(UpdateServerSettingsInput(contactEmail = it)) }
+        DefaultLanguage(setting)
     }
+
+@Composable
+private fun DefaultLanguage(setting: Setting) = Column {
+    val now = setting.now.defaultLang ?: LangChoice.AUTO
+
+    Choice(
+        stringResource(R.string.default_language),
+        listOf(LangChoice.AUTO to stringResource(R.string.language_of_device)) + languages,
+        now,
+        enabled = setting.canChange,
+    ) { if (it != now) setting.change(UpdateServerSettingsInput(defaultLang = it)) }
+    Hint(stringResource(R.string.default_language_text))
+}
 
 @Composable
 fun WhoJoinsScreen(account: Account, onBack: () -> Unit) =

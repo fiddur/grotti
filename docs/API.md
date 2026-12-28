@@ -31,6 +31,7 @@ curl -H "Authorization: Bearer grotti_key_…" https://grotti.example.org/api/me
   "name": "Elin Ek",
   "email": null,
   "lang": "sv",
+  "lang_from": "person",
   "role": null,
   "app": "Kitchen screen",
   "rights": ["lists:read"]

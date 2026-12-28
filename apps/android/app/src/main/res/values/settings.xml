@@ -126,7 +126,9 @@
     <string name="keys_word">API keys</string>
     <string name="kitchen">Swedish kitchen: g, kg, krm, tsk, msk, dl, l</string>
     <string name="language">Language</string>
-    <string name="language_text">For emails from the server and for the web. This app follows the language of the phone.</string>
+    <string name="language_text">Used on the web and in the Android app.</string>
+    <string name="language_of_device">The device’s language</string>
+    <string name="language_of_server">The server’s language (%1$s)</string>
     <string name="last_here">Last here</string>
     <string name="last_superadmin">Someone has to be superadmin. Choose someone else for that first.</string>
     <string name="last_way">The last way to sign in cannot be removed. Add another one first.</string>
@@ -297,6 +299,8 @@
     <string name="test_to">Send a test to</string>
     <string name="the_server">The server</string>
     <string name="this_server">This server</string>
+    <string name="default_language">Default language</string>
+    <string name="default_language_text">For everyone who hasn’t chosen a language themselves, and on the sign-in page.</string>
     <string name="today_at">Today %1$s</string>
     <string name="today_at_inside">today %1$s</string>
     <string name="update_waits">There is a new version</string>

@@ -113,6 +113,13 @@ it, let the new address lead to the server over HTTPS, get a new setup code with
 under Users, or signs in with Google or your own service. There, first add the new redirect address. Phones and other
 apps have to be connected again. If you move back, the old passkeys work again.
 
+## Language
+
+Grotti speaks English and Swedish. Everyone can choose a language on their account page, and it goes for the web and the
+Android app. For those who have not, you can choose a default language under Server and Settings. It is also what people
+meet on the sign-in page, where they can change it. Without a default, Grotti speaks the language of the browser or the
+phone.
+
 ## Email
 
 Grotti only sends invitations by email, and only if you give it a mail server under Server and Settings. Without

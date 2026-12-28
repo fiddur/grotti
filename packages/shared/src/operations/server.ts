@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
+import { DoneSchema, IdSchema, LangChoiceSchema, NameSchema } from '../schemas/common.ts'
 import { OneTimeLinkSchema, ServerRoleSchema } from '../schemas/me.ts'
 import { ServerSettingsSchema, UserSchema, UsersSchema, WhoCanJoinSchema } from '../schemas/server.ts'
 import { area } from './define.ts'
@@ -118,6 +118,9 @@ export const server = area({
         .regex(/^(?:[^\s@]+@[^\s@]+)?$/)
         .optional()
         .describe('Where people ask about their data. Anyone can read it on /privacy and /terms'),
+      default_lang: LangChoiceSchema.optional().describe(
+        'For everyone who has not chosen a language. auto: that of their phone or browser',
+      ),
       who_can_join: WhoCanJoinSchema.optional(),
       byggvir_on: z.boolean().optional(),
       byggvir_any_address: z.boolean().optional(),

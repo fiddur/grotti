@@ -59,6 +59,16 @@ describe('what anyone can read about the server', () => {
 
     expect(await read()).toMatchObject({ run_by: 'Sten Ek', contact_email: 'sten@example.org' })
   })
+
+  it('is its default language', async () => {
+    const deps = testDeps()
+    const stranger = openBrowser(buildApp(deps))
+    const read = async () => (await stranger.ask('GET', '/api/auth/state')).body
+    expect(await read()).toMatchObject({ default_lang: 'auto' })
+    saveSettings(deps.db, { default_lang: 'sv' })
+
+    expect(await read()).toMatchObject({ default_lang: 'sv' })
+  })
 })
 
 describe('the first start', () => {
@@ -154,13 +164,17 @@ describe('the first start', () => {
 describe('a new account', () => {
   it('needs an invitation, unless anyone can join', async () => {
     const { deps, app } = await started()
-    const door: PasskeyDoor = { for: 'sign_up', name: 'Nils Berg', lang: 'en' }
+    const door: PasskeyDoor = { for: 'sign_up', name: 'Nils Berg', lang: 'sv', own_lang: 'en' }
     expect((await openBrowser(app).register(door)).status).toBe(403)
 
     saveSettings(deps.db, { who_can_join: 'anyone' })
     const nils = openBrowser(app)
     expect((await nils.register(door)).status).toBe(200)
-    expect((await nils.ask('GET', '/api/me')).body).toMatchObject({ role: 'user', lang: 'en' })
+    expect((await nils.ask('GET', '/api/me')).body).toMatchObject({
+      role: 'user',
+      lang: 'en',
+      lang_from: 'person',
+    })
   })
 
   it('joins with an invitation, which then stops working', async () => {

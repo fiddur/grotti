@@ -6,6 +6,14 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
+        en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
+      },
+      {
+        sv: 'Den som sköter servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
+        en: 'Whoever runs the server can choose a default language under Settings. It is for everyone who hasn’t chosen a language themselves, and for the sign-in page. You can also change the language there before you sign in',
+      },
+      {
         sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
         en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
       },

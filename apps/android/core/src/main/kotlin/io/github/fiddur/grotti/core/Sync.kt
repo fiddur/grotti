@@ -35,11 +35,18 @@ class Sync(
     private val now: () -> Instant = Instant::now,
 ) {
     private val one = Mutex()
+
+    @Volatile
     private var isChecked = false
     private var isOver = false
     private val failures = mutableMapOf<String, Int>()
 
     suspend fun catchUp(): Contact = alone { if (isOver) Contact.SIGNED_OUT else talk() }
+
+    /** Asks who it is once more before the next catching up, since they may have changed their language elsewhere. */
+    fun doubt() {
+        isChecked = false
+    }
 
     /**
      * Someone has signed in. The copy is theirs before anything can be asked with what [save] saves. When the server

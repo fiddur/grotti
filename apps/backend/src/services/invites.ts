@@ -16,6 +16,7 @@ import { mintToken, newId } from '../tokens.ts'
 import { householdRun, listSeen, listsSeenBy, mustHave } from './access.ts'
 import { asAuthor, authorOfAccount } from './authors.ts'
 import { joinHousehold } from './households.ts'
+import { langOf } from './languages.ts'
 import { linkTo, mailServerOf, settingsOf } from './settings.ts'
 import { changingSight, logList } from './sight.ts'
 
@@ -159,7 +160,7 @@ const invitation = (
 export const createInvite = async (
   deps: Deps,
   viewer: Viewer,
-  { email, lang = viewer.account.lang, ...wanted }: ReadInputOf<'create_invite'>,
+  { email, lang = langOf(deps.db, viewer.account), ...wanted }: ReadInputOf<'create_invite'>,
   now: Date,
 ) => {
   const { db, attempts, send_mail } = deps

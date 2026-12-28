@@ -1,7 +1,9 @@
 package io.github.fiddur.grotti
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.LocaleList
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,8 +26,10 @@ import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.CreateInviteInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.InviteTarget
+import io.github.fiddur.grotti.api.models.LangFrom
 import io.github.fiddur.grotti.api.models.Right
 import io.github.fiddur.grotti.api.models.ServerSettings
+import io.github.fiddur.grotti.core.AS_PHONE
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +59,12 @@ class SettingsTest {
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
+
+    private fun sayIn(language: String, id: Int): String {
+        val spoken = Configuration().apply { setLocales(LocaleList.forLanguageTags(language)) }
+
+        return rule.activity.createConfigurationContext(spoken).getString(id)
+    }
 
     private fun waitFor(what: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(what, WAIT)
 
@@ -186,6 +196,27 @@ class SettingsTest {
         press(R.string.remove)
         confirm(R.string.remove)
         waitOnServer("The key is gone") { me.listConnectedApps().apps.none { it.name == "Köksskärm" } }
+    }
+
+    /** Ends as it began, since the tests run more than once with the same person. */
+    @Test
+    fun speaksTheLanguageThatIsChosen() {
+        signIn()
+        press(hasContentDescription(say(R.string.your_account)))
+        press(R.string.name_and_language)
+        waitFor(R.string.language_text)
+        picture("language")
+
+        val (name, language) = if (say(R.string.date_language) == "sv") "English" to "en" else "Svenska" to "sv"
+        press(name)
+        waitFor(sayIn(language, R.string.language_text))
+        waitOnServer("The language is") { me.getMe().run { lang.value == language && langFrom == LangFrom.PERSON } }
+        assertEquals(language, rule.activity.phone.language)
+        picture("language-chosen")
+
+        press(sayIn(language, R.string.language_of_device))
+        waitOnServer("No language is") { me.getMe().langFrom == LangFrom.DEVICE }
+        rule.waitUntil("The app speaks as the phone", WAIT) { rule.activity.phone.language == AS_PHONE }
     }
 
     @Test

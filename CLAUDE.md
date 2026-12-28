@@ -119,6 +119,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
+- Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
+  `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.
 - A change to a list, its items or a thing in the pantry goes through `here.live.make`, which saves it in the
   queue, so it works without a connection. Everything else uses `call`, then `await here.live.catchUp()`, and its
   buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from

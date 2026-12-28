@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { langs } from '../lang.ts'
+import { langChoices, langs } from '../lang.ts'
 import { named } from './named.ts'
 
 export const IdSchema = z.string().regex(/^[\w-]{1,60}$/)
@@ -19,6 +19,12 @@ export const NameSchema = z.string().trim().min(1).max(200)
 export const NoteSchema = z.string().trim().max(2000)
 
 export const LangSchema = named('Lang', 'A language that Grotti speaks', z.enum(langs))
+
+export const LangChoiceSchema = named(
+  'LangChoice',
+  'A language that Grotti speaks. auto: none is chosen here',
+  z.enum(langChoices),
+)
 
 export const AmountSchema = z.number().min(0).max(1_000_000)
 

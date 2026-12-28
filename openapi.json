@@ -5741,6 +5741,24 @@
         ],
         "description": "A language that Grotti speaks"
       },
+      "LangChoice": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "sv",
+          "en"
+        ],
+        "description": "A language that Grotti speaks. auto: none is chosen here"
+      },
+      "LangFrom": {
+        "type": "string",
+        "enum": [
+          "person",
+          "server",
+          "device"
+        ],
+        "description": "person: they have chosen it themselves. server: it is the default of the server. device: nobody has chosen, so an app shows the language of the phone or the browser that it runs on"
+      },
       "Latest": {
         "type": "object",
         "properties": {
@@ -5987,7 +6005,20 @@
             "type": "string"
           },
           "lang": {
-            "$ref": "#/components/schemas/Lang"
+            "description": "The language that the server writes to them in. Where nobody has chosen, the one their browser had when they joined",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lang"
+              }
+            ]
+          },
+          "lang_from": {
+            "description": "Who has chosen the language",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangFrom"
+              }
+            ]
           },
           "role": {
             "nullable": true,
@@ -7221,6 +7252,14 @@
             "description": "Where to ask about personal data. Empty until it is written",
             "type": "string"
           },
+          "default_lang": {
+            "description": "For everyone who has not chosen a language. auto: that of their phone or browser",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangChoice"
+              }
+            ]
+          },
           "who_can_join": {
             "$ref": "#/components/schemas/WhoCanJoin"
           },
@@ -8253,9 +8292,10 @@
             "maxLength": 200
           },
           "lang": {
+            "description": "auto: the default of the server, and without one the language of the phone or browser",
             "allOf": [
               {
-                "$ref": "#/components/schemas/Lang"
+                "$ref": "#/components/schemas/LangChoice"
               }
             ]
           }
@@ -8306,6 +8346,14 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?:[^\\s@]+@[^\\s@]+)?$"
+          },
+          "default_lang": {
+            "description": "For everyone who has not chosen a language. auto: that of their phone or browser",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangChoice"
+              }
+            ]
           },
           "who_can_join": {
             "allOf": [
