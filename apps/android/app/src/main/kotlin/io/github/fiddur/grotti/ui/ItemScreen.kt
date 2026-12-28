@@ -76,7 +76,7 @@ fun ItemScreen(
     if (shown == null || item == null) {
         FullPage {
             PageHeader(shown?.list?.name ?: stringResource(R.string.lists), "", onBack)
-            if (!isRemoved) Said(stringResource(if (shown == null) R.string.list_gone else R.string.item_gone))
+            if (!isRemoved) Said(stringResource(if (shown == null) R.string.list_gone_or_hidden else R.string.item_gone))
         }
         return
     }
@@ -205,7 +205,7 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
     FullPage {
         PageHeader(stringResource(R.string.name_and_section), item?.name.orEmpty(), onBack)
         if (shown == null || item == null) {
-            Said(stringResource(if (shown == null) R.string.list_gone else R.string.item_gone))
+            Said(stringResource(if (shown == null) R.string.list_gone_or_hidden else R.string.item_gone))
         } else {
             Details(shown, item) { change ->
                 if (change != null) make { update(listId, item.id, change) }

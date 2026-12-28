@@ -91,7 +91,7 @@ fun Connection(
         when {
             contact.isCutOff -> CutOff(
                 stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
-                stringResource(R.string.saved_here),
+                stringResource(R.string.saved_on_phone),
                 waiting,
             )
 

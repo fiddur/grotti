@@ -6,6 +6,8 @@ A native app in Kotlin and Compose, for Android 8 and later. It is in `apps/andr
   operation has it.
 - `core`: everything that needs no phone, such as reading an address. Plain Kotlin, with fast tests.
 - `app`: the screens, and what only Android can do.
+- `buildSrc`: makes the app's texts out of the files in `languages`, in every language, when it builds. See
+  [Translating](TRANSLATING.md).
 - `updating`: a test that updates an older build from the server. It runs outside of the app, because Android closes the
   app when it updates.
 
@@ -16,7 +18,7 @@ downloaded by the build.
 
 ```sh
 cd apps/android
-./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
+./gradlew :buildSrc:test :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
 ```
 
 The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id

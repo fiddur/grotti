@@ -19,7 +19,8 @@
     "test": "pnpm -r --if-present test",
     "check": "oxfmt --check . && pnpm -r --if-present check",
     "fix": "oxfmt . && oxlint -c .oxlintrc.json --fix",
-    "generate": "node apps/backend/src/cli/generate.ts",
+    "generate": "node apps/backend/src/cli/generate-languages.ts && node apps/backend/src/cli/generate.ts",
+    "languages": "node apps/backend/src/cli/check-languages.ts",
     "seed": "pnpm --filter grotti-tryouts seed",
     "tryout": "pnpm --filter grotti-tryouts image",
     "tryout:byggvir": "pnpm --filter grotti-web build && pnpm --filter grotti-tryouts byggvir"

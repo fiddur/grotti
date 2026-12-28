@@ -61,7 +61,7 @@ export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): 
       : say('here_too_many', { name: other.name, count: others.length - 1 })
   }
   const kept = items.filter((item) => item.kept !== null).length
-  if (kept > 0) return kept === 1 ? say('needs_look_one') : say('needs_look_many', { count: kept })
+  if (kept > 0) return say('needs_look', { count: kept })
   if (list.people.length < 2 && where === 'card') return say('nobody_else')
 
   return list.latest === null

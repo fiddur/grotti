@@ -5,8 +5,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 ## Where things are
 
-- `packages/shared`: Zod schemas (`src/schemas`), their types, texts in Swedish and English (`src/texts`), and
-  rules that the server and the apps share.
+- `packages/shared`: Zod schemas (`src/schemas`), their types, and rules that the server and the apps share.
+- `languages`: every text of both apps and the emails, one file per language, and the names of units. `en.json` is the
+  original, and what a language lacks is shown in English. `packages/shared/src/texts` reads them for the server and the
+  web, and `apps/android/buildSrc` makes Android's texts of them. [docs/TRANSLATING.md](docs/TRANSLATING.md) has the rules
+  for texts and for a new language.
 - `packages/shared/src/operations/<area>.ts`: every function of Grotti, defined once: its method, path, rights,
   input and answer. REST, the MCP tools, `openapi.json`, the web app's `call` and the Kotlin client are all made
   from it.
@@ -82,7 +85,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 - To build one, add its handler and take its name out of `operations/not-built.ts`. Until then it answers 501,
   and is not among the MCP tools. The list has to be empty at 1.0.
-- After a change to an operation or a schema, run `pnpm generate` and commit `openapi.json`.
+- After a change to an operation or a schema, run `pnpm generate` and commit `openapi.json`. Run it after a new language
+  or a new text in the Android app too.
 - What does not exist and what the caller may not see both answer `not_found`. What the caller sees but may not
   do answers `not_allowed`.
 - A write runs in one transaction with its `change` id, so a handler never starts one. An operation that has to
@@ -146,11 +150,13 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `merge-cases/` or `amount-cases/`.
 - When the input of an operation that the apps keep waiting changes, the web app (`copy/waiting.ts`) and the Android app
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
-- `packages/shared/src/texts/legal.ts` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
+- `legal` in the files in `languages` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
   Google holds servers to it. When a change makes any of it untrue, change it in the same pull request, with the date in
   `pages/legal.tsx` and a line in the changelog.
-- The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
-  same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
+- No text is written in the code, and every text is in Swedish and English. Both apps use the same one for the same
+  thing. What only the Android app says is in the area `android`.
+- The Android app has the web app's colors and icons by the same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in
+  both apps.
 - A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream
   when it has something to pass on. So `/api/events` sends `seen` every 5 seconds, and the web app says when it leaves one.
 - A page that is left must let go of IndexedDB (`rest` in `shelf.ts`). WebKit otherwise lets the next page wait for it.
@@ -187,7 +193,7 @@ docker build -t grotti:tried . && pnpm tryout grotti:tried
 ```
 
 When the Android app changed, in `apps/android`:
-`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
+`./gradlew :buildSrc:test :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
 
 When anything about recipes changed, `pnpm tryout:byggvir <folder>`, with a folder where Byggvir is checked out and installed, or its image. It
 connects a real Byggvir and shops from it.

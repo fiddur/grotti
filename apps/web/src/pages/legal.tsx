@@ -1,6 +1,7 @@
 import type { SignInState, TextKey } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
+import { localeOf } from '@grotti/shared'
 import { useEffect } from 'preact/hooks'
 
 import type { Outer, Words } from '../here.ts'
@@ -165,7 +166,7 @@ const Legal = ({
   const asked = useAnswer(signInState)
   useTitle(say(title))
   useEffect(() => globalThis.scrollTo(0, 0), [])
-  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(
+  const date = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(LAST_CHANGED),
   )
 

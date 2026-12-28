@@ -1,5 +1,8 @@
+import type { TextKey } from './texts/index.ts'
 import type { Quantity } from './types.ts'
 
+import { langs } from './lang.ts'
+import { wordsIn } from './texts/index.ts'
 import { findUnit } from './units.ts'
 
 const glyphs = new Map([
@@ -13,10 +16,16 @@ const glyphs = new Map([
 
 const GLYPHS = [...glyphs.keys()].join('')
 const NUMBER = String.raw`\d+\/\d+|(?:\d{1,3}(?: \d{3})+|\d+)(?:[.,]\d+)?(?: ?[${GLYPHS}]| \d+\/\d+)?|[${GLYPHS}]`
+const eitherOf = (key: TextKey): string =>
+  langs
+    .flatMap((lang) => wordsIn(lang, key))
+    .map((word) => word.replaceAll(/[$()*+./?[\\\]^{|}]/g, String.raw`\$&`))
+    .join('|')
 const START = new RegExp(
-  String.raw`^(?:(?:ca\.?|cirka|about) )?(${NUMBER})(?: ?(-|–|—|to|till) ?(${NUMBER}))?( ?)`,
+  String.raw`^(?:(?:${eitherOf('written_about')}) )?(${NUMBER})(?: ?(-|–|—|${eitherOf('written_to')}) ?(${NUMBER}))?( ?)`,
   'iu',
 )
+const OF = new RegExp(String.raw`^(?:${eitherOf('written_of')}) (?=.)`, 'iu')
 const UNIT = new RegExp(String.raw`^\p{L}[^\d+${GLYPHS}]*$`, 'u')
 const LARGEST = 1_000_000
 const LARGEST_PART = 16
@@ -81,7 +90,7 @@ const unitFirst = (text: string): { unit: string; name: string } | undefined =>
       const unit = word === undefined ? undefined : findUnit(word)
       if (unit === undefined || (name === '' && unit.kind === 'count')) return []
 
-      return [{ unit: unit.id, name: name.replace(/^of (?=.)/i, '') }]
+      return [{ unit: unit.id, name: name.replace(OF, '') }]
     })
     .at(0)
 

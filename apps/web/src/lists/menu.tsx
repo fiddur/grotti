@@ -79,12 +79,7 @@ const Menu = ({ here, shown, onClose, onAsk }: InDialog & { onAsk: (what: Asked)
   const isOff = contact !== 'good'
   const about = (text: string) => (isOff ? say('needs_connection') : text)
   const count = clearable(shown.items).length
-  const ticked =
-    count === 0
-      ? say('clear_nothing')
-      : count === 1
-        ? say('clear_ticked_one')
-        : say('clear_ticked_many', { count })
+  const ticked = count === 0 ? say('clear_nothing') : say('clear_ticked_count', { count })
 
   return (
     <Dialog title={list.name} say={say} onClose={onClose}>
@@ -197,9 +192,7 @@ const Clear = ({ here: { say, live }, shown: { list, items }, onClose }: InDialo
   return (
     <Confirm
       title={say('clear_ticked')}
-      text={
-        ticked.length === 1 ? say('clear_ticked_one') : say('clear_ticked_many', { count: ticked.length })
-      }
+      text={say('clear_ticked_count', { count: ticked.length })}
       action={say('clear')}
       say={say}
       onClose={onClose}

@@ -1,6 +1,6 @@
 import type { LangChoice, Me, Say, SignInState } from '@grotti/shared'
 
-import { langNames } from '@grotti/shared'
+import { nameOfLang } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
@@ -21,7 +21,7 @@ const notChosen = ({ default_lang }: SignInState, say: Say): string => {
 
   return lang === undefined
     ? say('language_of_device')
-    : say('language_of_server', { language: langNames[lang] })
+    : say('language_of_server', { language: nameOfLang(lang) })
 }
 
 const ownLang = ({ lang, lang_from }: Me): LangChoice =>

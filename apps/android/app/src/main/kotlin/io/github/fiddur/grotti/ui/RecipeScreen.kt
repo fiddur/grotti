@@ -79,6 +79,7 @@ import io.github.fiddur.grotti.core.showQuantity
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.UUID
+import kotlin.math.ceil
 
 private const val PATIENCE = 250L
 private const val NEW_LIST = ""
@@ -375,18 +376,15 @@ private fun AddedTo(added: Added.To, onOpen: () -> Unit) =
 
 @Composable
 private fun servingsText(recipe: Recipe, servings: Double, showing: Showing): String {
-    val count = showNumber(servings, null, showing.lang)
+    val number = showNumber(servings, null, showing.lang)
+    val about = if (servings == 1.0) 1 else ceil(servings).toInt().coerceAtLeast(2)
     val unit = recipe.servingsText
 
     return when {
-        recipe.servings == null ->
-            if (servings == 1.0) stringResource(R.string.recipe_once) else stringResource(R.string.recipe_times, count)
-
-        unit != null -> "$count $unit"
-
-        servings == 1.0 -> stringResource(R.string.recipe_serving)
-
-        else -> stringResource(R.string.recipe_servings, count)
+        recipe.servings != null && unit != null -> "$number $unit"
+        recipe.servings != null -> pluralStringResource(R.plurals.recipe_servings, about, number)
+        servings == 1.0 -> stringResource(R.string.recipe_once)
+        else -> pluralStringResource(R.plurals.recipe_times, about, number)
     }
 }
 
@@ -483,7 +481,7 @@ private fun Ingredient(
 @Composable
 private fun textOf(about: AboutIngredient, showing: Showing): String {
     val amount = showQuantities(about.amounts, showing)
-    val where = about.places.joinToString(stringResource(R.string.recipe_and))
+    val where = together(about.places)
     val isSomewhere = where.isNotEmpty()
 
     return when (about.state) {

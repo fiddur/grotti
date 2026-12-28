@@ -139,7 +139,7 @@ fun ListScreen(
     FullPage(bottom = if (shown == null || !open.hasRead) null else ({ AddButton(onAdd) })) {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
-            Said(stringResource(R.string.list_gone))
+            Said(stringResource(R.string.list_gone_or_hidden))
             return@FullPage
         }
         Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
