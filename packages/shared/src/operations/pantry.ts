@@ -123,15 +123,16 @@ export const pantry = area({
   set_stock: {
     method: 'PUT',
     path: '/api/things/{thing_id}/stock',
-    about: 'Say how much there is of a thing in one place. Counts as counted by the person, now.',
+    about:
+      'Say how much there is of a thing in one place. Counts as counted by the person, now. With only a spot, it says where in the place the thing is, and what was counted stays as it was.',
     needs: { all: ['pantry:write'] },
     reads: false,
     input: z.object({
       thing_id: IdSchema,
       place_id: place,
       level: StockLevelSchema.describe(
-        'plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows',
-      ),
+        'plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows. Leave it out to change only the spot',
+      ).optional(),
       amount: AmountSchema.optional(),
       unit: UnitSchema.optional(),
       spot: SpotSchema.optional(),
@@ -151,6 +152,7 @@ export const pantry = area({
       to_place_id: place,
       amount: AmountSchema.optional(),
       unit: UnitSchema.optional(),
+      spot: SpotSchema.optional().describe('Where in the new place, such as R2'),
       ...sent,
     }),
     output: WrittenSchema,

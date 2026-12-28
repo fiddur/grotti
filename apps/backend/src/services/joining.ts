@@ -78,8 +78,16 @@ const withoutUsedUp = (stock: Stock): Stock =>
         used_up: null,
       }
 
-const spotOfBoth = (one: Stock, other: Stock): string =>
-  [...new Set([one.spot, other.spot])].filter((spot) => spot !== '').join(', ')
+const spotOfBoth = (one: Stock, other: Stock): string => {
+  const parts = [one.spot, other.spot]
+    .flatMap((spot) => spot.split(','))
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+  const isFirst = (part: string, at: number): boolean =>
+    parts.findIndex((earlier) => nameKey(earlier) === nameKey(part)) === at
+
+  return parts.filter(isFirst).join(', ')
+}
 
 const amountsOfBoth = (both: readonly Stock[], grams_per_dl: number | null): Purchase[] => {
   const some = both.filter(({ level }) => level === 'some')

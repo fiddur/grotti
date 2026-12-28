@@ -14,6 +14,18 @@ export const releases: Release[] = [
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
       },
       {
+        sv: 'Skafferiet vet var på platsen varje vara finns, till exempel i vilken låda. Skriv A, B eller vad du vill, så visas platsen låda för låda. Du kan söka på den, inventera en i taget och ändra den utan att röra mängden',
+        en: 'The pantry knows where in a place each thing is, for example in which box. Write A, B or whatever you like, and the place is shown box by box. You can search for it, count one at a time and change it without touching the amount',
+      },
+      {
+        sv: 'Lägg till en vara på en lista med ett tryck, direkt från skafferiet när det visas efter vara. Du väljer listan en gång för alla rader, och kan ångra på samma ställe',
+        en: 'Put a thing on a list with one tap, straight from the pantry when it is shown by thing. You choose the list once for all rows, and can undo it in the same place',
+      },
+      {
+        sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
+        en: 'See one room at a time in the pantry, and sort by name or by where the things are',
+      },
+      {
         sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
         en: 'Grotti can now be translated into more languages. docs/TRANSLATING.md on GitHub tells how',
       },

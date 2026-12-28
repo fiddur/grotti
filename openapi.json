@@ -2744,7 +2744,7 @@
           "pantry"
         ],
         "summary": "Say how much there is of a thing in one place",
-        "description": "Say how much there is of a thing in one place. Counts as counted by the person, now.\n\nNeeds the right pantry:write.",
+        "description": "Say how much there is of a thing in one place. Counts as counted by the person, now. With only a spot, it says where in the place the thing is, and what was counted stays as it was.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "thing_id",
@@ -6312,6 +6312,11 @@
             "maxLength": 40,
             "description": "A unit that Grotti knows, such as g, kg, dl, l, msk, st or pkt, or any other text"
           },
+          "spot": {
+            "description": "Where in the new place, such as R2",
+            "type": "string",
+            "maxLength": 100
+          },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
             "allOf": [
@@ -7658,7 +7663,7 @@
             "pattern": "^[\\w-]{1,60}$"
           },
           "level": {
-            "description": "plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows",
+            "description": "plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows. Leave it out to change only the spot",
             "allOf": [
               {
                 "$ref": "#/components/schemas/StockLevel"
@@ -7699,8 +7704,7 @@
           }
         },
         "required": [
-          "place_id",
-          "level"
+          "place_id"
         ]
       },
       "SetStoreOrderInput": {
