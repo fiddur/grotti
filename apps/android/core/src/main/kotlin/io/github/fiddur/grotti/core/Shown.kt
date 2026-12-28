@@ -107,7 +107,7 @@ internal class OnTop(private val copy: LocalCopy, private val waiting: Waiting) 
         val seen = copy.seen
 
         return waiting.unsent().mapIndexed { at, change ->
-            Doing(change, Made(seen + 1 + at, change.stamp.seen, authorOf(person), change.stamp.madeAt))
+            Doing(change, Made(seen + 1 + at, change.stamp.seen ?: (seen + at), authorOf(person), change.stamp.madeAt))
         }
     }
 }

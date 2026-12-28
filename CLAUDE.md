@@ -59,7 +59,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
   <folder>` puts it in a new data folder and prints cookies to sign in with.
 - `docs/HOSTING.md`, `docs/apache.conf`: what someone who runs a server needs. `docs/API.md`: what someone who
-  connects an app needs.
+  connects an app needs, and `docs/ADD-FROM-ANOTHER-APP.md` the same for a recipe site, step by step.
 
 ## Code
 
