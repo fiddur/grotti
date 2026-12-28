@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core.merge
 import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.FormerName
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPart
 import io.github.fiddur.grotti.api.models.ItemPartKind
@@ -83,6 +84,8 @@ private data class NameCase(
     @SerialName("lang_names") val langNames: List<LangName>,
     val written: String,
     val shown: String,
+    @SerialName("other_names") val otherNames: List<String> = emptyList(),
+    @SerialName("former_names") val formerNames: List<FormerName> = emptyList(),
 )
 
 @Serializable
@@ -299,8 +302,12 @@ class MergeTest {
 
     @Test
     fun `shows the name in a language as in the cases`() {
-        for ((about, lang, name, langNames, written, shown) in casesIn<List<NameCase>>("merge-cases/names.json")) {
-            assertEquals(shown, nameIn(lang, name, langNames, written), about)
+        val created = Made(1, 0, elin, "2026-12-27T12:00:00.000Z")
+        for (case in casesIn<List<NameCase>>("merge-cases/names.json")) {
+            val names = ThingDetails(otherNames = NewValue(case.otherNames), langNames = case.langNames)
+            val thing = newThing("household", created, "milk", case.name, names).copy(formerNames = case.formerNames)
+
+            assertEquals(case.shown, thing.nameIn(case.lang, case.written), case.about)
         }
     }
 

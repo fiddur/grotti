@@ -23,6 +23,7 @@ import io.github.fiddur.grotti.core.merge.AddedItem
 import io.github.fiddur.grotti.core.merge.AtHomeForItem
 import io.github.fiddur.grotti.core.merge.ItemDeed
 import io.github.fiddur.grotti.core.merge.Made
+import io.github.fiddur.grotti.core.merge.NamedThings
 import io.github.fiddur.grotti.core.merge.NewPart
 import io.github.fiddur.grotti.core.merge.NewValue
 import io.github.fiddur.grotti.core.merge.ThingDeed
@@ -35,6 +36,7 @@ import io.github.fiddur.grotti.core.merge.isPutAwayAlready
 import io.github.fiddur.grotti.core.merge.mergeItem
 import io.github.fiddur.grotti.core.merge.mergeThing
 import io.github.fiddur.grotti.core.merge.newThing
+import io.github.fiddur.grotti.core.merge.thingIdAfter
 import io.github.fiddur.grotti.core.merge.thingToAddTo
 import io.github.fiddur.grotti.core.merge.thingToPutIn
 import io.github.fiddur.grotti.core.merge.withTotals
@@ -156,7 +158,7 @@ private fun withHome(list: ItemsHere, pantry: PantryHere?): ItemsHere {
             if (isPantryChanged || item.id in list.unsent) {
                 val thing = pantry.things.of(item)
                 item.withTotals(AtHomeForItem(thing?.stock.orEmpty().map { it.atHome }, thing?.gramsPerDl))
-                    .copy(nameHere = list.language?.let { lang -> thing?.run { nameIn(lang, name, langNames.orEmpty(), item.name) } })
+                    .copy(nameHere = list.language?.let { thing?.nameIn(it, item.name) })
             } else {
                 item
             }
@@ -246,15 +248,18 @@ private fun sectionBefore(items: List<Item>, name: String): String? =
 private fun withDeed(item: Item, things: Things?, made: Made, deed: ItemDeed): Item {
     val merged = mergeItem(item, made, deed)
 
-    return if (deed is ItemDeed.Tick || deed is ItemDeed.Untick) merged else linkedAgain(item, merged, things).withTotals(null)
+    return if (deed is ItemDeed.Tick || deed is ItemDeed.Untick) {
+        merged
+    } else {
+        linkedAgain(item, merged, things, made, deed).withTotals(null)
+    }
 }
 
-/** Another name makes it another thing. */
-private fun linkedAgain(before: Item, after: Item, things: Things?): Item {
-    if (things == null || nameKey(before.name) == nameKey(after.name)) return after
-    val isNeeded = after.parts.any { it.kind == ItemPartKind.NEED }
+private fun linkedAgain(before: Item, after: Item, things: Things?, made: Made, deed: ItemDeed): Item {
+    if (things == null) return after
+    val about = NamedThings(known = after.thingId?.let(things::withId), named = things.named(after.name))
 
-    return after.copy(thingId = things.named(after.name)?.id ?: after.thingId.takeIf { isNeeded })
+    return after.copy(thingId = thingIdAfter(before, after, made, deed, about))
 }
 
 private fun isMeant(item: Item, change: WaitingChange): Boolean {

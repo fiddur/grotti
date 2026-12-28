@@ -1,13 +1,16 @@
 package io.github.fiddur.grotti.core.merge
 
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.FormerName
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.Stock
 import io.github.fiddur.grotti.api.models.StockAdded
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.core.isFormerName
 import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.namesBeside
 
@@ -89,6 +92,17 @@ private fun Thing.nameFor(named: LangName): String = langNames.orEmpty().find { 
 private val LangName.field: String
     get() = "lang_names.${lang.value}"
 
+/** What it was ever called, but is not now, so that a row where that was written shows what came instead. */
+private fun Thing.withFormerNames(names: List<FormerName>): Thing {
+    fun FormerName.isNow() = nameKey(name) == nameKey(lang?.let { nameFor(LangName(it, "")) } ?: this@withFormerNames.name)
+    fun FormerName.text() = "${lang?.value.orEmpty()} ${nameKey(name)}"
+    val former = (formerNames.orEmpty() + names).filter { it.name.isNotEmpty() && !it.isNow() }
+        .sortedBy { "${it.text()} ${it.name}" }
+        .associateBy { it.text() }
+
+    return copy(formerNames = former.values.toList())
+}
+
 private fun Thing.written(made: Made, details: ThingDetails): Thing {
     val before = Fields(seq, written)
     val at = written.toMutableMap()
@@ -111,7 +125,12 @@ private fun Thing.written(made: Made, details: ThingDetails): Thing {
         langNames = details.langNames?.fold(langNames.orEmpty()) { names, new ->
             names.with(new.copy(name = last(new.field, NewValue(new.name), nameFor(new))))
         } ?: langNames,
-    ).copy(written = at)
+    ).copy(written = at).withFormerNames(
+        listOf(FormerName(name = name), FormerName(name = details.name?.value ?: name)) +
+            details.langNames.orEmpty().flatMap {
+                listOf(FormerName(lang = it.lang, name = nameFor(it)), FormerName(lang = it.lang, name = it.name))
+            },
+    )
 }
 
 private fun Thing.withNames(names: List<String>): Thing {
@@ -124,7 +143,8 @@ private fun Thing.withNames(names: List<String>): Thing {
 /** Fills in what nobody has written. */
 private fun Thing.addedAgain(made: Made, deed: ThingDeed.AddAgain): Thing {
     val (id, name, details) = deed
-    val (new, known) = details.langNames.orEmpty().partition { it.field !in written && nameFor(it).isEmpty() }
+    val (new, others) = details.langNames.orEmpty().partition { it.field !in written && nameFor(it).isEmpty() }
+    val known = others.filter { nameKey(it.name) != nameKey(nameFor(it)) }
 
     return withNames(listOf(name) + namesBeside(details.otherNames?.value.orEmpty(), known)).copy(
         langNames = new.fold(langNames.orEmpty()) { names, one -> names.with(one) },
@@ -258,6 +278,7 @@ fun newThing(householdId: String, made: Made, id: String, name: String, details:
         name = name,
         otherNames = details.otherNames?.value.orEmpty(),
         langNames = details.langNames.orEmpty().fold(emptyList()) { names, one -> names.with(one) },
+        formerNames = emptyList(),
         note = details.note?.value.orEmpty(),
         sectionId = details.sectionId?.value,
         usualPlaceId = details.usualPlaceId?.value,
@@ -297,6 +318,28 @@ fun thingToAddTo(
     return inOrder.find { it.hasId(id) }
         ?: same.find { it.removed == null }
         ?: same.find { it.removed.isUnknownTo(made) }
+}
+
+/** Whether it was called [name] when something was [made] by someone who did not know better. */
+private fun Thing.wasCalledThen(name: String, made: Made): Boolean =
+    formerNames.orEmpty().filter { nameKey(it.name) == nameKey(name) }
+        .mapNotNull { one -> written[one.lang?.let { LangName(it, "").field } ?: "name"] }
+        .map { compareTimes(it, made.at) }
+        .any { it > 0 || (it == 0 && seq > made.seen) }
+
+/** What a change to an item is about: the thing that it was before, if it is [known], and the one with its name now. */
+data class NamedThings(val known: Thing?, val named: Thing?)
+
+/** Another name makes it another thing. So does a name that the thing no longer has, when someone writes it again. */
+fun thingIdAfter(before: Item, after: Item, made: Made, deed: ItemDeed, things: NamedThings): String? {
+    val (known, named) = things
+    val writes = (deed as? ItemDeed.WriteDetails)?.name?.value
+    val isWrittenAgain =
+        known != null && known.isFormerName(after.name) && writes != null && nameKey(writes) == nameKey(after.name)
+    if (nameKey(before.name) == nameKey(after.name) && !isWrittenAgain) return after.thingId
+    val isStillIt = after.parts.any { it.kind == ItemPartKind.NEED } || known?.wasCalledThen(after.name, made) == true
+
+    return named?.id ?: after.thingId.takeIf { isStillIt }
 }
 
 /** The thing that an item goes to when it is put away. */

@@ -201,6 +201,20 @@ describe('a name that is replaced', () => {
     expect(await named()).toEqual([['Mjölk', 'Mellanmjölk']])
   })
 
+  it('still leads to the row where it was written, and to something new when that is gone', async () => {
+    const { ask, elin, list_id, call, add, written, named, itemsFor } = await openHome({ name: 'Mjölk' })
+    await written('sv')
+    await add({ name: 'Mjölk', amount: 1, unit: 'l' })
+    await call('Mjölk', undefined, { name: 'Lättmjölk' })
+    await add({ name: 'mjölk', amount: 2, unit: 'l' })
+    expect(await itemsFor()).toMatchObject([{ name_here: 'Lättmjölk', total: [{ amount: 3, unit: 'l' }] }])
+
+    await ask(elin, 'remove_item', { list_id, item_id: (await itemsFor())[0]?.id ?? '' })
+    await add({ name: 'Mjölk' })
+    expect(await named()).toEqual([['Mjölk', undefined]])
+    expect((await itemsFor())[0]?.thing_id).toBeNull()
+  })
+
   it('is not what the thing is found by any longer', async () => {
     const { call, add, written, itemsFor } = await openHome({
       name: 'Mjölk',

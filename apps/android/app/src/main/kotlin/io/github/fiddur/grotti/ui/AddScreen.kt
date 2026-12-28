@@ -54,6 +54,7 @@ import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.oftenBought
 import io.github.fiddur.grotti.core.readItem
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.toldApart
 import kotlinx.coroutines.delay
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -168,8 +169,8 @@ fun OftenBought(account: Account, open: OpenList, shown: ShownList, onAdd: (Writ
             often.map { known ->
                 {
                     val isAdded = shown.itemOf(known) != null
-                    val about = if (isAdded) stringResource(R.string.on_list_already) else aboutOften(known, showing)
-                    Offer(known.name, about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
+                    val about = listOfNotNull(often.toldApart(known), aboutOften(known, showing).ifEmpty { null }).joinToString()
+                    Offer(known.name, if (isAdded) stringResource(R.string.on_list_already) else about, "", isAdded) { onAdd(WrittenItem(known.name, null, null), known.thingId) }
                 }
             },
         )
@@ -189,9 +190,11 @@ private fun Offers(
     val matching = remember(shown, written.name, asked) {
         shown.matching(written.name, asked, before[0]).also { before[0] = it }
     }
+    val all = listOfNotNull(matching.same) + matching.others
     val amount = written.amount?.let { showQuantities(listOf(Quantity(it, written.unit)), showing) }.orEmpty()
     fun offer(known: Suggestion): @Composable () -> Unit = {
-        Offer(known.name, aboutMatch(shown, known, written, showing), amount) {
+        val about = listOfNotNull(all.toldApart(known), aboutMatch(shown, known, written, showing)).joinToString()
+        Offer(known.name, about, amount) {
             onAdd(written.copy(name = known.name), known.thingId)
         }
     }

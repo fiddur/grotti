@@ -292,6 +292,13 @@ called what someone wrote. With a language, things that the pantry knows are sho
 can have a list in English and another in Swedish. An item then has a `name_here` besides its `name`. Show `name_here`
 when it is there. `replace_needs` and `add_items` take a name in any language that the thing has one in.
 
+When a thing gets another name, the old one goes in its `former_names`, with the `lang` it was in or none for the main
+name. What was written on a list by a former name is shown by the one that came instead. A former name does not find the
+thing in the pantry.
+
+Two things can have the same name in one language. `suggest_things` then tells them apart by `thing_name`, what the pantry
+calls each of them, which is left out when it is the same as `name`. Send its `thing_id` with what you add.
+
 ## Recipes
 
 A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on their account page. An app with

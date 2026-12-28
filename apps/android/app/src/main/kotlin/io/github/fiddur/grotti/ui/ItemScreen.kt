@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -139,15 +140,15 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
 private fun Name(item: Item, namingOf: (name: String) -> Naming?, make: Make) {
     val focus = LocalFocusManager.current
     var written by rememberSaveable(stateSaver = nameInBundle) { mutableStateOf(NameWritten(item.name)) }
-    var remembers by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var remembers by rememberSaveable { mutableStateOf(false) }
     val naming = if (written.text.trim() == item.name) null else namingOf(written.text)
-    val isRemembered = remembers ?: naming?.isFirst ?: false
+    val asked = remember { arrayOfNulls<Naming>(1) }.also { if (naming != null) it[0] = naming }[0]
     val save = {
         val (after, name) = written.done(item.name)
         written = after
         if (name != null) {
-            val remembered = naming.takeIf { isRemembered }
-            remembers = null
+            val remembered = naming.takeIf { remembers }
+            remembers = false
             make {
                 // Something that has just been removed would come back by this.
                 if (list(item.listId)?.item(item.id) != null) {
@@ -173,16 +174,18 @@ private fun Name(item: Item, namingOf: (name: String) -> Naming?, make: Make) {
             label = stringResource(R.string.name),
             onEnter = { focus.clearFocus() },
         )
-        if (naming != null) {
-            Rows(
-                listOf {
-                    Toggle(
-                        stringResource(R.string.remember_name_in, languageName(naming.lang)),
-                        stringResource(R.string.remember_name_in_text, naming.thing.name),
-                        isRemembered,
-                    ) { remembers = it }
-                },
-            )
+        if (asked != null) {
+            Box(if (naming == null) Modifier.onlyRoom() else Modifier) {
+                Rows(
+                    listOf {
+                        Toggle(
+                            stringResource(R.string.remember_name_in, languageName(asked.lang)),
+                            stringResource(R.string.remember_name_in_text, asked.thing.name),
+                            remembers,
+                        ) { remembers = it }
+                    },
+                )
+            }
         }
     }
 }

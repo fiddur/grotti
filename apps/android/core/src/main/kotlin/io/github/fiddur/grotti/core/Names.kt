@@ -28,14 +28,32 @@ fun Thing.isCalled(name: String): Boolean = (namesBeside + this.name).any { name
 private fun List<LangName>.langsOf(name: String): List<Lang> =
     filter { nameKey(it.name) == nameKey(name) }.map { it.lang }
 
-/** What was [written] stays, unless it is known to be in another language or is the main name. */
-fun nameIn(lang: Lang, name: String, langNames: List<LangName>, written: String): String {
-    val own = langNames.langsOf(written)
-    val isAnotherName = own.isEmpty() && nameKey(written) != nameKey(name)
-    if (lang in own || isAnotherName) return written
+/** What it was called in each language, but is not any more. */
+private val Thing.formerly: List<LangName>
+    get() = formerNames.orEmpty().mapNotNull { one -> one.lang?.let { LangName(it, one.name) } }
 
-    return langNames.find { it.lang == lang }?.name
-        ?: if (own.isNotEmpty() && langNames.langsOf(name).isEmpty()) name else written
+fun Thing.isFormerName(name: String): Boolean =
+    !isCalled(name) && formerNames.orEmpty().any { nameKey(it.name) == nameKey(name) }
+
+/** What has come instead of what was [written], if it is a name that the thing had. */
+private fun Thing.nameNow(written: String): String {
+    if (!isFormerName(written)) return written
+    val lang = formerly.langsOf(written).firstOrNull()
+
+    return langNames.orEmpty().find { it.lang == lang }?.name ?: name
+}
+
+/** What was [written] stays, unless it is a former name, is known to be in another language or is the main name. */
+fun Thing.nameIn(lang: Lang, written: String): String {
+    val names = langNames.orEmpty()
+    val now = nameNow(written)
+    val isMain = nameKey(now) == nameKey(name)
+    val known = names.langsOf(now)
+    val own = if (known.isNotEmpty() || isMain) known else formerly.langsOf(now)
+    val isAnotherName = own.isEmpty() && !isMain
+    if (lang in own || isAnotherName) return now
+
+    return names.find { it.lang == lang }?.name ?: if (own.isNotEmpty() && names.langsOf(name).isEmpty()) name else now
 }
 
 /** Something on a list, called what the list shows. */
@@ -52,8 +70,8 @@ fun Thing.namesToAskFor(lists: List<ListSummary>): List<LangName> {
     }
 }
 
-/** A thing that got a new name on a list. [isFirst] when it had none in the language of the list. */
-data class Naming(val thing: Thing, val lang: Lang, val name: String, val isFirst: Boolean)
+/** A thing that got a new name on a list. */
+data class Naming(val thing: Thing, val lang: Lang, val name: String)
 
 /** What a new name on a list can be remembered as. */
 fun Things.naming(list: ListSummary, item: Item, name: String): Naming? {
@@ -61,5 +79,5 @@ fun Things.naming(list: ListSummary, item: Item, name: String): Naming? {
     val thing = item.thingId?.let { id -> all.find { it.removed == null && it.hasId(id) } } ?: return null
     if (name.isBlank() || thing.isCalled(name)) return null
 
-    return Naming(thing, lang, name.trim(), thing.langNames.orEmpty().none { it.lang == lang })
+    return Naming(thing, lang, name.trim())
 }

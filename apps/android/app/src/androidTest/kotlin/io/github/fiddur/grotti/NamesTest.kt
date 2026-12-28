@@ -105,7 +105,6 @@ class NamesTest {
         press(CORN)
         write(R.string.name, "corn cobs")
         val remembering = hasText(say(R.string.remember_name_in, english))
-        press(remembering)
         waitFor(remembering and isOff())
         press(remembering)
         waitFor(remembering and isOn())
