@@ -33,11 +33,15 @@ export const releases: Release[] = [
         sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
         en: 'Invite the whole family to the household with a single link, for example in the family chat. It works for several people for seven days, unless you choose that it is for one person only. It stops working if someone leaves the household or is removed',
       },
+      {
+        sv: 'Det du skriver för att lägga till på en lista tappas inte om du börjar skriva i samma stund som listan öppnas',
+        en: 'What you write to add to a list is not lost if you start writing the moment the list opens',
+      },
     ],
   },
   {
     version: '0.2.0',
-    date: '2026-12-27',
+    date: '2026-12-28',
     notes: [
       {
         sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
@@ -56,8 +60,8 @@ export const releases: Release[] = [
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
       {
-        sv: 'Skafferiet och recepten från Byggvir finns nu också i Androidappen, med samma funktioner som på webben',
-        en: 'The pantry and the recipes from Byggvir are now in the Android app too, with the same functions as on the web',
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och listor och skafferi också utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
       },
       {
         sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
@@ -72,8 +76,12 @@ export const releases: Release[] = [
         en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
       },
       {
-        sv: 'När du inte har några listor kan du ge den första ett namn och välja vem som ser den direkt på Androidappens startsida, som på webben',
-        en: 'When you have no lists, you can name the first one and choose who sees it right on the start page of the Android app, as on the web',
+        sv: 'Om du byter hushåll innan du gör din första lista hamnar den i rätt hushåll',
+        en: 'If you switch household before you make your first list, it is made in the right household',
+      },
+      {
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp också när du har rullat ned på sidan',
+        en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
       },
     ],
   },

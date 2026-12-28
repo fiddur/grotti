@@ -131,7 +131,8 @@ export const databaseShelf = (version: string, newId: () => string): DatabaseShe
           const ids = String(saved.get(ORDER) ?? '').split(' ')
           const lists = ids.flatMap((id) => saved.get(`${LIST}${id}`) ?? [])
           const pantries = [...saved].flatMap(([key, value]) => (key.startsWith(PANTRY) ? [value] : []))
-          run(opened({ ...Object.fromEntries(saved), lists, pantries }, version), saved)
+          const rest = [...saved].filter(([key]) => ![ORDER, LIST, PANTRY].some((own) => key.startsWith(own)))
+          run(opened({ ...Object.fromEntries(rest), lists, pantries }, version), saved)
         })
       }
 

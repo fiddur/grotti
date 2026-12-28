@@ -8,13 +8,13 @@ import { call } from '../api.ts'
 import { Button, Choice, Form, TextField } from '../form.tsx'
 import { InviteDialog } from '../invite.tsx'
 import { Card, Loaded, Page } from '../page.tsx'
-import { NotFound } from '../pages/not-found.tsx'
 import { AlwaysAtHome } from '../pantry/always.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { useAnswer, useDoing } from '../use.ts'
 import { People } from './people.tsx'
 import { Places } from './places.tsx'
 import { StoreOrder } from './store-order.tsx'
+import { WithoutHousehold } from './without.tsx'
 
 export interface InHousehold {
   here: Here
@@ -121,7 +121,7 @@ const HouseholdById = ({ here, household_id }: { here: Here; household_id: strin
 
 export const HouseholdPage = ({ here }: { here: Here }) =>
   here.household === undefined ? (
-    <NotFound say={here.say} />
+    <WithoutHousehold here={here} title={here.say('household')} />
   ) : (
     <HouseholdById key={here.household.id} here={here} household_id={here.household.id} />
   )

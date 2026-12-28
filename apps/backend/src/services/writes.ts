@@ -23,6 +23,7 @@ import type { PartExtras } from './items.ts'
 
 import { change, comment, item, itemAlias, itemPart, place, section, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
+import { isOutsider, listSeenOrDeleted } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING } from './changes.ts'
 import { itemIdsLike, itemIdsNamed, moveItemInto, readItems, saveItem } from './items.ts'
@@ -314,7 +315,7 @@ export const writeItem = (
   }
   db.update(change).set({ object_id: merged.id }).where(eq(change.seq, made.seq)).run()
   const earlier = before.find(({ id }) => id === merged.id)
-  saveItem(db, linkedByName(db, household_id, earlier, merged), extras)
+  saveItem(db, linkedByName(call, earlier, merged), extras)
   needAgain(db, earlier, merged, deed.did)
   tellAboutKept(db, { list_id, item_id: merged.id }, earlier, merged, {
     by: by.id,
@@ -327,14 +328,16 @@ export const writeItem = (
 }
 
 const linkedByName = (
-  db: Database,
-  household_id: string | null,
+  { deps: { db }, viewer }: SignedInCall,
   before: Item | undefined,
   after: Item,
 ): Item => {
   if (before === undefined || nameKey(before.name) === nameKey(after.name)) return after
-  const named = household_id === null ? null : thingNamed(db, household_id, after.name)
+  const seen = listSeenOrDeleted(db, viewer, after.list_id)
+  const { household_id } = seen.list
   const isNeeded = after.parts.some(({ kind }) => kind === 'need')
+  if (isNeeded && isOutsider(seen)) return after
+  const named = household_id === null ? null : thingNamed(db, household_id, after.name)
 
   return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
 }

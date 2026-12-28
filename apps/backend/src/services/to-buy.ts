@@ -6,7 +6,7 @@ import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { Doing } from './sight.ts'
 
-import { item, list, thing } from '../db/schema.ts'
+import { item, itemPart, list, thing } from '../db/schema.ts'
 import { logChange } from './changes.ts'
 import { linkToThing, readItems } from './items.ts'
 import { thingNamed } from './things.ts'
@@ -41,7 +41,8 @@ const itemsWithout = (db: Database, { household_id, name, other_names }: Thing) 
 
 type OnList = ReturnType<typeof itemsOf>[number]
 
-const amountsOf = ({ total, to_buy, enough }: Item): string => JSON.stringify([total, to_buy, enough])
+const amountsOf = ({ total, bought, to_buy, enough }: Item): string =>
+  JSON.stringify([total, bought, to_buy, enough])
 
 const amountsOn = (db: Database, items: readonly OnList[]): Map<string, string> =>
   items.length === 0
@@ -63,9 +64,40 @@ const newThingsFor = (db: Database, saved: Thing, known: readonly OnList[]) =>
         return thing_id === null ? [] : [{ one, thing_id }]
       })
 
+const logItems = (db: Database, { at, by }: Doing, items: Iterable<OnList>): void => {
+  for (const { id, list_id, household_id } of items) {
+    const about = { kind: 'item' as const, object_id: id, list_id, household_id }
+    const seq = logChange(db, { at, made_at: at, by, ...about })
+    db.update(item).set({ seq }).where(eq(item.id, id)).run()
+  }
+}
+
+export const changingBought = (
+  db: Database,
+  doing: Doing,
+  need_set_ids: readonly string[],
+  save: () => void,
+): string[] => {
+  const needed = db
+    .select({ id: itemPart.item_id })
+    .from(itemPart)
+    .where(inArray(itemPart.need_set_id, [...need_set_ids]))
+  const shown = onLists(db)
+    .where(inArray(item.id, needed))
+    .all()
+    .filter(({ is_shown }) => is_shown)
+  const before = amountsOn(db, shown)
+  save()
+  const after = amountsOn(db, shown)
+  const changed = shown.filter(({ id }) => before.get(id) !== after.get(id))
+  logItems(db, doing, changed)
+
+  return changed.map(({ id }) => id)
+}
+
 export const changingToBuy = (
   db: Database,
-  { at, by }: Doing,
+  doing: Doing,
   saved: Thing,
   save: () => void,
   joined_id: string | null = null,
@@ -86,9 +118,5 @@ export const changingToBuy = (
     ].map((one) => [one.id, one]),
   )
 
-  for (const { id, list_id, household_id } of changed.values()) {
-    const about = { kind: 'item' as const, object_id: id, list_id, household_id }
-    const seq = logChange(db, { at, made_at: at, by, ...about })
-    db.update(item).set({ seq }).where(eq(item.id, id)).run()
-  }
+  logItems(db, doing, changed.values())
 }
