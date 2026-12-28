@@ -8,6 +8,7 @@ import { home } from './home.ts'
 import { household } from './household.ts'
 import { ica } from './ica.ts'
 import { join } from './join.ts'
+import { legal } from './legal.ts'
 import { lists } from './lists.ts'
 import { mails } from './mails.ts'
 import { navigation } from './navigation.ts'
@@ -27,6 +28,7 @@ const texts = {
     ...household.sv,
     ...ica.sv,
     ...join.sv,
+    ...legal.sv,
     ...lists.sv,
     ...mails.sv,
     ...navigation.sv,
@@ -45,6 +47,7 @@ const texts = {
     ...household.en,
     ...ica.en,
     ...join.en,
+    ...legal.en,
     ...lists.en,
     ...mails.en,
     ...navigation.en,

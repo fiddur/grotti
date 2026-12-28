@@ -1,4 +1,5 @@
 import type { HouseholdSummary, Lang, Me } from '@grotti/shared'
+import type { JSX } from 'preact'
 
 import { localPath, pickLang, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
@@ -25,6 +26,7 @@ import { ChangeAppPage } from './pages/change-app.tsx'
 import { ChangelogPage } from './pages/changelog.tsx'
 import { ConnectPage } from './pages/connect.tsx'
 import { Home } from './pages/home.tsx'
+import { LegalLinks, PrivacyPage, TermsPage } from './pages/legal.tsx'
 import { NewKeyPage } from './pages/new-key.tsx'
 import { NotFound } from './pages/not-found.tsx'
 import { CountPage } from './pantry/count.tsx'
@@ -60,6 +62,7 @@ const About = ({ here: { say } }: { here: Here }) => {
       <a href="/changelog">{say('whats_new')}</a>
       {answer.value.android_app === null ? null : <a href="/app">{say('get_app')}</a>}
       <a href={answer.value.source_url}>{say('source')}</a>
+      <LegalLinks say={say} />
     </footer>
   )
 }
@@ -151,15 +154,20 @@ const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; 
   )
 }
 
+const forAnyone: Record<string, ((outer: Outer, server: string) => JSX.Element) | undefined> = {
+  '/app': ({ say }, server) => <AppPage say={say} server={server} />,
+  '/app/link': ({ say }, server) => <AppLinkPage say={say} server={server} />,
+  '/app/byggvir': ({ say }, server) => <AppByggvirPage say={say} server={server} />,
+  '/privacy': ({ lang, say }) => <PrivacyPage lang={lang} say={say} />,
+  '/terms': ({ lang, say }) => <TermsPage lang={lang} say={say} />,
+}
+
 const Pages = ({ now, live, known, outer }: { now: LiveNow; live: Live; known: Known; outer: Outer }) => {
   const { url, path, query } = useLocation()
   const { state, me } = known
 
-  const server = state.address ?? location.origin
-
-  if (path === '/app') return <AppPage say={outer.say} server={server} />
-  if (path === '/app/link') return <AppLinkPage say={outer.say} server={server} />
-  if (path === '/app/byggvir') return <AppByggvirPage say={outer.say} server={server} />
+  const page = forAnyone[path]
+  if (page !== undefined) return page(outer, state.address ?? location.origin)
   if (path === '/setup') return <Setup outer={outer} />
   if (state.needs_setup) return <GoTo path="/setup" />
   if (path === '/join') return <Join outer={outer} live={live} me={me ?? undefined} />

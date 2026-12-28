@@ -210,6 +210,24 @@ class SettingsTest {
         waitFor(R.string.find_user)
         goBack()
 
+        press(R.string.this_server)
+        write(R.string.run_by, "Elin Ek")
+        press(R.string.save)
+        waitOnServer("Who runs the server") { server.getServerSettings().runBy == "Elin Ek" }
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
+        write(R.string.contact_email, "elin@example.org")
+        press(R.string.save)
+        waitOnServer("The email for questions") { server.getServerSettings().contactEmail == "elin@example.org" }
+        picture("server-contact")
+        write(R.string.contact_email, "")
+        press(R.string.save)
+        waitOnServer("No email for questions") { server.getServerSettings().contactEmail == "" }
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
+        write(R.string.run_by, "")
+        press(R.string.save)
+        waitOnServer("Nobody who runs the server") { server.getServerSettings().runBy == "" }
+        goBack()
+
         press(R.string.assistants_and_apps)
         turnsOffAndOn(R.string.keys_on) { keysOn }
         picture("server-apps")

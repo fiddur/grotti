@@ -64,8 +64,9 @@ const startGrotti = async () => {
 const until = async (what: string, isSo: () => boolean) => {
   const deadline = Date.now() + 15_000
   while (!isSo()) {
-    if (Date.now() > deadline)
-      {throw new Error(`Tryout failed: ${what}. ICA has ${JSON.stringify(there.rows)}`)}
+    if (Date.now() > deadline) {
+      throw new Error(`Tryout failed: ${what}. ICA has ${JSON.stringify(there.rows)}`)
+    }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   ok(true, what)

@@ -6,6 +6,8 @@ export interface SignInState {
   signed_in: boolean
   name: string
   address: string | null
+  run_by?: string
+  contact_email?: string
   who_can_join: WhoCanJoin
   google: boolean
   oidc: string | null

@@ -2,6 +2,28 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Koppla en lista till en av dina listor hos ICA, så hålls de lika: saker, mängder och vad som är avbockat går åt båda hållen. Du kopplar under ICA i listans meny. Den som sköter servern slår på det under Inställningar, och servern måste stå i Sverige',
+        en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
+      },
+      {
+        sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
+        en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
+      },
+      {
+        sv: 'Den som sköter servern kan skriva vem det är och vart man vänder sig med frågor. Det står under Inställningar och visas på de två sidorna',
+        en: 'Whoever runs the server can write who they are and where to send questions. It is under Settings, and shown on the two pages',
+      },
+      {
+        sv: 'Gamla inbjudningar, med e-postadressen de skickades till, tas bort 30 dagar efter att de har slutat gälla',
+        en: 'Old invitations, with the email address they were sent to, are deleted 30 days after they have stopped working',
+      },
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-27',
     notes: [

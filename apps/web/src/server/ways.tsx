@@ -15,10 +15,12 @@ const turningOff = { conflict: 'lock_yourself_out' } as const
 
 const settingUp = { conflict: 'not_complete' } as const
 
+const addressOf = ({ address }: Setting['settings']): string => address ?? location.origin
+
 const RedirectAddress = ({ here: { say }, settings, of }: Setting & { of: ProviderKey }) => (
   <CopyField
     label={say('redirect_address')}
-    text={`${settings.address ?? location.origin}/api/auth/${of}/callback`}
+    text={`${addressOf(settings)}/api/auth/${of}/callback`}
     say={say}
   />
 )
@@ -65,6 +67,8 @@ const SetUpGoogle = (all: Setting & { onClose: () => void }) => {
   return (
     <Dialog title="Google" say={say} onClose={onClose}>
       <RedirectAddress {...all} of="google" />
+      <CopyField label={say('privacy_address')} text={`${addressOf(settings)}/privacy`} say={say} />
+      <CopyField label={say('terms_address')} text={`${addressOf(settings)}/terms`} say={say} />
       <Form doing={doing} onSubmit={() => void doing.run(save, settingUp)}>
         <TextField
           label={say('client_id')}
