@@ -193,7 +193,9 @@ try {
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
   await page.getByText('ICA wants you to sign in again').waitFor({ timeout: 45_000 })
   ok(true, 'the list says when ICA wants a new sign-in')
-  await inEveryLook('ica-again', at_list, (own) => own.locator('.notice .button').waitFor())
+  await inEveryLook('ica-again', at_list, (own) =>
+    own.locator('.notice .button').filter({ visible: true }).waitFor(),
+  )
   await inEveryLook('ica-again-start', '/', (own) => own.locator('.notice').waitFor())
   await inEveryLook('ica-again-account', '/account', (own) => own.getByText(/Handla/).waitFor())
   const maja = await signedIn(first, people.maja.token)

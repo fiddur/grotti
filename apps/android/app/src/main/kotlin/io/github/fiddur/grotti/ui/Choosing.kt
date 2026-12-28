@@ -71,26 +71,44 @@ fun <One> Segments(
     }
 }
 
-/** One of several to look at, which may be more than there is room for. */
+/**
+ * One of several to look at, which may be more than there is room for. Those in [done] have a check on the corner, which
+ * takes no room and is read aloud so.
+ */
 @Composable
-fun <One> Chips(options: List<Pair<One, String>>, chosen: One, modifier: Modifier = Modifier, onChoose: (One) -> Unit) =
+fun <One> Chips(
+    options: List<Pair<One, String>>,
+    chosen: One,
+    modifier: Modifier = Modifier,
+    done: Map<One, String> = emptyMap(),
+    onChoose: (One) -> Unit,
+) =
     Row(
         modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (one, name) ->
             val isChosen = one == chosen
-            Box(
-                Modifier
-                    .clip(CircleShape)
-                    .background(if (isChosen) colors.highlight else colors.surface)
-                    .border(1.dp, if (isChosen) colors.highlight else colors.line, CircleShape)
-                    .selectable(isChosen, role = Role.RadioButton, onClick = { onChoose(one) })
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(name, style = Type.strong)
+            val said = done[one]
+            Box {
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(if (isChosen) colors.highlight else colors.surface)
+                        .border(1.dp, if (isChosen) colors.highlight else colors.line, CircleShape)
+                        .selectable(isChosen, role = Role.RadioButton, onClick = { onChoose(one) })
+                        .then(if (said == null) Modifier else Modifier.semantics { contentDescription = said })
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(name, style = Type.strong)
+                }
+                if (said != null) {
+                    Box(Modifier.align(Alignment.TopEnd).background(colors.link, CircleShape).padding(2.dp)) {
+                        Drawing(Icons.check, size = 14.dp, tint = colors.surface)
+                    }
+                }
             }
         }
     }

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
@@ -1667,7 +1667,7 @@
           "items"
         ],
         "summary": "Change the name of an item, or the section of the store it is in",
-        "description": "Change the name of an item, or the section of the store it is in.\n\nNeeds the right lists:write.",
+        "description": "Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -1942,6 +1942,68 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RemoveItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lists/{list_id}/items/{item_id}/merge": {
+      "post": {
+        "operationId": "merge_items",
+        "tags": [
+          "items"
+        ],
+        "summary": "Make two items on a list one, such as Milk and Mjölk",
+        "description": "Make two items on a list one, such as Milk and Mjölk. The item keeps its name and gets the amounts, recipes, needs and comments of the other, whose id then works for it. It counts as ticked off only if both were. With in_pantry_too the household also remembers that they are the same: the names belong to one thing from then on, and if both were in the pantry, what there is of them is added up. It cannot be undone.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeItemsInput"
               }
             }
           }
@@ -2622,6 +2684,59 @@
         }
       }
     },
+    "/api/things/{thing_id}/merge": {
+      "post": {
+        "operationId": "merge_things",
+        "tags": [
+          "pantry"
+        ],
+        "summary": "Make two things in the pantry one, such as Milk and Mjölk",
+        "description": "Make two things in the pantry one, such as Milk and Mjölk. The thing keeps its name, and gets the names, notes and comments of the other, whose id then works for it. What there is of both is added up in each place. It cannot be undone.\n\nNeeds the right pantry:write.",
+        "parameters": [
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeThingsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/things/{thing_id}/stock": {
       "put": {
         "operationId": "set_stock",
@@ -2629,7 +2744,7 @@
           "pantry"
         ],
         "summary": "Say how much there is of a thing in one place",
-        "description": "Say how much there is of a thing in one place. Counts as counted by the person, now.\n\nNeeds the right pantry:write.",
+        "description": "Say how much there is of a thing in one place. Counts as counted by the person, now. With only a spot, it says where in the place the thing is, and what was counted stays as it was.\n\nNeeds the right pantry:write.",
         "parameters": [
           {
             "name": "thing_id",
@@ -6109,6 +6224,68 @@
         ],
         "description": "Someone in a household"
       },
+      "MergeItemsInput": {
+        "type": "object",
+        "properties": {
+          "other_id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,60}$",
+            "description": "The item that goes into this one"
+          },
+          "in_pantry_too": {
+            "description": "Needs the right pantry:write too, and a list in a household, for one who is not a guest there. Does nothing if neither is in the pantry",
+            "type": "boolean"
+          },
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "other_id"
+        ]
+      },
+      "MergeThingsInput": {
+        "type": "object",
+        "properties": {
+          "other_id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,60}$",
+            "description": "The thing that goes into this one"
+          },
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "other_id"
+        ]
+      },
       "MoveStockInput": {
         "type": "object",
         "properties": {
@@ -6134,6 +6311,11 @@
             "minLength": 1,
             "maxLength": 40,
             "description": "A unit that Grotti knows, such as g, kg, dl, l, msk, st or pkt, or any other text"
+          },
+          "spot": {
+            "description": "Where in the new place, such as R2",
+            "type": "string",
+            "maxLength": 100
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
@@ -7481,7 +7663,7 @@
             "pattern": "^[\\w-]{1,60}$"
           },
           "level": {
-            "description": "plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows",
+            "description": "plenty: nothing needs to be bought. some: an amount may be given. out: none left. not_counted: nobody knows. Leave it out to change only the spot",
             "allOf": [
               {
                 "$ref": "#/components/schemas/StockLevel"
@@ -7522,8 +7704,7 @@
           }
         },
         "required": [
-          "place_id",
-          "level"
+          "place_id"
         ]
       },
       "SetStoreOrderInput": {
@@ -8275,6 +8456,12 @@
             "description": "An empty text: no section",
             "type": "string",
             "pattern": "^[\\w-]{0,60}$"
+          },
+          "section_name": {
+            "description": "The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",

@@ -25,9 +25,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.AddCommentInput
 import io.github.fiddur.grotti.api.models.AddItemsInput
+import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.SectionInput
 import io.github.fiddur.grotti.api.models.SetItemAmountInput
+import io.github.fiddur.grotti.api.models.SetStoreOrderInput
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.instantOf
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +54,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+private const val NEW_SECTION = "Från gården"
 private const val WAIT = 30_000L
 private const val LONG_WAIT = 90_000L
 private const val OFFLINE = 8_000L
@@ -210,6 +214,10 @@ class ShoppingTest {
         write(R.string.add, "sylt")
         enter("sylt")
         waitFor(R.string.added_now, "sylt")
+        waitFor(R.string.just_added)
+        waitFor(hasContentDescription(say(R.string.tick_off, "Mjölk")))
+        waitFor(hasContentDescription(say(R.string.tick_off, "sylt")))
+        picture("adding")
 
         write(R.string.add, "1 l mjölk")
         waitFor(R.string.on_list_becomes, "2 l", "3 l")
@@ -234,10 +242,28 @@ class ShoppingTest {
         press(R.string.save)
         waitFor(R.string.item_where_you, "Fryst")
 
+        press(R.string.section)
+        press(R.string.new_section)
+        write(R.string.section_name, NEW_SECTION)
+        picture("new-section")
+        press(R.string.save)
+        waitFor(R.string.item_where_you, NEW_SECTION)
+        removesTheNewSection()
+
         write(R.string.name, "Havremjölk")
         enter("Havremjölk")
         waitFor(heading and hasText("Havremjölk"))
         waitForItem(listId, "Havremjölk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
+    }
+
+    /** Other tests know which sections there are. */
+    private fun removesTheNewSection() {
+        val id = runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id }
+        fun sections() = runBlocking { elin.households.getHousehold(id).sections }
+        rule.waitUntil("the new section is made", LONG_WAIT) { sections().lastOrNull()?.name == NEW_SECTION }
+
+        val others = sections().dropLast(1).map { SectionInput(it.name, it.id) }
+        runBlocking { elin.households.setStoreOrder(id, SetStoreOrderInput(others)) }
     }
 
     private fun neverUndoesWhatOthersDid(listId: String) {
@@ -287,6 +313,36 @@ class ShoppingTest {
 
         runBlocking { elin.lists.deleteList(listId) }
         waitFor(R.string.list_gone_or_hidden)
+    }
+
+    private fun topOf(name: String): Float =
+        rule.onNode(hasContentDescription(say(R.string.tick_off, name))).fetchSemanticsNode().boundsInRoot.top
+
+    @Test
+    fun keepsRowsWhereTheyAre() {
+        val names = listOf("bröd", "mjölk", "ost", "te")
+        val home = runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id }
+        val listId = runBlocking { elin.lists.createList(CreateListInput("Stilla", home)) }.list.id
+        onServer { items.addItems(listId, AddItemsInput(names.map { NewItem(it) })) }
+        fun idOf(name: String) = requireNotNull(itemOnServer(listId, name)).id
+        fun tick(name: String) = hasContentDescription(say(R.string.tick_off, name))
+        signIn(phoneLink())
+        press("Stilla")
+        names.forEach { waitFor(tick(it)) }
+        rule.waitForIdle()
+        val before = topOf("ost")
+
+        onServer { items.tickItem(listId, idOf("bröd")) }
+        waitFor(tick("bröd") and isOn())
+        assertEquals(before, topOf("ost"))
+        onServer { items.removeItem(listId, idOf("mjölk")) }
+        waitFor(R.string.item_gone)
+        assertEquals(before, topOf("ost"))
+        picture("list-still")
+        waitFor(R.string.in_the_cart)
+        rule.waitUntilDoesNotExist(hasText("mjölk"), WAIT)
+
+        runBlocking { elin.lists.deleteList(listId) }
     }
 
     @Test

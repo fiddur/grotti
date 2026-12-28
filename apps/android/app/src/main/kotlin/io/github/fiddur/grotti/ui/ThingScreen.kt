@@ -28,11 +28,11 @@ import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.NewThingDetails
 import io.github.fiddur.grotti.core.OnList
-import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.WrittenItem
-import io.github.fiddur.grotti.core.nameKey
+import io.github.fiddur.grotti.core.listFor
 import io.github.fiddur.grotti.core.namesAfter
+import io.github.fiddur.grotti.core.ofHousehold
 import io.github.fiddur.grotti.core.readNumber
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.showQuantities
@@ -42,6 +42,7 @@ private data class OpenThing(
     val thing: Thing?,
     val onLists: List<OnList>,
     val lists: List<ListSummary>,
+    val addsTo: String?,
     val me: Author?,
     val hasRead: Boolean,
 )
@@ -55,14 +56,15 @@ private fun Account.openThing(thingId: String): OpenThing {
         shown,
         thing,
         if (householdId == null || thing == null) emptyList() else lists.pantry.toBuy(householdId)[thing.id].orEmpty(),
-        copy.lists().filter { householdId != null && it.householdId == householdId }.sortedBy { nameKey(it.name) },
+        householdId?.let { copy.lists().ofHousehold(it) }.orEmpty(),
+        householdId?.let(copy::listToAddTo),
         me,
         copy.isComplete && copy.unreadPantries.isEmpty(),
     )
 }
 
 /** Where a thing leads. */
-class FromThing(val onDetails: () -> Unit, val onItem: (ToOpen) -> Unit, val onBack: () -> Unit)
+class FromThing(val onDetails: () -> Unit, val onMerge: () -> Unit, val onItem: (ToOpen) -> Unit, val onBack: () -> Unit)
 
 @Composable
 fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
@@ -127,6 +129,7 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
                     PlainButton(stringResource(R.string.add_to_a_list), { isAdding = true }, Modifier.weight(1f), icon = Icons.plus)
                 }
             }
+            PlainButton(stringResource(R.string.merge), lead.onMerge, Modifier.fillMaxWidth())
             if (open.onLists.isNotEmpty()) {
                 Rows(
                     open.onLists.map { (list, item) ->
@@ -147,7 +150,13 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
     if (isAdding && open.lists.isNotEmpty()) {
         ToList(
             open.lists,
-            onAdd = { listId, amount -> make { add(listId, WrittenItem(thing.name, amount?.amount, amount?.unit), thing.id) } },
+            open.lists.listFor(open.addsTo)?.id,
+            onAdd = { listId, amount ->
+                make {
+                    account.copy.chooseListToAddTo(shown.household.id, listId)
+                    add(listId, WrittenItem(thing.name, amount?.amount, amount?.unit), thing.id)
+                }
+            },
             onClose = { isAdding = false },
         )
     }
@@ -165,8 +174,13 @@ private fun About(thing: Thing) {
 }
 
 @Composable
-private fun ToList(lists: List<ListSummary>, onAdd: (listId: String, amount: Quantity?) -> Unit, onClose: () -> Unit) {
-    var listId by rememberSaveable { mutableStateOf(lists.first().id) }
+private fun ToList(
+    lists: List<ListSummary>,
+    first: String?,
+    onAdd: (listId: String, amount: Quantity?) -> Unit,
+    onClose: () -> Unit,
+) {
+    var listId by rememberSaveable { mutableStateOf(first ?: lists.first().id) }
     var amount by rememberSaveable { mutableStateOf("") }
     var isWrong by rememberSaveable { mutableStateOf(false) }
     val save = {

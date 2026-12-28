@@ -2,7 +2,19 @@ import { and, eq, exists, gte, isNotNull, isNull, lt, max, min, not } from 'driz
 
 import type { Database } from '../db/client.ts'
 
-import { change, invite, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
+import {
+  change,
+  invite,
+  item,
+  itemPart,
+  joinedItems,
+  joinedThings,
+  list,
+  need,
+  needBought,
+  notice,
+  sentChange,
+} from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
 import { forgetUnfinished } from './oauth.ts'
@@ -55,6 +67,11 @@ export const prune = (db: Database, now: Date): void =>
       pruneLists(db, before, now)
       pruneChanges(db, before)
       pruneNeeds(db, before)
+      for (const table of [joinedItems, joinedThings]) {
+        db.delete(table)
+          .where(lt(table.seq, oldestSeq(db)))
+          .run()
+      }
       forgetUnfinished(db, now)
       const isNeeded = exists(
         db

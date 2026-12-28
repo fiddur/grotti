@@ -16,6 +16,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/spots.ts`: where in a place something is, such as a box: the order of spots, which writings are the
+  same one, and several with a comma between them. The Kotlin version is `core/Spots.kt`, with the cases in
+  `amount-cases/spots.json`.
 - `packages/shared/src/merge`: how changes to items and things are merged, for the server and the apps.
   `docs/MERGING.md` has the rules and `merge-cases/` the cases, which the Kotlin version has to pass too.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an
@@ -53,7 +56,12 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   another one left there. When nothing can be saved, the note stays until the change is sent. `offline.test.ts` and
   `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
-  a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
+  a thing goes and what is sent. `spotted.ts` groups a place by spot, and `to-list.ts` puts a thing on the list that is
+  chosen for the whole table. A new thing is first added with an id of its own, so that it can be changed at once.
+- `apps/web/src/lists/landing.ts`: what was just added stays by the field until the person is done adding, and then goes to
+  its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
+- An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
+  the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
 - `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
   `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
@@ -111,6 +119,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   from `thingSeen`, which knows every id a thing has. `findThing` and `findThingFor` in `writes.ts` tell which thing
   something new belongs to. A pantry change that alters what is left to buy gives
   those items a new seq by itself (`to-buy.ts`).
+- `services/merging.ts` makes two rows into one, on a list or in the pantry, and `joining.ts` decides what comes out of it.
+  `joined.ts` remembers both, so that a change by someone who did not know of the merge only touches the one it was about.
+  So pass on the id that the caller gave, not the one that is left. A new field on an item or a thing needs a rule in
+  `joining.ts`, and in `joined.ts` if a late change can alter it for one of the two. In the apps it is `merge.tsx` and
+  `merging.ts` on the web, and `ui/MergeScreens.kt` and `core/Merging.kt` in the Android app.
 - Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`. They tell each of them
   what came and went, also about their notices, and take lost lists off what was picked for an app.
   `services/following.test.ts` makes random changes and checks that everyone who follows them has the same as someone
@@ -133,6 +146,27 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `useDoing` runs what a button does and shows what went wrong. Pages without the menu use `Outside`.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
+- Nothing may move under a finger that is on its way down, whether someone else, the server or the app itself causes it:
+  - Rows that are used keep their places. What is ticked or removed, by anyone, shows where the row is, and the rows
+    only move when nobody has touched them for 4 seconds. Then the row nearest the last touch stays where it is on the
+    screen. Lists have it from `lists/still.ts` and `lists/places.ts`, and `core/Still.kt` and `core/Places.kt` in the
+    Android app. What someone does beside the rows shows at once.
+  - What was not there when the page opened goes last (`useInOrder`, `matchingAfter`, `oftenAfter`, and `SameOrder`,
+    `matching` and `oftenBought` in the Android app).
+  - Messages that come while a page is open lie on top of its end: `.on-top` on the web, `told` and `OnTop` in the
+    Android app. Only what is there when the page opens may push the rest down.
+    What lies there never covers the last row: the page gets as much room at its end.
+  - Text that changes by itself, such as who is there now, has its room from the start and never gets another line. A row
+    has room for "Ticked off by" before it is ticked, and never gets lower while it is there (`Line` in `rows.tsx`,
+    `neverLower` in `ListScreen.kt`).
+  - Where something can still move, a tap within half a second does nothing. On the web, give each row, card or offer
+    that can be pressed a `data-still` with a name that is unique on the page (`moved.ts`). In the Android app, give the
+    list `missingWhatJustMoved`, a part that moves as a whole `missedWhenItMoves`, and what stands under something that
+    comes and goes `missedWhenPushed` (`ui/Still.kt`). A tryout or test that presses such a thing waits first, with
+    `untilStill`. One that taps within that half second looks with `seenAtOnce` first, since Playwright's own waits may see
+    a change half a second late.
+  - The same goes for a button that somebody else can turn into its opposite, such as a tick (`lists/turns.ts` and
+    `core/Turns.kt`).
 - Nothing is fetched from other sites. The server's content security policy stops it.
 - Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
   `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.
@@ -153,6 +187,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
   what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
   are tested without a phone.
+- Nothing may move just as someone taps it. What a button turns into has the same size and place, and what is folded out comes
+  below what was pressed. `tryouts/pantry.ts` measures it.
+- No text calls a spot a box, since it may as well be a shelf or a drawer.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in

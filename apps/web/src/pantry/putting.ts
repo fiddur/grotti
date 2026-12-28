@@ -3,7 +3,7 @@ import type { Item, PutAway, Quantity, Thing } from '@grotti/shared'
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Making } from '../copy/waiting.ts'
 
-import { thingFor } from '../copy/shown.ts'
+import { isMade, thingFor } from '../copy/shown.ts'
 import { amountInput } from './amounts.ts'
 import { stockHere } from './words.ts'
 
@@ -62,12 +62,16 @@ export const whereItGoes = (pantry: ShownPantry) => {
 export interface Row {
   item: Item
   place: string
+  spot?: string | undefined
   quantities: readonly Quantity[]
 }
 
-const wantedFor = ({ item: { id: item_id }, place, quantities }: Row): PutAway[] => {
+const wantedFor = ({ item: { id: item_id }, place, spot, quantities }: Row): PutAway[] => {
   if (place === NOT_KEPT) return [{ item_id, skip_pantry: true }]
-  const at = { item_id, ...(place === NOWHERE ? {} : { place_id: place }) }
+  const at = {
+    item_id,
+    ...(place === NOWHERE ? {} : { place_id: place, ...(spot === undefined ? {} : { spot }) }),
+  }
 
   return quantities.length === 0 ? [at] : quantities.map((quantity) => ({ ...at, ...amountInput(quantity) }))
 }
@@ -91,7 +95,7 @@ export const puttingAway = (
               things: unknown.map(({ item: { name, section_id } }) => ({
                 id: newId(),
                 name,
-                ...(section_id === null ? {} : { section_id }),
+                ...(section_id === null || !isMade(section_id) ? {} : { section_id }),
               })),
             },
           },

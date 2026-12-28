@@ -61,6 +61,7 @@ interface Kept {
   skips_pantry?: true
   grams_per_dl?: number
   at?: Partial<Record<PlaceName, 'plenty' | 'some' | 'out' | readonly [amount: number, unit: string | null]>>
+  spots?: Partial<Record<PlaceName, string>>
   by?: Someone
   days?: number
   said?: Said[]
@@ -154,7 +155,8 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       .run()
 
   const keep = (wanted: Kept) => {
-    const { by = olle, days = 5, at = {}, said = [], other_names = [] } = wanted
+    const { by = olle, days = 5, at = {}, spots = {}, said = [], other_names = [] } = wanted
+    const spotIn = new Map<string, string>(Object.entries(spots))
     const id = newId()
     const seq = logChange(db, {
       at: ago(days * DAY),
@@ -195,6 +197,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
           thing_id: id,
           place_id: places.get(name),
           ...counted,
+          spot: spotIn.get(name) ?? '',
           counted_by: authorId(by),
           counted_at: ago(days * DAY),
         })
@@ -216,6 +219,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       other_names: ['rundkornigt ris'],
       grams_per_dl: 85,
       at: { Skafferiet: [300, 'g'], Källarhyllan: [1, 'kg'] },
+      spots: { Källarhyllan: 'A' },
       by: elin,
       days: 3,
       said: [{ by: olle, days: 15, text: 'Öppna inte den i källaren förrän den här är slut.' }],
@@ -224,6 +228,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       name: 'Krossade tomater',
       section: 'Skafferivaror',
       at: { Skafferiet: [2, 'burk'], Källarhyllan: [10, 'burk'] },
+      spots: { Källarhyllan: 'B' },
       by: gun,
       days: 24,
     },
@@ -240,7 +245,13 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
     },
     { name: 'Kryddnejlika', section: 'Skafferivaror', at: { Kryddhyllan: 'some' } },
     { name: 'Lagerblad', section: 'Skafferivaror', at: { Kryddhyllan: 'some' } },
-    { name: 'Vetemjöl', section: 'Skafferivaror', at: { Källarhyllan: [4, 'kg'] }, grams_per_dl: 60 },
+    {
+      name: 'Vetemjöl',
+      section: 'Skafferivaror',
+      at: { Källarhyllan: [4, 'kg'] },
+      spots: { Källarhyllan: 'A' },
+      grams_per_dl: 60,
+    },
     { name: 'Lingon', section: 'Fryst', at: { Frysen: [2, 'kg'] } },
     { name: 'Ärtor', section: 'Fryst', at: { Frysen: [500, 'g'] } },
     { name: 'Kanelbullar', section: 'Fryst', at: { Frysen: [12, null] }, by: maja },

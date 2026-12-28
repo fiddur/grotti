@@ -2,15 +2,18 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
+import { seesItLand } from './landing.ts'
 import {
   add,
   backToList,
   chooseInMenu,
+  chooseToMerge,
   comment,
   connect,
   cut,
   inGroup,
   makeList,
+  merge,
   nameField,
   openedList,
   openItem,
@@ -20,7 +23,9 @@ import {
   setAmount,
   thing,
   tick,
+  untilStill,
 } from './shopping.ts'
+import { rowsStay } from './still.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -42,11 +47,14 @@ const tickedAtOnce = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   const started = Date.now()
   await tick(olle.page, 'flour')
-  await inGroup(elin.page, 'In the cart', 'flour').getByText('Ticked off by Olle').waitFor()
+  await thing(elin.page, 'flour').getByText('Ticked off by Olle').waitFor()
   const took = Date.now() - started
   ok(took < 2000, `a tick shows in the other browser at once, after ${took} ms`)
   await elin.page.getByText('Olle is ticking things off right now').waitFor()
   ok(true, 'one sees that the other is ticking things off')
+
+  await inGroup(elin.page, 'In the cart', 'flour').waitFor()
+  ok(true, 'what is ticked goes to the cart when nobody has touched the list for a while')
 
   await tick(olle.page, 'flour')
   await inGroup(elin.page, 'In the cart', 'flour').waitFor({ state: 'detached' })
@@ -122,15 +130,18 @@ const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await elin.page.getByText('Olle changed dill, which you removed').waitFor()
   ok(true, 'both are told about what was kept')
 
+  await untilStill(elin.page)
   await elin.page
     .locator('.notice')
     .filter({ hasText: 'dill' })
     .getByRole('link', { name: 'Take a look' })
     .click()
+  await untilStill(elin.page)
   await elin.page.getByRole('button', { name: 'Keep it' }).click()
   await inGroup(elin.page, 'Needs a look', 'dill').waitFor({ state: 'detached' })
   await openList(olle.page, FOOD)
   await openItem(olle.page, 'butter')
+  await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Remove it' }).click()
   await seesOnBoth(both, (page) => thing(page, 'butter').waitFor({ state: 'detached' }))
   await seesOnBoth(both, (page) => page.locator('.kept').waitFor({ state: 'detached' }))
@@ -156,6 +167,7 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   await elin.page.getByText(`Olle changed something on ${HARDWARE}, which you deleted`).waitFor()
   ok(true, 'a change to a deleted list: both are told')
 
+  await untilStill(elin.page)
   await elin.page.locator('.notice').getByRole('link', { name: 'Deleted lists' }).click()
   await elin.page.getByRole('button', { name: 'Bring it back' }).waitFor()
   await shoot(elin.page, 'deleted-lists')
@@ -166,13 +178,56 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   ok(true, 'whoever made the list brings it back, with what was on it')
 }
 
-const changed = async (ok: Ok, { page }: Shopper) => {
+const answeringLate = async (page: Page, slow: string): Promise<string[]> => {
+  const asked: string[] = []
+  await page.route('**/api/lists/*/items/**', async (route) => {
+    const what = new URL(route.request().url()).pathname.split('/').at(-1) ?? ''
+    asked.push(what)
+    const response = await route.fetch()
+    if (what === slow) await new Promise((resolve) => setTimeout(resolve, 1500))
+    asked.push(`${what} answered`)
+    await route.fulfill({ response })
+  })
+
+  return asked
+}
+
+const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
   await rename(page, 'dark coffee')
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
+
+  await openItem(page, 'rice')
+  await page.getByLabel('Section', { exact: true }).selectOption({ label: 'New section…' })
+  await page.keyboard.type('Local farm')
+  await shoot(page, 'new-section')
+  await page.keyboard.press('Enter')
+  await inGroup(page, 'Local farm', 'rice').waitFor()
+  const chosen = page.getByLabel('Section', { exact: true }).locator('option:checked')
+  ok((await chosen.textContent()) === 'Local farm', 'a new section is made and chosen in one go')
+  await backToList(page)
+  await add(page, '3 packets coffee')
+  await openItem(page, 'coffee')
+  const asked = await answeringLate(page, 'amount')
+  await page.getByLabel('Amount', { exact: true }).fill('1 packet')
+  await page.getByLabel('Amount', { exact: true }).press('Enter')
+  await chooseToMerge(page, 'dark coffee')
+  await page.getByRole('dialog').getByRole('radio', { name: 'dark coffee' }).check()
+  await page.getByText('It becomes dark coffee, 4 packets.').waitFor()
+  await shoot(page, 'merge')
+  await merge(page)
+  await backToList(page)
+  await inGroup(page, 'Drinks', 'dark coffee').getByText('4 packets').waitFor()
+  await thing(page, 'coffee').waitFor({ state: 'detached' })
+  ok(true, 'two rows that are the same thing are made one, with the amounts added up')
+  ok(
+    asked.join() === 'amount,amount answered,merge,merge answered',
+    'what was just changed about one of them is sent before they are made one',
+  )
+  await page.unrouteAll({ behavior: 'wait' })
 
   await chooseInMenu(page, 'Add from a recipe')
   await page.getByRole('heading', { level: 1, name: 'Recipes' }).waitFor()
@@ -186,6 +241,7 @@ const changed = async (ok: Ok, { page }: Shopper) => {
   const names = await page.getByRole('region', { name: 'Left to buy' }).locator('strong').allTextContents()
   ok(names.join() === names.toSorted((one, other) => one.localeCompare(other)).join(), 'a list sorts by name')
 
+  await untilStill(page)
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
@@ -328,6 +384,8 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await withoutAPlaceToKeep(ok, people[0])
   await renamedMeanwhile(ok, ...people)
   await renamedAndLeft(ok, people[0])
-  await changed(ok, people[0])
+  await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
+  await rowsStay(ok, ...people)
+  await seesItLand(ok, shoot, people[0])
 }

@@ -217,7 +217,9 @@ twice. Changes are kept for 30 days.
 What to do with a change depends on its `kind`:
 
 - `item`, `thing`, `list` and `household`: save it in place of what you had. Something changed several times comes
-  once, as it is now. A removed item or thing has `removed` filled in.
+  once, as it is now. A removed item or thing has `removed` filled in. When two have been
+  [made one](MERGING.md#making-two-rows-one), the id of the one that went is among the `also_ids` of the other. Forget what
+  you had under it. It still works as an id.
 - `list_added` and `household_added`: read the whole list or pantry, also when you have it already, because something
   about it looks different to you now. What was on the list can come just before `list_added`, and reading the list
   then gives you the rest.
@@ -262,6 +264,11 @@ counted anew in the places that are sent, and the other places stay as they are.
 thing, nothing is added. One call takes at most 3000 amounts in all, and
 makes at most 200 new places. A place given without its room is the one without a room, when several have the name. A note, a section or a density that a thing has
 already is kept: change it with `update_thing`.
+
+`spot` says where in the place a thing is, such as a box or a shelf, in at most 100 characters. A thing has one spot in each
+place. Write several with a comma between them, such as `A, B`, and the apps show the thing in both. To change only the
+spot, call `set_stock` with `spot` and without `level`: what was counted stays as it was. An empty `spot` takes it away.
+`move_stock` takes the spot in the new place.
 
 ## Recipes
 

@@ -68,13 +68,17 @@ export const items = area({
   update_item: {
     method: 'PATCH',
     path: '/api/lists/{list_id}/items/{item_id}',
-    about: 'Change the name of an item, or the section of the store it is in.',
+    about:
+      'Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.',
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({
       ...item,
       name: NameSchema.optional(),
       section_id: OptionalIdSchema.optional().describe('An empty text: no section'),
+      section_name: NameSchema.optional().describe(
+        'The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too',
+      ),
       ...sent,
     }),
     output: WrittenSchema,
@@ -115,6 +119,26 @@ export const items = area({
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({ ...item, ...sent }),
+    output: WrittenSchema,
+  },
+  merge_items: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/merge',
+    about:
+      'Make two items on a list one, such as Milk and Mjölk. The item keeps its name and gets the amounts, recipes, needs and comments of the other, whose id then works for it. It counts as ticked off only if both were. With in_pantry_too the household also remembers that they are the same: the names belong to one thing from then on, and if both were in the pantry, what there is of them is added up. It cannot be undone.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({
+      ...item,
+      other_id: IdSchema.describe('The item that goes into this one'),
+      in_pantry_too: z
+        .boolean()
+        .optional()
+        .describe(
+          'Needs the right pantry:write too, and a list in a household, for one who is not a guest there. Does nothing if neither is in the pantry',
+        ),
+      ...sent,
+    }),
     output: WrittenSchema,
   },
   resolve_kept: {

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 
+import { call } from '../api.ts'
 import { Comments } from '../comments.tsx'
 import { newId } from '../copy/new-id.ts'
 import { Dialog, focusSomewhere } from '../dialog.tsx'
@@ -13,11 +14,13 @@ import { Button, Choice, Form, Switch, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { amountIn } from '../lists/words.ts'
+import { MergeDialog } from '../merge.tsx'
 import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
 import { namesAfter } from './names.ts'
 import { PlaceDialog, StockCard } from './stock.tsx'
-import { deedOfThing, findIn, howMuch, inTotal, onListsOf, placeName, stockHere } from './words.ts'
+import { keepListFor, listFor, listsFor } from './to-list.ts'
+import { deedOfThing, findIn, howMuch, inTotal, onListsOf, stockHere, whereAll } from './words.ts'
 
 interface InThing {
   here: Here
@@ -133,18 +136,17 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
 }
 
 const ToList = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
-  const { say, live, lists } = here
-  const own = lists
-    .filter(({ list }) => list.household_id === pantry.household_id)
-    .map(({ list }) => ({ value: list.id, label: list.name }))
-    .toSorted((one, other) => one.label.localeCompare(other.label))
-  const [list_id, setList] = useState(own[0]?.value ?? '')
+  const { say, live } = here
+  const { household_id } = pantry
+  const own = listsFor(here, household_id)
+  const [list_id, setList] = useState(() => listFor(own, household_id)?.id ?? '')
   const [amount, setAmount] = useState('')
   const [problem, setProblem] = useState<string>()
 
   const save = () => {
     const quantity = readAmount(amount)
     if (quantity === undefined) return setProblem(say('amount_wrong'))
+    keepListFor(household_id, list_id)
     void live.make({
       operation: 'add_items',
       input: {
@@ -159,7 +161,12 @@ const ToList = ({ here, pantry, thing, onClose }: InThing & { onClose: () => voi
   return (
     <Dialog title={say('add_to_a_list')} say={say} onClose={onClose}>
       <Form doing={{ problem }} onSubmit={save}>
-        <Choice label={say('which_list')} value={list_id} options={own} onValue={setList} />
+        <Choice
+          label={say('which_list')}
+          value={list_id}
+          options={own.map(({ id, name }) => ({ value: id, label: name }))}
+          onValue={setList}
+        />
         <TextField
           label={say('amount')}
           value={amount}
@@ -178,17 +185,49 @@ const ToList = ({ here, pantry, thing, onClose }: InThing & { onClose: () => voi
   )
 }
 
+const Merge = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
+  const inAll = (stock: Thing['stock'], grams_per_dl: number | null) => {
+    const total = inTotal({ stock, grams_per_dl })
+
+    return total.level === 'not_counted' ? '' : howMuch(here, pantry.household_id, total)
+  }
+
+  return (
+    <MergeDialog
+      here={here}
+      one={thing}
+      others={pantry.things}
+      textOf={(other) =>
+        [inAll(other.stock, other.grams_per_dl), whereAll(here, pantry, other)]
+          .filter((text) => text !== '')
+          .join(', ')
+      }
+      amountOfBoth={({ kept, gone }) =>
+        inAll([...kept.stock, ...gone.stock], kept.grams_per_dl ?? gone.grams_per_dl)
+      }
+      onMerge={({ id: thing_id, other_id }) => call('merge_things', { thing_id, other_id })}
+      onClose={onClose}
+    />
+  )
+}
+
 const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
   const { say } = here
   const there = stockHere(thing, pantry)
   const [first] = there
   if (first === undefined) return say(thing.stock.length === 0 ? 'never_there' : 'not_there')
-  const amount = howMuch(here, pantry.household_id, inTotal(thing))
+  const total = inTotal(thing)
+  if (total.level === 'not_counted') {
+    return there.length === 1 && first.place_id === null
+      ? `${say('not_counted_yet')}.`
+      : say('not_counted_there', { places: whereAll(here, pantry, thing) })
+  }
+  const amount = howMuch(here, pantry.household_id, total)
 
   if (there.length === 1 && first.place_id === null) return say('at_home_nowhere', { amount })
 
   return there.length === 1
-    ? say('at_home_in_one', { amount, place: placeName(pantry, first.place_id, say) })
+    ? say('at_home_in_one', { amount, place: whereAll(here, pantry, thing) })
     : say('at_home_in_many', { amount, count: there.length })
 }
 
@@ -259,14 +298,15 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
         <PlaceDialog
           here={here}
           pantry={pantry}
+          thing={thing}
           title={say(isAlone ? 'put_somewhere' : 'put_elsewhere')}
           label={say('place')}
           not_in={taken}
           action={say('add')}
-          onChosen={(place_id, amount) =>
+          onChosen={(where, amount) =>
             void live.make({
               operation: 'set_stock',
-              input: { thing_id: thing.id, place_id, ...countInput(amount ?? null) },
+              input: { thing_id: thing.id, ...where, ...countInput(amount ?? null) },
             })
           }
           onClose={() => setPutting(false)}
@@ -278,7 +318,7 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
 
 const OpenThing = ({ here, pantry, thing }: InThing) => {
   const { say, live, lists } = here
-  const [asked, setAsked] = useState<'details' | 'list'>()
+  const [asked, setAsked] = useState<'details' | 'list' | 'merge'>()
   const hasLists = lists.some(({ list }) => list.household_id === pantry.household_id)
   const close = () => setAsked(undefined)
   useTitle(thing.name)
@@ -295,6 +335,9 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
         </div>
         <div class="buttons">
           <Button onClick={() => setAsked('details')}>{say('name_and_more')}</Button>
+          {pantry.things.length > 1 ? (
+            <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
+          ) : null}
           {hasLists ? (
             <Button look="main" icon="plus" onClick={() => setAsked('list')}>
               {say('add_to_a_list')}
@@ -332,6 +375,7 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
         </section>
       </Card>
       {asked === 'details' ? <Details here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
+      {asked === 'merge' ? <Merge here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
       {asked === 'list' ? <ToList here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
     </>
   )

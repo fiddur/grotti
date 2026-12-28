@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Notice
@@ -7,8 +8,10 @@ import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.Removal
+import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.ShoppingList
 import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.api.models.Written
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
@@ -16,7 +19,9 @@ import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ListsTest {
     private val sql = TestSql(Files.createTempDirectory("lists").resolve("grotti.db").toString())
@@ -96,6 +101,56 @@ class ListsTest {
         assertEquals(emptyList(), names())
     }
 
+    private fun ShownList.sectionOf(name: String) = items.single { it.name == name }.sectionId?.let(::section)?.name
+
+    @Test
+    fun `makes a new section that is there at once, also for other things and on other lists of the household`() {
+        lists.update("week", "milk", requireNotNull(lists.list("week")).intoNewSection(" Te & kaffe "))
+
+        val before = requireNotNull(lists.list("week"))
+        assertEquals(listOf("dairy", "Te & kaffe"), before.sections.map { it.name })
+        assertEquals("Te & kaffe", before.sectionOf("milk"))
+        assertEquals(listOf("dairy", "Te & kaffe"), lists.list("party")?.sections?.map { it.name })
+
+        val chosen = before.sections.last().id
+        assertEquals(NewDetails(sectionName = "Te & kaffe"), before.intoSection(chosen))
+        lists.update("week", "butter", before.intoSection(chosen))
+        assertEquals("Te & kaffe", lists.list("week")?.sectionOf("butter"))
+        assertEquals(2, lists.list("week")?.sections?.size)
+    }
+
+    @Test
+    fun `knows a new section as soon as the server has answered, also when it was chosen before that`() {
+        lists.update("week", "milk", NewDetails(sectionName = "Te & kaffe"))
+        val chosen = requireNotNull(lists.list("week")).sections.last().id
+        val made = household("dairy").copy(sections = listOf(Section("dairy", "dairy"), Section("s1", "Te & kaffe")))
+        waiting.sent(
+            waiting.all().single(),
+            Written(
+                listOf(
+                    changed(item("milk", 6).copy(sectionId = "s1")),
+                    change(ChangeKind.HOUSEHOLD, "home", 7, household = made),
+                ),
+                7,
+            ),
+        )
+
+        val after = requireNotNull(lists.list("week"))
+        assertEquals("Te & kaffe", after.sectionOf("milk"))
+        assertEquals(NewDetails(sectionId = "s1"), after.intoSection(chosen))
+        assertEquals(NewDetails(sectionId = "s1"), after.intoNewSection("te & KAFFE"))
+        assertEquals(NewDetails(sectionId = ""), after.intoSection(""))
+    }
+
+    @Test
+    fun `finds what was added also when it was on the list already`() {
+        lists.add("week", WrittenItem("Milk", 2.0, "l"), id = "first")
+        lists.add("week", WrittenItem("eggs", null, null), id = "second")
+
+        val shown = requireNotNull(lists.list("week"))
+        assertEquals(listOf("eggs", "milk"), shown.sorted(listOf("second", "first", "not yet")).landed.map { it.name })
+    }
+
     @Test
     fun `finds the item when only that or its comment is named`() {
         wait("add_comment", """{"id":"hello","item_id":"milk","text":"the blue one"}""")
@@ -134,7 +189,7 @@ class ListsTest {
         lists.add("week", WrittenItem("dill", null, null))
         lists.setAmount("week", "milk", Quantity(2.0, null))
         lists.setAmount("week", "milk", null)
-        lists.update("week", "milk", NewDetails(null, ""))
+        lists.update("week", "milk", NewDetails(sectionId = ""))
         lists.clear("week", listOf("milk"))
         lists.remove("week", "milk")
         lists.resolveKept("milk", keep = false)
@@ -168,6 +223,8 @@ class ListsTest {
         lists.add("week", WrittenItem("eggs", null, null))
         assertEquals(setOf("milk", "new-1"), lists.list("week")?.unsent)
         assertEquals(3, lists.waitingCount())
+        assertTrue(lists.isWaiting(setOf("butter", "crisps")))
+        assertFalse(lists.isWaiting(setOf("butter")))
 
         lists.remove("week", "milk")
         assertNull(lists.list("week")?.item("milk"))

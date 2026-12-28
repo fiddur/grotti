@@ -56,6 +56,13 @@ class PantriesTest {
 
     private fun thingNamed(name: String): Thing = checkNotNull(shown().known.named(name)) { "No $name" }
 
+    @Test
+    fun `knows what waits here about something in the pantry`() {
+        pantry.useUp("salt", null)
+
+        assertEquals(listOf(true, false), listOf("salt", "rice").map { lists.isWaiting(setOf(it)) })
+    }
+
     private fun Thing.there(): Map<String?, List<Quantity>> = stock.filter { it.isAtHome }.associate { it.placeId to it.amounts }
 
     private fun onList(name: String) = checkNotNull(lists.list("week")?.items?.single { it.name == name })
@@ -68,6 +75,40 @@ class PantriesTest {
         val section = sectionId?.let { ""","section_id":"$it"""" }.orEmpty()
         wait("add_items", """{"list_id":"week","items":[{"name":"$name"$section}]}""")
         lists.tick("week", onList(name).id)
+    }
+
+    @Test
+    fun `where in a place it is changes without counting it, and goes along when it is moved or put away`() {
+        pantry.putInSpot("rice", "larder", "B")
+        val rice = thingNamed("Rice").stockAt("larder")
+
+        assertEquals("B", rice?.spot)
+        assertEquals(listOf(Quantity(300.0, "g")), rice?.amounts)
+        assertEquals(setOf("thing_id", "place_id", "spot"), waiting.unsent().single().input.keys)
+
+        pantry.move("rice", "larder", "fridge", null, "Top")
+        pantry.count("milk-thing", "fridge", countOf(null), "Door")
+
+        assertEquals("Top", thingNamed("Rice").stockAt("fridge")?.spot)
+        assertEquals("Door", thingNamed("Milk").stockAt("fridge")?.spot)
+
+        val milk = item("milk", name = "Milk").copy(thingId = "milk-thing")
+        lists.tick("week", "milk")
+        pantry.putAway("home", "week", listOf(ToPutAway(milk, Goes.In("fridge", "Bottom"), emptyList())))
+
+        assertEquals("Bottom", thingNamed("Milk").stockAt("fridge")?.spot)
+
+        pantry.add("home", "tea", "Tea", "larder", countOf(null), "C")
+
+        assertEquals("C", thingNamed("Tea").stockAt("larder")?.spot)
+    }
+
+    @Test
+    fun `what goes nowhere in particular is put away without a spot`() {
+        val milk = item("milk", name = "Milk").copy(thingId = "milk-thing")
+        pantry.putAway("home", "week", listOf(ToPutAway(milk, Goes.In(null, "B"), emptyList())))
+
+        assertEquals("""[{"item_id":"milk"}]""", waiting.unsent().single().input["items"].toString())
     }
 
     @Test
@@ -146,6 +187,17 @@ class PantriesTest {
     }
 
     @Test
+    fun `leaves out a section that the server has not made when new things are put away`() {
+        buy("Flour")
+        val flour = onList("Flour").id
+        wait("update_item", """{"list_id":"week","item_id":"$flour","section_name":"Baking"}""")
+        pantry.putAway("home", "week", listOf(ToPutAway(onList("Flour"), Goes.In("larder"), emptyList())))
+
+        val added = sent().single { it.startsWith("add_things") }
+        assertEquals("""add_things {"household_id":"home","things":[{"id":"${thingNamed("Flour").id}","name":"Flour"}]}""", added)
+    }
+
+    @Test
     fun `puts the shopping away, new things first`() {
         buy("Lentils", sectionId = "grains")
         buy("Soap")
@@ -201,9 +253,9 @@ class PantriesTest {
         assertEquals(2, lists.list("week")?.items?.size)
 
         val id = onList("round rice").id
-        lists.update("week", id, NewDetails("Milk powder", null))
+        lists.update("week", id, NewDetails("Milk powder"))
         assertNull(onList("Milk powder").thingId)
-        lists.update("week", id, NewDetails("Salt", null))
+        lists.update("week", id, NewDetails("Salt"))
         assertEquals("salt", onList("Salt").thingId)
         assertEquals(listOf("week"), pantry.toBuy("home")["salt"]?.map { it.list.id })
         assertEquals(setOf("milk-thing", "salt"), pantry.toBuy("home").keys)

@@ -53,12 +53,65 @@ export const isTicked = ({ ticks }: Item): boolean => ticks.length > 0
 export const clearable = (items: readonly Item[]): Item[] =>
   items.filter((item) => isTicked(item) && item.kept === null)
 
+const NOT_MADE_YET = 'new '
+
+export const isMade = (section_id: string): boolean => !section_id.startsWith(NOT_MADE_YET)
+
+const sectionsHeld = ({ households }: Copy, { list, sections }: HeldList): Section[] =>
+  households.find(({ id }) => id === list.household_id)?.sections ?? sections
+
+const isIn = ({ list }: HeldList, list_id: string): boolean => list.id === list_id
+
+const sectionNamed = (sections: readonly Section[], name: string): Section =>
+  sections.find((one) => nameKey(one.name) === nameKey(name)) ?? {
+    id: `${NOT_MADE_YET}${nameKey(name)}`,
+    name,
+  }
+
+const sectionsOf = (copy: Copy, held: HeldList): Section[] => {
+  const { household_id } = held.list
+  const isWithIt = (list_id: string) =>
+    isIn(held, list_id) ||
+    (household_id !== null &&
+      copy.lists.some((one) => isIn(one, list_id) && one.list.household_id === household_id))
+
+  return unsentIn(copy).reduce<Section[]>(
+    (sections, { operation, input }) => {
+      if (operation !== 'update_item' || input.section_name === undefined || !isWithIt(input.list_id)) {
+        return sections
+      }
+      const named = sectionNamed(sections, input.section_name)
+
+      return sections.includes(named) ? sections : [...sections, named]
+    },
+    sectionsHeld(copy, held),
+  )
+}
+
+export const pickSection = (
+  sections: readonly Section[],
+  { id, name }: Section,
+): { section_id: string } | { section_name: string } => {
+  const known = sections.find((one) => one.id === id) ?? sectionNamed(sections, name)
+
+  return isMade(known.id) ? { section_id: known.id } : { section_name: known.name }
+}
+
+const withSectionFound = (copy: Copy, waiting: Waiting): Waiting => {
+  if (waiting.operation !== 'update_item' || waiting.input.section_name === undefined) return waiting
+  const { section_name, ...input } = waiting.input
+  const held = copy.lists.find((one) => isIn(one, input.list_id))
+  const { id: section_id } = sectionNamed(held === undefined ? [] : sectionsHeld(copy, held), section_name)
+
+  return { ...waiting, input: { ...input, section_id } }
+}
+
 const doingsIn = (copy: Copy): Doing[] => {
   const { person, seen } = copy
   if (person === null) return []
 
   return unsentIn(copy).map((waiting, at) => ({
-    waiting,
+    waiting: withSectionFound(copy, waiting),
     made: { seq: seen + 1 + at, seen: waiting.seen, by: authorOf(person), at: waiting.made_at },
   }))
 }
@@ -239,9 +292,6 @@ const doneTo = (building: Items, list_id: string, doing: Doing, things: readonly
 
 export const isLeft = (item: Item): boolean => !isTicked(item) && !item.enough
 
-const sectionsOf = ({ households }: Copy, { list, sections }: HeldList): Section[] =>
-  households.find(({ id }) => id === list.household_id)?.sections ?? sections
-
 const compareAdded = (one: Item, other: Item): number =>
   Date.parse(one.added_at) - Date.parse(other.added_at) || (one.id < other.id ? -1 : 1)
 
@@ -341,6 +391,12 @@ export const shownIn = (copy: Copy): Shown => {
     lists: lists.map((one) => showList(copy, one, pantries)),
     pantries: pantries.map((one) => showPantry(copy, one)),
   }
+}
+
+export const isWaiting = (copy: Copy, ids: readonly string[]): boolean => {
+  const { lists, pantries } = shownIn(copy)
+
+  return [...lists, ...pantries].some(({ unsent }) => ids.some((id) => unsent.has(id)))
 }
 
 export const boughtBefore = ({ lists }: Copy, list_id: string): string[] => {

@@ -207,6 +207,23 @@ nav a[aria-current] .count {
   gap: 6px 10px;
 }
 
+.list-head .who {
+  flex-wrap: nowrap;
+  min-height: 27px;
+}
+
+.list-head .who > .soft,
+.list-card small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list-head .who > .chip {
+  flex: none;
+}
+
 .to-lists,
 .to-list,
 .adding-head {
@@ -227,6 +244,7 @@ nav a[aria-current] .count {
 .list-main,
 .add,
 .all-things,
+.all-rows,
 .often {
   display: flex;
   flex-direction: column;
@@ -240,6 +258,14 @@ nav a[aria-current] .count {
 
 .add form {
   gap: 8px;
+}
+
+.add > .hint {
+  min-height: 1.4em;
+}
+
+.all-rows {
+  overflow-anchor: none;
 }
 
 .offers {
@@ -263,7 +289,38 @@ nav a[aria-current] .count {
 
 .often {
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 4px;
+}
+
+.often[hidden] {
+  display: none;
+}
+
+.often .offers {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+
+.often .offers > li {
+  flex: 0 1 auto;
+  min-width: 0;
+  border: 0;
+}
+
+.often .offers .row {
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 16px 6px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.often .offers .row:hover {
+  background: var(--hover);
 }
 
 .things {
@@ -274,9 +331,10 @@ nav a[aria-current] .count {
 
 .things > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0 12px;
 }
 
 .things > ul {
@@ -293,13 +351,29 @@ nav a[aria-current] .count {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: 60px;
+  min-height: 65px;
   padding: 9px 8px 9px 14px;
   border-top: 1px solid var(--line);
 }
 
+.thing > .grow:not(:has(.sub)) {
+  padding-block: 10.8px;
+}
+
 .thing:first-child {
   border-top: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landed .thing {
+    animation: landed 1.6s ease-out;
+  }
+}
+
+@keyframes landed {
+  from {
+    background: var(--highlight);
+  }
 }
 
 .thing:hover {
@@ -319,6 +393,19 @@ nav a[aria-current] .count {
 .thing.ticked strong {
   color: var(--text-soft);
   text-decoration: line-through;
+}
+
+.no-tick {
+  flex: none;
+  width: 32px;
+}
+
+.thing.gone {
+  color: var(--text-soft);
+}
+
+.thing.gone:hover {
+  background: none;
 }
 
 .kept > ul,
@@ -535,6 +622,27 @@ nav a[aria-current] .count {
   overflow-y: auto;
 }
 
+.section-field,
+.new-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.new-section {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.new-section .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-section > .button {
+  align-self: flex-end;
+}
+
 .panel > header {
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -734,6 +842,19 @@ nav a[aria-current] .count {
     display: none;
   }
 
+  .list-head .who {
+    align-items: flex-start;
+    height: 2.8em;
+    font-size: 14px;
+  }
+
+  .list-head .who > .soft {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+
   .thing {
     padding-right: 4px;
   }
@@ -789,9 +910,34 @@ nav a[aria-current] .count {
     min-height: 50px;
   }
 
+  .content:has(.is-adding) {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .content:has(.is-adding) .on-top {
+    bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
   .is-adding .list-head,
-  .is-adding .all-things {
+  .is-adding .all-things > :not(.all-rows) {
     display: none;
+  }
+
+  .is-adding .add > .hint {
+    min-height: 2.8em;
+  }
+
+  .is-adding .often .offers {
+    flex-wrap: nowrap;
+    margin: 0 calc(-12px - env(safe-area-inset-right)) 0 calc(-12px - env(safe-area-inset-left));
+    padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .is-adding .often .offers > li {
+    flex: none;
+    max-width: 75vw;
   }
 
   .is-adding .adding-head {
@@ -819,6 +965,14 @@ nav a[aria-current] .count {
     flex-basis: 200px;
   }
 
+  .cut-off.short .grow {
+    flex-basis: 130px;
+  }
+
+  .cut-off.short .why {
+    display: none;
+  }
+
   .panel {
     padding: 0;
     background: none;
@@ -831,4 +985,8 @@ nav a[aria-current] .count {
   .list-card .faces .avatar:nth-child(n + 4) {
     display: none;
   }
+}
+
+.content:has(.ica-again) .ica-stopped {
+  display: none;
 }

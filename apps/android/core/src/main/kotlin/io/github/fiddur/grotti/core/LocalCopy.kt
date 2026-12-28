@@ -46,6 +46,7 @@ private const val LAST_READ = "last_read"
 private const val CLOCK = "clock"
 private const val READ_AT = "read_at"
 private const val CHOSEN = "chosen_household"
+private const val ADDS_TO = "adds_to"
 private const val UNTOLD = "untold"
 private const val KNOWN = "known"
 
@@ -186,6 +187,13 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun chooseHousehold(id: String) {
         if (chosenHousehold != id) write { setFact(CHOSEN, id) }
+    }
+
+    /** The list that things are added to from the household's pantry. */
+    fun listToAddTo(householdId: String): String? = fact("$ADDS_TO $householdId")
+
+    fun chooseListToAddTo(householdId: String, listId: String) {
+        if (listToAddTo(householdId) != listId) write { setFact("$ADDS_TO $householdId", listId) }
     }
 
     /** Written down only when it is new, since that has every screen read again. */

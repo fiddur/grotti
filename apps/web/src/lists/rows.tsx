@@ -1,17 +1,19 @@
 import type { Item } from '@grotti/shared'
+import type { ComponentChildren } from 'preact'
 
 import { adderOf } from '@grotti/shared'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { Group } from './groups.ts'
+import type { PlacedGroup } from './places.ts'
 
 import { isTicked } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
-import { groupsOf } from './groups.ts'
+import { createTurns } from './turns.ts'
 import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
 
 export type OpenItem = (event: MouseEvent, item_id: string) => void
@@ -68,9 +70,11 @@ const Sub = ({ here, shown, item, inColumns }: InRow) => {
 
     return (
       <span class="sub">
-        {isMe(here, tick.by)
-          ? say('ticked_by_you', { when })
-          : say('ticked_by', { who: nameOf(here, tick.by), when })}
+        <span class="one-line">
+          {isMe(here, tick.by)
+            ? say('ticked_by_you', { when })
+            : say('ticked_by', { who: nameOf(here, tick.by), when })}
+        </span>
       </span>
     )
   }
@@ -126,9 +130,57 @@ const Columns = ({ say }: Here) => (
   </div>
 )
 
-const focusAgain = (item_id: string) => {
-  if (document.activeElement !== document.body) return
-  document.querySelector<HTMLElement>(`#thing-${item_id} .tick-off`)?.focus({ preventScroll: true })
+const Line = ({
+  id,
+  look,
+  place,
+  children,
+}: {
+  id: string
+  look: string
+  place: string
+  children: ComponentChildren
+}) => {
+  const line = useRef<HTMLLIElement>(null)
+  const most = useRef({ width: 0, height: 0 })
+
+  useLayoutEffect(() => {
+    const { current: row } = line
+    if (row === null) return
+    if (row.offsetWidth !== most.current.width) {
+      row.style.minHeight = ''
+      most.current = { width: row.offsetWidth, height: row.offsetHeight }
+    } else if (row.offsetHeight < most.current.height) row.style.minHeight = `${most.current.height}px`
+    else most.current.height = row.offsetHeight
+  })
+
+  return (
+    <li ref={line} id={id} class={`thing${look}`} data-still={place}>
+      {children}
+    </li>
+  )
+}
+
+const TickOff = ({ name, isOn, onTurn }: { name: string; isOn: boolean; onTurn: () => void }) => {
+  const [turns] = useState(() => createTurns(() => performance.now()))
+  turns.shows(isOn)
+
+  return (
+    <button
+      type="button"
+      class="tick-off"
+      role="checkbox"
+      aria-checked={isOn}
+      aria-label={name}
+      onPointerDown={turns.press}
+      onPointerUp={turns.release}
+      onClick={() => {
+        if (turns.mayTurn()) onTurn()
+      }}
+    >
+      <span>{isOn ? <Icon name="tick" /> : null}</span>
+    </button>
+  )
 }
 
 const Row = ({
@@ -149,24 +201,14 @@ const Row = ({
   const { say, live } = here
   const ticked = isTicked(item)
   const isAllThere = item.enough || (ticked && item.to_buy.length === 0)
-  const tick = async () => {
+  const tick = () => {
     const input = { list_id: item.list_id, item_id: item.id }
-    await live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
-    setTimeout(() => focusAgain(item.id))
+    void live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
   }
 
   return (
-    <li id={`thing-${item.id}`} class={`thing${ticked ? ' ticked' : ''}${isOpen ? ' open' : ''}`}>
-      <button
-        type="button"
-        class="tick-off"
-        role="checkbox"
-        aria-checked={ticked}
-        aria-label={say('tick_off', { name: item.name })}
-        onClick={() => void tick()}
-      >
-        <span>{ticked ? <Icon name="tick" /> : null}</span>
-      </button>
+    <>
+      <TickOff name={say('tick_off', { name: item.name })} isOn={ticked} onTurn={tick} />
       <div class="grow">
         <strong>{item.name}</strong>
         <Sub here={here} shown={shown} item={item} inColumns={inColumns} />
@@ -193,12 +235,32 @@ const Row = ({
       >
         <Icon name="next" />
       </a>
-    </li>
+    </>
   )
 }
 
-const titleOf = ({ say }: Here, { kind, name }: Group): string | undefined => {
+const Gone = ({ here: { say }, item }: { here: Here; item: Item }) => (
+  <>
+    <span class="no-tick" />
+    <div class="grow">
+      <strong>{item.name}</strong>
+      <span class="sub">
+        <span class="one-line">{say('item_gone')}</span>
+      </span>
+    </div>
+  </>
+)
+
+const lookOf = (item: Item, is_gone: boolean, isOpen: boolean): string => {
+  if (is_gone) return ' gone'
+
+  return `${isTicked(item) ? ' ticked' : ''}${isOpen ? ' open' : ''}`
+}
+
+const titleOf = ({ say }: Here, { kind, name }: PlacedGroup): string | undefined => {
   switch (kind) {
+    case 'landed':
+      return say('just_added')
     case 'kept':
       return say('needs_a_look')
     case 'section':
@@ -217,18 +279,19 @@ const titleOf = ({ say }: Here, { kind, name }: Group): string | undefined => {
 export const Rows = ({
   here,
   shown,
+  groups,
   open,
   onOpen,
   onClear,
 }: {
   here: Here
   shown: ShownList
+  groups: readonly PlacedGroup[]
   open: string | undefined
   onOpen: OpenItem
   onClear: () => void
 }) => {
   const inColumns = shown.items.some((item) => isNeeded(item))
-  const groups = groupsOf(shown, here.lang)
   const first = groups.find(({ kind }) => kind !== 'enough' && kind !== 'cart')
 
   return groups.map((group) => {
@@ -237,7 +300,7 @@ export const Rows = ({
     return (
       <section key={group.id} class={`things ${group.kind}`} aria-label={title ?? here.say('left_to_buy')}>
         {title === undefined ? null : (
-          <header>
+          <header data-still={`heading ${group.id}`}>
             <h2>{title}</h2>
             {group.kind === 'cart' ? (
               <div class="buttons">
@@ -253,17 +316,31 @@ export const Rows = ({
         )}
         {inColumns && group === first ? <Columns {...here} /> : null}
         <ul>
-          {group.items.map((item) => (
-            <Row
-              key={item.id}
-              here={here}
-              shown={shown}
-              item={item}
-              inColumns={inColumns}
-              isOpen={item.id === open || item.also_ids.some((id) => id === open)}
-              onOpen={onOpen}
-            />
-          ))}
+          {group.rows.map(({ item, is_gone }) => {
+            const isOpen = item.id === open || item.also_ids.some((id) => id === open)
+
+            return (
+              <Line
+                key={item.id}
+                id={`thing-${item.id}`}
+                look={lookOf(item, is_gone, isOpen)}
+                place={`${group.id} ${item.id}`}
+              >
+                {is_gone ? (
+                  <Gone here={here} item={item} />
+                ) : (
+                  <Row
+                    here={here}
+                    shown={shown}
+                    item={item}
+                    inColumns={inColumns}
+                    isOpen={isOpen}
+                    onOpen={onOpen}
+                  />
+                )}
+              </Line>
+            )
+          })}
         </ul>
       </section>
     )

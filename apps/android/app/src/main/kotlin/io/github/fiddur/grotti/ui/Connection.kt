@@ -3,8 +3,10 @@ package io.github.fiddur.grotti.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,18 +71,18 @@ private data class ToTell(
 
 /**
  * What the person should know wherever they are: that there is no connection, what came of what they did without one,
- * and what others have done to it. [onList] is the list on the screen, which tells about its own things by itself.
+ * and what others have done to it. [onList] is the list on the screen, which tells about its own things by itself. Null
+ * until it is known.
  */
 @Composable
-fun Connection(
+fun messages(
     phone: Phone,
     account: Account,
     onList: String?,
     onOpen: (ToOpen) -> Unit,
     onDeleted: () -> Unit,
     onIca: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+): List<Message>? {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val sent by account.live.sent.collectAsStateWithLifecycle()
@@ -88,32 +92,43 @@ fun Connection(
         val notices = copy.notices().filter(lists::isOpen).filterNot { isOnPage && it.isAboutIcaSignIn }
         ToTell(lists.waitingCount(), lists.refused(), notices, settled)
     }
-    val (waiting, refused, notices, settled) = told ?: return
+    val (waiting, refused, notices, settled) = told ?: return null
     val scope = LocalContext.current.scope
+    val cutOffAt = remember(contact.isCutOff) {
+        val at = account.cutOffAt ?: SystemClock.elapsedRealtime()
+        at.also { account.cutOffAt = if (contact.isCutOff) at else null }
+    }
     val forgetSent: () -> Unit = { scope.launch { account.live.forgetSent() } }
-
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        when {
-            contact.isCutOff -> CutOff(
+    fun late(key: String, show: @Composable () -> Unit) = Message(key, isLate = true, show)
+    val connection = when {
+        contact.isCutOff -> late("cut off") {
+            CutOff(
                 stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
                 stringResource(R.string.saved_on_phone),
                 waiting,
+                shrinksAt = cutOffAt + A_MOMENT.inWholeMilliseconds,
             )
-
-            onList != null && signIn == SignIn.ENDED ->
-                CutOff(stringResource(R.string.signed_out), stringResource(R.string.sign_in_again_text), waiting)
-
-            onList != null && contact == Contact.TOO_OLD ->
-                CutOff(stringResource(R.string.update_needed), stringResource(R.string.update_needed_text), waiting)
-
-            else -> sent?.let { SentCard(it, settled, forgetSent, onOpen) }
         }
-        if (contact.isCutOff && waiting > 0) AskToNotify(phone)
-        refused?.let { RefusedCard(account, it) }
-        notices.filter { onList == null || it.listId != onList }.forEach {
-            key(it.id) { NoticeCard(account, it, onOpen, onDeleted, onIca) }
+
+        onList != null && signIn == SignIn.ENDED -> late("signed out") {
+            CutOff(stringResource(R.string.signed_out), stringResource(R.string.sign_in_again_text), waiting)
         }
+
+        onList != null && contact == Contact.TOO_OLD -> late("too old") {
+            CutOff(stringResource(R.string.update_needed), stringResource(R.string.update_needed_text), waiting)
+        }
+
+        else -> sent?.let { late("sent") { SentCard(it, settled, forgetSent, onOpen) } }
     }
+
+    return listOfNotNull(
+        *notices.filter { onList == null || it.listId != onList }
+            .map { Message("notice ${it.id}") { NoticeCard(account, it, onOpen, onDeleted, onIca) } }
+            .toTypedArray(),
+        refused?.let { late("refused") { RefusedCard(account, it) } },
+        if (contact.isCutOff && waiting > 0 && asksToNotify(phone)) late("notify") { AskToNotify(phone) } else null,
+        connection,
+    )
 }
 
 @Composable
@@ -129,6 +144,8 @@ private fun Telling(
         shape = RoundedCornerShape(14.dp),
         color = background,
         contentColor = content,
+        shadowElevation = if (LocalIsOnTop.current) 6.dp else 0.dp,
+        border = if (LocalIsOnTop.current) BorderStroke(1.dp, colors.line) else null,
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -149,12 +166,32 @@ private fun Strongly(first: String?, rest: String) = Text(
     },
 )
 
+/** From [shrinksAt] only the most important is left, so that it does not cover the page all the time. */
 @Composable
-private fun CutOff(title: String, text: String, waiting: Int) =
-    Telling(Icons.noSignal, colors.bar, colors.barText, text = {
-        Strongly(title, text)
+private fun CutOff(title: String, text: String, waiting: Int, shrinksAt: Long? = null) {
+    fun left() = shrinksAt?.let { it - SystemClock.elapsedRealtime() }
+    var isShort by remember { mutableStateOf(left()?.let { it <= 0 } ?: false) }
+    LaunchedEffect(shrinksAt) {
+        left()?.let {
+            delay(it)
+            isShort = true
+        }
+    }
+    val howMany: @Composable () -> Unit = {
         if (waiting > 0) Text(pluralStringResource(R.plurals.changes_waiting, waiting, waiting), style = Type.strong)
-    })
+    }
+
+    Telling(
+        Icons.noSignal,
+        colors.bar,
+        colors.barText,
+        text = {
+            Strongly(title, if (isShort) "" else text)
+            if (!isShort) howMany()
+        },
+        beside = { if (isShort) howMany() },
+    )
+}
 
 @Composable
 private fun textOf(sent: Sent, wasAway: Boolean): String {
@@ -211,13 +248,17 @@ private fun TwoButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> U
     }
 
 /** Asked when it first matters, since the answer may come when the app is closed. */
+@Composable
+private fun asksToNotify(phone: Phone): Boolean {
+    val hasAsked by phone.hasAskedToNotify.collectAsStateWithLifecycle()
+
+    return !hasAsked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !LocalContext.current.mayNotify
+}
+
 @SuppressLint("InlinedApi")
 @Composable
 private fun AskToNotify(phone: Phone) {
-    val context = LocalContext.current
-    val hasAsked by phone.hasAskedToNotify.collectAsStateWithLifecycle()
     val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { phone.haveAskedToNotify() }
-    if (hasAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context.mayNotify) return
 
     Notice(Icons.comment, stringResource(R.string.notify_ask), stringResource(R.string.notify_ask_text)) {
         TwoButtons(

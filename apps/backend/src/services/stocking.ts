@@ -157,24 +157,37 @@ export const updateThing = (
   const details = { ...detailsToWrite(wanted), ...alwaysAtHome(seen, before, always_at_home) }
   if (Object.keys(details).length === 0) return []
 
-  return [changeThing(db, call, before.id, { did: 'details', details })]
+  return [changeThing(db, call, thing_id, { did: 'details', details })]
 }
 
 export const doToThing = (call: SignedInCall, thing_id: string, deed: ThingDeed): Change[] => {
   const { db } = call.deps
-  const { id } = thingSeen(db, call.viewer, thing_id, 'pantry:write')
+  thingSeen(db, call.viewer, thing_id, 'pantry:write')
 
-  return [changeThing(db, call, id, deed)]
+  return [changeThing(db, call, thing_id, deed)]
 }
 
 export const setStock = (
   call: SignedInCall,
-  { thing_id, place_id, spot, ...counted }: ReadInputOf<'set_stock'>,
-): Change[] => doToThing(call, thing_id, { did: 'counted', place_id, spot, ...countedAs(counted) })
+  { thing_id, place_id, spot, level, amount, unit }: ReadInputOf<'set_stock'>,
+): Change[] => {
+  if (level !== undefined) {
+    return doToThing(call, thing_id, {
+      did: 'counted',
+      place_id,
+      spot,
+      ...countedAs({ level, amount, unit }),
+    })
+  }
+  if (amount !== undefined || unit !== undefined) throw refused('bad_request', 'Give the level too')
+  if (spot === undefined) throw refused('bad_request', 'Give a level or a spot')
+
+  return doToThing(call, thing_id, { did: 'spot', place_id, spot })
+}
 
 export const moveStock = (
   call: SignedInCall,
-  { thing_id, from_place_id, to_place_id, amount, unit }: ReadInputOf<'move_stock'>,
+  { thing_id, from_place_id, to_place_id, amount, unit, spot }: ReadInputOf<'move_stock'>,
 ): Change[] => {
   if (from_place_id === to_place_id) throw refused('bad_request', 'It is there already')
   if (amount === 0) throw refused('bad_request', 'Give an amount above 0, or none to move everything')
@@ -186,5 +199,6 @@ export const moveStock = (
     added_id: newId(),
     amount: amount ?? null,
     unit: amount === undefined ? null : (unit ?? null),
+    spot,
   })
 }

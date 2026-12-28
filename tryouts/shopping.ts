@@ -5,6 +5,26 @@ export interface Shopper {
   name: string
 }
 
+const LONG_ENOUGH = 600
+
+export const untilStill = async (page: Page) => {
+  await page.evaluate(() => {
+    delete document.documentElement.dataset['places']
+  })
+  await page.waitForFunction((long_enough) => {
+    const { dataset } = document.documentElement
+    const places = [...document.querySelectorAll<HTMLElement>('main [data-still]')]
+      .map((row) => `${row.dataset['still']} ${Math.round(row.getBoundingClientRect().top + scrollY)}`)
+      .join()
+    if (dataset['places'] !== places) {
+      dataset['places'] = places
+      dataset['since'] = String(performance.now())
+    }
+
+    return performance.now() - Number(dataset['since']) > long_enough
+  }, LONG_ENOUGH)
+}
+
 export const makeList = async (page: Page, name: string) => {
   await page.getByRole('button', { name: 'New list', exact: true }).first().click()
   const dialog = page.getByRole('dialog')
@@ -18,6 +38,7 @@ export const openedList = (page: Page, name: string) =>
 
 export const openList = async (page: Page, name: string) => {
   await page.goto('/')
+  await untilStill(page)
   await page.locator('.list-card').filter({ hasText: name }).click()
   await openedList(page, name)
 }
@@ -31,8 +52,10 @@ export const inGroup = (page: Page, group: string, name: string) =>
     .locator('.thing')
     .filter({ has: page.getByRole('link', { name, exact: true }) })
 
-export const tick = (page: Page, name: string) =>
-  page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).click()
+export const tick = async (page: Page, name: string) => {
+  await untilStill(page)
+  await page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).click()
+}
 
 export const backToList = async (page: Page) => {
   const back = page.getByRole('button', { name: 'To the list', exact: true }).filter({ visible: true })
@@ -50,6 +73,7 @@ export const add = async (page: Page, ...texts: string[]) => {
 }
 
 export const openItem = async (page: Page, name: string) => {
+  await untilStill(page)
   await page.getByRole('link', { name, exact: true }).click()
   await page.getByRole('heading', { level: 2, name, exact: true }).waitFor()
 }
@@ -81,6 +105,17 @@ export const remove = async (page: Page, name: string) => {
   await openItem(page, name)
   await page.getByRole('button', { name: `Remove ${name} from the list` }).click()
   await thing(page, name).waitFor({ state: 'detached' })
+}
+
+export const chooseToMerge = async (page: Page, other: string) => {
+  await page.getByRole('button', { name: 'Merge with another' }).click()
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: other }).click()
+  await page.getByRole('dialog').getByText('Which name stays?').waitFor()
+}
+
+export const merge = async (page: Page) => {
+  await page.getByRole('dialog').getByRole('button', { name: 'Merge', exact: true }).click()
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
 }
 
 export const chooseInMenu = async (page: Page, what: string) => {

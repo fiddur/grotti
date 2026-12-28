@@ -43,7 +43,7 @@ export const leftOfThese = (
 export const settleNeeds = (
   db: Database,
   call: SignedInCall,
-  { id, thing_id }: Item,
+  { id, thing_id, parts }: Item,
   isSettled: (part_id: string) => boolean = () => true,
 ): void => {
   const by = authorOf(db, call).id
@@ -55,9 +55,11 @@ export const settleNeeds = (
     .orderBy(itemPart.at, itemPart.id)
     .all()
   const left = leftOfThese(db, needs, thing_id)
+  const mine = new Set(parts.map((part) => part.id))
 
   for (const [place, { id: part_id, need_set_id, need_key }] of needs.entries()) {
-    if (need_set_id === null || need_key === null || !isSettled(part_id)) continue
+    if (need_set_id === null || need_key === null) continue
+    if (!mine.has(part_id) || !isSettled(part_id)) continue
     for (const one of left[place] ?? []) {
       db.insert(needBought)
         .values({ id: newId(), need_set_id, need_key, item_id: id, by, at, ...one })

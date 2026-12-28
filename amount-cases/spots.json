@@ -1,0 +1,99 @@
+[
+  {
+    "about": "letters",
+    "written": ["C", "A", "B", "A"],
+    "spots": ["A", "B", "C"],
+    "holding": {
+      "A": ["A"],
+      "C": ["C"]
+    }
+  },
+  {
+    "about": "numbers go by their size",
+    "written": ["R10", "R2", "R1", "R02", "R20b"],
+    "spots": ["R1", "R02", "R2", "R10", "R20b"],
+    "holding": {
+      "R2": ["R2"],
+      "R02": ["R02"]
+    }
+  },
+  {
+    "about": "only numbers",
+    "written": ["12", "3", "100000000000000000000", "20"],
+    "spots": ["3", "12", "20", "100000000000000000000"],
+    "holding": {
+      "3": ["3"]
+    }
+  },
+  {
+    "about": "Swedish letters come last",
+    "written": ["Ö", "Å", "Z", "Ä", "A"],
+    "spots": ["A", "Z", "Å", "Ä", "Ö"],
+    "holding": {}
+  },
+  {
+    "about": "the same in upper and lower case, as most have written it",
+    "written": ["c", "C", "C", "  c "],
+    "spots": ["C"],
+    "holding": {
+      "c": ["C"],
+      "C": ["C"]
+    }
+  },
+  {
+    "about": "as many of each spelling, so the first in code order",
+    "written": ["top shelf", "Top shelf"],
+    "spots": ["Top shelf"],
+    "holding": {
+      "top  shelf": ["Top shelf"]
+    }
+  },
+  {
+    "about": "without a spot",
+    "written": ["", "  ", "A"],
+    "spots": ["A"],
+    "holding": {
+      "": []
+    }
+  },
+  {
+    "about": "in two at once, when each is a spot by itself",
+    "written": ["R2, R3", "R3", "r2"],
+    "spots": ["r2", "R3"],
+    "holding": {
+      "R2, R3": ["r2", "R3"],
+      "R3": ["R3"]
+    }
+  },
+  {
+    "about": "with a comma that is not two spots",
+    "written": ["Top, nutmeg grinder", "Top"],
+    "spots": ["Top", "Top, nutmeg grinder"],
+    "holding": {
+      "Top, nutmeg grinder": ["Top, nutmeg grinder"],
+      "Top": ["Top"]
+    }
+  },
+  {
+    "about": "the same twice with a comma",
+    "written": ["A, A", "A"],
+    "spots": ["A"],
+    "holding": {
+      "A, A": ["A"]
+    }
+  },
+  {
+    "about": "only commas",
+    "written": [", ,"],
+    "spots": [", ,"],
+    "holding": {
+      ", ,": [", ,"]
+    }
+  },
+  {
+    "about": "a longer one after the one it starts with",
+    "written": ["A2", "A", "AB"],
+    "spots": ["A", "A2", "AB"],
+    "holding": {}
+  }
+]

@@ -2,6 +2,7 @@ import { operations } from '@grotti/shared/operations'
 
 import { handle } from '../gateway/handler.ts'
 import { writtenOf } from '../services/changes.ts'
+import { mergeThings } from '../services/merging.ts'
 import { findThings, getPantry, getThing } from '../services/pantry.ts'
 import { putAway } from '../services/put-away.ts'
 import { addThings, doToThing, moveStock, setStock, updateThing } from '../services/stocking.ts'
@@ -27,6 +28,7 @@ export const pantry = {
   restore_thing: handle(operations.restore_thing, (call, { thing_id }) =>
     writtenOf(doToThing(call, thing_id, { did: 'restored' })),
   ),
+  merge_things: handle(operations.merge_things, mergeThings),
   set_stock: handle(operations.set_stock, (call, input) => writtenOf(setStock(call, input))),
   move_stock: handle(operations.move_stock, (call, input) => writtenOf(moveStock(call, input))),
   use_up: handle(operations.use_up, (call, { thing_id, place_id }) =>

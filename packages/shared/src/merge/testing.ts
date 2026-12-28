@@ -1,6 +1,12 @@
 import { z } from 'zod'
 
-import { AuthorSchema, ItemPartSchema, StockLevelSchema, TimeSchema } from '../schemas/index.ts'
+import {
+  AuthorSchema,
+  ItemPartSchema,
+  QuantitySchema,
+  StockLevelSchema,
+  TimeSchema,
+} from '../schemas/index.ts'
 
 const amount = { amount: z.number().nullable(), unit: z.string().nullable() }
 const place = z.string().nullable()
@@ -86,7 +92,9 @@ const ThingDeedSchema = z.discriminatedUnion('did', [
     to_place_id: place,
     added_id: z.string(),
     ...amount,
+    spot: z.string().optional(),
   }),
+  z.strictObject({ did: z.literal('spot'), place_id: place, spot: z.string() }),
   z.strictObject({ did: z.enum(['used_up', 'kept_there']), place_id: place }),
   commented,
   commentDeleted,
@@ -153,6 +161,15 @@ export const SameThingCasesSchema = z.strictObject({
   ),
 })
 
+export const SpotCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    written: z.array(z.string()),
+    spots: z.array(z.string()),
+    holding: z.record(z.string(), z.array(z.string())),
+  }),
+)
+
 export const PutAwayCasesSchema = z.array(
   z.strictObject({
     about: z.string(),
@@ -164,6 +181,19 @@ export const PutAwayCasesSchema = z.array(
     seen: z.int(),
     off_the_list: z.boolean(),
     already: z.boolean(),
+  }),
+)
+
+const PartsSchema = z.array(z.strictObject({ id: z.string(), kind: ItemPartSchema.shape.kind, ...amount }))
+
+export const JoinedCasesSchema = z.array(
+  z.strictObject({
+    about: z.string(),
+    one: PartsSchema,
+    other: PartsSchema,
+    at_home: z.array(QuantitySchema),
+    parts: z.array(z.string()),
+    to_buy: z.array(QuantitySchema),
   }),
 )
 

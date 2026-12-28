@@ -64,8 +64,15 @@ fun overview(lists: List<ListSummary>, households: List<Household>, chosen: Hous
     return groups.filter { it.lists.isNotEmpty() }
 }
 
+/** The lists stay where they were on a page that is open, though the one that was changed last comes first. */
+fun List<ListGroup>.inTheOrderOf(before: List<ListGroup>): List<ListGroup> {
+    val places = before.flatMap { it.lists }.withIndex().associate { (at, list) -> list.id to at }
+
+    return map { (whose, lists) -> ListGroup(whose, lists.sortedBy { places[it.id] ?: places.size }) }
+}
+
 /** As the server sorts, where å, ä and ö come last. */
-private val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("sv")).let { alphabet ->
+internal val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("sv")).let { alphabet ->
     Comparator { one, other -> alphabet.compare(one, other) }
 }
 
@@ -125,6 +132,7 @@ fun lastChanged(at: String, now: Instant, zone: ZoneId): LastChanged {
 data class SectionOfItems(val section: Section?, val items: List<Item>)
 
 data class SortedItems(
+    val landed: List<Item>,
     val kept: List<Item>,
     val left: List<SectionOfItems>,
     val enough: List<Item>,
@@ -135,10 +143,12 @@ private val byName = compareBy<Item, String>(byAlphabet) { it.name }
 
 /**
  * What someone has to choose about comes first, and then all in the order that the list is walked through, or by name or
- * age. What was ticked last comes first of the ticked.
+ * age. What was ticked last comes first of the ticked. While someone adds things, those with [added] ids stay together
+ * before all of that.
  */
-fun ShownList.sorted(): SortedItems {
-    val (kept, others) = items.partition { it.kept != null }
+fun ShownList.sorted(added: List<String> = emptyList()): SortedItems {
+    val landed = added.mapNotNull(::item).distinctBy { it.id }.filter { it.kept == null && !it.isTicked }
+    val (kept, others) = (items - landed.toSet()).partition { it.kept != null }
     val (ticked, rest) = others.partition { it.isTicked }
     val (left, enough) = rest.partition { it.isLeft }
     val ordered = when (list.sort) {
@@ -155,6 +165,7 @@ fun ShownList.sorted(): SortedItems {
         }
 
     return SortedItems(
+        landed,
         kept.sortedWith(byName),
         bySection.filter { it.items.isNotEmpty() },
         enough.sortedWith(byName),
@@ -177,11 +188,13 @@ sealed interface ListRow {
         val item: Item,
         val isFirst: Boolean,
         val isLast: Boolean,
+        val isGone: Boolean = false,
     ) : ListRow {
         override val key = item.id
     }
 }
 
+const val JUST_ADDED = "landed"
 const val NEEDS_A_LOOK = "kept"
 const val ENOUGH_AT_HOME = "enough"
 const val TICKED_OFF = "ticked"
@@ -200,17 +213,6 @@ fun SortedItems.rows(): List<ListRow> {
         rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
     }
 
-    return rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) + rowsOf(TICKED_OFF, ticked)
-}
-
-/**
- * The row to show at the top when the one that was there has gone to another group, so that the list does not follow
- * it. Null when it is still in its place, also when others have come or gone above it.
- */
-fun rowInItsPlace(before: List<ListRow>, after: List<ListRow>, top: Int): Int? {
-    val places = after.withIndex().associate { (at, row) -> row.key to row.group to at }
-    val rest = before.drop(top)
-    if (after.isEmpty() || rest.isEmpty() || rest.first().let { it.key to it.group } in places) return null
-
-    return rest.firstNotNullOfOrNull { places[it.key to it.group] } ?: minOf(top, after.lastIndex)
+    return rowsOf(JUST_ADDED, landed) + rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) +
+        rowsOf(TICKED_OFF, ticked)
 }

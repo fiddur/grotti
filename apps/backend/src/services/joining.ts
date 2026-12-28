@@ -1,0 +1,177 @@
+import type { Author, Item, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
+
+import {
+  addUp,
+  emptied,
+  isThere,
+  joinedParts,
+  nameKey,
+  usedUpIn,
+  withLevels,
+  withNames,
+} from '@grotti/shared'
+
+export interface Sides<Row> {
+  one: Row
+  other: Row
+}
+
+export const isGone = ({ removed }: Pick<Item | Thing, 'removed'>): boolean => removed !== null
+
+const withNeedsOnly = (item: Item): Item => ({
+  ...item,
+  parts: item.parts.filter(({ kind }) => kind === 'need'),
+  to_buy: [],
+})
+
+const ticksOfBoth = (sides: Sides<Item>): Tick[] => {
+  const there = [sides.other, sides.one].filter((side) => !isGone(side))
+
+  return there.some(({ ticks }) => ticks.length === 0)
+    ? []
+    : [...new Map(there.flatMap(({ ticks }) => ticks).map((tick) => [tick.by.id, tick])).values()]
+}
+
+export const onListOfBoth = ({ one, other }: Sides<Item>): Pick<Item, 'parts' | 'ticks'> => {
+  const [first, second] = [one, other].map((side) => (isGone(side) ? withNeedsOnly(side) : side))
+
+  return {
+    parts: first === undefined || second === undefined ? [] : joinedParts(first, second),
+    ticks: ticksOfBoth({ one, other }),
+  }
+}
+
+const idsOfBoth = ({ one, other }: Sides<Item | Thing>): string[] =>
+  [...one.also_ids, other.id, ...other.also_ids].toSorted()
+
+export const joinedItem = (item: Item, other: Item, made: Made): Item => {
+  const sides = { one: item, other }
+
+  return {
+    ...item,
+    ...onListOfBoth(sides),
+    seq: made.seq,
+    section_id: item.section_id ?? other.section_id,
+    comments: [...item.comments, ...other.comments],
+    kept: null,
+    also_ids: idsOfBoth(sides),
+    touches: [...item.touches, ...other.touches],
+    removals: [],
+    written: { ...item.written, name: made.at },
+  }
+}
+
+const levels = ['plenty', 'some', 'out', 'not_counted'] as const
+
+interface Done {
+  by: Author
+  at: string
+}
+
+const lastDoneTo = (stocks: readonly Stock[]): Done | undefined =>
+  stocks
+    .flatMap(({ counted_by, counted_at, added }) => [
+      ...(counted_by === null || counted_at === null ? [] : [{ by: counted_by, at: counted_at }]),
+      ...added.map(({ by, at }) => ({ by, at })),
+    ])
+    .toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at))
+    .at(-1)
+
+const withoutUsedUp =
+  (thing: Thing) =>
+  (stock: Stock): Stock => {
+    const used_up = usedUpIn(thing, stock.place_id)
+
+    return used_up === null ? stock : { ...emptied(stock, used_up), used_up: null }
+  }
+
+const isFirst = (part: string, at: number, parts: readonly string[]): boolean =>
+  parts.findIndex((earlier) => nameKey(earlier) === nameKey(part)) === at
+
+const spotOfAll = (stocks: readonly Stock[]): Pick<Stock, 'spot' | 'spot_at'> => ({
+  spot: stocks
+    .flatMap(({ spot }) => spot.split(','))
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .filter(isFirst)
+    .join(', '),
+  spot_at:
+    stocks
+      .flatMap(({ spot_at }) => spot_at ?? [])
+      .toSorted((first, second) => Date.parse(first) - Date.parse(second))
+      .at(-1) ?? null,
+})
+
+const amountsOfBoth = (both: readonly Stock[], grams_per_dl: number | null): Purchase[] => {
+  const some = both.filter(({ level }) => level === 'some')
+  const known = addUp(
+    some.flatMap(({ amounts }) => amounts),
+    grams_per_dl,
+  )
+
+  return some.some(({ amounts }) => amounts.length === 0) ? [...known, { amount: null, unit: null }] : known
+}
+
+const inOnePlace = (one: Stock, other: Stock, id: string, grams_per_dl: number | null): Stock => {
+  const both = [one, other]
+  const last = lastDoneTo(both)
+  const told = both.some(isThere) ? both.filter(isThere) : both
+  const level = levels.find((wanted) => told.some((stock) => stock.level === wanted)) ?? 'not_counted'
+  const [first, ...rest] = level === 'some' ? amountsOfBoth(both, grams_per_dl) : []
+
+  return {
+    ...one,
+    counted_level: level,
+    counted_amount: first?.amount ?? null,
+    counted_unit: first?.unit ?? null,
+    counted_by: last?.by ?? null,
+    counted_at: last?.at ?? null,
+    added:
+      last === undefined ? [] : rest.map((quantity, at) => ({ id: `${id}-${at}`, ...last, ...quantity })),
+    ...spotOfAll(told),
+  }
+}
+
+const densityOfBoth = ({ one, other }: Sides<Thing>): number | null => one.grams_per_dl ?? other.grams_per_dl
+
+export const stockOfBoth = (sides: Sides<Thing>): Stock[] => {
+  const { one, other } = sides
+  const stockOf = (side: Thing): Stock[] => (isGone(side) ? [] : side.stock.map(withoutUsedUp(side)))
+  const theirs = new Map(stockOf(other).map((stock) => [stock.place_id, stock]))
+  const own = stockOf(one)
+  const isOwn = new Set(own.map(({ place_id }) => place_id))
+
+  return [
+    ...own.map((stock) => {
+      const there = theirs.get(stock.place_id)
+
+      return there === undefined
+        ? stock
+        : inOnePlace(stock, there, `${other.id}-in-${stock.place_id ?? ''}`, densityOfBoth(sides))
+    }),
+    ...[...theirs.values()].filter(({ place_id }) => !isOwn.has(place_id)),
+  ]
+}
+
+export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
+  const sides = { one: thing, other }
+
+  return withLevels({
+    ...thing,
+    seq: made.seq,
+    other_names: withNames(thing, [other.name, ...other.other_names]),
+    note: [...new Set([thing.note, other.note])].filter((note) => note !== '').join('\n'),
+    section_id: thing.section_id ?? other.section_id,
+    usual_place_id: thing.usual_place_id ?? other.usual_place_id,
+    skips_pantry: thing.skips_pantry || other.skips_pantry,
+    always_at_home: thing.always_at_home || other.always_at_home,
+    grams_per_dl: densityOfBoth(sides),
+    stock: stockOfBoth(sides),
+    comments: [...thing.comments, ...other.comments],
+    kept: null,
+    also_ids: idsOfBoth(sides),
+    touches: [...thing.touches, ...other.touches],
+    removals: [],
+    written: { ...thing.written, name: made.at, other_names: made.at },
+  })
+}

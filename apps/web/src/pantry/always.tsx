@@ -86,7 +86,7 @@ export const AlwaysAtHome = ({
       ) : (
         <ul class="starters">
           {always.map(({ id, name }) => (
-            <li key={id} class="starter there">
+            <li key={id} class="starter there" data-still={`always ${id}`}>
               <a href={`/pantry/things/${id}`}>{name}</a>
               {canChange ? (
                 <button

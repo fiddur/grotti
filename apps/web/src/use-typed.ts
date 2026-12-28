@@ -32,14 +32,17 @@ export const useTyped = ({
     }
   }
 
+  const saving = useRef(save)
+  saving.current = save
+
   useEffect(() => {
     const saveHidden = () => {
-      if (document.visibilityState === 'hidden') save()
+      if (document.visibilityState === 'hidden') saving.current()
     }
     document.addEventListener('visibilitychange', saveHidden)
 
     return () => document.removeEventListener('visibilitychange', saveHidden)
-  })
+  }, [])
 
   return {
     value: textIn(typing, now),

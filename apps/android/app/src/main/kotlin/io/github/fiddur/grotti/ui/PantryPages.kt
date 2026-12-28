@@ -20,11 +20,14 @@ sealed interface PantryPage {
     data class ThingDetails(val thingId: String) : PantryPage
 
     @Serializable
+    data class MergeThing(val thingId: String) : PantryPage
+
+    @Serializable
     data class CountWhich(val householdId: String) : PantryPage
 
-    /** Without a place it is what has none. */
+    /** Without a place it is what has none. With a [spot] the counting starts there. */
     @Serializable
-    data class CountPlace(val householdId: String, val placeId: String? = null) : PantryPage
+    data class CountPlace(val householdId: String, val placeId: String? = null, val spot: String? = null) : PantryPage
 
     @Serializable
     data class AlwaysAtHome(val householdId: String) : PantryPage
@@ -55,11 +58,23 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
         val (thingId) = it.toRoute<PantryPage.OneThing>()
         val ways = waysFrom(it)
         key(thingId) {
-            ThingScreen(account, thingId, FromThing({ ways.open(PantryPage.ThingDetails(thingId)) }, ways.openItem, ways.back))
+            ThingScreen(
+                account,
+                thingId,
+                FromThing(
+                    onDetails = { ways.open(PantryPage.ThingDetails(thingId)) },
+                    onMerge = { ways.open(PantryPage.MergeThing(thingId)) },
+                    onItem = ways.openItem,
+                    onBack = ways.back,
+                ),
+            )
         }
     }
     composable<PantryPage.ThingDetails> {
         ThingDetailsScreen(account, it.toRoute<PantryPage.ThingDetails>().thingId, waysFrom(it).back)
+    }
+    composable<PantryPage.MergeThing> {
+        MergeThingScreen(account, it.toRoute<PantryPage.MergeThing>().thingId, waysFrom(it).back)
     }
     composable<PantryPage.CountWhich> {
         val (householdId) = it.toRoute<PantryPage.CountWhich>()
@@ -67,9 +82,9 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
         CountWhichScreen(account, householdId, { placeId -> ways.open(PantryPage.CountPlace(householdId, placeId)) }, ways.back)
     }
     composable<PantryPage.CountPlace> {
-        val (householdId, placeId) = it.toRoute<PantryPage.CountPlace>()
+        val (householdId, placeId, spot) = it.toRoute<PantryPage.CountPlace>()
         val ways = waysFrom(it)
-        CountScreen(account, householdId, placeId, { id -> ways.open(PantryPage.OneThing(id)) }, ways.home, ways.back)
+        CountScreen(account, householdId, placeId, spot, { id -> ways.open(PantryPage.OneThing(id)) }, ways.home, ways.back)
     }
     composable<PantryPage.AlwaysAtHome> {
         val ways = waysFrom(it)

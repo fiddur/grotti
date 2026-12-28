@@ -4,6 +4,7 @@ import type { Author, Item, Thing } from '../types.ts'
 import type { AtHomeForItem, ItemChange, ItemDeed, Made, ThingDeed } from './index.ts'
 
 import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
+import joinedCases from '../../../../merge-cases/joined.json' with { type: 'json' }
 import putAwayCases from '../../../../merge-cases/put-away.json' with { type: 'json' }
 import sameThingCases from '../../../../merge-cases/same-thing.json' with { type: 'json' }
 import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
@@ -11,14 +12,22 @@ import { isSamePerson } from '../people.ts'
 import { ItemSchema, stockLevels, ThingSchema } from '../schemas/index.ts'
 import {
   isPutAwayAlready,
+  joinedParts,
   mergeItem,
   mergeThing,
   newThing,
   thingToAddTo,
   thingToPutIn,
+  toBuyOfBoth,
   withTotals,
 } from './index.ts'
-import { ItemCasesSchema, PutAwayCasesSchema, SameThingCasesSchema, ThingCasesSchema } from './testing.ts'
+import {
+  ItemCasesSchema,
+  JoinedCasesSchema,
+  PutAwayCasesSchema,
+  SameThingCasesSchema,
+  ThingCasesSchema,
+} from './testing.ts'
 
 const LIST = 'list'
 const NOTHING_AT_HOME = { stock: [], grams_per_dl: null }
@@ -102,6 +111,48 @@ describe('the cases for which thing is the same', () => {
 
   it.each(putting_away)('putting away: $about', ({ things, item, same, ...made }) => {
     expect(thingToPutIn(thingsIn(things), madeBy(made), item)?.id ?? null).toBe(same)
+  })
+})
+
+describe('the cases for two rows that become one', () => {
+  const made: Made = { seq: 1, seen: 0, by: account('anna'), at: timeOf(0) }
+
+  it.each(JoinedCasesSchema.parse(joinedCases))('$about', ({ at_home, parts, to_buy, ...rows }) => {
+    const home: AtHomeForItem = {
+      stock: [{ level: at_home.length === 0 ? 'out' : 'some', amounts: at_home }],
+      grams_per_dl: null,
+    }
+    const rowOf = (id: 'one' | 'other'): Item => {
+      const [item] = withItem([], made, {
+        list_id: LIST,
+        deed: {
+          did: 'added',
+          id,
+          name: id,
+          thing_id: null,
+          section_id: null,
+          part: { id: 'part', kind: 'added', amount: null, unit: null, label: null, url: null },
+        },
+      })
+      if (item === undefined) throw new Error('There is no item')
+      const own = rows[id].map((part) => ({
+        ...part,
+        seq: 1,
+        by: made.by,
+        at: made.at,
+        label: null,
+        url: null,
+      }))
+
+      return withTotals({ ...item, parts: own }, home)
+    }
+    const [one, other] = [rowOf('one'), rowOf('other')]
+
+    const joined = joinedParts(one, other).map(({ id, kind, amount, unit }) =>
+      [id, kind, amount, unit].filter((text) => text !== null).join(' '),
+    )
+    expect(joined).toEqual(parts)
+    expect(toBuyOfBoth(one, other, home)).toEqual(to_buy)
   })
 })
 
@@ -320,7 +371,9 @@ const thingDeed = (random: Random, id: string): ThingDeed => {
       added_id: `moved-${id}`,
       amount: amount ?? 1,
       unit,
+      spot,
     },
+    { did: 'spot', place_id, spot: random.oneOf(['', 'R1', 'R2']) },
     { did: 'used_up', place_id },
     { did: random.oneOf(['used_up', 'kept_there']), place_id },
     { did: 'commented', comment_id: `comment-${id}`, text: id },

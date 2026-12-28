@@ -2,6 +2,48 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Raderna på en lista ligger kvar medan du använder den, så att du inte råkar trycka på fel vara. Det som bockas av, av dig eller någon annan, flyttas till ”I vagnen” först när ingen har rört listan på fyra sekunder. Meddelanden som kommer medan en sida är öppen lägger sig längst ner i stället för att knuffa undan det du ska trycka på',
+        en: 'The rows of a list stay where they are while you use it, so that you do not press the wrong thing. What is ticked off, by you or someone else, only moves to “In the cart” when nobody has touched the list for four seconds. Messages that come while a page is open lie at the bottom instead of pushing away what you were about to press',
+      },
+      {
+        sv: 'Slå ihop två rader som är samma vara, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kan komma ihåg båda namnen',
+        en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry can remember both names',
+      },
+      {
+        sv: 'Knappen ”Packa upp” på listan heter nu ”Lägg i skafferiet”, så att det syns vart varorna tar vägen. Med stor text på telefonen får knapparna en egen rad i stället för att trängas',
+        en: 'The button “Put away” on the list is now called “Put in the pantry”, so that it says where things go. With large text on the phone, the buttons get a line of their own instead of being squeezed',
+      },
+      {
+        sv: 'Skapa en ny avdelning direkt där du väljer avdelning för en vara. Den används för varan på en gång och läggs sist i butiksordningen. Det går också utan anslutning. Bara den som är ansvarig för hushållet kan skapa avdelningar',
+        en: 'Make a new section right where you choose the section of a thing. The thing goes there at once, and the section is put last in the order of the store. It works without a connection too. Only those who run the household can make sections',
+      },
+      {
+        sv: 'Du ser listan växa när du lägger till varor, också på telefonen. Det du nyss har lagt till ligger överst, närmast fältet, och varorna hamnar i sina avdelningar när du är klar',
+        en: 'You see the list grow while you add things, on the phone too. What you have just added is at the top, by the field, and things go to their sections when you are done',
+      },
+      {
+        sv: 'Skafferiet vet var på platsen varje vara finns, till exempel i vilken låda. Skriv A, B eller vad du vill, så visas platsen låda för låda. Du kan söka på den, inventera en i taget och ändra den utan att röra mängden',
+        en: 'The pantry knows where in a place each thing is, for example in which box. Write A, B or whatever you like, and the place is shown box by box. You can search for it, count one at a time and change it without touching the amount',
+      },
+      {
+        sv: 'Lägg till en vara på en lista med ett tryck, direkt från skafferiet när det visas efter vara. Du väljer listan en gång för alla rader, och kan ångra på samma ställe',
+        en: 'Put a thing on a list with one tap, straight from the pantry when it is shown by thing. You choose the list once for all rows, and can undo it in the same place',
+      },
+      {
+        sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
+        en: 'See one room at a time in the pantry, and sort by name or by where the things are',
+      },
+      {
+        sv: 'I Safari öppnar ett klick i skafferiet rätt vara också när fönstret är brett',
+        en: 'In Safari, a click in the pantry opens the right thing in a wide window too',
+      },
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-28',
     notes: [

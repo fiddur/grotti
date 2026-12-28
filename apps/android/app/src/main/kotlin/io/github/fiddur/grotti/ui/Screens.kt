@@ -71,6 +71,9 @@ private data class OneItem(val listId: String, val itemId: String)
 @Serializable
 private data class ItemSection(val listId: String, val itemId: String)
 
+@Serializable
+private data class MergeItem(val listId: String, val itemId: String)
+
 private const val LIST_ID = "listId"
 
 /**
@@ -292,7 +295,12 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         }
         composable<AddTo> {
             val (listId) = it.toRoute<AddTo>()
-            AddScreen(account, listId, onBack = { navigation.from(it) { popBackStack() } })
+            AddScreen(
+                account,
+                listId,
+                onItem = { itemId -> navigation.from(it) { navigate(OneItem(listId, itemId)) { launchSingleTop = true } } },
+                onBack = { navigation.from(it) { popBackStack() } },
+            )
         }
         composable<OneItem> {
             val (listId, itemId) = it.toRoute<OneItem>()
@@ -301,6 +309,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 listId,
                 itemId,
                 onSection = dropUnlessResumed { navigation.navigate(ItemSection(listId, itemId)) },
+                onMerge = dropUnlessResumed { navigation.navigate(MergeItem(listId, itemId)) },
                 onThing = { thingId -> pantryWaysFrom(it).open(PantryPage.OneThing(thingId)) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
@@ -308,6 +317,10 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         composable<ItemSection> {
             val (listId, itemId) = it.toRoute<ItemSection>()
             SectionScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
+        }
+        composable<MergeItem> {
+            val (listId, itemId) = it.toRoute<MergeItem>()
+            MergeItemScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
         composable<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = { navigation.from(it) { popBackStack() } })

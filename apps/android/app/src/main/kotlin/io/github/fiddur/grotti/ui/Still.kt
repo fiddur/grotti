@@ -1,0 +1,219 @@
+package io.github.fiddur.grotti.ui
+
+import android.os.SystemClock
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.fiddur.grotti.core.Area
+import io.github.fiddur.grotti.core.JUST_NOW
+import io.github.fiddur.grotti.core.JustMoved
+import io.github.fiddur.grotti.core.Lying
+import io.github.fiddur.grotti.core.Spot
+
+private val FAR = 8.dp
+
+fun LazyListLayoutInfo.spots(): List<Spot> = visibleItemsInfo.map { Spot("${it.key}", it.offset, it.size) }
+
+fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifier = pointerInput(key) {
+    awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
+}
+
+private class Drawn(var order: Any?, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
+
+/**
+ * For a list whose rows can change places by themselves. A finger that comes down on a row that has just moved was on its
+ * way to something else, so it does nothing. [order] is what the places come from, and [onTouch] is told how far down.
+ * The flow tells of new places a little after they are drawn, so a finger looks for itself too.
+ */
+@Composable
+fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y: Int) -> Unit = {}): Modifier {
+    val moved = remember { JustMoved(SystemClock::elapsedRealtime) }
+    val drawn = remember { Drawn(order) }
+    val far = with(LocalDensity.current) { FAR.roundToPx() }
+    val tell by rememberUpdatedState(onTouch)
+
+    if (drawn.order != order) {
+        SideEffect {
+            drawn.before = place.layoutInfo.takeIf { it.visibleItemsInfo.isNotEmpty() }
+            drawn.order = order
+        }
+    }
+    val look = { now: LazyListLayoutInfo ->
+        val before = drawn.before
+        if (before == null) {
+            drawn.last?.let { moved.lookAtHeights(it.spots(), now.spots(), far) }
+        } else if (before !== now) {
+            moved.look(before.spots(), now.spots(), far)
+            drawn.before = null
+        }
+        drawn.last = now
+    }
+    LaunchedEffect(place) { snapshotFlow { place.layoutInfo }.collect { look(it) } }
+
+    return watchingTouches(place) { event ->
+        look(place.layoutInfo)
+        val y = event.changes.first().position.y.toInt() + place.layoutInfo.viewportStartOffset
+        val row = place.layoutInfo.spots().find { y in it.top..<it.top + it.height }
+        if (event.type == PointerEventType.Press && row != null && row.key in moved) event.changes.forEach { it.consume() }
+        tell(y)
+    }
+}
+
+/**
+ * For half a second after all of it has moved, changed size or got something else to show, a finger that comes down here
+ * was on its way elsewhere.
+ */
+@Composable
+fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
+    val changed = remember { longArrayOf(0) }
+    val showed = remember { arrayOf(shows) }
+    if (showed[0] != shows) {
+        SideEffect {
+            changed[0] = SystemClock.elapsedRealtime()
+            showed[0] = shows
+        }
+    }
+    val was = remember { arrayOfNulls<Rect>(1) }
+
+    return onGloballyPositioned {
+        val now = it.boundsInWindow()
+        if (was[0] != null && was[0] != now) changed[0] = SystemClock.elapsedRealtime()
+        was[0] = now
+    }.watchingTouches(Unit) { event ->
+        val isNew = SystemClock.elapsedRealtime() - changed[0] < JUST_NOW
+        if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. */
+@Composable
+fun Modifier.missedWhenPushed(): Modifier {
+    val pushedAt = remember { longArrayOf(0) }
+    val was = remember { arrayOfNulls<Offset>(1) }
+
+    return onGloballyPositioned {
+        val now = it.positionInParent()
+        if (was[0] != null && was[0] != now) pushedAt[0] = SystemClock.elapsedRealtime()
+        was[0] = now
+    }.watchingTouches(Unit) { event ->
+        val isNew = SystemClock.elapsedRealtime() - pushedAt[0] < JUST_NOW
+        if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** For what [OnTop] lies on. A finger that was on its way to a message that has just gone does nothing to what was under it. */
+@Composable
+fun Modifier.missedWhereItLay(lying: Lying): Modifier = watchingTouches(lying) { event ->
+    val (x, y) = event.changes.first().position
+    if (event.type == PointerEventType.Press && lying.justLeft(x, y)) event.changes.forEach { it.consume() }
+}
+
+/** Also of what has no height, for which boundsInParent only tells of nothing at all. */
+private fun LayoutCoordinates.area(): Area {
+    val (left, top) = positionInParent()
+
+    return Area(left, top, left + size.width, top + size.height)
+}
+
+/** Something to tell. [isLate] is for what never is a part of the page, since it comes and goes by itself. */
+class Message(val key: String, val isLate: Boolean = false, val show: @Composable () -> Unit)
+
+class Told(val first: List<Message>, val later: List<Message>)
+
+/**
+ * What is told when a page opens is first on it. What comes later must not push the page down under a finger, so it goes
+ * [OnTop]. [all] is null until it has been read, and [page] is what is open.
+ */
+@Composable
+fun told(page: Any?, all: List<Message>?): Told {
+    val there = remember(page, all == null) { all.orEmpty().filterNot { it.isLate }.map { it.key }.toSet() }
+    val (first, later) = all.orEmpty().partition { it.key in there }
+
+    return Told(first, later)
+}
+
+val LocalIsOnTop = staticCompositionLocalOf { false }
+
+/** How much of the end of the page [OnTop] has covered. */
+val LocalCovered = compositionLocalOf { 0.dp }
+
+@Composable
+fun Messages(messages: List<Message>) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    messages.forEach { key(it.key) { Box(Modifier.missedWhenPushed()) { it.show() } } }
+}
+
+/** How much of the end of a page [OnTop] has covered, which the page can be scrolled past. It only grows. */
+class Covered {
+    var height by mutableStateOf(0.dp)
+        private set
+
+    fun by(covered: Dp) {
+        height = maxOf(height, covered)
+    }
+}
+
+/** Lies over the end of a page, on no more than a part of the screen. */
+@Composable
+fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val far = with(density) { FAR.toPx() }
+    val most = with(density) { (LocalWindowInfo.current.containerSize.height * 0.45f).toDp() }
+
+    Column(
+        modifier
+            .align(Alignment.BottomCenter)
+            .widthIn(max = 720.dp)
+            .fillMaxWidth()
+            .heightIn(max = most)
+            .onSizeChanged { covered.by(with(density) { it.height.toDp() }) }
+            .onGloballyPositioned { lying.at(it.area(), far) }
+            .missedWhenItMoves()
+            .verticalScroll(rememberScrollState(), reverseScrolling = true)
+            .padding(horizontal = 12.dp),
+    ) {
+        if (messages.isNotEmpty()) {
+            CompositionLocalProvider(LocalIsOnTop provides true) {
+                Column(Modifier.padding(top = 12.dp, bottom = 12.dp)) { Messages(messages) }
+            }
+        }
+    }
+}

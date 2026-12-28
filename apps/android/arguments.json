@@ -1,4 +1,8 @@
 {
+  "add_thing_to": [
+    "name",
+    "list"
+  ],
   "at_home_in_many": [
     "amount",
     "count"
@@ -142,6 +146,10 @@
     "who",
     "date"
   ],
+  "is_there_now": [
+    "name",
+    "spot"
+  ],
   "item_where": [
     "section",
     "who"
@@ -177,6 +185,10 @@
   "many_too": [
     "name",
     "count"
+  ],
+  "merge_becomes": [
+    "name",
+    "amount"
   ],
   "notice_deleted_changed": [
     "who",
@@ -276,6 +288,10 @@
     "name",
     "other"
   ],
+  "undo_adding": [
+    "name",
+    "list"
+  ],
   "update_ready_text": [
     "version",
     "own"
@@ -287,5 +303,9 @@
   "used_up_by_changed_by": [
     "who",
     "other"
+  ],
+  "where_in_it_is": [
+    "place",
+    "name"
   ]
 }

@@ -1,9 +1,9 @@
 import type { HouseholdSummary, Lang, Me } from '@grotti/shared'
-import type { JSX } from 'preact'
+import type { ComponentChildren, JSX } from 'preact'
 
 import { localPath, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { Copy, Known } from './copy/copy.ts'
 import type { Live, LiveNow } from './copy/live.ts'
@@ -20,7 +20,7 @@ import { Connection } from './lists/connection.tsx'
 import { DeletedLists } from './lists/deleted.tsx'
 import { ListPage } from './lists/page.tsx'
 import { Navigation } from './navigation.tsx'
-import { Notices } from './notices.tsx'
+import { Notices, useNotices } from './notices.tsx'
 import { Outside } from './outside.tsx'
 import { AppByggvirPage, AppLinkPage, AppPage } from './pages/app.tsx'
 import { ChangeAppPage } from './pages/change-app.tsx'
@@ -35,6 +35,7 @@ import { PantryPage } from './pantry/page.tsx'
 import { PutAwayPage } from './pantry/put-away.tsx'
 import { ThingPage } from './pantry/thing.tsx'
 import { RecipesPage } from './recipes/page.tsx'
+import { pageOf } from './same-page.ts'
 import { SettingsPage } from './server/settings.tsx'
 import { UsersPage } from './server/users.tsx'
 import { Join } from './sign-in/join.tsx'
@@ -90,36 +91,66 @@ const About = ({ here: { say } }: { here: Here }) => {
   )
 }
 
-const Inside = ({ here }: { here: Here }) => (
-  <>
-    <Navigation here={here} />
-    <div class="content">
-      <main>
-        <Connection here={here} />
-        <Notices here={here} />
-        <Router>
-          <Route path="/" component={Home} here={here} />
-          <Route path="/lists/deleted" component={DeletedLists} here={here} />
-          <Route path="/lists/:id/put-away" component={PutAwayPage} here={here} />
-          <Route path="/lists/:id/:item?" component={ListPage} here={here} />
-          <Route path="/pantry" component={PantryPage} here={here} />
-          <Route path="/pantry/count/:place?" component={CountPage} here={here} />
-          <Route path="/pantry/things/:id" component={ThingPage} here={here} />
-          <Route path="/household" component={HouseholdPage} here={here} />
-          <Route path="/recipes/:source_id?/:recipe_id?" component={RecipesPage} here={here} />
-          <Route path="/account" component={AccountPage} here={here} />
-          <Route path="/account/apps/new" component={NewKeyPage} say={here.say} />
-          <Route path="/account/apps/:id" component={ChangeAppPage} say={here.say} />
-          <Route path="/server" component={UsersPage} here={here} />
-          <Route path="/server/settings" component={SettingsPage} here={here} />
-          <Route path="/changelog" component={ChangelogPage} lang={here.lang} say={here.say} />
-          <Route default component={NotFound} say={here.say} />
-        </Router>
-      </main>
-      <About here={here} />
+const OnTop = ({ children }: { children: ComponentChildren }) => {
+  const page = pageOf(useLocation().path)
+  const room = useRef<HTMLDivElement>(null)
+  const lying = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const most = { height: 0 }
+    const watch = new ResizeObserver(() => {
+      most.height = Math.max(most.height, lying.current?.offsetHeight ?? 0)
+      if (room.current !== null) room.current.style.height = `${most.height}px`
+    })
+    if (lying.current !== null) watch.observe(lying.current)
+
+    return () => watch.disconnect()
+  }, [page])
+
+  return (
+    <div class="on-top" ref={room}>
+      <div ref={lying}>{children}</div>
     </div>
-  </>
-)
+  )
+}
+
+const Inside = ({ here }: { here: Here }) => {
+  const { first, later } = useNotices(here)
+
+  return (
+    <>
+      <Navigation here={here} />
+      <div class="content">
+        <main>
+          <Notices here={here} notices={first} />
+          <Router>
+            <Route path="/" component={Home} here={here} />
+            <Route path="/lists/deleted" component={DeletedLists} here={here} />
+            <Route path="/lists/:id/put-away" component={PutAwayPage} here={here} />
+            <Route path="/lists/:id/:item?" component={ListPage} here={here} />
+            <Route path="/pantry" component={PantryPage} here={here} />
+            <Route path="/pantry/count/:place?" component={CountPage} here={here} />
+            <Route path="/pantry/things/:id" component={ThingPage} here={here} />
+            <Route path="/household" component={HouseholdPage} here={here} />
+            <Route path="/recipes/:source_id?/:recipe_id?" component={RecipesPage} here={here} />
+            <Route path="/account" component={AccountPage} here={here} />
+            <Route path="/account/apps/new" component={NewKeyPage} say={here.say} />
+            <Route path="/account/apps/:id" component={ChangeAppPage} say={here.say} />
+            <Route path="/server" component={UsersPage} here={here} />
+            <Route path="/server/settings" component={SettingsPage} here={here} />
+            <Route path="/changelog" component={ChangelogPage} lang={here.lang} say={here.say} />
+            <Route default component={NotFound} say={here.say} />
+          </Router>
+        </main>
+        <About here={here} />
+        <OnTop>
+          <Notices here={here} notices={later} />
+          <Connection here={here} />
+        </OnTop>
+      </div>
+    </>
+  )
+}
 
 const GoTo = ({ path }: { path: string }) => {
   const { route } = useLocation()

@@ -34,13 +34,16 @@ import io.github.fiddur.grotti.core.ChosenRows
 import io.github.fiddur.grotti.core.Goes
 import io.github.fiddur.grotti.core.RowKeys
 import io.github.fiddur.grotti.core.RowToPut
+import io.github.fiddur.grotti.core.SameOrder
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.atHome
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.isAtHome
+import io.github.fiddur.grotti.core.merge.isThere
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.spotIn
 import io.github.fiddur.grotti.core.stockAt
 import io.github.fiddur.grotti.core.toPutAway
 import kotlinx.coroutines.launch
@@ -79,7 +82,8 @@ private fun Nothing(text: String, onBack: () -> Unit) =
 private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
-    val items = shown.clearable
+    val order = remember { SameOrder() }
+    val items = remember(shown) { order.of(shown.clearable) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableStateOf(ChosenRows()) }
@@ -139,13 +143,16 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
 @Composable
 private fun about(row: RowToPut, pantry: ShownPantry, showing: Showing): String {
     val goes = row.goes
-    val there = if (goes is Goes.In) row.thing?.stockAt(goes.placeId)?.takeIf { it.isAtHome } else null
+    val there = if (goes is Goes.In) row.thing?.stockAt(goes.placeId)?.takeIf { it.isThere } else null
     val needed = showQuantities(row.item.total, showing)
     val isTold = needed.isNotEmpty() && (row.isForSomething || needed != row.text.trim())
 
     return listOfNotNull(
         if (isTold) stringResource(R.string.needed, needed) else null,
-        there?.let { stringResource(R.string.there_already, textOf(it.atHome, showing)) },
+        there?.let {
+            val howMuch = textOf(it.atHome, showing)
+            if (it.isAtHome) stringResource(R.string.there_already, howMuch) else howMuch
+        },
         if (row.thing == null && row.isKept) stringResource(R.string.new_in_pantry) else null,
     ).joinToString(". ")
 }
@@ -158,6 +165,10 @@ private fun ToPut(row: RowToPut, pantry: ShownPantry, showing: Showing, isWrong:
         val about = about(row, pantry, showing)
         val amountOf = stringResource(R.string.amount_of, name)
         val places = placesToChoose(pantry).map { (id, place) -> Goes.In(id) to place }
+        val goes = row.goes
+        val placeId = (goes as? Goes.In)?.placeId
+        val spot = (goes as? Goes.In)?.spot ?: row.thing?.spotIn(placeId).orEmpty()
+        val choice = spotChoice(pantry, placeId, spot) { onChoose(ChosenRow(goes = Goes.In(placeId, it))) }
         val options: List<Pair<Goes, String>> = places + (Goes.NotKept to stringResource(R.string.not_in_pantry))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -178,8 +189,15 @@ private fun ToPut(row: RowToPut, pantry: ShownPantry, showing: Showing, isWrong:
             }
         }
         if (isWrong) Problem(stringResource(R.string.amount_wrong))
-        Select(stringResource(R.string.where_to_put, name), options, row.goes, Modifier.fillMaxWidth(), isLabelShown = false) {
-            onChoose(ChosenRow(goes = it))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Select(
+                stringResource(R.string.where_to_put, name),
+                options,
+                if (goes is Goes.In) Goes.In(placeId) else goes,
+                Modifier.weight(1f),
+                isLabelShown = false,
+            ) { onChoose(ChosenRow(goes = it)) }
+            if (choice.spots.isNotEmpty()) SpotButton(name, choice, Modifier.width(128.dp))
         }
     }
 

@@ -1,6 +1,6 @@
 import type { Item, Quantity } from '@grotti/shared'
 
-import { hasId } from '@grotti/shared'
+import { hasId, isThere, spotIn, spotsIn } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 import { useEffect, useId, useMemo, useState } from 'preact/hooks'
 
@@ -11,17 +11,19 @@ import { newId } from '../copy/new-id.ts'
 import { clearable, thingFor } from '../copy/shown.ts'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
-import { useKeys } from '../keys.ts'
+import { useInOrder, useKeys } from '../keys.ts'
 import { amountOf } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
 import { placeOptions } from './add.tsx'
 import { readAmounts } from './amounts.ts'
 import { NOT_KEPT, NOWHERE, puttingAway, whereItGoes } from './putting.ts'
-import { howMuch, isAtHome, pantryOf } from './words.ts'
+import { SpotButton } from './spots.tsx'
+import { howMuch, isAtHome, levelName, pantryOf, placeName } from './words.ts'
 
 interface Chosen {
   text?: string
   place?: string
+  spot?: string | undefined
 }
 
 interface InPutAway {
@@ -33,6 +35,7 @@ interface InPutAway {
 interface Going {
   item: Item
   place: string
+  spot: string | undefined
   text: string
   quantities: Quantity[] | undefined
 }
@@ -49,6 +52,7 @@ const goingOf = (
   return {
     item,
     place: chosen.place ?? usual,
+    spot: chosen.spot,
     text,
     quantities: text.trim() === bought ? wanted : readAmounts(text),
   }
@@ -62,14 +66,18 @@ const chosenFor = (chosen: Readonly<Record<string, Chosen>>, item: Item): Chosen
 const About = ({ here, shown, pantry, going: { item, place, text } }: InPutAway & { going: Going }) => {
   const { say } = here
   const thing = thingFor(pantry.things, item)
-  const there = thing?.stock.find((one) => (one.place_id ?? NOWHERE) === place && isAtHome(one))
+  const there = thing?.stock.find((one) => (one.place_id ?? NOWHERE) === place && isThere(one))
   const isFromRecipe = item.parts.some(({ kind }) => kind !== 'added' && kind !== 'total')
   const needed = amountOf(here, shown, item.total)
   const about = [
     ...(needed !== '' && (isFromRecipe || needed !== text.trim()) ? [say('needed', { amount: needed })] : []),
     ...(there === undefined
       ? []
-      : [say('there_already', { amount: howMuch(here, pantry.household_id, there) })]),
+      : [
+          isAtHome(there)
+            ? say('there_already', { amount: howMuch(here, pantry.household_id, there) })
+            : levelName(there.level, say),
+        ]),
     ...(thing === undefined && place !== NOT_KEPT ? [say('new_in_pantry')] : []),
   ]
 
@@ -84,12 +92,14 @@ const Row = ({
 }: InPutAway & { going: Going; isWrong: boolean; onChoose: (chosen: Chosen) => void }) => {
   const { here, pantry } = all
   const { say } = here
-  const { item, place, text } = going
+  const { item, place, spot, text } = going
   const problem = useId()
   const isKept = place !== NOT_KEPT
+  const spots = isKept && place !== NOWHERE ? spotsIn(pantry.things, place) : []
+  const thing = thingFor(pantry.things, item)
 
   return (
-    <li class="to-put">
+    <li class="to-put" data-still={`put ${item.id}`}>
       <div class="grow">
         <strong>{item.name}</strong>
         <About {...all} going={going} />
@@ -110,7 +120,7 @@ const Row = ({
         class={isKept ? 'goes-in' : undefined}
         aria-label={say('where_to_put', { name: item.name })}
         value={place}
-        onChange={({ currentTarget }) => onChoose({ place: currentTarget.value })}
+        onChange={({ currentTarget }) => onChoose({ place: currentTarget.value, spot: undefined })}
       >
         {[...placeOptions(pantry, here), { value: NOT_KEPT, label: say('not_in_pantry') }].map(
           ({ value, label }) => (
@@ -120,6 +130,16 @@ const Row = ({
           ),
         )}
       </select>
+      {spots.length === 0 ? null : (
+        <SpotButton
+          here={here}
+          name={item.name}
+          place={placeName(pantry, place, say)}
+          spots={spots}
+          spot={spot ?? (thing === undefined ? '' : spotIn(thing, place))}
+          onChosen={(one) => onChoose({ spot: one })}
+        />
+      )}
       {isWrong ? (
         <div id={problem} class="wrong">
           <Problem>{say('amount_wrong')}</Problem>
@@ -137,7 +157,7 @@ const Putting = (all: InPutAway) => {
   const [chosen, setChosen] = useState<Readonly<Record<string, Chosen>>>({})
   const [isChecked, setChecked] = useState(false)
   const keyOf = useKeys()
-  const items = useMemo(() => clearable(shown.items), [shown.items])
+  const items = useInOrder(useMemo(() => clearable(shown.items), [shown.items]))
   const usual = useMemo(() => {
     const goes = whereItGoes(pantry)
 
@@ -211,7 +231,7 @@ const Putting = (all: InPutAway) => {
               />
             ))}
           </ul>
-          <div class="buttons at-end">
+          <div class="buttons at-end" data-still="put away">
             <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
             <Button look="main" type="submit">
               {kept === 0 ? say('take_off_list') : say('put_in', { count: kept })}

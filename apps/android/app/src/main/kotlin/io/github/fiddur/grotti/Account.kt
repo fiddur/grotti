@@ -89,6 +89,8 @@ private class SavedTokens(private val saved: SharedPreferences, private val addr
     }
 }
 
+class StillWaiting : Exception()
+
 class Account(
     val address: String,
     private val saved: SharedPreferences,
@@ -112,6 +114,9 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
+
+    /** When it was first told that there is no connection, which every page tells of. By the clock that never stops. */
+    var cutOffAt: Long? = null
     val live = Live(
         sync::catchUp,
         untold = { withContext(Dispatchers.IO) { copy.untold } },
@@ -140,6 +145,12 @@ class Account(
 
         return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id)
             .also { overview = it }
+    }
+
+    /** Sends what waits here before something is done with [ids] that only the server can do. */
+    suspend fun sendAbout(vararg ids: String) {
+        sync.catchUp()
+        if (withContext(Dispatchers.IO) { lists.isWaiting(ids.toSet()) }) throw StillWaiting()
     }
 
     /** Says whether there was room for it on the phone. */

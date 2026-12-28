@@ -34,8 +34,11 @@ data class ShownList(
 /** What the server would not have, and the names of what it was about, as far as they are known. */
 data class RefusedChanges(val changes: List<WaitingChange>, val names: List<String>)
 
-/** What someone writes about an item. Null leaves it as it is, and an empty section is none. */
-data class NewDetails(val name: String?, val sectionId: String?)
+/**
+ * What someone writes about an item. Null leaves it as it is, and an empty section is none. The server makes the section
+ * [sectionName] if there is none with that name.
+ */
+data class NewDetails(val name: String? = null, val sectionId: String? = null, val sectionName: String? = null)
 
 class Lists(
     private val copy: LocalCopy,
@@ -62,7 +65,7 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), copy.sections(id), there, unsent, boughtIn(gone))
+            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(gone))
         }
     }
 
@@ -80,6 +83,14 @@ class Lists(
     }
 
     fun waitingCount(): Int = waiting.unsent().size
+
+    /** Whether something about any of them waits on this phone. */
+    fun isWaiting(ids: Set<String>): Boolean = copy.together {
+        val items = onTop.lists(copy.lists().map { it.id }.filter(copy::hasRead)).values.map { it.unsent }
+        val things = copy.households().mapNotNull { onTop.pantry(it.id)?.unsent }
+
+        (items + things).any { unsent -> unsent.any { it in ids } }
+    }
 
     fun refused(): RefusedChanges? = copy.together {
         val changes = waiting.all().filter { it.refused != null }
@@ -100,11 +111,12 @@ class Lists(
 
     fun forget(refused: RefusedChanges) = waiting.drop(*refused.changes.toTypedArray())
 
-    fun add(listId: String, item: WrittenItem, thingId: String? = null) = make("add_items") {
+    /** By [id] the item is found, also when it was on the list already. */
+    fun add(listId: String, item: WrittenItem, thingId: String? = null, id: String = newId()) = make("add_items") {
         put("list_id", listId)
         putJsonArray("items") {
             addJsonObject {
-                put("id", newId())
+                put("id", id)
                 put("name", item.name)
                 item.amount?.let { put("amount", it) }
                 if (item.amount != null) item.unit?.let { put("unit", it) }
@@ -129,6 +141,7 @@ class Lists(
         on(listId, itemId)
         details.name?.let { put("name", it) }
         details.sectionId?.let { put("section_id", it) }
+        details.sectionName?.let { put("section_name", it) }
     }
 
     /** Only what was ticked when the person chose to clear, since others may tick more before this is sent. */

@@ -44,7 +44,7 @@ fun ShownPantry.toPutAway(items: List<Item>, chosen: ChosenRows, showing: Showin
         val wanted = item.toBuy.ifEmpty { item.total }
         val bought = showQuantities(wanted, showing)
         val (text, goes) = chosen.of(item)
-        val place = (goes as? Goes.In)?.let { Goes.In(place(it.placeId)?.id) } ?: goes
+        val place = if (goes is Goes.In && place(goes.placeId) == null) Goes.In(null) else goes
 
         RowToPut(
             item,
