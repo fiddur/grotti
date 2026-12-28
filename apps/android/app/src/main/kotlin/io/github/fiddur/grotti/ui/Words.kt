@@ -10,6 +10,7 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Measures
+import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Between
@@ -25,7 +26,7 @@ import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.langNamed
 import io.github.fiddur.grotti.core.lastChanged
-import io.github.fiddur.grotti.core.sectionIn
+import io.github.fiddur.grotti.core.sectionsIn
 import io.github.fiddur.grotti.core.showQuantities
 import java.time.Duration
 import java.time.Instant
@@ -43,7 +44,8 @@ fun showing(measures: Measures?): Showing {
 }
 
 @Composable
-fun sectionText(name: String): String = sectionIn(langNamed(stringResource(R.string.language_tag)), name)
+fun shownSections(sections: List<Section>): List<Section> =
+    sectionsIn(langNamed(stringResource(R.string.language_tag)), sections)
 
 /** Half a bottle is one bottle in a language that only tells one from many. */
 private fun showingIn(tag: String, measures: Measures): Showing {

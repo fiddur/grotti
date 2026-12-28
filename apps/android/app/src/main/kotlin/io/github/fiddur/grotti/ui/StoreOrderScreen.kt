@@ -25,7 +25,7 @@ import io.github.fiddur.grotti.core.insisting
 private typealias Change = (List<SectionInput>) -> List<SectionInput>?
 
 @Composable
-private fun List<Section>.sorted(): List<Sorted> = map { Sorted(it.id, sectionText(it.name)) }
+private fun List<Section>.sorted(): List<Sorted> = shownSections(this).map { Sorted(it.id, it.name) }
 
 private fun Section.asInput() = SectionInput(name, id)
 
@@ -105,9 +105,9 @@ fun StoreOrderScreen(account: Account, householdId: String, ways: Ways) {
 @Composable
 fun SectionScreen(account: Account, householdId: String, sectionId: String?, onBack: () -> Unit) {
     val household = household(account, householdId) ?: return
-    val section = household.sections.find { it.id == sectionId }
+    val section = shownSections(household.sections).find { it.id == sectionId }
 
-    ScrolledPage(section?.let { sectionText(it.name) } ?: stringResource(R.string.add_section), onBack, household.name) {
+    ScrolledPage(section?.name ?: stringResource(R.string.add_section), onBack, household.name) {
         when {
             sectionId != null && section == null -> Intro(stringResource(R.string.ask_gone))
             else -> SectionForm(account, household, section, onBack)
@@ -117,8 +117,7 @@ fun SectionScreen(account: Account, householdId: String, sectionId: String?, onB
 
 @Composable
 private fun SectionForm(account: Account, household: Household, section: Section?, onDone: () -> Unit) {
-    val shown = section?.let { sectionText(it.name) }.orEmpty()
-    val before = rememberSaveable { shown }
+    val before = rememberSaveable { section?.name.orEmpty() }
     var name by rememberSaveable { mutableStateOf(before) }
     val saving = ordering(account, household.id, onDone)
     val moving = ordering(account, household.id)

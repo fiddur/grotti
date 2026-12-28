@@ -122,14 +122,24 @@ class ListsTest {
 
     @Test
     fun `shows a usual section in the language of whoever looks, and knows it by its name in any language`() {
-        assertEquals("Mejeri och ägg", sectionIn(Lang.SV, "Dairy and eggs"))
-        assertEquals("Dairy and eggs", sectionIn(Lang.EN, "mejeri och ägg"))
-        assertEquals("Från gården", sectionIn(Lang.EN, "Från gården"))
+        fun shownIn(lang: Lang, vararg names: String) = sectionsIn(lang, names.map { Section(it, it) }).map { it.name }
+
+        assertEquals(listOf("Mejeri och ägg", "Fryst"), shownIn(Lang.SV, "Dairy and eggs", "Frozen"))
+        assertEquals(listOf("Dairy and eggs"), shownIn(Lang.EN, "mejeri och ägg"))
+        assertEquals(listOf("Från gården", "FROZEN"), shownIn(Lang.EN, "Från gården", "FROZEN"))
+        assertEquals(
+            listOf("Dairy and eggs", "Fryst", "Mejeri och ägg"),
+            shownIn(Lang.SV, "Dairy and eggs", "Frozen", "Mejeri och ägg"),
+        )
 
         val shown = requireNotNull(lists.list("week"))
         val (dairy, mejeri) = listOf(Section("d", "Dairy and eggs"), Section("m", "Mejeri och ägg"))
         assertEquals(NewDetails(sectionId = "d"), shown.copy(sections = listOf(dairy)).intoNewSection("mejeri och ägg"))
         assertEquals(NewDetails(sectionId = "m"), shown.copy(sections = listOf(dairy, mejeri)).intoNewSection("Mejeri och ägg"))
+
+        lists.update("week", "milk", NewDetails(sectionName = "Mejeri och ägg"))
+        val waiting = requireNotNull(lists.list("week")).sections.last().id
+        assertEquals(NewDetails(sectionId = "d"), shown.copy(sections = listOf(dairy)).intoSection(waiting))
     }
 
     @Test

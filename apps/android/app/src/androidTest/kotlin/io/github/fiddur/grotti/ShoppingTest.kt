@@ -28,13 +28,14 @@ import io.github.fiddur.grotti.api.models.AddItemsInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SectionInput
 import io.github.fiddur.grotti.api.models.SetItemAmountInput
 import io.github.fiddur.grotti.api.models.SetStoreOrderInput
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.langNamed
-import io.github.fiddur.grotti.core.sectionIn
+import io.github.fiddur.grotti.core.sectionsIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -239,7 +240,7 @@ class ShoppingTest {
         picture("item")
 
         press(R.string.section)
-        val frozen = sectionIn(langNamed(say(R.string.language_tag)), "Fryst")
+        val frozen = sectionsIn(langNamed(say(R.string.language_tag)), listOf(Section("frozen", "Fryst"))).single().name
         press(frozen)
         picture("item-section")
         press(R.string.save)

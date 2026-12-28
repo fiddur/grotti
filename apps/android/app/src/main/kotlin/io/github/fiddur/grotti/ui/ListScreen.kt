@@ -291,7 +291,8 @@ fun ItemsOnList(
     val place = rememberLazyListState()
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
-    val sorted = remember(shown, added) { shown.sorted(added.orEmpty()).rows() }
+    val sections = shownSections(shown.sections)
+    val sorted = remember(shown, sections, added) { shown.copy(sections = sections).sorted(added.orEmpty()).rows() }
     val placed = stillRows(still, sorted, shown.items, added.orEmpty(), place, isElsewhere)
     val rows = placed.rows
     var before by remember { mutableStateOf(rows) }
@@ -469,7 +470,7 @@ private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (()
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
                 TICKED_OFF -> stringResource(R.string.in_the_cart)
-                else -> row.name?.let { sectionText(it) } ?: stringResource(R.string.other_things)
+                else -> row.name ?: stringResource(R.string.other_things)
             },
         )
         if (row.group == TICKED_OFF && (onPutAway != null || onClear != null)) {

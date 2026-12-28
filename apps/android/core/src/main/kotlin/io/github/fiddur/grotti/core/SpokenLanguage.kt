@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.LangChoice
+import io.github.fiddur.grotti.api.models.Section
 
 /**
  * What a file in `languages` says about units, about what people write and about the usual sections of a store. [units]
@@ -38,9 +39,17 @@ private val usualSections: Map<String, String> =
 /** Which of the usual sections of a store has this [name] in any language, if one has. */
 internal fun usualSection(name: String): String? = usualSections[nameKey(name)]
 
-/** A usual section in the language of whoever looks, and any other as somebody has written it. */
-fun sectionIn(lang: Lang, name: String): String {
-    val key = usualSection(name) ?: return name
+/**
+ * The usual sections in the language of whoever looks, and any other as somebody has written it. When one is there in
+ * two languages, both are shown as they are saved, since nobody could tell them apart otherwise.
+ */
+fun sectionsIn(lang: Lang, sections: List<Section>): List<Section> {
+    val keys = sections.map { usualSection(it.name) }
 
-    return inLanguage(lang).sections[key] ?: english.sections.getValue(key)
+    return sections.zip(keys) { section, key ->
+        if (key == null || keys.count { it == key } > 1) return@zip section
+        val name = inLanguage(lang).sections[key] ?: english.sections.getValue(key)
+
+        if (nameKey(name) == nameKey(section.name)) section else section.copy(name = name)
+    }
 }

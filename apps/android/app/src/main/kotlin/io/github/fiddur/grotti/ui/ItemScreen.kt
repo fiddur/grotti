@@ -123,7 +123,7 @@ fun ItemScreen(
 
 @Composable
 private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
-    val section = shown.sections.find { it.id == item.sectionId }?.let { sectionText(it.name) } ?: stringResource(R.string.without_section)
+    val section = shownSections(shown.sections).find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
 
     val adder = item.adderOn(shown.list)
 
@@ -268,7 +268,7 @@ private fun Sections(shown: ShownList, item: Item, mayMake: Boolean, onSave: (Ne
     var name by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val isNew = chosen == NEW_SECTION
-    val sections = shown.sections.map { it.id to sectionText(it.name) }
+    val sections = shownSections(shown.sections).map { it.id to it.name }
     val new = if (mayMake) listOf(NEW_SECTION to stringResource(R.string.new_section)) else emptyList()
     val save = {
         val details = if (isNew) shown.intoNewSection(name) else shown.intoSection(chosen)

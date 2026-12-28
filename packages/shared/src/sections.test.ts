@@ -1,17 +1,33 @@
 import { describe, expect, it } from 'vitest'
 
-import { sectionIn, sectionWith } from './sections.ts'
+import type { Lang } from './lang.ts'
+
+import { sectionsIn, sectionWith } from './sections.ts'
+
+const shown = (lang: Lang, ...names: string[]): string[] =>
+  sectionsIn(
+    lang,
+    names.map((name) => ({ name })),
+  ).map(({ name }) => name)
 
 describe('sections', () => {
   it('shows a usual section in the language of whoever looks', () => {
-    expect(sectionIn('sv', 'Dairy and eggs')).toBe('Mejeri och ägg')
-    expect(sectionIn('en', 'mejeri och  ägg')).toBe('Dairy and eggs')
-    expect(sectionIn('sv', 'Mejeri och ägg')).toBe('Mejeri och ägg')
+    expect(shown('sv', 'Dairy and eggs', 'Frozen')).toEqual(['Mejeri och ägg', 'Fryst'])
+    expect(shown('en', 'mejeri och  ägg')).toEqual(['Dairy and eggs'])
+    expect(shown('sv', 'Mejeri och ägg')).toEqual(['Mejeri och ägg'])
   })
 
   it('leaves a name that somebody has written as it is', () => {
-    expect(sectionIn('sv', 'Dairy')).toBe('Dairy')
-    expect(sectionIn('en', 'Från gården')).toBe('Från gården')
+    expect(shown('sv', 'Dairy')).toEqual(['Dairy'])
+    expect(shown('en', 'Från gården', 'FROZEN')).toEqual(['Från gården', 'FROZEN'])
+  })
+
+  it('shows a usual section that is there in two languages as both are saved', () => {
+    expect(shown('sv', 'Dairy and eggs', 'Frozen', 'Mejeri och ägg')).toEqual([
+      'Dairy and eggs',
+      'Fryst',
+      'Mejeri och ägg',
+    ])
   })
 
   it('finds a usual section by its name in any language, and first the one that is called just that', () => {

@@ -134,6 +134,22 @@ describe('a list', () => {
     expect(alone).toMatchObject({ sections: [], items: [{ section_id: null }] })
   })
 
+  it('finds a usual section of the other household by its name in any language', async () => {
+    const { ask, deps, elin, household_id, list_id } = openHouse()
+    const other = makeHousehold(deps, { name: 'Stugan', runs: [elin] })
+    const named = async (id: string, name: string) => {
+      const { sections } = await ask(elin, 'set_store_order', { household_id: id, sections: [{ name }] })
+
+      return sections[0]?.id
+    }
+    const section_id = await named(household_id, 'Mejeri och ägg')
+    const there = await named(other, 'Dairy and eggs')
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk', section_id }] })
+
+    const moved = await ask(elin, 'set_list_household', { list_id, household_id: other })
+    expect(moved.items).toEqual([expect.objectContaining({ name: 'Mjölk', section_id: there })])
+  })
+
   it('leaves the lists of a guest when they leave or are removed', async () => {
     const { ask, db, elin, nils, list_id, answerTo } = openHouse()
     await ask(nils, 'leave_list', { list_id })

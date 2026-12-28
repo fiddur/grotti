@@ -27,10 +27,19 @@ const usual: ReadonlyMap<string, UsualSection> = new Map(
   ),
 )
 
-export const sectionIn = (lang: Lang, name: string): string => {
-  const key = usual.get(nameKey(name))
+export const sectionsIn = <Named extends { name: string }>(
+  lang: Lang,
+  sections: readonly Named[],
+): Named[] => {
+  const keys = sections.map(({ name }) => usual.get(nameKey(name)))
 
-  return key === undefined ? name : sayIn(lang)(key)
+  return sections.map((section, at) => {
+    const key = keys[at]
+    if (key === undefined || keys.filter((one) => one === key).length > 1) return section
+    const name = sayIn(lang)(key)
+
+    return nameKey(name) === nameKey(section.name) ? section : { ...section, name }
+  })
 }
 
 export const sectionWith = <Named extends { name: string }>(

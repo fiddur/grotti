@@ -40,11 +40,9 @@ import io.github.fiddur.grotti.core.alike
 import io.github.fiddur.grotti.core.canRemember
 import io.github.fiddur.grotti.core.inTotal
 import io.github.fiddur.grotti.core.inTotalWith
-import io.github.fiddur.grotti.core.langNamed
 import io.github.fiddur.grotti.core.leftOf
 import io.github.fiddur.grotti.core.mergeable
 import io.github.fiddur.grotti.core.nameKey
-import io.github.fiddur.grotti.core.sectionIn
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.toMerge
 
@@ -66,7 +64,6 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
     val shown = open.shown
     val item = shown?.item(itemId)
     val showing = showing(open.household?.measures)
-    val lang = langNamed(stringResource(R.string.language_tag))
 
     if (shown == null || item == null) {
         ScrolledPage(stringResource(R.string.merge), onBack) {
@@ -75,6 +72,7 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
         return
     }
 
+    val sections = shownSections(shown.sections)
     Merging(
         account,
         ToChoose(
@@ -82,7 +80,7 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
             shown.mergeable(item),
             Item::toMerge,
             textOf = { other ->
-                val section = shown.sections.find { it.id == other.sectionId }?.let { sectionIn(lang, it.name) }.orEmpty()
+                val section = sections.find { it.id == other.sectionId }?.name.orEmpty()
                 listOf(showQuantities(other.toBuy, showing), section).filter { it.isNotEmpty() }.joinToString()
             },
             amountOf = { showQuantities(leftOf(it, open.things), showing) },

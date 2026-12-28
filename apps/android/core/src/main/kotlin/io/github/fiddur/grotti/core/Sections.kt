@@ -19,7 +19,8 @@ internal fun List<Section>.with(names: List<String>): List<Section> =
 
 /** The section with [id], also when it got another one from the server after it was chosen. */
 fun ShownList.section(id: String): Section? =
-    sections.find { it.id == id } ?: sections.find { idUntilMade(it.name) == id }
+    sections.find { it.id == id }
+        ?: if (id.startsWith(NOT_MADE_YET)) sections.with(id.removePrefix(NOT_MADE_YET)) else null
 
 /** What to write about an item that goes to the section with [id], and an empty one is none. */
 fun ShownList.intoSection(id: String): NewDetails {
