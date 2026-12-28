@@ -11,6 +11,7 @@ import {
   setItemAmount,
   updateItem,
 } from '../services/list-items.ts'
+import { replaceNeeds } from '../services/needs.ts'
 import { suggestThings } from '../services/suggestions.ts'
 
 export const items = {
@@ -23,6 +24,7 @@ export const items = {
   remove_item: handle(operations.remove_item, removeItem),
   resolve_kept: handle(operations.resolve_kept, resolveKept),
   clear_ticked: handle(operations.clear_ticked, clearTicked),
+  replace_needs: handle(operations.replace_needs, replaceNeeds),
   add_comment: handle(operations.add_comment, addComment),
   delete_comment: handle(operations.delete_comment, deleteComment),
 }

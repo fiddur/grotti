@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,21 +61,29 @@ import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.FeedingApp
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ENOUGH_AT_HOME
+import io.github.fiddur.grotti.core.Figures
+import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.Things
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.aboutFor
+import io.github.fiddur.grotti.core.adderOn
+import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.isLeft
+import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.isTicked
+import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.rowInItsPlace
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.showQuantities
@@ -83,18 +94,20 @@ data class OpenList(
     val shown: ShownList?,
     val household: Household?,
     val hasRead: Boolean,
-    val hasPantry: Boolean,
+    val things: Things?,
     val readAt: Instant?,
     val me: Author?,
-)
+) {
+    val hasPantry = things != null
+}
 
 fun Account.open(listId: String): OpenList {
     val shown = lists.list(listId)
     val household = copy.households().find { it.id == shown?.list?.householdId }
 
-    val hasPantry = household != null && copy.things(household.id) != null
+    val things = household?.let { lists.pantry.of(it.id)?.known }
 
-    return OpenList(shown, household, copy.hasRead(listId), hasPantry, copy.readAt, me)
+    return OpenList(shown, household, copy.hasRead(listId), things, copy.readAt, me)
 }
 
 enum class InMenu { MENU, CLEAR, DELETE, LEAVE }
@@ -219,6 +232,9 @@ private fun Items(
     onItem: (ToOpen) -> Unit,
 ) {
     val rows = remember(shown) { shown.sorted().rows() }
+    val isFed = remember(shown) { shown.items.any { it.isNeeded } }
+    val feeding = shown.list.fedBy
+    val above = if (feeding.isEmpty()) 0 else 1
     val showing = showing(open.household?.measures)
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isWaiting = contact != null && contact != Contact.GOOD
@@ -227,13 +243,17 @@ private fun Items(
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
-            rowInItsPlace(before, rows, place.firstVisibleItemIndex)
-                ?.let { place.requestScrollToItem(it, place.firstVisibleItemScrollOffset) }
+            val top = place.firstVisibleItemIndex - above
+            if (top >= 0) {
+                rowInItsPlace(before, rows, top)
+                    ?.let { place.requestScrollToItem(it + above, place.firstVisibleItemScrollOffset) }
+            }
             before = rows
         }
     }
 
     LazyColumn(state = place, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
+        if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
                 is ListRow.Heading -> Heading(row, onClear, onPutAway.takeIf { open.hasPantry })
@@ -243,7 +263,17 @@ private fun Items(
                     val kept = item.kept
                     val onOpen = { onItem(ToOpen.OnList(item.listId, item.id)) }
                     if (kept == null) {
-                        ItemRow(row, open.me, showing, now, isUnsent = isWaiting && item.id in shown.unsent, onOpen, make)
+                        ItemRow(
+                            row,
+                            open,
+                            item.figures(open.things),
+                            isFed,
+                            showing,
+                            now,
+                            isUnsent = isWaiting && item.id in shown.unsent,
+                            onOpen,
+                            make,
+                        )
                     } else {
                         Box(Modifier.padding(bottom = 10.dp)) {
                             KeptOnList(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
@@ -257,6 +287,39 @@ private fun Items(
         }
     }
 }
+
+@Composable
+private fun FedBy(feeding: List<FeedingApp>) =
+    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val pages = pages()
+        feeding.forEach { app ->
+            val address = app.address
+            Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.chip, contentColor = colors.text) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Drawing(Icons.link)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.fed_by, app.name), style = Type.strong)
+                        if (address != null) {
+                            Text(
+                                stringResource(R.string.open_app, app.name),
+                                Modifier
+                                    .clickable(role = Role.Button) { pages.open(address) }
+                                    .heightIn(min = 48.dp)
+                                    .wrapContentHeight(),
+                                style = Type.strong,
+                                color = colors.link,
+                            )
+                        }
+                        if (pages.isMissing) Problem(stringResource(R.string.no_browser))
+                    }
+                }
+            }
+        }
+    }
 
 /** What people do most with an empty list is to start the next one. */
 @Composable
@@ -305,7 +368,9 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() ->
 @Composable
 private fun ItemRow(
     row: ListRow.OfItem,
-    me: Author?,
+    open: OpenList,
+    figures: Figures?,
+    isFed: Boolean,
     showing: Showing,
     now: Instant,
     isUnsent: Boolean,
@@ -314,7 +379,11 @@ private fun ItemRow(
 ) {
     val item = row.item
     val isTicked = item.isTicked
-    val amount = showQuantities(if (isTicked || item.enough) item.total else item.toBuy, showing)
+    val amount = when {
+        item.enough && figures != null && !isTicked -> emptyList()
+        item.enough || (isTicked && item.toBuy.isEmpty()) -> item.total
+        else -> item.toBuy
+    }.let { showQuantities(it, showing) }
     val tickOff = stringResource(R.string.tick_off, item.name)
     val top = if (row.isFirst) 14.dp else 0.dp
     val bottom = if (row.isLast) 14.dp else 0.dp
@@ -343,22 +412,29 @@ private fun ItemRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FlowRow(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.padding(end = 12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
                                 item.name,
+                                Modifier.weight(1f),
                                 color = if (isTicked) colors.textSoft else colors.text,
                                 style = if (isTicked) Type.strong.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
                             )
-                            Below(item, me, showing, now, isUnsent)
-                            Recipes(item)
+                            if (amount.isNotEmpty()) {
+                                Text(
+                                    amount,
+                                    Modifier.widthIn(max = 130.dp),
+                                    style = Type.strong,
+                                    color = colors.textSoft,
+                                    textAlign = TextAlign.End,
+                                )
+                            }
                         }
-                        if (amount.isNotEmpty()) Text(amount, style = Type.strong, color = colors.textSoft)
+                        Below(item, open, figures, isFed, showing, now, isUnsent)
+                        if (!isFed) Recipes(item)
                     }
                     Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
                 }
@@ -369,37 +445,56 @@ private fun ItemRow(
 }
 
 @Composable
-private fun Below(item: Item, me: Author?, showing: Showing, now: Instant, isUnsent: Boolean) {
+private fun Below(
+    item: Item,
+    open: OpenList,
+    figures: Figures?,
+    isFed: Boolean,
+    showing: Showing,
+    now: Instant,
+    isUnsent: Boolean,
+) {
     val tick = item.ticks.firstOrNull()
     val comment = item.comments.lastOrNull()
+    val me = open.me
+    val adder = open.shown?.list?.let(item::adderOn) ?: item.addedBy
 
     when {
         isUnsent -> Small(stringResource(R.string.not_sent_yet), Icons.clock)
 
         tick != null -> momentText(tick.at, now).let { time ->
             val isMine = me != null && tick.by.isSamePersonAs(me)
-            Small(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, tick.by.name, time))
+            Small(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
         }
 
-        comment != null -> Small("${comment.by.name}: ${comment.text}", Icons.comment)
+        comment != null -> Small("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
+
+        figures != null && !(item.enough && figures.home == null && figures.bought == null) ->
+            Small(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
 
         item.enough -> showQuantities(item.total, showing).let { amount ->
             Small(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
         }
+
+        isFed && item.reasons.isNotEmpty() -> Small(item.reasons.joinToString())
+
+        isFed -> Small(
+            if (adder.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(adder)),
+        )
     }
 }
 
 @Composable
-private fun Small(text: String, icon: ImageVector? = null) =
+private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) Icon(icon, contentDescription = null, Modifier.size(15.dp), tint = colors.textSoft)
-        Text(text, style = Type.small, color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = Type.small, color = colors.textSoft, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 
 /** What it is for. */
 @Composable
 private fun Recipes(item: Item) {
-    val labels = item.parts.mapNotNull { it.label }.distinct()
+    val labels = item.reasons
     if (labels.isEmpty()) return
 
     FlowRow(

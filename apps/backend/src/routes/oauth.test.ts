@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 import type { Deps } from '../deps.ts'
 
 import { buildApp } from '../app.ts'
-import { account, connection, connectionList, deviceLink, member } from '../db/schema.ts'
+import { account, change, connection, connectionList, deviceLink, member } from '../db/schema.ts'
+import { feedersOf } from '../services/feeders.ts'
 import { saveSettings } from '../services/settings.ts'
 import {
   askForTokens,
@@ -542,6 +543,47 @@ describe('tokens', () => {
     await giveBack(refresh_token)
     await giveBack(key.token)
     expect([await meWith(app, access_token), await meWith(app, key.token)]).toEqual([401, 200])
+  })
+
+  it('tell those who see a list when the app that feeds it is gone, and when it is back', async () => {
+    const { app, clock, deps, olle } = start()
+    const list_id = makeList(deps, { maker: olle })
+    const reach = { rights: ['lists:write' as const], list_ids: [list_id] }
+    const client_id = await register(app)
+    const connect = async () => {
+      const code = await codeFor(app, olle, asking(client_id, { scope: 'lists:write' }), reach)
+      const grant_type = 'authorization_code'
+
+      return askForTokens(app, { grant_type, client_id, code, code_verifier: VERIFIER, redirect_uri: BACK })
+    }
+    const post = (url: string, payload: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        payload: new URLSearchParams(payload).toString(),
+      })
+    const told = () => {
+      const all = deps.db.select().from(change).where(eq(change.kind, 'list')).all()
+
+      return [all.length, feedersOf(deps.db, list_id).length]
+    }
+
+    const { access_token = '' } = await connect()
+    await app.inject({
+      method: 'PUT',
+      url: `/api/lists/${list_id}/needs`,
+      headers: { authorization: `Bearer ${access_token}` },
+      payload: { needs: [] },
+    })
+    expect(told()).toEqual([1, 1])
+    await post('/oauth/revoke', { token: access_token })
+    expect(told()).toEqual([2, 0])
+    await connect()
+    expect(told()).toEqual([3, 1])
+    clock.time += 91 * DAY
+    await decideOn(app, makePerson(deps, 'Elin Ek'), asking(await register(app)))
+    expect(told()).toEqual([4, 0])
   })
 
   it('are not given for a grant that there is none of', async () => {

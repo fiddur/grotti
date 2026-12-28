@@ -412,6 +412,89 @@ nav a[aria-current] .count {
   white-space: nowrap;
 }
 
+.all-things {
+  container-type: inline-size;
+}
+
+.fed-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--chip);
+}
+
+.fed-by p {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fed-by a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.with-columns {
+  display: none;
+}
+
+.figure {
+  flex: none;
+  width: 116px;
+  text-align: end;
+}
+
+.figure.to-count {
+  color: var(--warning-text);
+}
+
+.figure a {
+  position: relative;
+  display: block;
+  font-size: 14px;
+}
+
+.figure-heads {
+  gap: 14px;
+  justify-content: flex-end;
+  padding: 0 50px 0 14px;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.figure-heads .how-much {
+  width: 116px;
+  font-weight: 600;
+}
+
+@container (min-width: 640px) {
+  .without-columns {
+    display: none;
+  }
+
+  .figure.with-columns {
+    display: block;
+  }
+
+  .figure-heads.with-columns,
+  .sub.with-columns {
+    display: flex;
+  }
+
+  .with-columns ~ .how-much {
+    width: 116px;
+    font: 700 21px/1.2 var(--heading-font);
+  }
+
+  .figure-heads .how-much {
+    font: 600 14px/1.4 var(--body-font);
+  }
+}
+
 .open-it {
   display: grid;
   flex: none;

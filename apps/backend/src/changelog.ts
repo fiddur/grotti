@@ -33,6 +33,10 @@ export const releases: Release[] = [
         sv: 'Det som läggs till från ett recept står i receptets ordning',
         en: 'What is added from a recipe is in the order of the recipe',
       },
+      {
+        sv: 'En app som planerar, till exempel måltiderna på ett läger, kan hålla en lista uppdaterad. På listan står vad som behövs, vad som finns hemma och vad som är kvar att köpa. Det ni har köpt förblir köpt',
+        en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
+      },
     ],
   },
   {

@@ -11,7 +11,7 @@ import type { OnList } from './words.ts'
 import { Button, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { isNamed } from '../lists/suggestions.ts'
-import { amountIn, isCutOff, keptBetween } from '../lists/words.ts'
+import { amountIn, isCutOff, keptBetween, nameOf } from '../lists/words.ts'
 import { Page } from '../page.tsx'
 import { NotFound } from '../pages/not-found.tsx'
 import { Segmented } from '../segmented.tsx'
@@ -66,7 +66,7 @@ const About = ({
     <span class="sub">
       <Icon name="comment" />
       <span class="one-line">
-        {comment.by.name}: {comment.text}
+        {nameOf(here, comment.by)}: {comment.text}
       </span>
     </span>
   )

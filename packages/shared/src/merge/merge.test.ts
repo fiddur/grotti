@@ -248,8 +248,9 @@ const itemDeed = (random: Random, id: string): ItemChange['deed'] => {
         },
       ],
       drops: [],
+      needs_more: true,
     },
-    { did: 'needs', parts: [], drops: ['part-first'] },
+    { did: 'needs', parts: [], drops: ['part-first'], needs_more: false },
     { did: random.oneOf(plain) },
     { did: 'removed' },
     { did: 'ticked' },
@@ -422,7 +423,10 @@ const viewOf = ({ copy, seen, waiting, changes }: Phone): Item[] =>
 
 const REMOVALS = ['removed', 'cleared', 'put_away']
 
-const onlyDropsNeeds = (deed: ItemChange['deed']): boolean => deed.did === 'needs' && deed.parts.length === 0
+const needsNoMore = (deed: ItemChange['deed']): boolean => deed.did === 'needs' && !deed.needs_more
+
+const isByNeeds = ({ change: { deed } }: Sent): boolean =>
+  deed.did === 'needs' || (deed.did === 'added' && deed.part.kind === 'need')
 
 const isAboutItem =
   ({ id, also_ids }: Item) =>
@@ -498,11 +502,13 @@ describe('phones that are offline now and then', () => {
       )
 
       for (const item of server.filter(({ removed }) => removed !== null)) {
-        const changes = log.filter(isAboutItem(item)).filter(({ change }) => !onlyDropsNeeds(change.deed))
+        const changes = log.filter(isAboutItem(item)).filter(({ change }) => !needsNoMore(change.deed))
         const removals = changes.filter(({ change }) => REMOVALS.includes(change.deed.did))
         const wasKnown = removals.some(({ made: removal }) =>
           changes
-            .filter((one) => !removals.includes(one) && !isSamePerson(one.made.by, removal.by))
+            .filter(
+              (one) => !removals.includes(one) && (isByNeeds(one) || !isSamePerson(one.made.by, removal.by)),
+            )
             .every(({ made }) => made.seq <= removal.seen),
         )
 

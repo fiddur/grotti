@@ -269,7 +269,7 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
 
         NoticeKind.DELETED_LIST_CHANGED -> Notice(
             Icons.trash,
-            stringResource(R.string.notice_deleted_changed, notice.by?.name ?: stringResource(R.string.someone), notice.name),
+            stringResource(R.string.notice_deleted_changed, notice.by?.let { nameOf(it) } ?: stringResource(R.string.someone), notice.name),
             stringResource(R.string.notice_deleted_changed_text),
         ) {
             asking.problem?.let { Problem(it) }
@@ -283,7 +283,7 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
         }
 
         NoticeKind.SIGN_IN_LINK_MADE -> {
-            val who = notice.by?.name ?: stringResource(R.string.someone)
+            val who = notice.by?.let { nameOf(it) } ?: stringResource(R.string.someone)
 
             Notice(
                 Icons.key,

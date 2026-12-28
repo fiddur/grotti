@@ -17,6 +17,7 @@ import { appOptions, mustBeGivable, picksOf, savePicks } from './apps.ts'
 import { spendLink } from './links.ts'
 import { clientOf, isKnownClient, isSameRedirect, PHONE, siteOf } from './oauth-clients.ts'
 import { settingsOf } from './settings.ts'
+import { changingFeeders } from './sight.ts'
 
 const MINUTE = 60 * 1000
 
@@ -260,24 +261,23 @@ export const readRequest = async (
   }
 }
 
-const forgetUnfinished = (db: Database, now: Date): void => {
+export const forgetUnfinished = (db: Database, now: Date): void => {
   const outdated = new Date(now.getTime() - REFRESH_LASTS).toISOString()
   db.delete(oauthCode).where(lt(oauthCode.expires_at, now.toISOString())).run()
   db.delete(spentRefresh).where(lt(spentRefresh.spent_at, outdated)).run()
-  db.delete(connection)
-    .where(
-      and(
-        ne(connection.kind, 'key'),
-        or(
-          lt(connection.refresh_expires_at, now.toISOString()),
-          and(
-            isNull(connection.refresh_hash),
-            lt(connection.created_at, new Date(now.getTime() - UNFINISHED_LASTS).toISOString()),
-          ),
-        ),
-      ),
-    )
-    .run()
+  const isOver = or(
+    lt(connection.refresh_expires_at, now.toISOString()),
+    and(
+      isNull(connection.refresh_hash),
+      lt(connection.created_at, new Date(now.getTime() - UNFINISHED_LASTS).toISOString()),
+    ),
+  )
+  changingFeeders(db, { by: null, at: now.toISOString() }, () =>
+    db
+      .delete(connection)
+      .where(and(ne(connection.kind, 'key'), isOver))
+      .run(),
+  )
 }
 
 const EVERYTHING = { every_list: true, list_ids: [], every_household: true, household_ids: [] }
@@ -511,21 +511,30 @@ export const giveTokens = (
   if (!isOwnResource(address, given.resource)) return { error: 'invalid_target' }
   if (!isKnownClient(deps.db, given.client_id ?? '')) return { error: 'invalid_client' }
 
-  return deps.db.transaction(() => way(deps, given), { behavior: 'immediate' }) ?? { error: 'invalid_grant' }
+  const { db } = deps
+  const doing = { by: null, at: deps.now().toISOString() }
+  const answered = db.transaction(() => changingFeeders(db, doing, () => way(deps, given)), {
+    behavior: 'immediate',
+  })
+
+  return answered ?? { error: 'invalid_grant' }
 }
 
-export const revokeToken = (db: Database, token: string): void => {
+export const revokeToken = ({ db, now }: Pick<Deps, 'db' | 'now'>, token: string): void => {
   const token_hash = digestOf(token)
-  db.delete(connection)
-    .where(
-      and(
-        ne(connection.kind, 'key'),
-        or(
-          eq(connection.access_hash, token_hash),
-          eq(connection.refresh_hash, token_hash),
-          eq(connection.earlier_refresh_hash, token_hash),
-        ),
+  const isMeant = and(
+    ne(connection.kind, 'key'),
+    or(
+      eq(connection.access_hash, token_hash),
+      eq(connection.refresh_hash, token_hash),
+      eq(connection.earlier_refresh_hash, token_hash),
+    ),
+  )
+  db.transaction(
+    () =>
+      changingFeeders(db, { by: null, at: now().toISOString() }, () =>
+        db.delete(connection).where(isMeant).run(),
       ),
-    )
-    .run()
+    { behavior: 'immediate' },
+  )
 }

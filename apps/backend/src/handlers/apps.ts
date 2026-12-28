@@ -21,8 +21,8 @@ export const apps = {
   create_api_key: handle(operations.create_api_key, ({ deps, viewer, now }, input) =>
     createApiKey(deps.db, viewer, input, now),
   ),
-  disconnect_app: handle(operations.disconnect_app, ({ deps, viewer }, { app_id }) => {
-    disconnectApp(deps.db, viewer, app_id)
+  disconnect_app: handle(operations.disconnect_app, (call, { app_id }) => {
+    disconnectApp(call.deps.db, call.viewer, app_id, doingOf(call))
 
     return { done: true as const }
   }),

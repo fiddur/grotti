@@ -45,7 +45,11 @@ const usualSection = (db: Database, household_id: string, name: string): string 
     .limit(1)
     .get()?.section_id ?? null
 
-const knownFor = (db: Database, household_id: string | null, { name, thing_id, section_id }: NewItem) => {
+export const knownFor = (
+  db: Database,
+  household_id: string | null,
+  { name, thing_id, section_id }: Pick<NewItem, 'name' | 'thing_id' | 'section_id'>,
+) => {
   if (household_id === null) return { thing_id: thing_id ?? null, section_id: section_id ?? null }
   const id = thing_id ?? thingNamed(db, household_id, name)
 

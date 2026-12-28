@@ -1,5 +1,7 @@
 import type { Item } from '@grotti/shared'
 
+import { adderOf } from '@grotti/shared'
+
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 import type { Group } from './groups.ts'
@@ -8,12 +10,48 @@ import { isTicked } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
+import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
 import { groupsOf } from './groups.ts'
-import { amountOf, isCutOff, isMe, keptBetween } from './words.ts'
+import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
 
 export type OpenItem = (event: MouseEvent, item_id: string) => void
 
-const Sub = ({ here, shown, item }: { here: Here; shown: ShownList; item: Item }) => {
+interface InRow {
+  here: Here
+  shown: ShownList
+  item: Item
+  inColumns: boolean
+}
+
+const enoughText = ({ say }: Here, needed: string): string =>
+  needed === '' ? say('enough_text_plain') : say('enough_text', { amount: needed })
+
+const WhyThere = ({ here, shown, item, inColumns }: InRow) => {
+  const { say } = here
+  const figures = figuresOf(here, shown, item)
+  if (figures !== undefined) {
+    const isUnseen = item.enough && figures.home === undefined && figures.bought === undefined
+    const text = isUnseen ? enoughText(here, figures.needed) : figuresIn(here, figures)
+
+    return item.enough || !inColumns ? (
+      <span class="sub">{text}</span>
+    ) : (
+      <>
+        <span class="sub without-columns">{text}</span>
+        <span class="sub with-columns">
+          {[figures.reasons, boughtText(here, figures)].filter(Boolean).join(', ')}
+        </span>
+      </>
+    )
+  }
+  if (!inColumns) return null
+  const adder = adderOf(item.added_by, shown.list.fed_by)
+  const by_whom = isMe(here, adder) ? say('added_by_you') : say('added_by', { who: nameOf(here, adder) })
+
+  return <span class="sub">{reasonsOf(item).join(', ') || by_whom}</span>
+}
+
+const Sub = ({ here, shown, item, inColumns }: InRow) => {
   const { say } = here
   if (item.kept !== null) return <span class="sub">{keptBetween(here, item.kept)}</span>
   if (shown.unsent.has(item.id) && isCutOff(here)) {
@@ -30,7 +68,9 @@ const Sub = ({ here, shown, item }: { here: Here; shown: ShownList; item: Item }
 
     return (
       <span class="sub">
-        {isMe(here, tick.by) ? say('ticked_by_you', { when }) : say('ticked_by', { who: tick.by.name, when })}
+        {isMe(here, tick.by)
+          ? say('ticked_by_you', { when })
+          : say('ticked_by', { who: nameOf(here, tick.by), when })}
       </span>
     )
   }
@@ -40,18 +80,51 @@ const Sub = ({ here, shown, item }: { here: Here; shown: ShownList; item: Item }
       <span class="sub">
         <Icon name="comment" />
         <span class="one-line">
-          {comment.by.name}: {comment.text}
+          {nameOf(here, comment.by)}: {comment.text}
         </span>
       </span>
     )
   }
-  if (!item.enough) return null
-  const amount = amountOf(here, shown, item.total)
 
-  return <span class="sub">{amount === '' ? say('enough_text_plain') : say('enough_text', { amount })}</span>
+  return <WhyThere here={here} shown={shown} item={item} inColumns={inColumns} />
 }
 
-const reasonsOf = ({ parts }: Item): string[] => [...new Set(parts.flatMap(({ label }) => label ?? []))]
+const homeTexts = {
+  known: '',
+  soft: 'soft',
+  not_counted: 'to-count',
+}
+
+const Figures = ({ here, shown, item }: { here: Here; shown: ShownList; item: Item }) => {
+  const { say } = here
+  const figures = figuresOf(here, shown, item)
+  const needed = figures?.needed ?? amountOf(here, shown, item.total)
+  const home = figures?.home
+
+  return (
+    <>
+      <span class="figure with-columns">
+        {needed === '' ? null : <span class="unseen">{say('column_needed')} </span>}
+        {needed}
+      </span>
+      <span class={`figure with-columns ${home === undefined ? '' : homeTexts[home.is]}`}>
+        {home === undefined ? null : <span class="unseen">{say('column_home')} </span>}
+        {home?.text}
+        {home?.is === 'not_counted' ? (
+          <a href={`/pantry/things/${home.thing_id}`}>{say('count_first')}</a>
+        ) : null}
+      </span>
+    </>
+  )
+}
+
+const Columns = ({ say }: Here) => (
+  <div class="figure-heads with-columns" aria-hidden="true">
+    <span class="figure">{say('column_needed')}</span>
+    <span class="figure">{say('column_home')}</span>
+    <span class="how-much">{say('left_to_buy')}</span>
+  </div>
+)
 
 const focusAgain = (item_id: string) => {
   if (document.activeElement !== document.body) return
@@ -62,17 +135,20 @@ const Row = ({
   here,
   shown,
   item,
+  inColumns,
   isOpen,
   onOpen,
 }: {
   here: Here
   shown: ShownList
   item: Item
+  inColumns: boolean
   isOpen: boolean
   onOpen: OpenItem
 }) => {
   const { say, live } = here
   const ticked = isTicked(item)
+  const isAllThere = item.enough || (ticked && item.to_buy.length === 0)
   const tick = async () => {
     const input = { list_id: item.list_id, item_id: item.id }
     await live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
@@ -93,14 +169,21 @@ const Row = ({
       </button>
       <div class="grow">
         <strong>{item.name}</strong>
-        <Sub here={here} shown={shown} item={item} />
+        <Sub here={here} shown={shown} item={item} inColumns={inColumns} />
       </div>
-      {reasonsOf(item).map((label) => (
-        <span key={label} class="chip reason">
-          {label}
-        </span>
-      ))}
-      <span class="how-much">{amountOf(here, shown, ticked || item.enough ? item.total : item.to_buy)}</span>
+      {inColumns
+        ? null
+        : reasonsOf(item).map((label) => (
+            <span key={label} class="chip reason">
+              {label}
+            </span>
+          ))}
+      {inColumns && !ticked && !item.enough ? <Figures here={here} shown={shown} item={item} /> : null}
+      <span class="how-much">
+        {isAllThere && isNeeded(item) && !ticked
+          ? null
+          : amountOf(here, shown, isAllThere ? item.total : item.to_buy)}
+      </span>
       <a
         class="open-it"
         href={`/lists/${item.list_id}/${item.id}`}
@@ -143,42 +226,46 @@ export const Rows = ({
   open: string | undefined
   onOpen: OpenItem
   onClear: () => void
-}) => (
-  <>
-    {groupsOf(shown, here.lang).map((group) => {
-      const title = titleOf(here, group)
+}) => {
+  const inColumns = shown.items.some((item) => isNeeded(item))
+  const groups = groupsOf(shown, here.lang)
+  const first = groups.find(({ kind }) => kind !== 'enough' && kind !== 'cart')
 
-      return (
-        <section key={group.id} class={`things ${group.kind}`} aria-label={title ?? here.say('left_to_buy')}>
-          {title === undefined ? null : (
-            <header>
-              <h2>{title}</h2>
-              {group.kind === 'cart' ? (
-                <div class="buttons">
-                  {pantryOf(here, shown.list.household_id) === undefined ? null : (
-                    <a href={`/lists/${shown.list.id}/put-away`}>{here.say('put_away')}</a>
-                  )}
-                  <button type="button" class="as-link" onClick={onClear}>
-                    {here.say('clear')}
-                  </button>
-                </div>
-              ) : null}
-            </header>
-          )}
-          <ul>
-            {group.items.map((item) => (
-              <Row
-                key={item.id}
-                here={here}
-                shown={shown}
-                item={item}
-                isOpen={item.id === open || item.also_ids.some((id) => id === open)}
-                onOpen={onOpen}
-              />
-            ))}
-          </ul>
-        </section>
-      )
-    })}
-  </>
-)
+  return groups.map((group) => {
+    const title = titleOf(here, group)
+
+    return (
+      <section key={group.id} class={`things ${group.kind}`} aria-label={title ?? here.say('left_to_buy')}>
+        {title === undefined ? null : (
+          <header>
+            <h2>{title}</h2>
+            {group.kind === 'cart' ? (
+              <div class="buttons">
+                {pantryOf(here, shown.list.household_id) === undefined ? null : (
+                  <a href={`/lists/${shown.list.id}/put-away`}>{here.say('put_away')}</a>
+                )}
+                <button type="button" class="as-link" onClick={onClear}>
+                  {here.say('clear')}
+                </button>
+              </div>
+            ) : null}
+          </header>
+        )}
+        {inColumns && group === first ? <Columns {...here} /> : null}
+        <ul>
+          {group.items.map((item) => (
+            <Row
+              key={item.id}
+              here={here}
+              shown={shown}
+              item={item}
+              inColumns={inColumns}
+              isOpen={item.id === open || item.also_ids.some((id) => id === open)}
+              onOpen={onOpen}
+            />
+          ))}
+        </ul>
+      </section>
+    )
+  })
+}

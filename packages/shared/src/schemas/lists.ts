@@ -32,7 +32,11 @@ export const GuestSchema = named(
 export const FeedingAppSchema = named(
   'FeedingApp',
   'An app that keeps what it needs on a list up to date',
-  z.object({ name: z.string(), address: z.string().nullable(), last_sent_at: TimeSchema }),
+  z.object({
+    name: z.string(),
+    address: z.string().nullable().describe('Its site, to open in a browser, when Grotti knows it'),
+    last_sent_at: TimeSchema,
+  }),
 )
 
 const summary = {

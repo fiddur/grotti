@@ -221,7 +221,7 @@ describe('what goes in an item', () => {
         db,
         callBy(anna),
         list,
-        { item_id: list_item, deed: { did: 'needs', parts: [part], drops: [] } },
+        { item_id: list_item, deed: { did: 'needs', parts: [part], drops: [], needs_more: true } },
         extras,
       )
 
@@ -275,7 +275,10 @@ describe('what goes in an item', () => {
     addThing(db, callBy(anna), household_id, { id: 'milk-thing', name: 'Mjölk' })
     act(anna, 'milk-thing', { did: 'put_away', place_id: null, added_id: 'a', amount: 1, unit: 'dl' })
     write(anna, { deed: { ...milk, id: 'm2', thing_id: 'milk-thing', part: { ...milk.part, id: 'p2' } } })
-    write(anna, { item_id: 'milk', deed: { did: 'needs', parts: [], drops: ['part-1', 'p2'] } })
+    write(anna, {
+      item_id: 'milk',
+      deed: { did: 'needs', parts: [], drops: ['part-1', 'p2'], needs_more: false },
+    })
     needs('milk', needOf('need-1', added_by, 'Gröt'))
     const toBuy = () => readItems(db, ['milk'], null).map(({ to_buy }) => to_buy)
 
@@ -288,7 +291,10 @@ describe('what goes in an item', () => {
     const { db, anna, household_id, added_by, needs, callBy, write, act } = withNeeds()
     addThing(db, callBy(anna), household_id, { id: 'milk-thing', name: 'Mjölk' })
     write(anna, { deed: { ...milk, id: 'm2', thing_id: 'milk-thing', part: { ...milk.part, id: 'p2' } } })
-    write(anna, { item_id: 'milk', deed: { did: 'needs', parts: [], drops: ['part-1', 'p2'] } })
+    write(anna, {
+      item_id: 'milk',
+      deed: { did: 'needs', parts: [], drops: ['part-1', 'p2'], needs_more: false },
+    })
     needs('milk', needOf('need-1', added_by, 'Gröt'))
     const put = (amount: number) =>
       act(anna, 'milk-thing', { did: 'put_away', place_id: null, added_id: `a${amount}`, amount, unit: 'dl' })

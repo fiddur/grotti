@@ -214,7 +214,7 @@ describe('changing what an app may do', () => {
     const input = { app_id: app.id, rights: ['lists:write' as const] }
 
     expect(errorOf(() => updateConnectedApp(db, member.viewer(), input, doing))).toBe('not_found')
-    expect(errorOf(() => disconnectApp(db, member.viewer(), app.id))).toBe('not_found')
+    expect(errorOf(() => disconnectApp(db, member.viewer(), app.id, doing))).toBe('not_found')
     expect(connectedApps(db, member.viewer())).toEqual([])
     expect(app.viewer().rights).toEqual(['lists:read'])
   })
@@ -226,7 +226,7 @@ describe('changing what an app may do', () => {
     expect(
       errorOf(() => updateConnectedApp(db, runs.viewer(), { app_id: phone.id, rights: [] }, doing)),
     ).toBe('not_allowed')
-    disconnectApp(db, runs.viewer(), phone.id)
+    disconnectApp(db, runs.viewer(), phone.id, doing)
     expect(() => phone.viewer()).toThrow('Nobody is signed in')
   })
 

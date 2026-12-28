@@ -1,5 +1,6 @@
 import type { Notice, Say } from '@grotti/shared'
 
+import { doerOf } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
 
 import type { Here } from './here.ts'
@@ -9,7 +10,7 @@ import { call } from './api.ts'
 import { dayOf } from './dates.ts'
 import { Button, Problem } from './form.tsx'
 import { Icon } from './icons.tsx'
-import { isMe } from './lists/words.ts'
+import { isMe, nameOf } from './lists/words.ts'
 import { useDoing } from './use.ts'
 
 interface Told {
@@ -19,7 +20,8 @@ interface Told {
   link?: { label: string; href: string }
 }
 
-const nameIn = ({ by }: Pick<Notice, 'by'>, say: Say): string => by?.name ?? say('someone')
+const nameIn = ({ by }: Pick<Notice, 'by'>, say: Say): string =>
+  by === null ? say('someone') : nameOf({ say }, by)
 
 const whereKept = ({ list_id, item_id, thing_id }: Notice): string | undefined => {
   if (thing_id !== null) return `/pantry/things/${thing_id}`
@@ -34,13 +36,14 @@ const keptNotice = (here: Here, notice: Notice): Told | undefined => {
   if (kept === null || href === undefined) return undefined
   const { removal, because } = kept
   const isUsedUp = removal.did === 'used_up'
-  const other = because.find(({ by }) => !isMe(here, by))?.by
-  const title = isMe(here, removal.by)
+  const remover = doerOf(removal)
+  const other = because.map(doerOf).find((by) => !isMe(here, by))
+  const title = isMe(here, remover)
     ? say(isUsedUp ? 'notice_used_up_theirs' : 'notice_kept_theirs', {
         who: nameIn({ by: other ?? null }, say),
         name,
       })
-    : say(isUsedUp ? 'notice_used_up_yours' : 'notice_kept_yours', { who: removal.by.name, name })
+    : say(isUsedUp ? 'notice_used_up_yours' : 'notice_kept_yours', { who: nameOf(here, remover), name })
 
   return {
     icon: thing_id === null ? 'lists' : 'pantry',

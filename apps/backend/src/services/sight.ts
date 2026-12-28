@@ -11,6 +11,7 @@ import { connection as connected, list, listGuest, member, notice, thing } from 
 import { withPicks } from '../gateway/viewer.ts'
 import { forgetLostLists, householdsSeen, listsSeen } from './access.ts'
 import { logChange } from './changes.ts'
+import { feedersNow } from './feeders.ts'
 import { mayRead } from './readable.ts'
 
 export interface Doing {
@@ -73,6 +74,16 @@ export const logList = (db: Database, list_id: string, { by, at }: Doing): void 
   const { household_id } = found
   const seq = logChange(db, { at, made_at: at, by, kind: 'list', object_id: list_id, list_id, household_id })
   db.update(list).set({ seq }).where(eq(list.id, list_id)).run()
+}
+
+export const changingFeeders = <Result>(db: Database, doing: Doing, change: () => Result): Result => {
+  const before = feedersNow(db)
+  const result = change()
+  for (const [list_id, now] of feedersNow(db)) {
+    if (now !== (before.get(list_id) ?? '[]')) logList(db, list_id, doing)
+  }
+
+  return result
 }
 
 const listsIn = (db: Database, household_ids: readonly string[]) =>
@@ -174,8 +185,12 @@ const changingSightOf = <Result>(
   const before = new Map(
     findSeers().map((seer) => [keyOf(seer), { sight: seenBy(db, seer), notices: noticesRead(db, seer) }]),
   )
-  const result = change()
-  forgetLostLists(db)
+  const result = changingFeeders(db, doing, () => {
+    const changed = change()
+    forgetLostLists(db)
+
+    return changed
+  })
 
   for (const seer of findSeers()) {
     const tell = tellOf(db, seer, doing)

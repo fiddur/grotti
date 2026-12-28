@@ -9,7 +9,7 @@ import { newId } from './copy/new-id.ts'
 import { momentOf } from './dates.ts'
 import { Button } from './form.tsx'
 import { Icon } from './icons.tsx'
-import { isMe } from './lists/words.ts'
+import { isMe, nameOf } from './lists/words.ts'
 
 export const Comments = ({
   here,
@@ -34,7 +34,7 @@ export const Comments = ({
             <Avatar person={by} />
             <div class="grow">
               <span>
-                <strong>{by.name}</strong> <small>{momentOf(at, here)}</small>
+                <strong>{nameOf(here, by)}</strong> <small>{momentOf(at, here)}</small>
               </span>
               <span class="written">{written}</span>
             </div>

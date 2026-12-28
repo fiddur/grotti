@@ -1,10 +1,11 @@
-import { and, eq, gte, isNotNull, isNull, lt, max, min } from 'drizzle-orm'
+import { and, eq, exists, gte, isNotNull, isNull, lt, max, min, not } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 
-import { change, item, list, notice, sentChange } from '../db/schema.ts'
+import { change, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
+import { forgetUnfinished } from './oauth.ts'
 
 const KEPT_FOR = 30 * 24 * 60 * 60 * 1000
 
@@ -34,6 +35,14 @@ const pruneLists = (db: Database, before: string, now: Date): void => {
   for (const { id, account_id } of notices) logNotice(db, id, account_id, { by: null, at: now.toISOString() })
 }
 
+const pruneNeeds = (db: Database, before: string): void => {
+  for (const { need_set_id, key } of db.delete(need).where(lt(need.gone_at, before)).returning().all()) {
+    db.delete(needBought)
+      .where(and(eq(needBought.need_set_id, need_set_id), eq(needBought.need_key, key)))
+      .run()
+  }
+}
+
 export const prune = (db: Database, now: Date): void =>
   db.transaction(
     () => {
@@ -44,8 +53,16 @@ export const prune = (db: Database, now: Date): void =>
         .run()
       pruneLists(db, before, now)
       pruneChanges(db, before)
+      pruneNeeds(db, before)
+      forgetUnfinished(db, now)
+      const isNeeded = exists(
+        db
+          .select({ id: itemPart.id })
+          .from(itemPart)
+          .where(and(eq(itemPart.item_id, item.id), eq(itemPart.kind, 'need'))),
+      )
       db.delete(item)
-        .where(and(lt(item.removed_at, before), lt(item.seq, oldestSeq(db))))
+        .where(and(lt(item.removed_at, before), lt(item.seq, oldestSeq(db)), not(isNeeded)))
         .run()
     },
     { behavior: 'immediate' },
