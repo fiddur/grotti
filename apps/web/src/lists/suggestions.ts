@@ -1,7 +1,7 @@
 import type { Suggestion, WrittenItem } from '@grotti/shared'
 
 import { nameKey } from '@grotti/shared'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -50,7 +50,23 @@ export const knownHere = ({ copy }: Pick<Here, 'copy'>, shown: ShownList, name: 
 export const together = (here: readonly Known[], server: readonly Known[]): Known[] => {
   const names = new Set(server.map(({ name }) => nameKey(name)))
 
-  return [...server, ...here.filter(({ name }) => !names.has(nameKey(name)))].slice(0, MOST)
+  return [...server, ...here.filter(({ name }) => !names.has(nameKey(name)))]
+}
+
+export interface Matching {
+  q: string
+  first: Known[]
+  later: Known[]
+}
+
+export const matchingAfter = (before: Matching | undefined, q: string, known: readonly Known[]): Matching => {
+  if (before?.q !== q) return { q, first: known.slice(0, MOST), later: [] }
+  const same = (one: Known) => known.find(({ name }) => nameKey(name) === nameKey(one.name)) ?? one
+  const [first, later] = [before.first.map(same), before.later.map(same)]
+  const names = new Set([q, ...[...first, ...later].map(({ name }) => nameKey(name))])
+  const more = known.filter(({ name }) => !names.has(nameKey(name)))
+
+  return { q, first, later: [...later, ...more].slice(0, MOST - first.length) }
 }
 
 interface Suggested {
@@ -90,23 +106,40 @@ const useAsked = (
   return q === undefined ? undefined : answer
 }
 
-export const useMatching = (here: Here, shown: ShownList, { name }: WrittenItem): Known[] => {
+export const useMatching = (here: Here, shown: ShownList, { name }: WrittenItem): Matching => {
+  const before = useRef<Matching>()
   const q = nameKey(name)
   const asked = useAsked(here, shown, q === '' ? undefined : q, null)
   const suggestions = asked === undefined || asked.q === '' ? [] : asked.suggestions
-  if (q === '') return []
-
-  return together(
+  const known = together(
     knownHere(here, shown, name),
     asked?.q === q ? suggestions : suggestions.filter((one) => isNamed(one.name, q)),
   )
+  before.current = matchingAfter(before.current, q, q === '' ? [] : known)
+
+  return before.current
 }
 
-export const useOften = (here: Here, shown: ShownList): Suggestion[] => {
-  const on_list = new Set(shown.items.map(({ name }) => nameKey(name)))
-  const asked = useAsked(here, shown, '', shown.items.length)
+export interface Often {
+  known: Suggestion
+  is_on_list: boolean
+}
 
-  return (asked?.suggestions ?? [])
-    .filter(({ name, item_id }) => item_id === null && !on_list.has(nameKey(name)))
-    .slice(0, MOST)
+export const oftenAfter = (
+  before: readonly Suggestion[],
+  suggestions: readonly Suggestion[],
+  isOnList: (known: Suggestion) => boolean,
+): Suggestion[] =>
+  before.some((known) => !isOnList(known))
+    ? [...before]
+    : suggestions.filter((known) => known.item_id === null && !isOnList(known)).slice(0, MOST)
+
+export const useOften = (here: Here, shown: ShownList): Often[] => {
+  const before = useRef<Suggestion[]>([])
+  const on_list = new Set(shown.items.map(({ name }) => nameKey(name)))
+  const isOnList = ({ name }: Suggestion) => on_list.has(nameKey(name))
+  const asked = useAsked(here, shown, '', shown.items.length)
+  before.current = oftenAfter(before.current, asked?.suggestions ?? [], isOnList)
+
+  return before.current.map((known) => ({ known, is_on_list: isOnList(known) }))
 }
