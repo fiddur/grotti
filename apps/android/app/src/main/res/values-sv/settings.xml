@@ -236,7 +236,7 @@
     <string name="right_lists_read">Se dina listor</string>
     <string name="right_lists_read_text">Vad som ska köpas, och kommentarerna</string>
     <string name="right_lists_write">Ändra dina listor</string>
-    <string name="right_lists_write_text">Bocka av, ändra, ta bort och kommentera, och göra nya listor</string>
+    <string name="right_lists_write_text">Bocka av, ändra, ta bort och kommentera, och göra nya listor. Ser hur mycket som finns hemma av det den sätter upp</string>
     <string name="right_pantry_read">Se vad som finns hemma</string>
     <string name="right_pantry_read_text">Vad som finns i skafferiet, hur mycket och var</string>
     <string name="right_pantry_write">Ändra skafferiet</string>

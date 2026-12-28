@@ -1,21 +1,24 @@
-import type { Stock, Thing } from '@grotti/shared'
+import type { Say, Stock, Thing } from '@grotti/shared'
 
 import { hasId, readItem } from '@grotti/shared'
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 
 import { newId } from '../copy/new-id.ts'
 import { sinceOf } from '../dates.ts'
+import { focusSomewhere } from '../dialog.tsx'
 import { Button } from '../form.tsx'
+import { WithoutHousehold } from '../household/without.tsx'
 import { Icon } from '../icons.tsx'
 import { useKeys } from '../keys.ts'
 import { whoIs } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
-import { NotFound } from '../pages/not-found.tsx'
 import { countInput, thingNamed } from './amounts.ts'
-import { countAgain, StockAmount, StockLevel, useWritten } from './stock.tsx'
+import { countAgain } from './counting.ts'
+import { PantryNotHere } from './not-here.tsx'
+import { StockAmount, StockLevel, useCounting } from './stock.tsx'
 import { findIn, howMany, isAtHome, pantryOf, placeName } from './words.ts'
 
 const NOWHERE = 'none'
@@ -50,7 +53,7 @@ const Row = ({
 }: InCount & { thing: Thing; stock: Stock; onCounted: () => void }) => {
   const { say, lang } = here
   const { counted_by, counted_at } = stock
-  const written = useWritten()
+  const counting = useCounting({ here, thing, stock })
 
   return (
     <li class="to-count">
@@ -68,21 +71,13 @@ const Row = ({
       <StockAmount
         here={here}
         pantry={pantry}
-        thing={thing}
         stock={stock}
         label={say('amount_of', { name: thing.name })}
         small
-        written={written}
+        counting={counting}
         onCounted={onCounted}
       />
-      <StockLevel
-        here={here}
-        thing={thing}
-        stock={stock}
-        label={thing.name}
-        written={written}
-        onCounted={onCounted}
-      />
+      <StockLevel here={here} stock={stock} label={thing.name} counting={counting} onCounted={onCounted} />
     </li>
   )
 }
@@ -256,18 +251,27 @@ const WhichPlace = ({ here, pantry }: InCount) => {
   )
 }
 
+const PlaceGone = ({ say }: { say: Say }) => {
+  useEffect(focusSomewhere, [])
+
+  return (
+    <Page title={say('place_gone')} text={say('place_gone_text')}>
+      <div class="buttons">
+        <a class="button plain" href="/pantry">
+          {say('back_to_pantry')}
+        </a>
+      </div>
+    </Page>
+  )
+}
+
 export const CountPage = ({ here, params: { place } }: { here: Here; params: { place?: string } }) => {
-  const { say, household, contact, copy } = here
-  const pantry = pantryOf(here, household?.id)
-  if (pantry === undefined) {
-    return contact === 'asking' || copy.read_by === null ? (
-      <p class="soft">{say('waiting')}</p>
-    ) : (
-      <NotFound say={say} />
-    )
-  }
+  const { say, household } = here
+  if (household === undefined) return <WithoutHousehold here={here} title={say('count_place')} />
+  const pantry = pantryOf(here, household.id)
+  if (pantry === undefined) return <PantryNotHere here={here} title={say('count_place')} />
   if (place === undefined) return <WhichPlace here={here} pantry={pantry} />
-  if (place !== NOWHERE && !pantry.places.some(({ id }) => id === place)) return <NotFound say={say} />
+  if (place !== NOWHERE && !pantry.places.some(({ id }) => id === place)) return <PlaceGone say={say} />
 
   return <Counting key={place} here={here} pantry={pantry} place_id={place === NOWHERE ? null : place} />
 }

@@ -126,7 +126,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from
   `here.lists`, `here.pantries` and `here.copy`.
 - `seen` only comes from `get_changes`, never from the answer to a change.
-- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
+- Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays. A tab that
+  still runs an older version cannot read the new form, and the two then empty the copy for each other. So give the new
+  form a database of its own at the same time, which takes over the queue from the old one.
 - What one app can do, the other can too. `apps/backend/src/equal-functions.test.ts` finds operations that only one of
   them uses, and each needs a reason there.
 - In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what

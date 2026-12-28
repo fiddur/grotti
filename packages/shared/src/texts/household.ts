@@ -10,6 +10,8 @@ export const household = area({
     lists_one: '1 lista',
     lists_many: '{lists} listor',
     no_household: 'Inget hushåll',
+    without_household_text:
+      'Du är inte med i något hushåll just nu. Starta ett eget, eller använd en inbjudan till ett annat.',
     choose_household: 'Välj hushåll',
     start_household: 'Starta ett hushåll',
     household_own:
@@ -65,6 +67,8 @@ export const household = area({
     lists_one: '1 list',
     lists_many: '{lists} lists',
     no_household: 'No household',
+    without_household_text:
+      'You are not in a household right now. Start one of your own, or use an invitation to another.',
     choose_household: 'Choose a household',
     start_household: 'Start a household',
     household_own: 'Each household has its own lists, pantry, storage places and store order.',
