@@ -121,6 +121,15 @@ class UpdateTest {
     private fun findTick(item: String, isTicked: Boolean) =
         find(By.checkable(true).checked(isTicked).hasChild(By.desc("Tick off $item")))
 
+    /** A notice that comes in above the list moves the row, and what is pressed just then is the notice. */
+    private fun tick(item: String) {
+        repeat(3) {
+            findTick(item, isTicked = false).click()
+            if (device.wait(Until.hasObject(By.checked(true)), 5_000)) return
+        }
+        findTick(item, isTicked = true)
+    }
+
     private fun swipe(down: Boolean) {
         val (top, bottom) = device.displayHeight / 3 to device.displayHeight * 2 / 3
         val middle = device.displayWidth / 2
@@ -177,8 +186,7 @@ class UpdateTest {
         pressFurtherAway("Presenter")
         find(By.text("Ullstrumpor"))
         between.takesOldApp = false
-        press("Tick off Bok till Maja", By::desc)
-        find(By.checked(true))
+        tick("Bok till Maja")
         assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
         shoot("update-waiting")
         press("Back", By::desc)
