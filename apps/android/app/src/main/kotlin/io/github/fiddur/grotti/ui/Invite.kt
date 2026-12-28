@@ -47,6 +47,7 @@ fun Inviting(account: Account, to: InviteTarget, householdId: String? = null, li
     val waiting = reading(account) { invites.listInvites(householdId, listId).invites }
     var made by keeping<NewInvite>()
     var email by rememberSaveable { mutableStateOf("") }
+    var isForMany by rememberSaveable { mutableStateOf(to == InviteTarget.HOUSEHOLD) }
     val said = if (to == InviteTarget.SERVER) mapOf(RefusalCode.CONFLICT to R.string.server_takes_nobody) else emptyMap()
     val asking = asking<NewInvite>(account, said) {
         made = it
@@ -54,8 +55,12 @@ fun Inviting(account: Account, to: InviteTarget, householdId: String? = null, li
         waiting.again()
     }
     val canAsk = isOn(account) && !asking.isBusy
-    val invite = { address: String? ->
-        asking.ask { invites.createInvite(CreateInviteInput(to, householdId, listId, address)) }
+    val invite = { address: String?, forMany: Boolean ->
+        asking.ask {
+            invites.createInvite(
+                CreateInviteInput(to, householdId, listId, email = address, forMany = true.takeIf { forMany }),
+            )
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -65,15 +70,26 @@ fun Inviting(account: Account, to: InviteTarget, householdId: String? = null, li
         }
         when (val new = made) {
             null -> {
+                if (to == InviteTarget.HOUSEHOLD) {
+                    Rows(
+                        listOf {
+                            Toggle(
+                                stringResource(R.string.invite_for_many),
+                                stringResource(R.string.invite_for_many_text),
+                                isForMany,
+                            ) { isForMany = it }
+                        },
+                    )
+                }
                 MainButton(
                     stringResource(R.string.invite_by_link),
-                    { invite(null) },
+                    { invite(null, isForMany) },
                     Modifier.fillMaxWidth(),
                     enabled = canAsk,
                     icon = Icons.link,
                 )
                 if (state.value?.sendsEmail == true) {
-                    ByEmail(email, { email = it }, canAsk) { invite(email.trim()) }
+                    ByEmail(email, { email = it }, canAsk) { invite(email.trim(), false) }
                 }
                 asking.problem?.let { Problem(it) }
                 NeedsConnection(account)
@@ -147,7 +163,10 @@ private fun Made(new: NewInvite) {
         )
         PlainButton(stringResource(R.string.copy_link), { copy(label, new.url) }, Modifier.fillMaxWidth(), icon = Icons.copy)
         Text(
-            stringResource(R.string.invite_link_text, dayText(dayOf(new.invite.expiresAt))),
+            stringResource(
+                if (new.invite.forMany == true) R.string.invite_link_many_text else R.string.invite_link_text,
+                dayText(dayOf(new.invite.expiresAt)),
+            ),
             style = Type.small,
             color = colors.textSoft,
         )
@@ -170,7 +189,11 @@ private fun Waiting(account: Account, waiting: Reading<List<Invite>>, except: St
             invites.map { invite ->
                 {
                     val by = invite.madeBy?.name ?: stringResource(R.string.someone)
-                    val until = stringResource(R.string.invite_made, by, dayText(dayOf(invite.expiresAt)))
+                    val until = stringResource(
+                        if (invite.forMany == true) R.string.invite_made_many else R.string.invite_made,
+                        by,
+                        dayText(dayOf(invite.expiresAt)),
+                    )
 
                     Told(
                         invite.email ?: until,

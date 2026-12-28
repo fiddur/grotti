@@ -15,8 +15,8 @@ export const invites = {
   revoke_invite: handle(operations.revoke_invite, ({ deps, viewer }, { invite_id }) =>
     revokeInvite(deps.db, viewer, invite_id),
   ),
-  read_invite: handleOpen(operations.read_invite, ({ deps, now }, { token }) =>
-    readInvite(deps.db, digestOf(token), now),
+  read_invite: handleOpen(operations.read_invite, ({ deps, viewer, now }, { token }) =>
+    readInvite(deps.db, { token_hash: digestOf(token), account_id: viewer?.account.id }, now),
   ),
   accept_invite: handle(operations.accept_invite, (call, { token }) =>
     acceptInvite(

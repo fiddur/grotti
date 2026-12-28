@@ -26,6 +26,7 @@ import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.InviteTarget
 import io.github.fiddur.grotti.api.models.Right
 import io.github.fiddur.grotti.api.models.ServerSettings
+import io.github.fiddur.grotti.core.Invitation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -141,6 +142,7 @@ class SettingsTest {
         press(R.string.invite_by_link)
         waitFor(R.string.send_link)
         picture("invite")
+        waitOnServer("The invitation for many is") { invites.listInvites(householdId).invites.single().forMany == true }
         press(R.string.invite_another)
         press(R.string.invite_stop)
         waitOnServer("No invitation is") { invites.listInvites(householdId).invites.isEmpty() }
@@ -239,6 +241,26 @@ class SettingsTest {
         waitFor(hasText(say(id)) and isOff() and isEnabled())
         press(id)
         waitOnServer("It is on") { server.getServerSettings().isOn() }
+    }
+
+    @Test
+    fun doesNotAskAgainAboutAnInvitationForManyThatWasUsedInTheBrowser() {
+        val made = runBlocking {
+            val household = elin.households.listHouseholds().households.first { it.name == "Ekbacken" }
+            elin.invites.createInvite(CreateInviteInput(InviteTarget.HOUSEHOLD, household.id, forMany = true))
+        }
+        try {
+            signIn()
+            val phone = rule.activity.phone
+            rule.runOnUiThread {
+                phone.invite(Invitation(server, made.token))
+                phone.haveGoneToBrowser()
+            }
+            rule.waitUntil(WAIT) { phone.invited.value == null }
+            waitFor(R.string.household)
+        } finally {
+            runBlocking { elin.invites.revokeInvite(made.invite.id) }
+        }
     }
 
     @Test

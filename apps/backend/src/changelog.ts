@@ -22,6 +22,10 @@ export const releases: Release[] = [
         en: 'Old invitations, with the email address they were sent to, are deleted 30 days after they have stopped working',
       },
       {
+        sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
+        en: 'Invite the whole family to the household with a single link, for example in the family chat. It works for several people for seven days, unless you choose that it is for one person only. It stops working if someone leaves the household or is removed',
+      },
+      {
         sv: 'Det du skriver för att lägga till på en lista tappas inte om du börjar skriva i samma stund som listan öppnas',
         en: 'What you write to add to a list is not lost if you start writing the moment the list opens',
       },
