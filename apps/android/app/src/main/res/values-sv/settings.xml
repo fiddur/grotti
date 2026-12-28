@@ -130,7 +130,9 @@
     <string name="keys_word">API-nycklar</string>
     <string name="kitchen">Svenskt kök: g, kg, krm, tsk, msk, dl, l</string>
     <string name="language">Språk</string>
-    <string name="language_text">För mejl från servern och för webben. Den här appen följer telefonens språk.</string>
+    <string name="language_text">Gäller på webben och i Androidappen.</string>
+    <string name="language_of_device">Enhetens språk</string>
+    <string name="language_of_server">Serverns språk (%1$s)</string>
     <string name="last_here">Senast här</string>
     <string name="last_superadmin">Någon måste vara superadmin. Välj någon annan för det först.</string>
     <string name="last_way">Det sista sättet att logga in går inte att ta bort. Lägg till ett annat först.</string>
@@ -301,6 +303,8 @@
     <string name="test_to">Skicka ett prov till</string>
     <string name="the_server">Servern</string>
     <string name="this_server">Den här servern</string>
+    <string name="default_language">Standardspråk</string>
+    <string name="default_language_text">Gäller för alla som inte själva har valt språk, och på inloggningssidan.</string>
     <string name="today_at">I dag %1$s</string>
     <string name="today_at_inside">i dag %1$s</string>
     <string name="update_waits">Det finns en ny version</string>

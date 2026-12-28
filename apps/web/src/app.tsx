@@ -1,11 +1,11 @@
 import type { HouseholdSummary, Lang, Me } from '@grotti/shared'
 import type { JSX } from 'preact'
 
-import { localPath, pickLang, sayIn } from '@grotti/shared'
+import { localPath, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 
-import type { Known } from './copy/copy.ts'
+import type { Copy, Known } from './copy/copy.ts'
 import type { Live, LiveNow } from './copy/live.ts'
 import type { Here, Outer } from './here.ts'
 
@@ -15,6 +15,7 @@ import { shownIn } from './copy/shown.ts'
 import { Button, Problem } from './form.tsx'
 import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
+import { chosenHere, forgetChosen, keepChosen, langFor, langHere } from './language.ts'
 import { Connection } from './lists/connection.tsx'
 import { DeletedLists } from './lists/deleted.tsx'
 import { ListPage } from './lists/page.tsx'
@@ -42,14 +43,36 @@ import { Setup } from './sign-in/setup.tsx'
 import { SignIn } from './sign-in/sign-in.tsx'
 import { useAnswer } from './use.ts'
 
-const useLanguage = (known: Known | null): Lang => {
-  const lang = known?.me?.lang ?? pickLang(navigator.languages)
+const useLanguage = ({ known, read_at }: Copy, live: Live): Pick<Outer, 'lang' | 'chooseLang'> => {
+  const me = known?.me ?? null
+  const [chosen, setChosen] = useState(chosenHere)
+  const lang = langFor({ me, chosen, server: known?.state.default_lang, device: langHere() })
+  const lang_from = me?.lang_from
 
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
 
-  return lang
+  useEffect(() => {
+    if (chosen === undefined || lang_from === undefined) return
+    const forget = () => {
+      forgetChosen()
+      setChosen(undefined)
+    }
+    if (lang_from === 'person') forget()
+    else {
+      void call('update_me', { lang: chosen })
+        .then(live.refresh)
+        .catch(() => undefined)
+    }
+  }, [chosen, lang_from, read_at])
+
+  const choose = (wanted: Lang) => {
+    keepChosen(wanted)
+    setChosen(wanted)
+  }
+
+  return { lang, chooseLang: me === null ? choose : undefined }
 }
 
 const About = ({ here: { say } }: { here: Here }) => {
@@ -158,8 +181,8 @@ const forAnyone: Record<string, ((outer: Outer, server: string) => JSX.Element) 
   '/app': ({ say }, server) => <AppPage say={say} server={server} />,
   '/app/link': ({ say }, server) => <AppLinkPage say={say} server={server} />,
   '/app/byggvir': ({ say }, server) => <AppByggvirPage say={say} server={server} />,
-  '/privacy': ({ lang, say }) => <PrivacyPage lang={lang} say={say} />,
-  '/terms': ({ lang, say }) => <TermsPage lang={lang} say={say} />,
+  '/privacy': (outer) => <PrivacyPage outer={outer} />,
+  '/terms': (outer) => <TermsPage outer={outer} />,
 }
 
 const Pages = ({ now, live, known, outer }: { now: LiveNow; live: Live; known: Known; outer: Outer }) => {
@@ -201,7 +224,7 @@ const useLive = (live: Live): LiveNow => {
 export const App = ({ live }: { live: Live }) => {
   const now = useLive(live)
   const { known } = now.copy
-  const lang = useLanguage(known)
+  const { lang, chooseLang } = useLanguage(now.copy, live)
   const say = sayIn(lang)
   const isAsking = now.contact === 'asking'
   if (known === null && !isAsking) {
@@ -214,5 +237,5 @@ export const App = ({ live }: { live: Live }) => {
   }
   if (known === null || (known.me === null && isAsking)) return null
 
-  return <Pages now={now} live={live} known={known} outer={{ lang, say, state: known.state }} />
+  return <Pages now={now} live={live} known={known} outer={{ lang, say, state: known.state, chooseLang }} />
 }

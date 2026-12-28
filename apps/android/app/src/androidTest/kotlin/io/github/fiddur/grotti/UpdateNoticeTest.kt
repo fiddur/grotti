@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
@@ -53,7 +55,7 @@ class UpdateNoticeTest {
         future.answer("/api/version", future.version("9.9.0", oldestApp, app))
         future.answer("/api/changelog", NEWS)
         rule.onNode(hasSetTextAction()).performTextReplacement(future.phoneLink)
-        rule.onNodeWithText(say(R.string.sign_in)).performScrollTo().performClick()
+        rule.onNodeWithText(say(R.string.sign_in)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     }
 
     @Before

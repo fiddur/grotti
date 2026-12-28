@@ -4,7 +4,8 @@ import { useState } from 'preact/hooks'
 
 import type { Setting } from './settings.tsx'
 
-import { Button, Form, TextField } from '../form.tsx'
+import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
+import { knownLang, langOptions } from '../language.ts'
 import { Card } from '../page.tsx'
 import { LegalLinks } from '../pages/legal.tsx'
 import { useDoing } from '../use.ts'
@@ -15,7 +16,30 @@ const writtenIn = ({ name, run_by = '', contact_email = '' }: ServerSettings) =>
   contact_email,
 })
 
-export const ThisServer = ({ here: { say }, settings, update }: Setting) => {
+const DefaultLanguage = ({ here: { say }, settings: { default_lang }, update }: Setting) => {
+  const doing = useDoing(say)
+
+  return (
+    <>
+      <Choice
+        label={say('default_language')}
+        hint={say('default_language_text')}
+        value={knownLang(default_lang) ?? 'auto'}
+        options={[{ value: 'auto', label: say('language_of_device') }, ...langOptions]}
+        busy={doing.busy}
+        onValue={(lang) => void doing.run(() => update({ default_lang: lang }))}
+      />
+      {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
+    </>
+  )
+}
+
+export const ThisServer = (setting: Setting) => {
+  const {
+    here: { say },
+    settings,
+    update,
+  } = setting
   const [before, setBefore] = useState(() => writtenIn(settings))
   const [now, setNow] = useState(before)
   const write = (change: Partial<typeof now>) => setNow((held) => ({ ...held, ...change }))
@@ -70,6 +94,7 @@ export const ThisServer = ({ here: { say }, settings, update }: Setting) => {
           </div>
         )}
       </Form>
+      <DefaultLanguage {...setting} />
       <p class="links">
         <LegalLinks say={say} />
       </p>

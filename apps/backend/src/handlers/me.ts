@@ -11,7 +11,7 @@ import { removeWay, waysOf } from '../services/ways.ts'
 import { doingOf } from './doing.ts'
 
 export const me = {
-  get_me: handle(operations.get_me, ({ viewer }) => getMe(viewer)),
+  get_me: handle(operations.get_me, ({ deps, viewer }) => getMe(deps.db, viewer)),
   update_me: handle(operations.update_me, (call, input) =>
     updateMe(call.deps.db, call.viewer, input, doingOf(call)),
   ),

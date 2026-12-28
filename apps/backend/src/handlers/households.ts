@@ -19,7 +19,7 @@ export const households = {
     households: listHouseholds(deps.db, viewer),
   })),
   create_household: handle(operations.create_household, (call, { name }) =>
-    createHousehold(call.deps.db, call.viewer, { name, lang: call.viewer.account.lang }, doingOf(call)),
+    createHousehold(call.deps.db, call.viewer, name, doingOf(call)),
   ),
   get_household: handle(operations.get_household, ({ deps, viewer }, { household_id }) =>
     getHousehold(deps.db, viewer, household_id),
