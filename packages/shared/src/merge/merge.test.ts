@@ -7,6 +7,7 @@ import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
 import putAwayCases from '../../../../merge-cases/put-away.json' with { type: 'json' }
 import sameThingCases from '../../../../merge-cases/same-thing.json' with { type: 'json' }
 import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
+import { langs } from '../lang.ts'
 import { isSamePerson } from '../people.ts'
 import { ItemSchema, stockLevels, ThingSchema } from '../schemas/index.ts'
 import {
@@ -84,18 +85,18 @@ describe('the cases for which thing is the same', () => {
   type MadeHere = Omit<Made, 'by'> & { by: string }
   const madeBy = ({ seq, seen, by, at }: MadeHere): Made => ({ seq, seen, by: personOf(people, by), at })
   const thingsIn = (things: (typeof adding)[number]['things']): Thing[] =>
-    Object.entries(things).map(([id, { name, other_names = [], also_ids = [], removed }]) => ({
+    Object.entries(things).map(([id, { also_ids = [], removed, ...named }]) => ({
       ...newThing(
         'household',
         { ...madeBy({ seq: 1, seen: 0, by: 'anna', at: timeOf(0) }) },
-        { id, name, other_names },
+        { id, ...named },
       ),
       also_ids,
       removed: removed === undefined ? null : { ...madeBy(removed), did: 'removed', place_id: null },
     }))
 
-  it.each(adding)('adding: $about', ({ things, added: { id, name, other_names }, same, ...made }) => {
-    const found = thingToAddTo(thingsIn(things), madeBy(made), { id, name, details: { other_names } })
+  it.each(adding)('adding: $about', ({ things, added: { id, name, ...details }, same, ...made }) => {
+    const found = thingToAddTo(thingsIn(things), madeBy(made), { id, name, details })
 
     expect(found?.id ?? null).toBe(same)
   })
@@ -105,24 +106,27 @@ describe('the cases for which thing is the same', () => {
   })
 })
 
+const milk = (): Item => {
+  const made = { seq: 1, seen: 0, by: account('anna'), at: timeOf(0) }
+  const [bought] = withItem([], made, {
+    list_id: LIST,
+    deed: {
+      did: 'added',
+      id: 'milk',
+      name: 'Mjölk',
+      thing_id: null,
+      section_id: null,
+      part: { id: 'part', kind: 'added', amount: null, unit: null, label: null, url: null },
+    },
+  })
+  if (bought === undefined) throw new Error('There is no item')
+
+  return bought
+}
+
 describe('the cases for what is put away already', () => {
   const by = account('anna')
-  const [bought] = withItem(
-    [],
-    { seq: 1, seen: 0, by, at: timeOf(0) },
-    {
-      list_id: LIST,
-      deed: {
-        did: 'added',
-        id: 'milk',
-        name: 'Mjölk',
-        thing_id: null,
-        section_id: null,
-        part: { id: 'part', kind: 'added', amount: null, unit: null, label: null, url: null },
-      },
-    },
-  )
-  if (bought === undefined) throw new Error('There is no item')
+  const bought = milk()
 
   it.each(PutAwayCasesSchema.parse(putAwayCases))(
     '$about',
@@ -138,6 +142,19 @@ describe('the cases for what is put away already', () => {
       expect(isPutAwayAlready(item, { at, seen })).toBe(already)
     },
   )
+})
+
+it('forgets what an item is called in the language of its list when it gets another name', () => {
+  const item = { ...milk(), name_here: 'Milk' }
+  const after = (deed: ItemDeed) =>
+    mergeItem(
+      [item],
+      { seq: 2, seen: 1, by: account('olle'), at: timeOf(1) },
+      { list_id: LIST, item_id: 'milk', deed },
+    )
+
+  expect(after({ did: 'ticked' })).toHaveProperty('name_here', 'Milk')
+  expect(after({ did: 'details', name: 'Oat milk' })).not.toHaveProperty('name_here')
 })
 
 const TIME_LIMIT = 30_000
@@ -305,6 +322,10 @@ const thingDeed = (random: Random, id: string): ThingDeed => {
   const deeds: [ThingDeed, ...ThingDeed[]] = [
     { did: 'details', details: { name: random.oneOf(['Grötris', 'grötris ', ' GRÖTRIS']), note: id } },
     { did: 'details', details: { grams_per_dl: random.oneOf([null, 60, 90]) } },
+    {
+      did: 'details',
+      details: { lang_names: [{ lang: random.oneOf(langs), name: random.oneOf(['', 'Ris', 'Rice']) }] },
+    },
     {
       did: 'added',
       id: `thing-${id}`,

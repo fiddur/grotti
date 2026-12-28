@@ -112,6 +112,52 @@ describe('the first time', () => {
     expect(there.shown()).toEqual(['Filmjölk 1 l'])
   })
 
+  it('gives ICA the Swedish names, whatever language the list is in', async () => {
+    const { add, ask, elin, household_id, list_id, there, sync, items } = openLink()
+    const things = [
+      { name: 'Mjölk', lang_names: [{ lang: 'en' as const, name: 'Milk' }] },
+      { name: 'Flour', lang_names: [{ lang: 'sv' as const, name: 'Vetemjöl' }] },
+    ]
+    await ask(elin, 'add_things', { household_id, things })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await add(elin, 'Milk', 2, 'l')
+    await add(elin, 'Flour')
+    there.add('mjölk')
+    there.add('Smör')
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Smör', 'Vetemjöl', 'mjölk 2 l'])
+    expect(
+      items()
+        .map(({ name, name_here }) => [name, name_here])
+        .toSorted(),
+    ).toEqual([
+      ['Flour', undefined],
+      ['Milk', undefined],
+      ['Smör', undefined],
+    ])
+  })
+
+  it('changes the name at ICA when a thing gets one in Swedish, and takes a change there', async () => {
+    const { add, ask, elin, household_id, there, sync, items } = openLink()
+    const { changes } = await ask(elin, 'add_things', { household_id, things: [{ name: 'Flour' }] })
+    await add(elin, 'Flour', 1, 'kg')
+    await sync()
+    expect(there.shown()).toEqual(['Flour 1 kg'])
+
+    const lang_names = [{ lang: 'sv' as const, name: 'Vetemjöl' }]
+    await ask(elin, 'update_thing', { thing_id: changes[0]?.id ?? '', lang_names })
+    await sync()
+    expect(there.shown()).toEqual(['Vetemjöl 1 kg'])
+
+    there.change(there.idOf('Vetemjöl'), { name: 'Rågmjöl' })
+    await sync()
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Rågmjöl 1 kg'])
+    expect(items()).toMatchObject([{ name: 'Rågmjöl', thing_id: null }])
+  })
+
   it('leaves what is ticked already alone on both sides', async () => {
     const { add, elin, ask, on, there, sync, shown } = openLink()
     await add(elin, 'Mjölk')

@@ -1,5 +1,6 @@
 import type { Change, Item, ListSummary, Notice, Section, Thing } from '@grotti/shared'
 
+import { langs, listLangs } from '@grotti/shared'
 import { eq } from 'drizzle-orm'
 import { expect, it } from 'vitest'
 
@@ -25,6 +26,7 @@ const plainItem = ({
   list_id,
   section_id,
   name,
+  name_here,
   parts,
   bought,
   ticks,
@@ -38,6 +40,7 @@ const plainItem = ({
   list_id,
   section_id,
   name,
+  name_here,
   parts,
   bought,
   ticks,
@@ -48,9 +51,10 @@ const plainItem = ({
   enough,
 })
 
-const plainList = ({ id, name, seen_as, household_id, people, fed_by }: ListSummary) => ({
+const plainList = ({ id, name, lang, seen_as, household_id, people, fed_by }: ListSummary) => ({
   id,
   name,
+  lang,
   seen_as,
   household_id,
   people,
@@ -246,15 +250,17 @@ const play = async (seed: number) => {
     const { things, places } = await ask(who, 'get_pantry', { household_id })
     const name = pick(['Mjölk', 'Te', 'Ost'])
     const stock = [{ amount: 1 + random(3), unit: pick(['l', 'kg']) }]
-    const which = { thing_id: pick(['thing-0', ...things.map(({ id }) => id)]), place_id: null }
+    const thing_ids = ['thing-0', ...things.map(({ id }) => id)]
+    const which = { thing_id: pick(thing_ids), place_id: null }
     await pick([
       () => ask(who, 'add_things', { household_id, things: [{ name, stock }] }),
       () => ask(who, 'add_things', { household_id, things: [{ name, other_names: ['Smör'] }] }),
       () => ask(who, 'update_thing', { thing_id: which.thing_id, name }),
+      () => ask(who, 'update_thing', { thing_id: which.thing_id, lang_names: [{ lang: pick(langs), name }] }),
       () => ask(who, 'remove_thing', { thing_id: which.thing_id }),
       () => ask(who, 'restore_thing', { thing_id: which.thing_id }),
       () => ask(who, 'use_up', which),
-      () => ask(who, 'merge_things', { thing_id: which.thing_id, other_id: pick(things).id }),
+      () => ask(who, 'merge_things', { thing_id: which.thing_id, other_id: pick(thing_ids) }),
       () => ask(who, 'set_stock', { ...which, place_id: places[0]?.id ?? null, level: 'plenty' }),
     ])()
   }
@@ -321,6 +327,7 @@ const play = async (seed: number) => {
       const in_pantry_too = random(2) === 0
       await ask(pick([elin, maja, nils]), 'merge_items', { list_id: list, item_id, other_id, in_pantry_too })
     },
+    async () => ask(pick([elin, nils]), 'update_list', { list_id: await listNow(), lang: pick(listLangs) }),
     async () => ask(pick([elin, maja]), 'delete_list', { list_id }),
     async () => ask(elin, 'restore_list', { list_id }),
     async () => ask(elin, 'set_list_household', { list_id, household_id: pick([household_id, other, null]) }),
@@ -350,11 +357,11 @@ const play = async (seed: number) => {
 }
 
 it('gives everyone who follows the changes the same as reading everything again', async () => {
-  for (let seed = 1; seed <= 10; seed += 1) {
+  for (let seed = 1; seed <= 150; seed += 1) {
     const { followers } = await play(seed * 7919)
     for (const [at, one] of followers.entries()) {
       await one.follow(3)
       expect([seed, at, one.held()]).toEqual([seed, at, await one.fresh()])
     }
   }
-}, 60_000)
+}, 600_000)

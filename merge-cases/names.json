@@ -1,0 +1,126 @@
+[
+  {
+    "about": "nobody has said what it is called in any language",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [],
+    "written": "mjölk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "the main name, where the language has one of its own",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "Mjölk",
+    "shown": "milk"
+  },
+  {
+    "about": "the language has no name, so the main name is taken to be in it",
+    "lang": "sv",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "milk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "written in the language already",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "Milk",
+    "shown": "Milk"
+  },
+  {
+    "about": "another name, that nobody has said the language of, stays as it was written",
+    "lang": "en",
+    "name": "mjölk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "lättmjölk",
+    "shown": "lättmjölk"
+  },
+  {
+    "about": "from one language to another",
+    "lang": "sv",
+    "name": "1.5% milk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      },
+      {
+        "lang": "sv",
+        "name": "mjölk"
+      }
+    ],
+    "written": "milk",
+    "shown": "mjölk"
+  },
+  {
+    "about": "the same word in both languages",
+    "lang": "sv",
+    "name": "kiwi",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "kiwi"
+      },
+      {
+        "lang": "sv",
+        "name": "kiwi"
+      }
+    ],
+    "written": "kiwi",
+    "shown": "kiwi"
+  },
+  {
+    "about": "every name is in another language",
+    "lang": "sv",
+    "name": "milk",
+    "lang_names": [
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "milk",
+    "shown": "milk"
+  },
+  {
+    "about": "every name that it has is in some other language than the one that is wanted",
+    "lang": "sv",
+    "name": "Milch",
+    "lang_names": [
+      {
+        "lang": "de",
+        "name": "Milch"
+      },
+      {
+        "lang": "en",
+        "name": "milk"
+      }
+    ],
+    "written": "milk",
+    "shown": "milk"
+  }
+]

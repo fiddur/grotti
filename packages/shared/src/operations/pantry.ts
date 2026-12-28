@@ -4,6 +4,7 @@ import {
   AmountSchema,
   IdSchema,
   NameSchema,
+  NewLangNamesSchema,
   NoteSchema,
   OptionalIdSchema,
   sent,
@@ -71,13 +72,14 @@ export const pantry = area({
     method: 'PATCH',
     path: '/api/things/{thing_id}',
     about:
-      'Change a thing. What is left out stays as it is. always_at_home is for those who run the household.',
+      'Change a thing. What is left out stays as it is. The pantry shows the name, whatever language that is in. always_at_home is for those who run the household.',
     needs: { all: ['pantry:write'] },
     reads: false,
     input: z.object({
       thing_id: IdSchema,
       name: NameSchema.optional(),
       other_names: OtherNamesSchema.optional().describe('All other names. They replace the old ones'),
+      lang_names: NewLangNamesSchema.optional(),
       note: NoteSchema.optional().describe('An empty text removes the note'),
       section_id: OptionalIdSchema.optional().describe('An empty text: no section'),
       skips_pantry: z.boolean().optional(),

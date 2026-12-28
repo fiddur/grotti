@@ -1,12 +1,12 @@
-import type { Bought, Item, ItemPart, Tick } from '@grotti/shared'
+import type { Bought, Item, ItemPart, ListLang, Thing, Tick } from '@grotti/shared'
 
-import { nameKey, withTotals } from '@grotti/shared'
+import { nameIn, nameKey, withTotals } from '@grotti/shared'
 import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { bought, item, itemAlias, itemPart, itemTick, needBought } from '../db/schema.ts'
+import { bought, item, itemAlias, itemPart, itemTick, list, needBought } from '../db/schema.ts'
 import {
   asComment,
   asTouch,
@@ -45,10 +45,22 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
   return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
 }
 
+type Named = Pick<Thing, 'name' | 'lang_names' | 'removed'>
+
+export const nameOn = ({ lang }: { lang: ListLang }, name: string, thing: Named | null | undefined): string =>
+  lang === 'as_written' || thing?.removed !== null ? name : nameIn(lang, thing, name)
+
 export const readItems = (db: Database, ids: readonly string[], reader: { id: string } | null): Item[] => {
   const wanted = [...ids]
-  const rows = db.select().from(item).where(inArray(item.id, wanted)).orderBy(item.added_at, item.id).all()
-  if (rows.length === 0) return []
+  const found = db
+    .select({ row: item, lang: list.lang })
+    .from(item)
+    .innerJoin(list, eq(list.id, item.list_id))
+    .where(inArray(item.id, wanted))
+    .orderBy(item.added_at, item.id)
+    .all()
+  if (found.length === 0) return []
+  const rows = found.map(({ row }) => row)
   const parts = db
     .select()
     .from(itemPart)
@@ -88,14 +100,16 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   const touchesOf = groupBy(touches, ({ item_id }) => item_id)
   const commentsOf = groupBy(comments, ({ item_id }) => item_id)
 
-  return rows.map(({ name_key: _, removed_at: __, ...row }) => {
+  return found.map(({ row: { name_key: _, removed_at: __, ...row }, lang }) => {
     const mine = partsOf.get(row.id) ?? []
     const needs = [...new Set(mine.filter(({ kind }) => kind === 'need').map(needOf))]
     const known = row.thing_id === null ? undefined : things.get(row.thing_id)
+    const name_here = nameOn({ lang }, row.name, known)
 
     return withTotals(
       {
         ...row,
+        ...(name_here === row.name ? {} : { name_here }),
         added_by: find(row.added_by),
         parts: mine.map((part) => asPart(part, reader?.id ?? null, find)),
         total: [],

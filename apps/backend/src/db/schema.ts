@@ -1,6 +1,6 @@
-import type { Kept, Removal, Right } from '@grotti/shared'
+import type { Kept, LangName, Removal, Right } from '@grotti/shared'
 
-import { deeds } from '@grotti/shared'
+import { deeds, listLangs } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -173,6 +173,7 @@ export const list = sqliteTable(
     sort: text('sort', { enum: ['store', 'name', 'added'] })
       .notNull()
       .default('store'),
+    lang: text('lang', { enum: listLangs }).notNull().default('as_written'),
     household_id: text('household_id').references(() => household.id, { onDelete: 'cascade' }),
     made_by: text('made_by').references(() => account.id, { onDelete: 'set null' }),
     created_at: text('created_at').notNull(),
@@ -360,6 +361,7 @@ export const thing = sqliteTable(
     skips_pantry: yes('skips_pantry').notNull().default(false),
     always_at_home: yes('always_at_home').notNull().default(false),
     grams_per_dl: real('grams_per_dl'),
+    lang_names: json<LangName[]>('lang_names').notNull().default([]),
     kept: json<Kept>('kept'),
     removed: json<Removal>('removed'),
     removals: json<Removal[]>('removals').notNull().default([]),
@@ -378,6 +380,7 @@ export const thingName = sqliteTable(
     name: text('name').notNull(),
     name_key: text('name_key').notNull(),
     position: integer('position').notNull(),
+    is_only_in_lang: yes('is_only_in_lang').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.thing_id, table.name_key] }),

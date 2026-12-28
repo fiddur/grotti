@@ -12,7 +12,15 @@ import type {
   ThingDetails,
 } from '@grotti/shared'
 
-import { mergeItem, mergeThing, nameKey, newThing, thingToAddTo, thingToPutIn } from '@grotti/shared'
+import {
+  mergeItem,
+  mergeThing,
+  nameKey,
+  namesBeside,
+  newThing,
+  thingToAddTo,
+  thingToPutIn,
+} from '@grotti/shared'
 import { and, eq, gt, inArray, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -381,7 +389,7 @@ export const findThing = (
   household_id: string,
   { id, name, details }: NewNames,
 ): Thing | undefined => {
-  const ids = thingIdsLike(db, household_id, { id, name, other_names: details?.other_names })
+  const ids = thingIdsLike(db, household_id, { id, name, other_names: namesBeside(details ?? {}) })
 
   return thingToAddTo(readThings(db, ids), madeNext(db, call), { id, name, details })
 }

@@ -20,6 +20,25 @@ export const NoteSchema = z.string().trim().max(2000)
 
 export const LangSchema = named('Lang', 'A language that Grotti speaks', z.enum(langs))
 
+export const LangNameSchema = named(
+  'LangName',
+  'What a thing is called in one language',
+  z.object({ lang: LangSchema, name: z.string() }),
+)
+
+export const NewLangNameSchema = named(
+  'NewLangName',
+  'What a thing is called in one language',
+  z.object({ lang: LangSchema, name: z.string().trim().max(200).describe('An empty text removes it') }),
+)
+
+export const NewLangNamesSchema = z
+  .array(NewLangNameSchema)
+  .max(20)
+  .describe(
+    'What it is called in other languages, one name for each. Lists that are written in a language show that name, and ICA gets the Swedish one. Languages that are left out stay as they are',
+  )
+
 export const AmountSchema = z.number().min(0).max(1_000_000)
 
 export const UnitSchema = z

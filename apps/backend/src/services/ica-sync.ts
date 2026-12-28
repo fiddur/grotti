@@ -25,9 +25,9 @@ import {
   withAdded,
 } from './ica-rules.ts'
 import { icaFailed } from './ica.ts'
-import { itemIdsNamed, itemsOn, readItems } from './items.ts'
+import { itemIdsNamed, itemsOn, nameOn, readItems } from './items.ts'
 import { addItems, changeItem, removeItem, setItemAmount, updateItem } from './list-items.ts'
-import { thingNamed } from './things.ts'
+import { readThings, thingNamed } from './things.ts'
 
 export interface IcaReading {
   name: string
@@ -55,6 +55,8 @@ export type Synced =
 
 const ICA = 'ica'
 
+const ICA_SPEAKS = { lang: 'sv' } as const
+
 const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | undefined => {
   const found = deps.db.select().from(account).where(eq(account.id, account_id)).get()
   if (found === undefined || found.paused_at !== null) return undefined
@@ -81,7 +83,20 @@ const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | 
   }
 }
 
-const oursOn = (db: Database, list_id: string) => itemsOn(db, list_id, null).filter(isForIca).map(oursOf)
+const oursOn = (db: Database, list_id: string): Ours[] => {
+  const items = itemsOn(db, list_id, null).filter(isForIca)
+  const things = new Map(
+    readThings(
+      db,
+      items.flatMap(({ thing_id }) => thing_id ?? []),
+    ).map((one) => [one.id, one]),
+  )
+
+  return items.map((one) => ({
+    ...oursOf(one),
+    name: nameOn(ICA_SPEAKS, one.name, things.get(one.thing_id ?? '')),
+  }))
+}
 
 const thingNamedOn = (db: Database, list_id: string): ThingNamed => {
   const household_id = db.select().from(list).where(eq(list.id, list_id)).get()?.household_id ?? null

@@ -1,6 +1,6 @@
-import type { Author, Item, ItemPart, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
+import type { Author, Item, ItemPart, LangName, Made, Purchase, Stock, Thing, Tick } from '@grotti/shared'
 
-import { addUp, nameKey, touchOf, withLevels, withTouch } from '@grotti/shared'
+import { addUp, nameKey, namesBeside, touchOf, withLevels, withTouch } from '@grotti/shared'
 
 import { newId } from '../tokens.ts'
 
@@ -111,12 +111,18 @@ const stockOfBoth = (one: Stock, other: Stock, made: Made, grams_per_dl: number 
   }
 }
 
+const langNamesOfBoth = ({ lang_names: own = [] }: Thing, { lang_names: theirs = [] }: Thing): LangName[] =>
+  [...own, ...theirs.filter(({ lang }) => !own.some((one) => one.lang === lang))].toSorted((one, other) =>
+    one.lang < other.lang ? -1 : 1,
+  )
+
 export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
   const grams_per_dl = thing.grams_per_dl ?? other.grams_per_dl
   const theirs = new Map(other.stock.map((stock) => [stock.place_id, stock]))
   const own = new Set(thing.stock.map(({ place_id }) => place_id))
-  const known = new Set([thing.name, ...thing.other_names].map(nameKey))
-  const names = new Map([other.name, ...other.other_names].map((name) => [nameKey(name), name]))
+  const lang_names = langNamesOfBoth(thing, other)
+  const known = new Set([thing.name, ...namesBeside({ ...thing, lang_names })].map(nameKey))
+  const names = new Map([other.name, ...namesBeside(other)].map((name) => [nameKey(name), name]))
   const both = {
     ...thing,
     seq: made.seq,
@@ -124,6 +130,7 @@ export const joinedThing = (thing: Thing, other: Thing, made: Made): Thing => {
       ...thing.other_names,
       ...[...names].flatMap(([key, name]) => (known.has(key) ? [] : [name])),
     ],
+    lang_names,
     note: [...new Set([thing.note, other.note])].filter((note) => note !== '').join('\n'),
     section_id: thing.section_id ?? other.section_id,
     usual_place_id: thing.usual_place_id ?? other.usual_place_id,

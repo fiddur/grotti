@@ -3314,6 +3314,307 @@
         "always_at_home": true,
         "skips_pantry": true
       }
+    },
+    {
+      "about": "two people name it in a language each, without having seen the other",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "sv",
+                  "name": "Rundris"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Pudding rice"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "name": "Grötris",
+        "other_names": [],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Pudding rice"
+          },
+          {
+            "lang": "sv",
+            "name": "Rundris"
+          }
+        ]
+      }
+    },
+    {
+      "about": "the last name written in a language wins, whichever comes first",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Pudding rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Porridge rice"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "other_names": [],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Pudding rice"
+          }
+        ]
+      }
+    },
+    {
+      "about": "other names are written by someone who had not seen the name in another language, which stays",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Pudding rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "other_names": ["Rundris"]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "other_names": ["Rundris"],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Pudding rice"
+          }
+        ]
+      }
+    },
+    {
+      "about": "an empty name takes away what it is called in that language",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Pudding rice"
+                },
+                {
+                  "lang": "sv",
+                  "name": "Rundris"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": ""
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "other_names": [],
+        "lang_names": [
+          {
+            "lang": "sv",
+            "name": "Rundris"
+          }
+        ]
+      }
+    },
+    {
+      "about": "added again, with a name in a language that it had none in, and another in one that it had",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Pudding rice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "added",
+            "id": "rice2",
+            "name": "Ris",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                },
+                {
+                  "lang": "sv",
+                  "name": "Rundris"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "also_ids": ["rice2"],
+        "other_names": ["Ris", "Rice"],
+        "lang_names": [
+          {
+            "lang": "en",
+            "name": "Pudding rice"
+          },
+          {
+            "lang": "sv",
+            "name": "Rundris"
+          }
+        ]
+      }
+    },
+    {
+      "about": "added again, but someone has taken away what it is called in that language",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:05:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "details",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "added",
+            "id": "rice2",
+            "name": "Grötris",
+            "details": {
+              "lang_names": [
+                {
+                  "lang": "en",
+                  "name": "Rice"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "thing": {
+        "also_ids": ["rice2"],
+        "other_names": ["Rice"],
+        "lang_names": []
+      }
     }
   ]
 }

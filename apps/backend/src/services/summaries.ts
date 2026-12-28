@@ -7,10 +7,10 @@ import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
-import { author, change, icaLink, item, itemPart, itemTick } from '../db/schema.ts'
+import { author, change, icaLink, item, itemPart, itemTick, thing } from '../db/schema.ts'
 import { asAuthor } from './authors.ts'
 import { feedersOf } from './feeders.ts'
-import { readItems } from './items.ts'
+import { nameOn, readItems } from './items.ts'
 import { guestsOn, peopleOn, personById } from './people.ts'
 import { presenceOn } from './presence.ts'
 
@@ -33,19 +33,25 @@ const countOf = (db: Database, list_id: string): Pick<ListSummary, 'left' | 'tic
   return { left: open.length - covered.length, ticked: rows.length - open.length }
 }
 
-const latestOn = (db: Database, list_id: string): ListSummary['latest'] => {
+const latestOn = (db: Database, list: SeenList['list']): ListSummary['latest'] => {
   const last = db
-    .select({ change, author, name: item.name })
+    .select({ change, author, name: item.name, thing })
     .from(change)
     .innerJoin(author, eq(author.id, change.by))
     .leftJoin(item, eq(item.id, change.object_id))
-    .where(and(eq(change.list_id, list_id), eq(change.kind, 'item'), isNotNull(change.did)))
+    .leftJoin(thing, eq(thing.id, item.thing_id))
+    .where(and(eq(change.list_id, list.id), eq(change.kind, 'item'), isNotNull(change.did)))
     .orderBy(desc(change.seq))
     .limit(1)
     .get()
   if (last === undefined || last.change.did === null) return null
 
-  return { by: asAuthor(last.author), at: last.change.made_at, did: last.change.did, name: last.name }
+  return {
+    by: asAuthor(last.author),
+    at: last.change.made_at,
+    did: last.change.did,
+    name: last.name === null ? null : nameOn(list, last.name, last.thing),
+  }
 }
 
 const NOBODY = {
@@ -63,13 +69,14 @@ export const summaryOf = (
   { list, seen_as, can_manage }: SeenList,
 ): ListSummary => {
   const { db } = deps
-  const { id, seq, name, sort, household_id, made_by, deleted_at } = list
+  const { id, seq, name, sort, lang, household_id, made_by, deleted_at } = list
   const link = db.select().from(icaLink).where(eq(icaLink.list_id, id)).get()
   const own = {
     id,
     seq,
     name,
     sort,
+    lang,
     household_id: seen_as === 'guest' ? null : household_id,
     seen_as,
     can_manage,
@@ -86,7 +93,7 @@ export const summaryOf = (
         people: peopleOn(db, list),
         guests: guestsOn(db, id),
         fed_by: feedersOf(db, id),
-        latest: latestOn(db, id),
+        latest: latestOn(db, list),
         ica_through: (link === undefined ? null : personById(db, link.account_id)) ?? undefined,
         ...presenceOn(deps, list, now),
       }

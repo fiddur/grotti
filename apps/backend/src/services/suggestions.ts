@@ -1,7 +1,7 @@
 import type { Item, StockLevel, Suggestion, Thing } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { addUp, hasRight, nameKey } from '@grotti/shared'
+import { addUp, hasRight, nameHere, nameKey } from '@grotti/shared'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -11,7 +11,7 @@ import type { Reading } from './summaries.ts'
 
 import { bought, thing, thingName } from '../db/schema.ts'
 import { householdsSeen, itemFor, listSeen, listsSeen } from './access.ts'
-import { itemsOn } from './items.ts'
+import { itemsOn, nameOn } from './items.ts'
 import { groupBy } from './saved.ts'
 import { readThings } from './things.ts'
 
@@ -61,10 +61,10 @@ const boughtBefore = (db: Database, viewer: Viewer, seen: SeenList) => {
     .all()
 }
 
-const thingsIn = (db: Database, household_id: string | null): Named[] => {
+const thingsIn = (db: Database, list: SeenList['list'], household_id: string | null): Named[] => {
   if (household_id === null) return []
   const isThere = and(eq(thing.household_id, household_id), isNull(thing.removed_at))
-  const things = db.select({ id: thing.id, name: thing.name }).from(thing).where(isThere).all()
+  const things = db.select().from(thing).where(isThere).all()
   const others = db
     .select({ id: thingName.thing_id, name: thingName.name })
     .from(thingName)
@@ -74,9 +74,9 @@ const thingsIn = (db: Database, household_id: string | null): Named[] => {
     .all()
   const othersOf = groupBy(others, ({ id }) => id)
 
-  return things.map(({ id, name }) => ({
-    id,
-    names: [name, ...(othersOf.get(id) ?? []).map((other) => other.name)],
+  return things.map((one) => ({
+    id: one.id,
+    names: [nameOn(list, one.name, one), one.name, ...(othersOf.get(one.id) ?? []).map(({ name }) => name)],
   }))
 }
 
@@ -113,7 +113,7 @@ const candidatesFrom = (
   for (const item of items) {
     const candidate = candidateFor(item.name, item.thing_id)
     candidate.item = item
-    candidate.name = item.name
+    candidate.name = nameHere(item)
   }
   for (const { name, thing_id, at } of history) {
     const { days } = candidateFor(name, thing_id)
@@ -158,7 +158,7 @@ export const suggestThings = (
   const pantry_of = hasRight(viewer.rights, 'pantry:read') ? householdSeen(db, viewer, seen) : null
   const all = candidatesFrom(
     itemsOn(db, list_id, viewer.account).map((one) => itemFor(viewer, seen, one)),
-    thingsIn(db, pantry_of),
+    thingsIn(db, seen.list, pantry_of),
     boughtBefore(db, viewer, seen),
   )
   const wanted = nameKey(q)
