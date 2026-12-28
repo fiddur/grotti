@@ -163,6 +163,25 @@ describe('later', () => {
     expect(shown()).toEqual(there.shown())
   })
 
+  it('puts a new row at ICA when an amount is taken off, since ICA does not take it off a row', async () => {
+    const { ask, maja, on, there, sync, shown } = await linked()
+    const before = there.idOf('Mjölk')
+    await ask(maja, 'set_item_amount', { ...on('Mjölk'), amount: null, unit: null })
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk'])
+    expect(shown()).toEqual(there.shown())
+    expect(there.idOf('Mjölk')).not.toBe(before)
+  })
+
+  it('takes over that an amount is taken off at ICA', async () => {
+    const { there, sync, shown } = await linked()
+    there.change(there.idOf('Mjölk'), { amount: null, unit: null })
+    await sync()
+
+    expect(shown()).toEqual(['Bröd', 'Mjölk'])
+  })
+
   it('unticks on both sides', async () => {
     const { ask, maja, on, there, sync, shown } = await linked()
     await ask(maja, 'tick_item', on('Mjölk'))
@@ -372,7 +391,12 @@ describe('whatever happens', () => {
           return ask(who, 'update_item', { ...on, name: `${found.name} ${'abc'.charAt(random(3))}` })
         }
 
-        return ask(who, 'set_item_amount', { ...on, amount: random(5) + 1, unit: oneOf(UNITS) ?? null })
+        return ask(who, 'set_item_amount', { ...on, amount: random(6) || null, unit: oneOf(UNITS) ?? null })
+      }
+      const quantityThere = () => {
+        const amount = random(6)
+
+        return amount === 0 ? { amount: null, unit: null } : { amount, unit: oneOf(UNITS) ?? null }
       }
       const actThere = () => {
         const id = oneOf(there.ids())
@@ -387,7 +411,7 @@ describe('whatever happens', () => {
         else if (what === 3) there.remove(id)
         else if (what === 4) {
           there.change(id, { name: `${oneOf(NAMES) ?? 'Mjölk'} ${'abc'.charAt(random(3))}` })
-        } else there.change(id, { amount: random(5) + 1, unit: oneOf(UNITS) ?? null })
+        } else there.change(id, quantityThere())
       }
       const act = async () => {
         if (random(2) === 0) await actHere()

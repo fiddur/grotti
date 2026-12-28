@@ -269,12 +269,27 @@ export const withAdded = (agreed: Agreed, row: Theirs, item_id: string): Agreed 
 const changesFor = ({ ours, theirs }: Pair, now: Ours): Field[] =>
   theirs === null ? [] : fields.filter((field) => !isSame(field, now, ours) && !isSame(field, now, theirs))
 
+const newRowId = (): string => newId().toUpperCase()
+
+const losesAmount = (pair: Pair, now: Ours): boolean =>
+  now.quantity === null && changesFor(pair, now).includes('quantity')
+
 export const sendOut = (
   before: Agreed,
   { ours, theirs }: { ours: readonly Ours[]; theirs: readonly Theirs[] },
 ): { agreed: Agreed; sending: Sending } => {
   const [items, rows] = [byId(ours), byId(theirs)]
-  const kept = before.pairs.filter(({ item_id }) => items.has(item_id))
+  const held = before.pairs.flatMap((pair) => {
+    const one = items.get(pair.item_id)
+
+    return one === undefined ? [] : [{ pair, one }]
+  })
+  const replaced = held.filter(({ pair, one }) => losesAmount(pair, one)).map(({ pair }) => pair.row_id)
+  const kept = held.map(({ pair, one }) =>
+    replaced.includes(pair.row_id)
+      ? { ...pair, row_id: newRowId(), ours: faceOf(one), theirs: null, tries: 0 }
+      : pair,
+  )
   const dropped = before.pairs.filter(({ item_id }) => !items.has(item_id)).map(({ row_id }) => row_id)
   const paired = new Set(kept.map(({ item_id }) => item_id))
   const fresh = ours
@@ -282,7 +297,7 @@ export const sendOut = (
     .map((one): Pair => {
       return {
         item_id: one.id,
-        row_id: newId().toUpperCase(),
+        row_id: newRowId(),
         seen: one.seq,
         ours: faceOf(one),
         theirs: null,
@@ -290,15 +305,15 @@ export const sendOut = (
       }
     })
   const pairs = [...kept, ...fresh]
-  const leaving = [...new Set([...before.leaving, ...dropped])]
+  const leaving = [...new Set([...before.leaving, ...dropped, ...replaced])]
 
   return {
     agreed: { ...before, pairs, leaving },
     sending: {
-      created: pairs.flatMap(({ item_id, row_id, theirs: held }) => {
+      created: pairs.flatMap(({ item_id, row_id, theirs: known }) => {
         const one = items.get(item_id)
 
-        return one === undefined || held !== null ? [] : [{ id: row_id, ...faceOf(one) }]
+        return one === undefined || known !== null ? [] : [{ id: row_id, ...faceOf(one) }]
       }),
       changed: kept.flatMap((pair) => {
         const one = items.get(pair.item_id)

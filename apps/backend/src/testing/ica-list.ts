@@ -32,7 +32,9 @@ export const openIcaList = () => {
       }
       for (const { id, to } of sending.changed) {
         const row = rows.get(id)
-        if (row !== undefined) rows.set(id, rowWith(row, to))
+        if (row === undefined) continue
+        const changed = rowWith(row, to)
+        rows.set(id, { ...changed, amount: changed.amount ?? row.amount, unit: changed.unit ?? row.unit })
       }
       for (const id of sending.deleted) rows.delete(id)
     },
