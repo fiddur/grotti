@@ -188,7 +188,8 @@ class UpdateTest {
         findTick("Ullstrumpor", isTicked = false)
         shoot("server-stopped")
         press("Back", By::desc)
-        find(By.desc("This phone")).click()
+        press("Your account", By::desc)
+        press("This phone")
         find(By.textStartsWith("Elin Ek at "))
     }
 }
