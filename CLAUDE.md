@@ -60,7 +60,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.
   [docs/ANDROID.md](docs/ANDROID.md) tells how to build it and try it.
-- `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
+- `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`, with its
+  own address written beside the signature (`services/signing-block.ts`, read by `CameFrom.kt` in the app). Ask
+  `androidAppOf` for the file, its size and its hash, never the file on disk.
 - `tryouts/image.ts`: starts a built image on an empty volume. `tryouts/walk.ts` then goes through it in a browser
   and takes pictures of every screen. CI runs it before anything is published.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed

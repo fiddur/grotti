@@ -111,7 +111,8 @@ The server's address is the one where you made the first account, until you move
 it, let the new address lead to the server over HTTPS, get a new setup code with the command above, and use it at
 `/setup` on the new address. Then add a new passkey. Everyone else needs a link that lets them in once, which you make
 under Users, or signs in with Google or your own service. There, first add the new redirect address. Phones and other
-apps have to be connected again. If you move back, the old passkeys work again.
+apps have to be connected again. In the Android app, that is under "Use another server". If you move back, the old
+passkeys work again.
 
 ## Email
 
@@ -137,7 +138,8 @@ can stop working. Turning it off stops all sending and fetching, and the links w
 ## The Android app
 
 From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
-page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones
+page to download it from. Until then, that page says that there is no app. There is nothing to set up, and the app that
+people download from your server already knows its address. Phones
 reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from
 Let's Encrypt. A certificate from an authority of your own does not work.
 

@@ -13,7 +13,7 @@ import { type Answer, useAnswer } from '../use.ts'
 
 const steps = [
   ['app_open_file', 'app_open_file_text'],
-  ['app_connect', isAndroid ? 'app_connect_text' : 'app_connect_scan'],
+  ['app_connect', 'app_connect_text'],
   ['app_by_itself', 'app_by_itself_text'],
 ] as const
 

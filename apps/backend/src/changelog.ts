@@ -10,6 +10,10 @@ export const releases: Release[] = [
         en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
       },
       {
+        sv: 'Androidappen vet vilken server den hämtades från. Öppna den och tryck på ”Logga in”, så behöver du varken skanna en kod eller skriva en adress. Det går fortfarande att välja en annan server',
+        en: 'The Android app knows which server it was downloaded from. Open it and press “Sign in”, and there is no code to scan or address to write. You can still choose another server',
+      },
+      {
         sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
         en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
       },
