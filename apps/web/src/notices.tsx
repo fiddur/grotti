@@ -21,19 +21,32 @@ interface Told {
 
 const nameIn = ({ by }: Pick<Notice, 'by'>, say: Say): string => by?.name ?? say('someone')
 
-const keptNotice = (here: Here, { name, list_id, item_id, kept }: Notice): Told | undefined => {
+const whereKept = ({ list_id, item_id, thing_id }: Notice): string | undefined => {
+  if (thing_id !== null) return `/pantry/things/${thing_id}`
+
+  return list_id === null || item_id === null ? undefined : `/lists/${list_id}/${item_id}`
+}
+
+const keptNotice = (here: Here, notice: Notice): Told | undefined => {
   const { say } = here
-  if (kept === null || list_id === null || item_id === null) return undefined
-  const other = kept.because.find(({ by }) => !isMe(here, by))?.by
-  const title = isMe(here, kept.removal.by)
-    ? say('notice_kept_theirs', { who: nameIn({ by: other ?? null }, say), name })
-    : say('notice_kept_yours', { who: kept.removal.by.name, name })
+  const { name, thing_id, kept } = notice
+  const href = whereKept(notice)
+  if (kept === null || href === undefined) return undefined
+  const { removal, because } = kept
+  const isUsedUp = removal.did === 'used_up'
+  const other = because.find(({ by }) => !isMe(here, by))?.by
+  const title = isMe(here, removal.by)
+    ? say(isUsedUp ? 'notice_used_up_theirs' : 'notice_kept_theirs', {
+        who: nameIn({ by: other ?? null }, say),
+        name,
+      })
+    : say(isUsedUp ? 'notice_used_up_yours' : 'notice_kept_yours', { who: removal.by.name, name })
 
   return {
-    icon: 'lists',
+    icon: thing_id === null ? 'lists' : 'pantry',
     title,
-    text: say('notice_kept_text'),
-    link: { label: say('look_at_it'), href: `/lists/${list_id}/${item_id}` },
+    text: say(thing_id === null ? 'notice_kept_text' : 'notice_kept_in_pantry'),
+    link: { label: say('look_at_it'), href },
   }
 }
 
@@ -48,6 +61,7 @@ const toldBy = (here: Here, notice: Notice): Told | undefined => {
         text: say('notice_link_text', { who, date: dayOf(notice.at, lang) }),
       }
     case 'item_kept':
+    case 'thing_kept':
       return keptNotice(here, notice)
     case 'deleted_list_changed':
       return {
@@ -98,12 +112,14 @@ const Shown = ({ here: { say, live, contact }, id, told }: { here: Here; id: str
 
 export const Notices = ({ here }: { here: Here }) => {
   const { path } = useLocation()
-  const isOnItsList = ({ list_id }: Notice) => list_id !== null && `${path}/`.startsWith(`/lists/${list_id}/`)
+  const isOnItsPage = ({ list_id, thing_id }: Notice) =>
+    (list_id !== null && `${path}/`.startsWith(`/lists/${list_id}/`)) ||
+    (thing_id !== null && path === `/pantry/things/${thing_id}`)
 
   return (
     <>
       {here.copy.notices
-        .filter((notice) => !isOnItsList(notice))
+        .filter((notice) => !isOnItsPage(notice))
         .map((notice) => {
           const told = toldBy(here, notice)
 

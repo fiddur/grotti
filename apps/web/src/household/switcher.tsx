@@ -96,6 +96,7 @@ export const HouseholdSwitcher = ({ here, onAsk }: { here: Here; onAsk: (what: A
               onClick={() => {
                 choose(one.id)
                 if (path.startsWith('/lists/')) route('/')
+                if (path.startsWith('/pantry/')) route('/pantry')
                 setOpen(false)
                 focusChosen()
               }}

@@ -60,7 +60,7 @@ const NextSteps = ({ here }: { here: Here }) => {
         ) : null}
         {hasNoPlaces ? (
           <RowLink
-            href="/household"
+            href="/pantry"
             icon="pantry"
             title={say('set_up_places')}
             text={say('set_up_places_text')}
