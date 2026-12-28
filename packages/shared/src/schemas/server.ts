@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { TimeSchema } from './common.ts'
+import { LangChoiceSchema, TimeSchema } from './common.ts'
 import { ServerRoleSchema } from './me.ts'
 import { named } from './named.ts'
 
@@ -49,6 +49,14 @@ export const ServerSettingsSchema = named(
   z.object({
     name: z.string(),
     address: z.string().nullable(),
+    run_by: z.string().optional().describe('Who runs the server. Empty until it is written'),
+    contact_email: z
+      .string()
+      .optional()
+      .describe('Where to ask about personal data. Empty until it is written'),
+    default_lang: LangChoiceSchema.optional().describe(
+      'For everyone who has not chosen a language. auto: that of their phone or browser',
+    ),
     who_can_join: WhoCanJoinSchema,
     byggvir_on: z.boolean(),
     byggvir_any_address: z.boolean().describe('Any public address, not only the listed ones'),

@@ -37,7 +37,7 @@ import { digestOf, newId } from '../tokens.ts'
 
 const TokenSchema = z.string().min(1).max(200)
 
-const lang = LangSchema
+const lang = { lang: LangSchema, own_lang: LangSchema.optional() }
 
 const PasskeyDoorSchema = z.discriminatedUnion('for', [
   z.object({
@@ -45,10 +45,10 @@ const PasskeyDoorSchema = z.discriminatedUnion('for', [
     code: TokenSchema,
     name: NameSchema,
     address: z.string().max(300),
-    lang,
+    ...lang,
   }),
-  z.object({ for: z.literal('join'), token: TokenSchema, name: NameSchema, lang }),
-  z.object({ for: z.literal('sign_up'), name: NameSchema, lang }),
+  z.object({ for: z.literal('join'), token: TokenSchema, name: NameSchema, ...lang }),
+  z.object({ for: z.literal('sign_up'), name: NameSchema, ...lang }),
   z.object({ for: z.literal('add') }),
 ])
 
@@ -62,16 +62,16 @@ const NextSchema = z
   .catch(undefined)
 
 const ProviderDoorSchema = z.discriminatedUnion('for', [
-  z.object({ for: z.literal('sign_in'), lang, next: NextSchema }),
+  z.object({ for: z.literal('sign_in'), ...lang, next: NextSchema }),
   z.object({
     for: z.literal('join'),
     token: TokenSchema,
     name: NameSchema.optional(),
-    lang,
+    ...lang,
     next: NextSchema,
   }),
-  z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), lang, next: NextSchema }),
-  z.object({ for: z.literal('add'), lang }),
+  z.object({ for: z.literal('sign_up'), name: NameSchema.optional(), ...lang, next: NextSchema }),
+  z.object({ for: z.literal('add'), ...lang }),
 ])
 
 const holdsClientData = (value: unknown): boolean =>
@@ -162,13 +162,25 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
 
   app.get('/api/auth/state', (request, reply): SignInState => {
     void reply.header('cache-control', 'no-store')
-    const { name, address, who_can_join, oidc_name, offers_android_app } = settingsOf(db)
+    const {
+      name,
+      address,
+      run_by,
+      contact_email,
+      default_lang,
+      who_can_join,
+      oidc_name,
+      offers_android_app,
+    } = settingsOf(db)
 
     return {
       needs_setup: !hasAccounts(db),
       signed_in: callOf(deps, request).viewer !== null,
       name,
       address,
+      run_by,
+      contact_email,
+      default_lang,
       who_can_join,
       google: providerOf(deps, 'google') !== undefined,
       oidc: providerOf(deps, 'oidc') === undefined ? null : oidc_name,
@@ -227,7 +239,7 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
     const made = await readRegistration(db, { purpose: door.for, response, address }, now)
     const entered = db.transaction(
       () => {
-        const person = { id: made.person_id, name: door.name, lang: door.lang }
+        const person = { id: made.person_id, name: door.name, lang: door.lang, own_lang: door.own_lang }
         const into = enterThrough(db, entrance, person, now)
         savePasskey(db, made, named)
 

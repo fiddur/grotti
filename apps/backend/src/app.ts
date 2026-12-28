@@ -1,5 +1,6 @@
 import type { FastifyError, FastifyRequest } from 'fastify'
 
+import { DrizzleQueryError } from 'drizzle-orm'
 import Fastify from 'fastify'
 import { BlockList, isIPv6 } from 'node:net'
 
@@ -51,9 +52,31 @@ const withoutQuery = (request: FastifyRequest) => ({
   remoteAddress: request.ip,
 })
 
-export const buildApp = (deps: Deps, { logger = false }: { logger?: boolean } = {}) => {
+const withoutValues = (failure: unknown): unknown =>
+  failure instanceof DrizzleQueryError
+    ? new Error(`Failed query: ${failure.query}`, { cause: failure.cause })
+    : failure
+
+interface Logging {
+  logger?: boolean
+  stream?: { write: (line: string) => void }
+}
+
+export const buildApp = (deps: Deps, { logger = false, stream }: Logging = {}) => {
   const app = Fastify({
-    logger: logger && { serializers: { req: withoutQuery } },
+    logger: logger && {
+      serializers: { req: withoutQuery },
+      hooks: {
+        logMethod([first, ...rest], method) {
+          const said =
+            typeof first === 'object' && first !== null && 'err' in first
+              ? { ...first, err: withoutValues(first.err) }
+              : withoutValues(first)
+          method.apply(this, [said, ...rest])
+        },
+      },
+      ...(stream && { stream }),
+    },
     trustProxy: isProxyInFront(),
     bodyLimit: BODY_LIMIT,
   })

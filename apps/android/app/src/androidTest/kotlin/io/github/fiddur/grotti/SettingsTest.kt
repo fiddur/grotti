@@ -1,7 +1,11 @@
 package io.github.fiddur.grotti
 
+import android.app.LocaleManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
+import android.os.LocaleList
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,8 +28,10 @@ import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.CreateInviteInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.InviteTarget
+import io.github.fiddur.grotti.api.models.LangFrom
 import io.github.fiddur.grotti.api.models.Right
 import io.github.fiddur.grotti.api.models.ServerSettings
+import io.github.fiddur.grotti.core.Invitation
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,6 +61,19 @@ class SettingsTest {
     private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
+
+    private fun sayIn(language: String, id: Int): String {
+        val spoken = Configuration().apply { setLocales(LocaleList.forLanguageTags(language)) }
+
+        return rule.activity.createConfigurationContext(spoken).getString(id)
+    }
+
+    private fun toldToSpeak(): String =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            rule.activity.phone.language.tag
+        } else {
+            rule.activity.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
+        }
 
     private fun waitFor(what: SemanticsMatcher) = rule.waitUntilAtLeastOneExists(what, WAIT)
 
@@ -141,6 +160,7 @@ class SettingsTest {
         press(R.string.invite_by_link)
         waitFor(R.string.send_link)
         picture("invite")
+        waitOnServer("The invitation for many is") { invites.listInvites(householdId).invites.single().forMany == true }
         press(R.string.invite_another)
         press(R.string.invite_stop)
         waitOnServer("No invitation is") { invites.listInvites(householdId).invites.isEmpty() }
@@ -188,6 +208,27 @@ class SettingsTest {
         waitOnServer("The key is gone") { me.listConnectedApps().apps.none { it.name == "Köksskärm" } }
     }
 
+    /** Ends as it began, since the tests run more than once with the same person. */
+    @Test
+    fun speaksTheLanguageThatIsChosen() {
+        signIn()
+        press(hasContentDescription(say(R.string.your_account)))
+        press(R.string.name_and_language)
+        waitFor(R.string.language_text)
+        picture("language")
+
+        val (name, language) = if (say(R.string.date_language) == "sv") "English" to "en" else "Svenska" to "sv"
+        press(name)
+        waitFor(sayIn(language, R.string.language_text))
+        waitOnServer("The language is") { me.getMe().run { lang.value == language && langFrom == LangFrom.PERSON } }
+        assertEquals(language, toldToSpeak())
+        picture("language-chosen")
+
+        press(sayIn(language, R.string.language_of_device))
+        waitOnServer("No language is") { me.getMe().langFrom == LangFrom.DEVICE }
+        rule.waitUntil("The app speaks as the phone", WAIT) { toldToSpeak() == "" }
+    }
+
     @Test
     fun looksAfterTheServer() {
         signIn()
@@ -210,6 +251,24 @@ class SettingsTest {
         waitFor(R.string.find_user)
         goBack()
 
+        press(R.string.this_server)
+        write(R.string.run_by, "Elin Ek")
+        press(R.string.save)
+        waitOnServer("Who runs the server") { server.getServerSettings().runBy == "Elin Ek" }
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
+        write(R.string.contact_email, "elin@example.org")
+        press(R.string.save)
+        waitOnServer("The email for questions") { server.getServerSettings().contactEmail == "elin@example.org" }
+        picture("server-contact")
+        write(R.string.contact_email, "")
+        press(R.string.save)
+        waitOnServer("No email for questions") { server.getServerSettings().contactEmail == "" }
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
+        write(R.string.run_by, "")
+        press(R.string.save)
+        waitOnServer("Nobody who runs the server") { server.getServerSettings().runBy == "" }
+        goBack()
+
         press(R.string.assistants_and_apps)
         turnsOffAndOn(R.string.keys_on) { keysOn }
         picture("server-apps")
@@ -221,6 +280,26 @@ class SettingsTest {
         waitFor(hasText(say(id)) and isOff() and isEnabled())
         press(id)
         waitOnServer("It is on") { server.getServerSettings().isOn() }
+    }
+
+    @Test
+    fun doesNotAskAgainAboutAnInvitationForManyThatWasUsedInTheBrowser() {
+        val made = runBlocking {
+            val household = elin.households.listHouseholds().households.first { it.name == "Ekbacken" }
+            elin.invites.createInvite(CreateInviteInput(InviteTarget.HOUSEHOLD, household.id, forMany = true))
+        }
+        try {
+            signIn()
+            val phone = rule.activity.phone
+            rule.runOnUiThread {
+                phone.invite(Invitation(server, made.token))
+                phone.haveGoneToBrowser()
+            }
+            rule.waitUntil(WAIT) { phone.invited.value == null }
+            waitFor(R.string.household)
+        } finally {
+            runBlocking { elin.invites.revokeInvite(made.invite.id) }
+        }
     }
 
     @Test

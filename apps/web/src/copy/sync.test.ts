@@ -344,3 +344,21 @@ it('keeps what was last done when a comment is deleted', async () => {
   expect(before?.did).toBe('commented')
   expect(browser.shown(list_id)?.list.latest).toEqual(before)
 })
+
+it('asks who it is once more when that was doubted while it was asking', async () => {
+  const { house, browser } = await openCaughtUp()
+  const { ask, elin } = house
+  const langNow = () => browser.store.now().known?.me?.lang
+  const others = langNow() === 'sv' ? 'en' : 'sv'
+  browser.state.whenAsked = (question) => {
+    if (question === 'GET /api/me') browser.sync.doubt()
+  }
+  browser.sync.doubt()
+  await browser.catchUp()
+  browser.state.whenAsked = () => {}
+
+  await ask(elin, 'update_me', { lang: others })
+  await browser.catchUp()
+
+  expect(langNow()).toBe(others)
+})

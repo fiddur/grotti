@@ -6,6 +6,7 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 
 import { answerOf, textIn } from './asking.ts'
+import { chooseLanguages } from './languages.ts'
 import { goShopping } from './lists.ts'
 import { planMeals } from './needs.ts'
 import { loadsNewVersion } from './new-version.ts'
@@ -515,6 +516,8 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
       { what: 'join-new', url: invitation },
       { what: 'sign-in-link', url: link },
       { what: 'app', url: '/app' },
+      { what: 'privacy', url: '/privacy' },
+      { what: 'terms', url: '/terms' },
       { what: 'app-link', url: '/app/link#code' },
       { what: 'app-byggvir', url: '/app/byggvir#state=made-up&code=made-up' },
     ]) {
@@ -562,6 +565,32 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
 }
 
 const idOf = async (page: Page) => textIn(await answerOf(page, 'GET', '/api/me'), 'id')
+
+const tellWhoRunsIt = async ({ open }: Walking, page: Page) => {
+  const stranger = await open(wideLight)
+  await stranger.page.goto('/sign-in')
+  await stranger.page.getByRole('link', { name: 'Privacy', exact: true }).click()
+  await heading(stranger.page, 'Privacy')
+  await stranger.page.getByText('Whoever runs this server has not written their name here yet.').waitFor()
+
+  await page.goto('/server/settings')
+  await write(page, 'Who runs the server', 'Elin Ek')
+  await write(page, 'Email for questions', 'elin@example.org')
+  await saving(page, 1, () => press(page, 'Save'))
+
+  await stranger.page.reload()
+  await stranger.page.getByText('Grotti is run by Elin Ek.').waitFor()
+  await stranger.page.getByRole('link', { name: 'elin@example.org' }).waitFor()
+  await stranger.page.getByRole('link', { name: 'Terms', exact: true }).click()
+  await heading(stranger.page, 'Terms')
+  await stranger.page.getByText('Grotti is run by Elin Ek.').waitFor()
+  ok(
+    (await stranger.page.evaluate(() => scrollY)) === 0,
+    'anyone can read who runs the server, and the next page starts at its top',
+  )
+  ok(stranger.problems.length === 0, `no problems on the open pages ${stranger.problems.join(' | ')}`)
+  await stranger.context.close()
+}
 
 const changeSettingsTogether = async (page: Page) => {
   const google = page.getByRole('listitem').filter({ hasText: 'Google' })
@@ -647,6 +676,8 @@ export const walk = async (server: Server) => {
     await olle.page.goto('/household')
     await olle.page.getByText('Olle (you)').waitFor()
     ok(true, 'a second person joins the household through a link')
+    await answerOf(olle.page, 'POST', '/api/invites/read', { token: link.split('#')[1] })
+    ok(true, 'the link still works for the rest of the family')
     ok(
       (await olle.page.getByRole('button', { name: 'Add place' }).count()) === 0,
       'a member sees the places but cannot change them',
@@ -691,6 +722,8 @@ export const walk = async (server: Server) => {
     await letAppIn(elin.page, steps.shoot, server)
     await getApp(steps, elin.page, server)
     const waiting = await answerOf(elin.page, 'POST', '/api/invites', { to: 'server' })
+    await tellWhoRunsIt(steps, elin.page)
+    await chooseLanguages(ok, () => steps.open(wideLight), elin.page)
     await lookEverywhere(steps, elin.page, textIn(waiting, 'url'))
     const inPhone = await steps.open(phoneDark, await elin.context.storageState())
     await seeLongList([elin.page, inPhone.page])

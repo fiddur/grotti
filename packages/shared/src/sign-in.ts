@@ -1,4 +1,4 @@
-import type { Lang } from './lang.ts'
+import type { Lang, LangChoice } from './lang.ts'
 import type { WhoCanJoin } from './types.ts'
 
 export interface SignInState {
@@ -6,6 +6,9 @@ export interface SignInState {
   signed_in: boolean
   name: string
   address: string | null
+  run_by?: string
+  contact_email?: string
+  default_lang?: LangChoice
   who_can_join: WhoCanJoin
   google: boolean
   oidc: string | null
@@ -18,17 +21,22 @@ export const providerKeys = ['google', 'oidc'] as const
 
 export type ProviderKey = (typeof providerKeys)[number]
 
+export interface NewLang {
+  lang: Lang
+  own_lang?: Lang
+}
+
 export type PasskeyDoor =
-  | { for: 'setup'; code: string; name: string; address: string; lang: Lang }
-  | { for: 'join'; token: string; name: string; lang: Lang }
-  | { for: 'sign_up'; name: string; lang: Lang }
+  | ({ for: 'setup'; code: string; name: string; address: string } & NewLang)
+  | ({ for: 'join'; token: string; name: string } & NewLang)
+  | ({ for: 'sign_up'; name: string } & NewLang)
   | { for: 'add' }
 
 export type ProviderDoor =
-  | { for: 'sign_in'; lang: Lang; next?: string }
-  | { for: 'join'; token: string; name?: string; lang: Lang; next?: string }
-  | { for: 'sign_up'; name?: string; lang: Lang; next?: string }
-  | { for: 'add'; lang: Lang }
+  | ({ for: 'sign_in'; next?: string } & NewLang)
+  | ({ for: 'join'; token: string; name?: string; next?: string } & NewLang)
+  | ({ for: 'sign_up'; name?: string; next?: string } & NewLang)
+  | ({ for: 'add' } & NewLang)
 
 export const signInProblems = [
   'provider_off',

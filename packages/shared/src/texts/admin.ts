@@ -22,7 +22,8 @@ export const admin = area({
     role_admin_text: 'Kan också bjuda in, pausa och ta bort användare. Kan inte läsa deras listor.',
     role_superadmin_text: 'Kan också ändra serverns inställningar och välja vem som är admin.',
     pause: 'Pausa',
-    pause_text: '{name} loggas ut överallt och kan inte logga in. Inget tas bort.',
+    pause_text:
+      '{name} loggas ut överallt och kan inte logga in. Det personen har gjort finns kvar, men länkar som flera kan använda till personens hushåll slutar fungera.',
     resume: 'Släpp in igen',
     remove_user: 'Ta bort kontot',
     remove_user_text:
@@ -35,6 +36,8 @@ export const admin = area({
     link_for: 'Länk för {name}',
     link_for_text: 'Ge den bara till {name}. Den som har länken kommer in på kontot, en gång, till {time}.',
     this_server: 'Den här servern',
+    default_language: 'Standardspråk',
+    default_language_text: 'Gäller för alla som inte själva har valt språk, och på inloggningssidan.',
     who_can_join: 'Vem kan gå med',
     new_accounts: 'Nya konton',
     join_invited: 'Bara med en inbjudan',
@@ -119,7 +122,8 @@ export const admin = area({
     role_admin_text: 'Can also invite, pause and remove users. Can’t read their lists.',
     role_superadmin_text: 'Can also change the server’s settings and choose who is admin.',
     pause: 'Pause',
-    pause_text: '{name} is signed out everywhere and can’t sign in. Nothing is deleted.',
+    pause_text:
+      '{name} is signed out everywhere and can’t sign in. What they have done stays, but links that several people can use to their households stop working.',
     resume: 'Let in again',
     remove_user: 'Delete the account',
     remove_user_text:
@@ -132,6 +136,8 @@ export const admin = area({
     link_for: 'Link for {name}',
     link_for_text: 'Give it only to {name}. Whoever has the link gets into the account, once, until {time}.',
     this_server: 'This server',
+    default_language: 'Default language',
+    default_language_text: 'For everyone who hasn’t chosen a language themselves, and on the sign-in page.',
     who_can_join: 'Who can join',
     new_accounts: 'New accounts',
     join_invited: 'Only with an invitation',

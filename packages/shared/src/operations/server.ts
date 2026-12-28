@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
+import { DoneSchema, IdSchema, LangChoiceSchema, NameSchema } from '../schemas/common.ts'
 import { OneTimeLinkSchema, ServerRoleSchema } from '../schemas/me.ts'
 import { ServerSettingsSchema, UserSchema, UsersSchema, WhoCanJoinSchema } from '../schemas/server.ts'
 import { area } from './define.ts'
@@ -33,7 +33,7 @@ export const server = area({
     method: 'POST',
     path: '/api/server/users/{account_id}/pause',
     about:
-      'Sign someone out everywhere and stop them from signing in, without deleting anything. For admins. Only a superadmin can pause another admin.',
+      'Sign someone out everywhere and stop them from signing in, without deleting what they have done. Links for many to households that they are in, or see a list of, stop working. For admins. Only a superadmin can pause another admin.',
     needs,
     reads: false,
     input: z.object({ account_id: IdSchema }),
@@ -93,7 +93,7 @@ export const server = area({
     method: 'PATCH',
     path: '/api/server/settings',
     about:
-      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.',
+      'Change the settings of the server. What is left out stays as it is. Secrets are set in the browser, and are forgotten when the server they belong to changes. Who gets in, the address, who runs the server, ways to sign in and email need the right account:write too, so other apps cannot change them. For superadmins.',
     needs,
     reads: false,
     input: z.object({
@@ -105,6 +105,22 @@ export const server = area({
         .describe(
           'Passkeys only work on this address, so a new one means that everyone has to make a new passkey',
         ),
+      run_by: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .describe('Who runs the server. Anyone can read it on /privacy and /terms'),
+      contact_email: z
+        .string()
+        .trim()
+        .max(200)
+        .regex(/^(?:[^\s@]+@[^\s@]+)?$/)
+        .optional()
+        .describe('Where people ask about their data. Anyone can read it on /privacy and /terms'),
+      default_lang: LangChoiceSchema.optional().describe(
+        'For everyone who has not chosen a language. auto: that of their phone or browser',
+      ),
       who_can_join: WhoCanJoinSchema.optional(),
       byggvir_on: z.boolean().optional(),
       byggvir_any_address: z.boolean().optional(),

@@ -11,8 +11,11 @@ import { Avatar } from '../avatar.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
 import { INVITATION, keepHousehold } from '../here.ts'
 import { Icon } from '../icons.tsx'
+import { LanguagePicker } from '../language-picker.tsx'
+import { newLang } from '../language.ts'
 import { Outside } from '../outside.tsx'
 import { NotLoaded } from '../page.tsx'
+import { LegalLinks } from '../pages/legal.tsx'
 import { useSignOut } from '../sign-out.tsx'
 import { useAnswer, useDoing } from '../use.ts'
 import { PasskeyPlace } from './passkey-place.tsx'
@@ -98,11 +101,11 @@ const JoinSignedIn = ({
 }
 
 const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: string }) => {
-  const { say, lang } = outer
+  const { say } = outer
   const [name, setName] = useState('')
   const doing = useDoing(say, passkeyProblem)
   const join = async () => {
-    enter(await makePasskey({ for: 'join', token, name, lang }, deviceName()))
+    enter(await makePasskey({ for: 'join', token, name, ...newLang() }, deviceName()))
   }
 
   const have_account = (
@@ -148,7 +151,7 @@ const JoinAsNew = ({ outer, token, who }: { outer: Outer; token: string; who: st
         door={() => ({
           for: 'join',
           token,
-          lang,
+          ...newLang(),
           next: nextPage(),
           ...(name.trim() === '' ? {} : { name }),
         })}
@@ -214,7 +217,15 @@ const Joining = ({
   return (
     <Outside
       title={say(`join_${offer.to}`, { who, name: offer.name })}
-      below={<OpenInApp outer={outer} token={token} />}
+      below={
+        <>
+          <OpenInApp outer={outer} token={token} />
+          <div class="links">
+            <LegalLinks say={say} />
+            <LanguagePicker outer={outer} />
+          </div>
+        </>
+      }
     >
       <Offer outer={outer} offer={offer} who={who} />
       {told === undefined ? null : <Problem>{told}</Problem>}

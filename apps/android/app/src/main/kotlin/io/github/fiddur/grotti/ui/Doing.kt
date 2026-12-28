@@ -28,6 +28,7 @@ import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.inItsLanguage
 import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.sendLater
 import kotlinx.coroutines.CancellationException
@@ -49,7 +50,7 @@ fun making(account: Account): Make {
 
     return { change ->
         context.scope.launch {
-            if (!account.make(change)) Toast.makeText(context, R.string.not_saved, Toast.LENGTH_LONG).show()
+            if (!account.make(change)) Toast.makeText(context.inItsLanguage(), R.string.not_saved, Toast.LENGTH_LONG).show()
             account.live.knock()
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) context.sendLater(account)
         }

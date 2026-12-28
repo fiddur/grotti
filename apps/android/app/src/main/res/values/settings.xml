@@ -47,6 +47,8 @@
     <string name="change_who">Choose who sees the list</string>
     <string name="choices_changed">Something you can choose has changed since the page was opened. Have a look and try again.</string>
     <string name="code_old">The code has run out.</string>
+    <string name="contact_email">Email for questions</string>
+    <string name="contact_email_text">Where people write when they wonder about their data. It is shown on the same pages.</string>
     <string name="copied">Copied</string>
     <string name="copy">Copy</string>
     <string name="copy_link">Copy the link</string>
@@ -80,12 +82,16 @@
     <string name="invite_by_email">Send by email</string>
     <string name="invite_by_link">Make a link</string>
     <string name="invite_emailed">The invitation has been sent to %1$s. You can also share the link yourself.</string>
+    <string name="invite_for_many">Several people can use the link</string>
+    <string name="invite_for_many_text">For a family chat, for example. Everyone who gets the link can join.</string>
     <string name="invite_gone">The invitation does not work any more</string>
-    <string name="invite_gone_text">An invitation works for one person and for seven days. Ask the one who invited you for a new one.</string>
+    <string name="invite_gone_text">An invitation works for at most seven days, and sometimes for only one person. Ask the one who invited you for a new one.</string>
     <string name="invite_household_text">Whoever joins sees the household’s lists and its pantry.</string>
+    <string name="invite_link_many_text">Everyone who gets the link can join, until %1$s. It stops working if someone leaves the household or is removed. It is only shown now.</string>
     <string name="invite_link_text">The link works for one person, until %1$s. It is only shown now.</string>
     <string name="invite_list_text">They see this list and its comments. They don’t see the pantry, your other lists or your recipes.</string>
     <string name="invite_made">Link from %1$s, works until %2$s</string>
+    <string name="invite_made_many">Link for several people from %1$s, works until %2$s</string>
     <string name="invite_not_emailed">The email could not be sent. Share the link yourself instead.</string>
     <string name="invite_scan">Or let them scan this</string>
     <string name="invite_server_text">Whoever joins gets an account of their own, but sees no lists.</string>
@@ -124,7 +130,9 @@
     <string name="keys_word">API keys</string>
     <string name="kitchen">Swedish kitchen: g, kg, krm, tsk, msk, dl, l</string>
     <string name="language">Language</string>
-    <string name="language_text">For emails from the server and for the web. This app follows the language of the phone.</string>
+    <string name="language_text">Used on the web and in the Android app.</string>
+    <string name="language_of_device">The device’s language</string>
+    <string name="language_of_server">The server’s language (%1$s)</string>
     <string name="last_here">Last here</string>
     <string name="last_superadmin">Someone has to be superadmin. Choose someone else for that first.</string>
     <string name="last_way">The last way to sign in cannot be removed. Add another one first.</string>
@@ -201,7 +209,7 @@
     <string name="passkey_used">Passkey, used %1$s</string>
     <string name="pause">Pause</string>
     <string name="pause_ask">Pause %1$s?</string>
-    <string name="pause_text">%1$s is signed out everywhere and can’t sign in. Nothing is deleted.</string>
+    <string name="pause_text">%1$s is signed out everywhere and can’t sign in. What they have done stays, but links that several people can use to their households stop working.</string>
     <string name="paused">Paused</string>
     <string name="people">People</string>
     <string name="phone_too_old">The phone of %1$s has %2$s and can’t sync until it is updated.</string>
@@ -252,6 +260,8 @@
     <string name="roles">Roles</string>
     <string name="room">Room</string>
     <string name="room_text">Places in the same room are shown together. Can be left empty.</string>
+    <string name="run_by">Who runs the server</string>
+    <string name="run_by_text">Your name, or the name of your group. Anyone can read it on the pages Privacy and Terms.</string>
     <string name="runs">Runs the household</string>
     <string name="scan_invitation">Scan the invitation</string>
     <string name="scan_invitation_prompt">Point the camera at the invitation.</string>
@@ -293,6 +303,8 @@
     <string name="test_to">Send a test to</string>
     <string name="the_server">The server</string>
     <string name="this_server">This server</string>
+    <string name="default_language">Default language</string>
+    <string name="default_language_text">For everyone who hasn’t chosen a language themselves, and on the sign-in page.</string>
     <string name="today_at">Today %1$s</string>
     <string name="today_at_inside">today %1$s</string>
     <string name="update_waits">There is a new version</string>

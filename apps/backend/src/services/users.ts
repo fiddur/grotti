@@ -8,11 +8,11 @@ import type { AccountRow } from './accounts.ts'
 import type { Settings } from './settings.ts'
 import type { Doing } from './sight.ts'
 
-import { account, connection, deviceLink, household, list, listGuest, member } from '../db/schema.ts'
+import { account, connection, deviceLink, household, invite, list, listGuest, member } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { listsSeenBy } from './access.ts'
 import { accountById } from './accounts.ts'
-import { passOnHouseholds } from './households.ts'
+import { passOnHouseholds, stopLinksForManyTo } from './households.ts'
 import { forgetLinksBy, makeLockedOutLink } from './links.ts'
 import { giveNotice } from './notices.ts'
 import { endOtherSessions } from './sessions.ts'
@@ -135,6 +135,7 @@ export const pauseUser = (db: Database, viewer: Viewer, account_id: string, { at
     endOtherSessions(db, account_id)
     db.delete(deviceLink).where(eq(deviceLink.account_id, account_id)).run()
     forgetLinksBy(db, account_id)
+    stopLinksForManyTo(db, account_id)
   }
 
   return userNow(db, account_id)
@@ -163,6 +164,7 @@ export const removeUser = (
 ): { done: true } => {
   inCareOf(db, viewer, account_id)
   forgetLinksBy(db, account_id)
+  stopLinksForManyTo(db, account_id)
   passOnHouseholds(db, account_id, doing)
 
   const own = db
@@ -174,6 +176,7 @@ export const removeUser = (
     if (guestsOf(db, id).length === 0) db.delete(list).where(eq(list.id, id)).run()
   }
   const seen = listsSeenBy(db, account_id).map(({ list: { id } }) => id)
+  db.delete(invite).where(eq(invite.used_by, account_id)).run()
   db.delete(account).where(eq(account.id, account_id)).run()
   for (const id of seen) logList(db, id, doing)
 

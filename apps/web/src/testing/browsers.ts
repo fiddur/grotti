@@ -57,6 +57,7 @@ export const openBrowser = (
     recovers_after: number
     late: number
     asked: string[]
+    whenAsked: (question: string) => void
   } = {
     who: first,
     is_online: true,
@@ -65,10 +66,12 @@ export const openBrowser = (
     recovers_after: Infinity,
     late: 0,
     asked: [],
+    whenAsked: () => {},
   }
 
   const reach = async ({ method, url, body }: OperationRequest) => {
     state.asked.push(`${method} ${url}`)
+    state.whenAsked(`${method} ${url}`)
     if (!state.is_online) throw new TypeError('Failed to fetch')
     if (state.fails_on !== null && JSON.stringify(body ?? '').includes(state.fails_on)) {
       state.recovers_after -= 1

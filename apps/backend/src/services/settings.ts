@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 
-import { ServerSettingsSchema } from '@grotti/shared/schemas'
+import { LangChoiceSchema, ServerSettingsSchema } from '@grotti/shared/schemas'
 import { eq, inArray } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -16,13 +16,16 @@ const SavedSchema = ServerSettingsSchema.omit({
   google_secret_saved: true,
   oidc_secret_saved: true,
   email_password_saved: true,
-})
+}).extend({ default_lang: LangChoiceSchema.catch('auto') })
 
 export type Settings = z.output<typeof SavedSchema>
 
 const defaults: Settings = {
   name: 'Grotti',
   address: null,
+  run_by: '',
+  contact_email: '',
+  default_lang: 'auto',
   who_can_join: 'invited',
   byggvir_on: true,
   byggvir_any_address: true,

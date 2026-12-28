@@ -23,6 +23,7 @@ const KeptSchema = z.object({
   verifier: z.string(),
   door: z.enum(['sign_in', 'join', 'sign_up', 'add']),
   lang: z.enum(langs),
+  own_lang: z.enum(langs).optional(),
   next: z.string().optional(),
 })
 
@@ -81,6 +82,7 @@ export const startAsking = async (
       verifier,
       door: door.for,
       lang: door.lang,
+      own_lang: door.own_lang,
       ...('next' in door && door.next !== undefined ? { next: door.next } : {}),
     }),
   }
@@ -159,8 +161,13 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
   }
 
   const id = newId()
-  const name = spent.name ?? profile.name ?? profile.email ?? 'Grotti'
-  const entered = enterThrough(db, door, { id, name, lang: kept.lang, email: profile.email }, now)
+  const name = spent.name ?? profile.name ?? 'Grotti'
+  const entered = enterThrough(
+    db,
+    door,
+    { id, name, lang: kept.lang, own_lang: kept.own_lang, email: profile.email },
+    now,
+  )
   linkIdentity(db, id, profile, at)
 
   return { account_id: id, starts_session: true, next: pageFor(kept, entered) }

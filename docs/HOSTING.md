@@ -79,6 +79,18 @@ also shows:
 | Google   | `https://grotti.example.org/api/auth/google/callback` |
 | Your own | `https://grotti.example.org/api/auth/oidc/callback`   |
 
+Google also asks for two addresses when you set up its consent screen. Anyone can read both pages, in Swedish or
+English:
+
+| Google asks for       | Address                              |
+| --------------------- | ------------------------------------ |
+| Privacy policy link   | `https://grotti.example.org/privacy` |
+| Terms of service link | `https://grotti.example.org/terms`   |
+
+First write who runs the server and an email for questions under Server and Settings, since the pages say so. They tell
+what Grotti itself saves and sends. If you do more with the data, such as keeping the log of your proxy, tell people
+that yourself.
+
 Nobody gets an account by signing in with a service. They need an invitation, unless the settings let anyone join.
 
 ### Someone is locked out
@@ -99,7 +111,15 @@ The server's address is the one where you made the first account, until you move
 it, let the new address lead to the server over HTTPS, get a new setup code with the command above, and use it at
 `/setup` on the new address. Then add a new passkey. Everyone else needs a link that lets them in once, which you make
 under Users, or signs in with Google or your own service. There, first add the new redirect address. Phones and other
-apps have to be connected again. If you move back, the old passkeys work again.
+apps have to be connected again. In the Android app, that is under "Use another server". If you move back, the old
+passkeys work again.
+
+## Language
+
+Grotti speaks English and Swedish. Everyone can choose a language on their account page, and it goes for the web and the
+Android app. For those who have not, you can choose a default language under Server and Settings. It is also what people
+meet on the sign-in page, where they can change it. Without a default, Grotti speaks the language of the browser or the
+phone.
 
 ## Email
 
@@ -118,8 +138,9 @@ trusts what is on the list, so only add servers that are yours.
 ## The Android app
 
 From 0.2.0 on, each release carries the app that fits it, and `/app` on your server is the page to download it from.
-There is nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that
-phones trust, such as one from Let's Encrypt. A certificate from an authority of your own does not work.
+There is nothing to set up, and from 0.3.0 on, the app that people download from your server already knows its address.
+Phones reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from Let's
+Encrypt. A certificate from an authority of your own does not work.
 
 The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
 
@@ -149,7 +170,8 @@ To go from `develop` to the releases, wait for a release that is newer than the 
 from `.env` and update as above. An older one may not understand what `develop` has done to the database. Compare when
 they were [published](https://github.com/fiddur/grotti/pkgs/container/grotti) and not their numbers, since the release
 `0.2.0` is newer than the build `0.2.57` that led up to it. Phones with the test version of the app then need the real one
-from `/app`. Remove the test version when it has sent what was waiting in it.
+from `/app`. Remove the test version when it has sent what was waiting in it. If a browser says "Could not load the page"
+after the change, close or reload the tabs with Grotti that were open before it. Nothing is lost.
 
 ## Backup
 

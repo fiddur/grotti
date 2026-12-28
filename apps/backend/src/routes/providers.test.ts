@@ -105,6 +105,16 @@ describe('signing in with another service', () => {
     }
   })
 
+  it('never shows the email address as the name, when the service gives no other name', async () => {
+    for (const names of [{}, { preferred_username: 'olle@example.org' }, { name: 'olle@example.org' }]) {
+      const { service, asElin, go, who } = started()
+      const { token } = (await asElin.post('/api/invites', { to: 'server' })).body
+      service.knows({ sub: 'olle', email: 'olle@example.org', ...names })
+
+      expect(await who((await go({ for: 'join', token, lang: 'sv' })).browser)).toBe('Grotti')
+    }
+  })
+
   it('makes an account from an invitation', async () => {
     const { service, deps, elin, asElin, go, who } = started('google')
     const household_id = makeHousehold(deps, { runs: [elin] })
@@ -112,12 +122,13 @@ describe('signing in with another service', () => {
     const { token } = invited.body
     service.knows({ sub: 'olle', email: 'olle@example.org', email_verified: true, name: 'Olle Ek' })
 
-    const { browser, location } = await go({ for: 'join', token, lang: 'en' })
+    const { browser, location } = await go({ for: 'join', token, lang: 'sv', own_lang: 'en' })
     expect(location).toBe(`/?household=${household_id}`)
     expect((await browser.ask('GET', '/api/me')).body).toMatchObject({
       name: 'Olle Ek',
       email: 'olle@example.org',
       lang: 'en',
+      lang_from: 'person',
       role: 'user',
     })
     expect((await go({ for: 'join', token, lang: 'en' })).status).toBe(404)

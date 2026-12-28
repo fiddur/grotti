@@ -69,7 +69,7 @@ private data class AddTo(val listId: String)
 private data class OneItem(val listId: String, val itemId: String)
 
 @Serializable
-private data class ItemDetails(val listId: String, val itemId: String)
+private data class ItemSection(val listId: String, val itemId: String)
 
 private const val LIST_ID = "listId"
 
@@ -177,6 +177,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     }
 
     LifecycleStartEffect(account, signIn) {
+        account.sync.doubt()
         val talking = scope.launch {
             launch { phone.askServer() }
             launch { if (signIn == SignIn.YES) account.live.stay() }
@@ -297,14 +298,14 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 account,
                 listId,
                 itemId,
-                onDetails = dropUnlessResumed { navigation.navigate(ItemDetails(listId, itemId)) },
+                onSection = dropUnlessResumed { navigation.navigate(ItemSection(listId, itemId)) },
                 onThing = { thingId -> pantryWaysFrom(it).open(PantryPage.OneThing(thingId)) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<ItemDetails> {
-            val (listId, itemId) = it.toRoute<ItemDetails>()
-            DetailsScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
+        composable<ItemSection> {
+            val (listId, itemId) = it.toRoute<ItemSection>()
+            SectionScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
         composable<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = { navigation.from(it) { popBackStack() } })

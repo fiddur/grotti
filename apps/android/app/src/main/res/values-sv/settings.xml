@@ -47,6 +47,8 @@
     <string name="change_who">Välj vem som ser listan</string>
     <string name="choices_changed">Något du kan välja har ändrats sedan sidan öppnades. Se efter och försök igen.</string>
     <string name="code_old">Koden har gått ut.</string>
+    <string name="contact_email">E-post för frågor</string>
+    <string name="contact_email_text">Dit skriver den som undrar något om sina uppgifter. Den visas på samma sidor.</string>
     <string name="copied">Kopierat</string>
     <string name="copy">Kopiera</string>
     <string name="copy_link">Kopiera länken</string>
@@ -80,12 +82,16 @@
     <string name="invite_by_email">Skicka med e-post</string>
     <string name="invite_by_link">Skapa en länk</string>
     <string name="invite_emailed">Inbjudan är skickad till %1$s. Du kan också dela länken själv.</string>
+    <string name="invite_for_many">Flera kan använda länken</string>
+    <string name="invite_for_many_text">Till exempel för en familjechatt. Alla som får länken kan gå med.</string>
     <string name="invite_gone">Inbjudan fungerar inte längre</string>
-    <string name="invite_gone_text">En inbjudan gäller för en person och i sju dagar. Be om en ny av den som bjöd in dig.</string>
+    <string name="invite_gone_text">En inbjudan gäller i högst sju dagar, och ibland bara för en person. Be om en ny av den som bjöd in dig.</string>
     <string name="invite_household_text">Den som går med ser hushållets listor och skafferi.</string>
+    <string name="invite_link_many_text">Alla som får länken kan gå med, till %1$s. Den slutar fungera om någon lämnar hushållet eller tas bort. Den visas bara nu.</string>
     <string name="invite_link_text">Länken fungerar för en person, till %1$s. Den visas bara nu.</string>
     <string name="invite_list_text">De ser listan och dess kommentarer. De ser inte skafferiet, dina andra listor eller dina recept.</string>
     <string name="invite_made">Länk från %1$s, fungerar till %2$s</string>
+    <string name="invite_made_many">Länk för flera från %1$s, fungerar till %2$s</string>
     <string name="invite_not_emailed">Det gick inte att skicka mejlet. Dela länken själv i stället.</string>
     <string name="invite_scan">Eller låt personen skanna den här</string>
     <string name="invite_server_text">Den som går med får ett eget konto, men ser inga listor.</string>
@@ -124,7 +130,9 @@
     <string name="keys_word">API-nycklar</string>
     <string name="kitchen">Svenskt kök: g, kg, krm, tsk, msk, dl, l</string>
     <string name="language">Språk</string>
-    <string name="language_text">För mejl från servern och för webben. Den här appen följer telefonens språk.</string>
+    <string name="language_text">Gäller på webben och i Androidappen.</string>
+    <string name="language_of_device">Enhetens språk</string>
+    <string name="language_of_server">Serverns språk (%1$s)</string>
     <string name="last_here">Senast här</string>
     <string name="last_superadmin">Någon måste vara superadmin. Välj någon annan för det först.</string>
     <string name="last_way">Det sista sättet att logga in går inte att ta bort. Lägg till ett annat först.</string>
@@ -201,7 +209,7 @@
     <string name="passkey_used">Passkey, använd %1$s</string>
     <string name="pause">Pausa</string>
     <string name="pause_ask">Pausa %1$s?</string>
-    <string name="pause_text">%1$s loggas ut överallt och kan inte logga in. Inget tas bort.</string>
+    <string name="pause_text">%1$s loggas ut överallt och kan inte logga in. Det personen har gjort finns kvar, men länkar som flera kan använda till personens hushåll slutar fungera.</string>
     <string name="paused">Pausad</string>
     <string name="people">Personer</string>
     <string name="phone_too_old">Telefonen som tillhör %1$s har %2$s och kan inte synka förrän den uppdateras.</string>
@@ -252,6 +260,8 @@
     <string name="roles">Roller</string>
     <string name="room">Rum</string>
     <string name="room_text">Platser i samma rum visas tillsammans. Kan lämnas tomt.</string>
+    <string name="run_by">Den som driver servern</string>
+    <string name="run_by_text">Ditt namn, eller namnet på er förening. Vem som helst kan läsa det på sidorna Dina uppgifter och Villkor.</string>
     <string name="runs">Sköter hushållet</string>
     <string name="scan_invitation">Skanna inbjudan</string>
     <string name="scan_invitation_prompt">Rikta kameran mot inbjudan.</string>
@@ -293,6 +303,8 @@
     <string name="test_to">Skicka ett prov till</string>
     <string name="the_server">Servern</string>
     <string name="this_server">Den här servern</string>
+    <string name="default_language">Standardspråk</string>
+    <string name="default_language_text">Gäller för alla som inte själva har valt språk, och på inloggningssidan.</string>
     <string name="today_at">I dag %1$s</string>
     <string name="today_at_inside">i dag %1$s</string>
     <string name="update_waits">Det finns en ny version</string>

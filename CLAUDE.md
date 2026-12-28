@@ -53,7 +53,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `core` is everything that needs no phone, tested without one. `app` is the screens, in Compose. `updating` tests an update from
   the outside.
   [docs/ANDROID.md](docs/ANDROID.md) tells how to build it and try it.
-- `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`.
+- `apk/`: where CI puts `grotti.apk` before the image is built. The server then offers it at `/app/grotti.apk`, with its
+  own address written beside the signature (`services/signing-block.ts`, read by `CameFrom.kt` in the app). Ask
+  `androidAppOf` for the file, its size and its hash, never the file on disk.
 - `tryouts/image.ts`: starts a built image on an empty volume. `tryouts/walk.ts` then goes through it in a browser
   and takes pictures of every screen. CI runs it before anything is published.
 - `apps/backend/src/testing/ekbacken.ts`: a household with people, lists and a pantry, for tests. `pnpm seed
@@ -119,6 +121,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Every screen works in light and dark by the system's setting, on phone and wide windows, and in Swedish and
   English. Use the color variables, never a color of its own.
 - Nothing is fetched from other sites. The server's content security policy stops it.
+- Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
+  `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.
 - A change to a list, its items or a thing in the pantry goes through `here.live.make`, which saves it in the
   queue, so it works without a connection. Everything else uses `call`, then `await here.live.catchUp()`, and its
   buttons are `off` unless `here.contact` is `good`. Lists, pantries, households and notices are read from
@@ -142,6 +146,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `merge-cases/` or `amount-cases/`.
 - When the input of an operation that the apps keep waiting changes, the web app (`copy/waiting.ts`) and the Android app
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
+- `packages/shared/src/texts/legal.ts` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
+  Google holds servers to it. When a change makes any of it untrue, change it in the same pull request, with the date in
+  `pages/legal.tsx` and a line in the changelog.
 - The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
   same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
 - A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream

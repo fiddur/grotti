@@ -49,6 +49,28 @@ const clock = () => {
   }
 }
 
+describe('what anyone can read about the server', () => {
+  it('is who runs it and where to ask, once they have written it', async () => {
+    const deps = testDeps()
+    const stranger = openBrowser(buildApp(deps))
+    const read = async () => (await stranger.ask('GET', '/api/auth/state')).body
+    expect(await read()).toMatchObject({ signed_in: false, run_by: '', contact_email: '' })
+    saveSettings(deps.db, { run_by: 'Sten Ek', contact_email: 'sten@example.org' })
+
+    expect(await read()).toMatchObject({ run_by: 'Sten Ek', contact_email: 'sten@example.org' })
+  })
+
+  it('is its default language', async () => {
+    const deps = testDeps()
+    const stranger = openBrowser(buildApp(deps))
+    const read = async () => (await stranger.ask('GET', '/api/auth/state')).body
+    expect(await read()).toMatchObject({ default_lang: 'auto' })
+    saveSettings(deps.db, { default_lang: 'sv' })
+
+    expect(await read()).toMatchObject({ default_lang: 'sv' })
+  })
+})
+
 describe('the first start', () => {
   it('makes the first account a superadmin, once', async () => {
     const deps = testDeps()
@@ -142,13 +164,17 @@ describe('the first start', () => {
 describe('a new account', () => {
   it('needs an invitation, unless anyone can join', async () => {
     const { deps, app } = await started()
-    const door: PasskeyDoor = { for: 'sign_up', name: 'Nils Berg', lang: 'en' }
+    const door: PasskeyDoor = { for: 'sign_up', name: 'Nils Berg', lang: 'sv', own_lang: 'en' }
     expect((await openBrowser(app).register(door)).status).toBe(403)
 
     saveSettings(deps.db, { who_can_join: 'anyone' })
     const nils = openBrowser(app)
     expect((await nils.register(door)).status).toBe(200)
-    expect((await nils.ask('GET', '/api/me')).body).toMatchObject({ role: 'user', lang: 'en' })
+    expect((await nils.ask('GET', '/api/me')).body).toMatchObject({
+      role: 'user',
+      lang: 'en',
+      lang_from: 'person',
+    })
   })
 
   it('joins with an invitation, which then stops working', async () => {
@@ -165,6 +191,30 @@ describe('a new account', () => {
 
     expect((await openBrowser(app).register(door)).status).toBe(404)
     expect(accountsIn(deps)).toBe(2)
+  })
+
+  it('lets several new people in with an invitation for many, until someone is removed', async () => {
+    const { deps, app, elin } = await started()
+    const { body: house } = await elin.post('/api/households', { name: 'Ekbacken' })
+    const { body } = await elin.post('/api/invites', {
+      to: 'household',
+      household_id: house.id,
+      for_many: true,
+    })
+    const doorFor = (name: string): PasskeyDoor => ({ for: 'join', token: body.token, name, lang: 'sv' })
+    const [olle, maja] = [openBrowser(app), openBrowser(app)]
+    expect((await olle.register(doorFor('Olle Ek'))).status).toBe(200)
+    expect((await maja.register(doorFor('Maja Ek'))).status).toBe(200)
+    const { id } = (await olle.ask('GET', '/api/me')).body
+
+    const slow = openBrowser(app)
+    const authenticator = createAuthenticator(HOME)
+    const options = await slow.post('/api/auth/passkey/register/options', doorFor('Olle igen'))
+    expect((await elin.ask('DELETE', `/api/households/${house.id}/members/${id}`)).status).toBe(200)
+    const response = authenticator.register(options.body)
+    const late = await slow.post('/api/auth/passkey/register', { door: doorFor('Olle igen'), response })
+    expect(late.status).toBe(404)
+    expect(accountsIn(deps)).toBe(3)
   })
 
   it('is not made when the invitation is used up while the passkey is made', async () => {

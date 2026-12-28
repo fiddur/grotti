@@ -2,6 +2,48 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Klicka på en sak på listan för att ändra vad den heter. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
+        en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
+      },
+      {
+        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
+        en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
+      },
+      {
+        sv: 'Den som sköter servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
+        en: 'Whoever runs the server can choose a default language under Settings. It is for everyone who hasn’t chosen a language themselves, and for the sign-in page. You can also change the language there before you sign in',
+      },
+      {
+        sv: 'Androidappen vet vilken server den hämtades från. Öppna den och tryck på ”Logga in”, så behöver du varken skanna en kod eller skriva en adress. Det går fortfarande att välja en annan server',
+        en: 'The Android app knows which server it was downloaded from. Open it and press “Sign in”, and there is no code to scan or address to write. You can still choose another server',
+      },
+      {
+        sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
+        en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
+      },
+      {
+        sv: 'Den som sköter servern kan skriva vem det är och vart man vänder sig med frågor. Det står under Inställningar och visas på de två sidorna',
+        en: 'Whoever runs the server can write who they are and where to send questions. It is under Settings, and shown on the two pages',
+      },
+      {
+        sv: 'Gamla inbjudningar, med e-postadressen de skickades till, tas bort 30 dagar efter att de har slutat gälla',
+        en: 'Old invitations, with the email address they were sent to, are deleted 30 days after they have stopped working',
+      },
+      {
+        sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
+        en: 'Invite the whole family to the household with a single link, for example in the family chat. It works for several people for seven days, unless you choose that it is for one person only. It stops working if someone leaves the household or is removed',
+      },
+      {
+        sv: 'Det du skriver för att lägga till på en lista tappas inte om du börjar skriva i samma stund som listan öppnas',
+        en: 'What you write to add to a list is not lost if you start writing the moment the list opens',
+      },
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-28',
     notes: [

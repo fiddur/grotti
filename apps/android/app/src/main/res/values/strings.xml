@@ -15,10 +15,12 @@
     <string name="on_this_phone">On this phone</string>
     <string name="on_your_server">On your server</string>
     <string name="pantry">Pantry</string>
+    <string name="privacy">Privacy</string>
     <string name="recipes">Recipes</string>
     <string name="server_address_example" translatable="false">https://grotti.example.org</string>
     <string name="server_no_answer">The server does not answer right now.</string>
     <string name="source_code">Source code</string>
+    <string name="terms">Terms</string>
     <string name="this_phone">This phone</string>
     <string name="connected_to">Connected to %1$s</string>
     <string name="whats_new">What’s new</string>
@@ -73,6 +75,7 @@
     <string name="sign_in_used_up">That sign-in had been used or was too old. Try once more.</string>
     <string name="not_saved">It could not be saved. The phone may be full. Make some room and try again.</string>
     <string name="other_server">Use another server</string>
+    <string name="back_to_server">Back to %1$s</string>
     <string name="sign_in_other_address">The server goes by another address than %1$s. Connect to the one that you use in the browser.</string>
     <string name="leave_server_ask">Disconnect anyway?</string>
     <string name="leave_server_yes">Disconnect</string>
@@ -189,7 +192,6 @@
     <string name="make_list">Make the list</string>
     <string name="missing_at_home">not in the pantry</string>
     <string name="name">Name</string>
-    <string name="name_and_section">Name and section</string>
     <string name="name_and_sorting">Name and sorting</string>
     <string name="needed_amount">%1$s needed</string>
     <string name="needed_plain">Needed</string>
