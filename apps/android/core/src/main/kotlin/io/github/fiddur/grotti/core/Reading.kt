@@ -17,7 +17,7 @@ private val firstWords = listOf(Regex("^([^ ]+ [^ ]+)(?: (.*))?$"), Regex("^([^ 
 private val of = Regex("^of (?=.)", RegexOption.IGNORE_CASE)
 private val times = Regex("^[x×] (.+)$", RegexOption.IGNORE_CASE)
 private val startsName = Regex("^[\\p{L}\"'(]")
-private val startsUnit = Regex("^\\p{L}")
+private val ownUnit = Regex("^\\p{L}[^0-9+$GLYPHS]*$")
 
 private const val LARGEST = 1_000_000.0
 private const val LARGEST_PART = 16
@@ -86,7 +86,7 @@ fun readQuantity(text: String): Quantity? {
     if (rest.isEmpty()) return Quantity(amount, null)
     findUnit(rest)?.let { return Quantity(amount, it.id) }
 
-    return if (isApart && startsUnit.containsMatchIn(rest) && rest.length <= LONGEST_UNIT) {
+    return if (isApart && ownUnit.matches(rest) && rest.length <= LONGEST_UNIT) {
         Quantity(amount, rest)
     } else {
         null

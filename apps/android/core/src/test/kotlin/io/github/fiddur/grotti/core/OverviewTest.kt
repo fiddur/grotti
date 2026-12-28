@@ -2,10 +2,14 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Guest
+import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Latest
+import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.Person
+import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SeenAs
 import io.github.fiddur.grotti.api.models.Tick
@@ -14,13 +18,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class OverviewTest {
     private fun changedAt(id: String, at: String, household: String? = "home") =
         list(id, household = household).copy(latest = Latest(elin, at, Deed.ADDED, null))
 
     @Test
-    fun `groups the lists by who sees them, with what changed last first`() {
+    fun `groups the lists by who sees them, with what changed last first, in the household that is chosen`() {
         val lists = listOf(
             changedAt("week", "2026-12-20T12:00:00.000Z"),
             changedAt("party", "2026-12-27T12:00:00.000Z"),
@@ -30,26 +35,28 @@ class OverviewTest {
             changedAt("cabin", NOON, household = "cabin"),
             list("gone").copy(deletedAt = NOON),
         )
-        val homes = listOf(household().copy(id = "cabin", name = "Sommarstugan"), household(), household().copy(id = "x"))
-
-        assertEquals(
-            listOf(
-                WhoseLists.Of("Ekbacken") to listOf("party", "week"),
-                WhoseLists.Of("Sommarstugan") to listOf("cabin"),
-                WhoseLists.OnlyMine to listOf("presents"),
-                WhoseLists.SharedByMe to listOf("feast"),
-                WhoseLists.AsGuest to listOf("boat"),
-            ),
-            overview(lists, homes).map { group -> group.whose to group.lists.map { it.id } },
+        val homes = listOf(household().copy(id = "cabin", name = "Sommarstugan"), household())
+        fun shown(id: String?) = overview(lists, homes, homes.chosen(id)).map { group -> group.whose to group.lists.map { it.id } }
+        val others = listOf(
+            WhoseLists.OnlyMine to listOf("presents"),
+            WhoseLists.SharedByMe to listOf("feast"),
+            WhoseLists.AsGuest to listOf("boat"),
         )
-        assertEquals(emptyList(), overview(emptyList(), homes))
+
+        assertEquals(listOf(WhoseLists.OfChosen to listOf("party", "week")) + others, shown("home"))
+        assertEquals(listOf(WhoseLists.OfChosen to listOf("cabin")) + others, shown("cabin"))
+        assertEquals(shown("home"), shown(null))
+        assertEquals(shown("home"), shown("gone"))
+        assertEquals(emptyList(), overview(emptyList(), homes, homes.first()))
+        assertNull(emptyList<Household>().chosen("home"))
     }
 
     @Test
     fun `a list that came before its household is not only the person's`() {
-        val (group) = overview(listOf(list("cabin", household = "cabin")), listOf(household()))
+        val (group) = overview(listOf(list("cabin", household = "cabin")), listOf(household()), household())
+        val (alone) = overview(listOf(list("cabin", household = "cabin")), emptyList(), null)
 
-        assertEquals(WhoseLists.Of(null), group.whose)
+        assertEquals(listOf(WhoseLists.OfUnknown, WhoseLists.OfUnknown), listOf(group.whose, alone.whose))
     }
 
     @Test
@@ -69,6 +76,19 @@ class OverviewTest {
             AboutList.Others(listOf("Elin", "Olle", "Ida")),
             open.copy(seenAs = SeenAs.GUEST, householdId = null).aboutFor("nils"),
         )
+    }
+
+    @Test
+    fun `tells first who is there now, and then what has to be looked at`() {
+        val olle = Person("olle", "Olle")
+        val shared = changedAt("week", NOON).copy(people = listOf(Person("elin", "Elin"), olle))
+        fun about(here: List<Person>, ticking: Person?, toLookAt: Int = 0) =
+            shared.aboutFor("elin", ListPresence("week", here, ticking), toLookAt)
+
+        assertEquals(AboutList.TickingNow("Olle"), about(listOf(olle), olle, toLookAt = 1))
+        assertEquals(AboutList.HereNow(listOf("Olle")), about(shared.people, shared.people.first(), toLookAt = 1))
+        assertEquals(AboutList.ToLookAt(1), about(shared.people.take(1), null, toLookAt = 1))
+        assertEquals(AboutList.Changed(NOON), about(emptyList(), null))
     }
 
     private val inStore = list("week").copy(sort = ListSort.STORE)
@@ -92,6 +112,17 @@ class OverviewTest {
             rows(milk, loose, apples.ticked()).keys(),
         )
         assertEquals(listOf("batteries"), rows(loose).keys())
+    }
+
+    @Test
+    fun `has what someone has to choose about first, also when it is ticked`() {
+        val removal = Removal(3, 1, elin, NOON, Deed.REMOVED, null)
+        val kept = milk.copy(kept = Kept(removal, emptyList())).ticked()
+
+        assertEquals(
+            listOf("heading kept", "milk", "heading section fruit", "apples"),
+            rows(apples, kept).keys(),
+        )
     }
 
     @Test

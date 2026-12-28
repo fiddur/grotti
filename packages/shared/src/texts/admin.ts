@@ -61,6 +61,14 @@ export const admin = area({
     lock_yourself_out:
       'Då kan du inte logga in själv längre. Lägg först till ett annat sätt att logga in på din kontosida.',
     not_complete: 'Något saknas eller är tomt. Fyll i alla fält, hemligheten också.',
+    changed_meanwhile:
+      'Inget sparades, för någon annan ändrade det här medan du hade det öppet. Öppna det igen för att se hur det är nu.',
+    mcp_on: 'Låt assistenter ansluta med MCP',
+    mcp_on_text: 'När det är av kommer inga assistenter in, inte heller de som redan är anslutna.',
+    apps_on: 'Låt användare ansluta andra appar',
+    apps_on_text: 'När det är av fortsätter de som redan är anslutna att fungera.',
+    keys_on: 'Låt användare göra API-nycklar',
+    keys_on_text: 'När det är av fortsätter de nycklar som finns att fungera.',
     email_text: 'Används bara för att skicka inbjudningar. Utan det delar ni dem som länkar eller koder.',
     email_on: 'Skicka inbjudningar med e-post',
     mail_server: 'SMTP-server',
@@ -150,6 +158,14 @@ export const admin = area({
     lock_yourself_out:
       'You could not sign in yourself after that. Add another way to sign in on your account page first.',
     not_complete: 'Something is missing or empty. Fill in all the fields, the secret too.',
+    changed_meanwhile:
+      'Nothing was saved, since someone else changed this while you had it open. Open it again to see how it is now.',
+    mcp_on: 'Let assistants connect with MCP',
+    mcp_on_text: 'When this is off, no assistant gets in, not even those already connected.',
+    apps_on: 'Let users connect other apps',
+    apps_on_text: 'When this is off, those already connected keep working.',
+    keys_on: 'Let users make API keys',
+    keys_on_text: 'When this is off, the keys that exist keep working.',
     email_text: 'Only for sending invitations. Without it, you share them as links or codes.',
     email_on: 'Send invitations by email',
     mail_server: 'SMTP server',

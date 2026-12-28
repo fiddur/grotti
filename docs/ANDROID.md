@@ -37,7 +37,7 @@ apps/android/try.sh light dark wide update
 ```
 
 It starts a server, runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
-`shots/`. Afterwards the phone switches between light and dark by itself. On a real phone, first run
+`shots/`. One of them turns the phone's network off for a while. Afterwards the phone switches between light and dark by itself. On a real phone, first run
 `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
 
@@ -71,8 +71,16 @@ phone without them.
   [rules for merging](MERGING.md) as the server's, written in Kotlin in `core/merge`. The files in `merge-cases/` and
   `amount-cases/` hold both to them.
 - `Sync` sends what waits, and then reads what others have done. `Live` runs it while the app is open: when the server
-  says on `/api/events` that something has happened, when the phone gets a connection, and now and then. When the app
-  is put away with something waiting, Android runs it once there is a connection.
+  says on `/api/events` that something has happened, when the phone gets or loses its connection, and now and then. It
+  also tells the server which list is on the screen, and learns who else is there.
+- When the app is put away with something waiting, Android runs `SendJob` once there is a connection. If something that
+  the person removed turns out to be kept, since someone else had changed it, they get a notification that leads to it.
+  They also get one when a list they had changed is gone. The app asks whether they want that the first time something
+  waits.
+- What came of the sending is saved until the app has told it, so nothing is lost when Android closes the app.
+- A change that the server refuses is taken off the list again, and the app says what it was about. One that the server
+  fails at five times, while others get through, counts as refused.
+- What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
 
 ## How it updates

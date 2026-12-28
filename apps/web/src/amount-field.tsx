@@ -37,13 +37,22 @@ export const AmountField = ({
 
       return typing?.is_sent === true ? undefined : setTyping(undefined)
     }
-    const quantity = text.trim() === '' ? null : readQuantity(text)
+    const quantity = text === '' ? null : readQuantity(text)
     setWrong(quantity === undefined)
     if (quantity === undefined) return undefined
     setTyping(asSent(text, now))
 
     return onAmount(quantity)
   }
+
+  useEffect(() => {
+    const saveHidden = () => {
+      if (document.visibilityState === 'hidden') save()
+    }
+    document.addEventListener('visibilitychange', saveHidden)
+
+    return () => document.removeEventListener('visibilitychange', saveHidden)
+  })
 
   return (
     <form
@@ -67,7 +76,14 @@ export const AmountField = ({
           onInput={({ currentTarget }) => write(currentTarget.value)}
         />
       ) : (
-        <TextField label={label} value={value} onValue={write} autocomplete="off" maxLength={60} />
+        <TextField
+          label={label}
+          value={value}
+          onValue={write}
+          autocomplete="off"
+          maxLength={60}
+          aria-invalid={isWrong}
+        />
       )}
       {isWrong ? (
         <div id={problem}>

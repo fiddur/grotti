@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +53,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
-import io.github.fiddur.grotti.api.models.ListSummary
+import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.core.Update
 
 private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
@@ -71,7 +72,10 @@ fun HomeScreen(
     address: String,
     onThisPhone: () -> Unit,
     onUpdate: () -> Unit,
-    onOpen: (ListSummary) -> Unit,
+    onOpen: (listId: String) -> Unit,
+    onItem: (ToOpen) -> Unit,
+    onNew: () -> Unit,
+    onDeleted: () -> Unit,
 ) {
     val signIn by account.signIn.collectAsStateWithLifecycle()
     val asked by phone.asked.collectAsStateWithLifecycle()
@@ -81,32 +85,31 @@ fun HomeScreen(
         Column {
             if (signIn == SignIn.ENDED) SignInAgain(phone, account, address)
             UpdateNotice(asked?.update ?: Update.None, notNow, onUpdate, onNotNow = phone::waitWith)
-            overview?.let { ListsOverview(account, it, onOpen, Modifier.padding(bottom = 24.dp)) }
+            Connection(phone, account, onList = null, onItem, onDeleted, Modifier.padding(bottom = 12.dp))
+            overview?.let { ListsOverview(account, it, onOpen, onDeleted, Modifier.padding(bottom = 96.dp)) }
         }
     }
+    val title: @Composable () -> Unit = { HouseholdTitle(account, overview) }
     var tab by rememberSaveable { mutableStateOf(Tab.LISTS) }
+
+    val content: @Composable (WindowInsetsSides, Modifier) -> Unit = { sides, modifier ->
+        Box(modifier) {
+            Content(tab, title, onThisPhone, sides, lists)
+            if (tab == Tab.LISTS && overview?.isComplete == true) {
+                NewListButton(onNew, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+            }
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= WIDE) {
             Row(Modifier.fillMaxSize()) {
                 SideTabs(tab, onPick = { tab = it })
-                Content(
-                    tab,
-                    onThisPhone,
-                    WindowInsetsSides.Vertical + WindowInsetsSides.End,
-                    Modifier.weight(1f),
-                    lists,
-                )
+                content(WindowInsetsSides.Vertical + WindowInsetsSides.End, Modifier.weight(1f))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Content(
-                    tab,
-                    onThisPhone,
-                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                    Modifier.weight(1f),
-                    lists,
-                )
+                content(WindowInsetsSides.Top + WindowInsetsSides.Horizontal, Modifier.weight(1f))
                 BottomTabs(tab, onPick = { tab = it })
             }
         }
@@ -114,16 +117,29 @@ fun HomeScreen(
 }
 
 @Composable
+private fun NewListButton(onNew: () -> Unit, modifier: Modifier) =
+    ExtendedFloatingActionButton(
+        onClick = onNew,
+        modifier = modifier.padding(16.dp),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = colors.accent,
+        contentColor = colors.onAccent,
+    ) {
+        Drawing(Icons.plus, Modifier.padding(end = 8.dp))
+        Text(stringResource(R.string.new_list), style = Type.button)
+    }
+
+@Composable
 private fun Content(
     tab: Tab,
+    title: @Composable () -> Unit,
     onThisPhone: () -> Unit,
     sides: WindowInsetsSides,
-    modifier: Modifier = Modifier,
     lists: @Composable () -> Unit,
 ) =
     Column(
-        modifier
-            .fillMaxWidth()
+        Modifier
+            .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,11 +148,9 @@ private fun Content(
             Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(tab.label),
-                Modifier.weight(1f).semantics { heading() },
-                style = Type.title,
-            )
+            Box(Modifier.weight(1f)) {
+                if (tab == Tab.LISTS) title() else Title(stringResource(tab.label))
+            }
             IconButton(onClick = onThisPhone, Modifier.size(48.dp)) {
                 Drawing(Icons.phone, label = stringResource(R.string.this_phone), size = 24.dp)
             }
@@ -151,6 +165,10 @@ private fun Content(
             )
         }
     }
+
+@Composable
+fun Title(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier.semantics { heading() }, style = Type.title)
 
 @Composable
 private fun BottomTabs(chosen: Tab, onPick: (Tab) -> Unit) =

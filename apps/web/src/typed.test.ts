@@ -28,6 +28,7 @@ it('sends nothing when the text is as it was before the typing, though someone e
   const back = typedInto(typedInto(undefined, '1 packet', '2 packets'), '2 packets', '3 packets')
 
   expect(toSend(back, '3 packets')).toBeUndefined()
+  expect(toSend(typedInto(undefined, '2 packets ', '2 packets'), '3 packets')).toBeUndefined()
 })
 
 it('sends nothing when the same is written already', () => {

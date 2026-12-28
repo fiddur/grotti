@@ -1,0 +1,281 @@
+package io.github.fiddur.grotti.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Account
+import io.github.fiddur.grotti.Phone
+import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.SignIn
+import io.github.fiddur.grotti.ToOpen
+import io.github.fiddur.grotti.api.models.Notice
+import io.github.fiddur.grotti.api.models.NoticeKind
+import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.KeptItem
+import io.github.fiddur.grotti.core.RefusedChanges
+import io.github.fiddur.grotti.core.Sent
+import io.github.fiddur.grotti.core.SentNow
+import io.github.fiddur.grotti.mayNotify
+import io.github.fiddur.grotti.scope
+import io.github.fiddur.grotti.titleOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+private val A_MOMENT = 10.seconds
+
+private data class ToTell(
+    val waiting: Int,
+    val refused: RefusedChanges?,
+    val notices: List<Notice>,
+    val settled: Set<KeptItem>,
+)
+
+/**
+ * What the person should know wherever they are: that there is no connection, what came of what they did without one,
+ * and what others have done to it. [onList] is the list on the screen, which tells about its own things by itself.
+ */
+@Composable
+fun Connection(
+    phone: Phone,
+    account: Account,
+    onList: String?,
+    onOpen: (ToOpen) -> Unit,
+    onDeleted: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+    val signIn by account.signIn.collectAsStateWithLifecycle()
+    val sent by account.live.sent.collectAsStateWithLifecycle()
+    val told by account.here {
+        val settled = copy.untold.kept.filterNot(lists::isOpen).toSet()
+        ToTell(lists.waitingCount(), lists.refused(), copy.notices().filter(lists::isOpen), settled)
+    }
+    val (waiting, refused, notices, settled) = told ?: return
+    val scope = LocalContext.current.scope
+    val forgetSent: () -> Unit = { scope.launch { account.live.forgetSent() } }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when {
+            contact.isCutOff -> CutOff(
+                stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
+                stringResource(R.string.saved_here),
+                waiting,
+            )
+
+            onList != null && signIn == SignIn.ENDED ->
+                CutOff(stringResource(R.string.signed_out), stringResource(R.string.sign_in_again_text), waiting)
+
+            onList != null && contact == Contact.TOO_OLD ->
+                CutOff(stringResource(R.string.update_needed), stringResource(R.string.update_needed_text), waiting)
+
+            else -> sent?.let { SentCard(it, settled, forgetSent, onOpen) }
+        }
+        if (contact.isCutOff && waiting > 0) AskToNotify(phone)
+        refused?.let { RefusedCard(account, it) }
+        notices.filter { onList == null || it.listId != onList }.forEach {
+            key(it.id) { NoticeCard(account, it, onOpen, onDeleted) }
+        }
+    }
+}
+
+@Composable
+private fun Telling(
+    icon: ImageVector,
+    background: Color,
+    content: Color,
+    text: @Composable () -> Unit,
+    beside: @Composable () -> Unit = {},
+) =
+    Surface(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(14.dp),
+        color = background,
+        contentColor = content,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Drawing(icon, size = 24.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { text() }
+            beside()
+        }
+    }
+
+@Composable
+private fun Strongly(first: String?, rest: String) = Text(
+    buildAnnotatedString {
+        if (first != null) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("$first ") }
+        append(rest)
+    },
+)
+
+@Composable
+private fun CutOff(title: String, text: String, waiting: Int) =
+    Telling(Icons.noSignal, colors.bar, colors.barText, text = {
+        Strongly(title, text)
+        if (waiting > 0) Text(pluralStringResource(R.plurals.changes_waiting, waiting, waiting), style = Type.strong)
+    })
+
+@Composable
+private fun textOf(sent: Sent, wasAway: Boolean): String {
+    val said = mutableListOf<String>()
+    if (wasAway && sent.count > 0) said += pluralStringResource(R.plurals.changes_sent, sent.count, sent.count)
+    sent.kept.singleOrNull()?.let {
+        said += it.who?.let { who -> stringResource(R.string.kept_one, it.name, who) }
+            ?: stringResource(R.string.kept_one_by_someone, it.name)
+    }
+    if (sent.kept.size > 1) said += pluralStringResource(R.plurals.kept_many, sent.kept.size, sent.kept.size)
+    if (sent.listsGone.isNotEmpty()) {
+        said += pluralStringResource(R.plurals.lists_gone, sent.listsGone.size, sent.listsGone.joinToString())
+    }
+
+    return said.joinToString(" ")
+}
+
+@Composable
+private fun SentCard(now: SentNow, settled: Set<KeptItem>, onForget: () -> Unit, onOpen: (ToOpen) -> Unit) {
+    val wasAway = now.wasAway
+    val sent = now.sent.copy(kept = now.sent.kept - settled)
+    val hasText = sent.isNews || (wasAway && sent.count > 0)
+    if (!sent.isNews) {
+        LaunchedEffect(now, hasText) {
+            if (hasText) delay(A_MOMENT)
+            onForget()
+        }
+    }
+    if (!hasText) return
+
+    Telling(
+        Icons.check,
+        colors.chip,
+        colors.text,
+        text = {
+            Strongly(if (wasAway) stringResource(R.string.back_online) else null, textOf(sent, wasAway))
+            sent.kept.firstOrNull()?.let {
+                PlainButton(stringResource(R.string.look_at_it), { onOpen(ToOpen(it.listId, it.itemId)) })
+            }
+        },
+        beside = { IconAction(Icons.cross, stringResource(R.string.close), onForget) },
+    )
+}
+
+@Composable
+private fun TwoButtons(yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit, canNo: Boolean = true) =
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlainButton(yes, onYes, Modifier.weight(1f))
+        PlainButton(no, onNo, Modifier.weight(1f), enabled = canNo)
+    }
+
+/** Asked when it first matters, since the answer may come when the app is closed. */
+@SuppressLint("InlinedApi")
+@Composable
+private fun AskToNotify(phone: Phone) {
+    val context = LocalContext.current
+    val hasAsked by phone.hasAskedToNotify.collectAsStateWithLifecycle()
+    val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { phone.haveAskedToNotify() }
+    if (hasAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || context.mayNotify) return
+
+    Notice(Icons.comment, stringResource(R.string.notify_ask), stringResource(R.string.notify_ask_text)) {
+        TwoButtons(
+            stringResource(R.string.notify_yes),
+            stringResource(R.string.not_now),
+            onYes = { asking.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onNo = phone::haveAskedToNotify,
+        )
+    }
+}
+
+@Composable
+private fun RefusedCard(account: Account, refused: RefusedChanges) {
+    val make = making(account)
+    val count = refused.changes.size
+    val names = refused.names.joinToString()
+
+    Notice(
+        Icons.cross,
+        pluralStringResource(R.plurals.refused, count, count),
+        if (names.isEmpty()) stringResource(R.string.refused_text_plain) else stringResource(R.string.refused_text, names),
+    ) {
+        PlainButton(stringResource(R.string.understood), { make { forget(refused) } }, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Unit, onDeleted: () -> Unit) {
+    val context = LocalContext.current
+    val contact by account.live.contact.collectAsStateWithLifecycle()
+    val me by account.here { me }
+    val asking = asking<Unit>(account) {}
+    val (list, item) = notice.listId to notice.itemId
+    val understood = {
+        asking.ask {
+            this.me.dismissNotice(notice.id)
+            account.sync.put { noticeGone(notice.id) }
+        }
+    }
+
+    when (notice.kind) {
+        NoticeKind.ITEM_KEPT -> if (list != null && item != null && notice.kept != null && me != null) {
+            Notice(Icons.lists, context.titleOf(notice, me), stringResource(R.string.notice_kept_text)) {
+                asking.problem?.let { Problem(it) }
+                TwoButtons(
+                    stringResource(R.string.look_at_it),
+                    stringResource(R.string.understood),
+                    onYes = { onOpen(ToOpen(list, item)) },
+                    onNo = understood,
+                    canNo = contact == Contact.GOOD && !asking.isBusy,
+                )
+            }
+        }
+
+        NoticeKind.DELETED_LIST_CHANGED -> Notice(
+            Icons.trash,
+            stringResource(R.string.notice_deleted_changed, notice.by?.name ?: stringResource(R.string.someone), notice.name),
+            stringResource(R.string.notice_deleted_changed_text),
+        ) {
+            asking.problem?.let { Problem(it) }
+            TwoButtons(
+                stringResource(R.string.deleted_lists),
+                stringResource(R.string.understood),
+                onYes = onDeleted,
+                onNo = understood,
+                canNo = contact == Contact.GOOD && !asking.isBusy,
+            )
+        }
+
+        else -> Unit
+    }
+}

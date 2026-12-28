@@ -17,6 +17,7 @@ const START = new RegExp(
   String.raw`^(?:(?:ca\.?|cirka|about) )?(${NUMBER})(?: ?(-|–|—|to|till) ?(${NUMBER}))?( ?)`,
   'iu',
 )
+const UNIT = new RegExp(String.raw`^\p{L}[^\d+${GLYPHS}]*$`, 'u')
 const LARGEST = 1_000_000
 const LARGEST_PART = 16
 const LONGEST_UNIT = 40
@@ -110,5 +111,5 @@ export const readQuantity = (text: string): Quantity | undefined => {
   const unit = findUnit(rest)?.id
   if (unit !== undefined) return { amount, unit }
 
-  return is_apart && /^\p{L}/u.test(rest) && rest.length <= LONGEST_UNIT ? { amount, unit: rest } : undefined
+  return is_apart && UNIT.test(rest) && rest.length <= LONGEST_UNIT ? { amount, unit: rest } : undefined
 }

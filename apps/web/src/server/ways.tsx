@@ -45,18 +45,21 @@ const SetUpGoogle = (all: Setting & { onClose: () => void }) => {
   const {
     here: { say },
     settings,
-    update,
+    updateSeen,
     onClose,
   } = all
-  const [client_id, setClientId] = useState(settings.google_client_id ?? '')
+  const [before] = useState(settings)
+  const [client_id, setClientId] = useState(before.google_client_id ?? '')
   const [secret, setSecret] = useState('')
   const doing = useDoing(say)
   const save = async () => {
-    await update(
+    const isSaved = await updateSeen(
+      before,
       { google_on: true, google_client_id: client_id },
       secret === '' ? {} : { google_client_secret: secret },
     )
-    onClose()
+    if (isSaved) onClose()
+    else doing.setProblem(say('changed_meanwhile'))
   }
 
   return (
@@ -85,7 +88,7 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
   const {
     here: { say },
     settings,
-    update,
+    updateSeen,
     onClose,
   } = all
   const [before] = useState(settings)
@@ -95,16 +98,18 @@ const SetUpOidc = (all: Setting & { onClose: () => void }) => {
   const [secret, setSecret] = useState('')
   const doing = useDoing(say)
   const save = async () => {
-    await update(
+    const isSaved = await updateSeen(
+      before,
       {
         oidc_on: true,
-        ...(name.trim() === before.oidc_name ? {} : { oidc_name: name }),
-        ...(address.trim() === before.oidc_address ? {} : { oidc_address: address.trim() }),
-        ...(client_id.trim() === before.oidc_client_id ? {} : { oidc_client_id: client_id }),
+        oidc_name: name,
+        oidc_address: address.trim(),
+        oidc_client_id: client_id,
       },
       secret === '' ? {} : { oidc_client_secret: secret },
     )
-    onClose()
+    if (isSaved) onClose()
+    else doing.setProblem(say('changed_meanwhile'))
   }
 
   return (

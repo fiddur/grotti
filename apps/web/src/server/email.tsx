@@ -46,7 +46,7 @@ const TestEmail = ({ here: { say, me } }: Pick<Setting, 'here'>) => {
   )
 }
 
-const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onDone: () => void }) => {
+const MailServer = ({ here: { say }, settings, updateSeen, onDone }: Setting & { onDone: () => void }) => {
   const [before] = useState(settings)
   const [server, setServer] = useState(before.email_server ?? '')
   const [port, setPort] = useState(String(before.email_port ?? 587))
@@ -57,17 +57,19 @@ const MailServer = ({ here: { say }, settings, update, onDone }: Setting & { onD
   const dropsPassword = settings.email_password_saved && server.trim() !== settings.email_server
   const keepsPassword = settings.email_password_saved && server.trim() === settings.email_server
   const save = async () => {
-    await update(
+    const isSaved = await updateSeen(
+      before,
       {
         email_on: true,
-        ...(server.trim() === before.email_server ? {} : { email_server: server }),
-        ...(Number(port) === before.email_port ? {} : { email_port: Number(port) }),
-        ...(user.trim() === (before.email_user ?? '') ? {} : { email_user: user }),
-        ...(sender.trim() === before.email_sender ? {} : { email_sender: sender }),
+        email_server: server,
+        email_port: Number(port),
+        email_user: user,
+        email_sender: sender,
       },
       password === '' ? {} : { email_password: password },
     )
-    onDone()
+    if (isSaved) onDone()
+    else doing.setProblem(say('changed_meanwhile'))
   }
 
   return (

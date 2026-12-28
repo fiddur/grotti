@@ -7,6 +7,7 @@ import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Me
+import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.ShoppingList
@@ -16,9 +17,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import java.time.Duration
+import java.time.Instant
 
-private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD }
+private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE }
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
@@ -28,6 +32,12 @@ private const val READING_BY = "reading_by"
 private const val READ_BY = "read_by"
 private const val LAST_READ = "last_read"
 private const val CLOCK = "clock"
+private const val READ_AT = "read_at"
+private const val CHOSEN = "chosen_household"
+private const val UNTOLD = "untold"
+private const val KNOWN = "known"
+
+private val often = Duration.ofSeconds(30)
 
 class LocalCopy(private val sql: Sql, private val app: String) {
     private val json = apiJson
@@ -57,6 +67,27 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         get() = fact(CLOCK)?.let(Duration::parse) ?: Duration.ZERO
         set(value) = write { setFact(CLOCK, value.toString()) }
 
+    /** When everything here was last known to be what the server has, by the clock of this phone. */
+    val readAt: Instant?
+        get() = fact(READ_AT)?.let(Instant::parse)
+
+    /** The household whose lists are shown. */
+    val chosenHousehold: String?
+        get() = fact(CHOSEN)
+
+    /** What came of what was sent, kept until the person has seen it, which may be long after. */
+    val untold: Sent
+        get() = fact(UNTOLD)?.let { decoded(Sent.serializer(), it) } ?: Sent()
+
+    fun addUntold(sent: Sent) = write { setFact(UNTOLD, json.encodeToString(sent + untold)) }
+
+    fun haveTold(told: Sent) = write { setFact(UNTOLD, json.encodeToString(untold - told)) }
+
+    /** What the person has been told of, or could see, when the app was closed. No notification is needed for that. */
+    var known: Set<String>
+        get() = fact(KNOWN)?.let { decoded(SetSerializer(String.serializer()), it) }.orEmpty()
+        set(value) = write { setFact(KNOWN, json.encodeToString(value)) }
+
     val unreadLists: List<String>
         get() = unread(Kind.LIST)
 
@@ -66,6 +97,9 @@ class LocalCopy(private val sql: Sql, private val app: String) {
     fun lists(): List<ListSummary> = all(Kind.LIST, ListSummary.serializer())
 
     fun households(): List<Household> = all(Kind.HOUSEHOLD, Household.serializer())
+
+    /** The latest first. */
+    fun notices(): List<Notice> = all(Kind.NOTICE, Notice.serializer()).sortedByDescending { it.at }
 
     fun list(id: String): ListSummary? = one(Kind.LIST, id, ListSummary.serializer())
 
@@ -80,6 +114,10 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         val household = list(listId)?.householdId?.let { one(Kind.HOUSEHOLD, it, Household.serializer()) }
 
         return household?.sections ?: one(Kind.SECTIONS, listId, ListSerializer(Section.serializer())).orEmpty()
+    }
+
+    fun chooseHousehold(id: String) {
+        if (chosenHousehold != id) write { setFact(CHOSEN, id) }
     }
 
     fun belongsTo(me: Me) = write {
@@ -126,6 +164,17 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         }
     }
 
+    fun takeNotices(all: List<Notice>) = write {
+        sql.run("delete from held where kind = ?", Kind.NOTICE.name)
+        all.forEach(::saveNotice)
+    }
+
+    /** Not written down each time, since that has every screen read again. */
+    fun haveCaughtUp(now: Instant) {
+        val before = readAt
+        if (before == null || Duration.between(before, now).abs() >= often) write { setFact(READ_AT, now.toString()) }
+    }
+
     fun haveReadAll() = write {
         fact(READING_FROM)?.let { setFact(SEEN, it) }
         sql.run("delete from unread")
@@ -148,6 +197,8 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         }
     }
 
+    fun take(list: ListSummary) = write { if (knowsList(list.id)) saveList(list) }
+
     fun take(household: Household) = write {
         saveHousehold(household)
         forgetUnread(Kind.HOUSEHOLD, household.id)
@@ -162,6 +213,8 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         forgetList(id)
         haveRead(id)
     }
+
+    fun noticeGone(id: String) = write { forget(Kind.NOTICE, id) }
 
     fun householdGone(id: String) = write { forgetHousehold(id) }
 
@@ -187,7 +240,8 @@ class LocalCopy(private val sql: Sql, private val app: String) {
             ChangeKind.HOUSEHOLD -> change.household?.let(::saveHousehold)
             ChangeKind.HOUSEHOLD_ADDED -> mark(Kind.HOUSEHOLD, change.id, done = 0)
             ChangeKind.HOUSEHOLD_GONE -> forgetHousehold(change.id)
-            ChangeKind.THING, ChangeKind.NOTICE, ChangeKind.UNKNOWN_DEFAULT_OPEN_API -> Unit
+            ChangeKind.NOTICE -> change.notice?.let(::saveNotice) ?: forget(Kind.NOTICE, change.id)
+            ChangeKind.THING, ChangeKind.UNKNOWN_DEFAULT_OPEN_API -> Unit
         }
     }
 
@@ -220,6 +274,9 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     private fun saveHousehold(household: Household) =
         save(Kind.HOUSEHOLD, household.id, null, 0, json.encodeToString(Household.serializer(), household))
+
+    private fun saveNotice(notice: Notice) =
+        save(Kind.NOTICE, notice.id, null, 0, json.encodeToString(Notice.serializer(), notice))
 
     private fun save(kind: Kind, id: String, listId: String?, seq: Long, body: String) = sql.run(
         """

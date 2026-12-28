@@ -5,8 +5,8 @@ import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Touch
+import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
-import java.time.OffsetDateTime
 
 data class Made(val seq: Long, val seen: Long, val by: Author, val at: String)
 
@@ -24,7 +24,7 @@ internal data class Fields(val seq: Long, val written: Map<String, String>)
 
 internal fun compareTimes(one: String, other: String): Int = millisOf(one).compareTo(millisOf(other))
 
-private fun millisOf(time: String): Long = OffsetDateTime.parse(time).toInstant().toEpochMilli()
+private fun millisOf(time: String): Long = instantOf(time).toEpochMilli()
 
 private val lastRemoval =
     Comparator<Removal> { one, other -> compareTimes(one.at, other.at) }.thenComparing { it.by.id }
