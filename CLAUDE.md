@@ -51,9 +51,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
   to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
-  `ica-accounts.ts` the sign-ins. `ica-goods.ts` keeps what ICA calls its goods. The password is never saved or logged.
-  `testing/ica.ts` is an ICA for tests: change it only to what the real one has been seen to answer. `docs/ICA.md` has the
-  rules.
+  `ica-accounts.ts` the sign-ins. `ica-names.ts` tells which name of an item ICA gets, and `ica-goods.ts` keeps what ICA
+  calls its goods. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to what the
+  real one has been seen to answer. `docs/ICA.md` has the rules.
 - `apps/backend/src/serve.ts` is the server that `server.ts` starts. A tryout gives it other `deps`.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not

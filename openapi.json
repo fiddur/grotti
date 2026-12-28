@@ -5532,12 +5532,24 @@
             "type": "string"
           },
           "name": {
+            "type": "string",
+            "description": "What it is called on the list"
+          },
+          "name_there": {
+            "type": "string",
+            "description": "The name that ICA got"
+          },
+          "thing_id": {
+            "nullable": true,
+            "description": "The thing in the pantry whose Swedish name ICA gets. Null when the name on the list is what to change",
             "type": "string"
           }
         },
         "required": [
           "item_id",
-          "name"
+          "name",
+          "name_there",
+          "thing_id"
         ],
         "description": "An item that ICA does not know by its name"
       },

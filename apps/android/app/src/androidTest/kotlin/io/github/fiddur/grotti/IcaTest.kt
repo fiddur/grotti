@@ -10,9 +10,15 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.AddItemsInput
+import io.github.fiddur.grotti.api.models.AddThingsInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.ListLang
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.NewLangName
+import io.github.fiddur.grotti.api.models.NewThing
+import io.github.fiddur.grotti.api.models.UpdateListInput
 import io.github.fiddur.grotti.api.models.UpdateServerSettingsInput
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
@@ -21,12 +27,15 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 private const val HERE = "Helghandling"
 private const val THERE = "Handla"
 
 private const val NUMBER = "199001019802"
 private const val PASSWORD = "Långt lösenord 7"
+
+private const val RICE = "Porridge rice"
 
 /** Shops as Elin from a list that is linked to the made-up ICA in `tryouts/with-made-up-ica.ts`. */
 @OptIn(ExperimentalTestApi::class)
@@ -45,9 +54,10 @@ class IcaTest {
     private val elin = Grotti(server, BuildConfig.VERSION_NAME, { null }, browserOf("cookie"))
     private val ica = server.replaceAfterLast(":", "3002")
 
+    private val homeId by lazy { runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id } }
+
     private val listId by lazy {
         runBlocking {
-            val homeId = elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id
             val list = elin.lists.createList(CreateListInput(HERE, homeId)).list
             elin.items.addItems(list.id, AddItemsInput(listOf(NewItem("Mjölk", amount = 2.0, unit = "l"), NewItem("Äpplen"))))
             list.id
@@ -59,6 +69,9 @@ class IcaTest {
         toServer.newCall(Request.Builder().url("$ica$does").build()).execute().use { it.body.string() }
 
     private suspend fun item(name: String): Item? = elin.lists.getList(listId).items.find { it.name == name }
+
+    private suspend fun removeRice() =
+        elin.pantry.getPantry(homeId).things.filter { it.removed == null && it.name == RICE }.forEach { elin.pantry.removeThing(it.id) }
 
     private fun leave() = runBlocking {
         rule.activity.phone.forgetInvitation()
@@ -78,6 +91,7 @@ class IcaTest {
         runBlocking {
             elin.ica.disconnectIca()
             elin.lists.deleteList(listId)
+            removeRice()
             elin.server.updateServerSettings(UpdateServerSettingsInput(icaOn = false))
         }
     }
@@ -116,6 +130,33 @@ class IcaTest {
         enter("Kardemumma")
         waitUntil("ICA has the name that was picked") { "Kardemumma" in atIca() && "Grottipåse" !in atIca() }
         goBack()
+    }
+
+    /** ICA gets the Swedish name from the pantry, so that is where to change it on a list in another language. */
+    private fun leadsToThePantry() = with(hands) {
+        runBlocking {
+            removeRice()
+            val swedish = listOf(NewLangName(Lang.SV, "Grötris extra fin"))
+            elin.pantry.addThings(homeId, AddThingsInput(listOf(NewThing(RICE, langNames = swedish))))
+            elin.lists.updateList(listId, UpdateListInput(lang = ListLang.EN))
+            elin.items.addItems(listId, AddItemsInput(listOf(NewItem(RICE))))
+        }
+        waitUntil("ICA has the Swedish name") { "Grötris extra fin" in atIca() }
+        openIca()
+        waitFor(R.string.ica_got_name, "Grötris extra fin")
+        picture("ica-not-known-in-pantry")
+        press(RICE)
+        press(R.string.name_and_more)
+        val swedish = Locale.forLanguageTag("sv").getDisplayLanguage(Locale.forLanguageTag(say(R.string.language_tag)))
+        write(hasText(say(R.string.name_in, swedish)), "grötri")
+        waitFor(R.string.ica_calls_it)
+        picture("thing-ica-name")
+        press("Grötris")
+        press(R.string.save)
+        waitUntil("ICA places it") { Regex("\"articleGroupId\":9[^}]*\"Grötris\"").containsMatchIn(atIca()) }
+        goBack()
+        goBack()
+        runBlocking { elin.lists.updateList(listId, UpdateListInput(lang = ListLang.AS_WRITTEN)) }
     }
 
     @Test
@@ -157,6 +198,7 @@ class IcaTest {
         waitUntil("It is ticked there") { Regex("\"isStrikedOver\":true").findAll(atIca()).count() == 1 }
 
         takesNamesFromIca()
+        leadsToThePantry()
 
         atIca("/sign-out")
         openIca()

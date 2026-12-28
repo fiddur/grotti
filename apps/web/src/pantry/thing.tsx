@@ -53,6 +53,10 @@ const NamesIn = ({
 
   const change = (changed: LangName) =>
     onNames(names.map((one) => (one.lang === changed.lang ? changed : one)))
+  const isNew = ({ lang, name }: LangName) =>
+    name !== (thing.lang_names?.find((one) => one.lang === lang)?.name ?? '')
+  const written = useRef(new Set<Lang>())
+  for (const one of names) if (isNew(one)) written.current.add(one.lang)
   const isAsIca = (lang: Lang) =>
     isIcaName(
       thing,
@@ -71,8 +75,12 @@ const NamesIn = ({
             autocomplete="off"
             maxLength={LONGEST_NAME}
           />
-          {isAsIca(lang) && name !== (thing.lang_names ?? []).find((one) => one.lang === lang)?.name ? (
-            <Goods here={here} written={name} onPick={(picked) => change({ lang, name: picked })} />
+          {written.current.has(lang) && isAsIca(lang) ? (
+            <Goods
+              here={here}
+              written={isNew({ lang, name }) ? name : ''}
+              onPick={(picked) => change({ lang, name: picked })}
+            />
           ) : null}
         </Fragment>
       ))}

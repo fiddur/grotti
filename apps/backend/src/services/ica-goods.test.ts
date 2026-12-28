@@ -95,7 +95,8 @@ describe('what ICA calls its goods', () => {
 })
 
 describe('the answer about goods, which nobody has seen from the real ICA', () => {
-  const goods = [{ name: 'Mjölk', parentId: 10 }, { name: 'Ägg', parentId: 10 }, { id: 3 }, 'Smör']
+  const names = Array.from({ length: 100 }, (_, at) => `Vara ${String(at)}`)
+  const goods = [...names.map((name) => ({ name, parentId: 10 })), { id: 3 }, 'Smör']
   const namesFrom = (answer: unknown) =>
     goodsAtIca(() => Promise.resolve({ status: 200, body: JSON.stringify(answer) }))
 
@@ -104,7 +105,7 @@ describe('the answer about goods, which nobody has seen from the real ICA', () =
     ['a list in a field', { latestChange: 'x', articles: goods }],
     ['a list beside a shorter one', { articleGroups: [{ name: 'Mejeri' }], articles: goods }],
   ])('can be %s', async (_, answer) => {
-    expect(await namesFrom(answer)).toEqual(['Mjölk', 'Ägg'])
+    expect(await namesFrom(answer)).toEqual(names)
   })
 
   it.each([
@@ -113,6 +114,26 @@ describe('the answer about goods, which nobody has seen from the real ICA', () =
     ['a text', 'nej'],
   ])('is refused when it has %s', async (_, answer) => {
     await expect(namesFrom(answer)).rejects.toThrow('ICA does not answer as it should')
+  })
+
+  it.each([
+    [
+      'departments with goods in them',
+      ['Mejeri', 'Bröd'].map((name) => ({ name, articles: goods })),
+      'the goods: 2 could be read in 2 × { name: string, articles: 102 × { name: string, parentId: number } }',
+    ],
+    [
+      'goods further in',
+      { data: { articles: goods }, at: null, more: [] },
+      'the goods: 0 could be read in { data: { articles: 102 × { name: string, parentId: number } }, at: null, more: [] }',
+    ],
+    [
+      'names in another field',
+      { articles: names.map((Name) => ({ Name })) },
+      'the goods: 0 could be read in { articles: 100 × { Name: string } }',
+    ],
+  ])('tells its shape, and nothing that is in it, when it has %s', async (_, answer, message) => {
+    await expect(namesFrom(answer)).rejects.toMatchObject({ cause: { message } })
   })
 })
 
@@ -151,12 +172,59 @@ describe('what ICA does not know', () => {
     const unknown = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.not_placed
     const item = (await ask(elin, 'get_list', { list_id })).items.find(({ name }) => name === 'Grottipåse')
 
-    expect(await unknown()).toEqual([{ item_id: item?.id, name: 'Grottipåse' }])
+    expect(await unknown()).toEqual([
+      { item_id: item?.id, name: 'Grottipåse', name_there: 'Grottipåse', thing_id: null },
+    ])
     await ask(elin, 'update_item', { list_id, item_id: item?.id ?? '', name: 'Bananer' })
     await later(1000)
     await later(5000)
     expect(there.rows.find((row) => row['productName'] === 'Bananer')).toMatchObject({ articleGroupId: 5 })
     expect(await unknown()).toEqual([])
+  })
+
+  it.each(['en', 'as_written'] as const)(
+    'is told with the thing in the pantry that gave ICA another name than the list shows, %s',
+    async (lang) => {
+      const { ask, elin, household_id, list_id, link, later } = openServer()
+      await ask(elin, 'add_things', {
+        household_id,
+        things: [
+          { name: 'Porridge rice', lang_names: [{ lang: 'sv', name: 'Grötris extra fin' }] },
+          { name: 'Grottpåse', lang_names: [{ lang: 'sv', name: 'Mjölk' }] },
+        ],
+      })
+      const [thing] = (await ask(elin, 'find_things', { household_id, q: 'Porridge' })).things
+      await ask(elin, 'update_list', { list_id, lang })
+      await ask(elin, 'add_items', { list_id, items: [{ name: 'Porridge rice' }, { name: 'Grottpåse' }] })
+      await link()
+      const unknown = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.not_placed
+
+      expect(await unknown()).toMatchObject([
+        { name: 'Porridge rice', name_there: 'Grötris extra fin', thing_id: thing?.id },
+      ])
+      await ask(elin, 'update_thing', {
+        thing_id: thing?.id ?? '',
+        lang_names: [{ lang: 'sv', name: 'Grötris' }],
+      })
+      await later(1000)
+      await later(5000)
+      expect(await unknown()).toEqual([])
+      expect((await ask(elin, 'get_list', { list_id })).items.map(({ thing_id }) => thing_id)).toContain(
+        thing?.id,
+      )
+    },
+  )
+
+  it('is changed on the list when the list and ICA have the same name', async () => {
+    const { ask, elin, household_id, list_id, link } = openServer()
+    await ask(elin, 'add_things', { household_id, things: [{ name: 'Grottipåse' }] })
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }, { name: 'Grottipåse' }] })
+    await link()
+    const status = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.not_placed
+
+    expect(await status()).toMatchObject([{ name_there: 'Grottipåse', thing_id: null }])
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    expect(await status()).toMatchObject([{ name_there: 'Grottipåse', thing_id: expect.any(String) }])
   })
 
   it('is not told about anything when ICA has stopped sorting', async () => {

@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,13 +92,16 @@ fun IcaWaits(who: IcaWaitsFor, onSignIn: () -> Unit) = when (who) {
     ) {}
 }
 
-private class AboutIca(val list: ListSummary?, val personId: String?)
+private class AboutIca(val list: ListSummary?, val personId: String?, val seesPantry: Boolean)
 
 /** How one list goes with one in ICA, or the way there: signing in, and choosing which. */
 @Composable
 fun IcaScreen(account: Account, listId: String, ways: Ways) {
     val onBack = ways.back
-    val found by account.here(listId) { AboutIca(lists.list(listId)?.list, me?.id) }
+    val found by account.here(listId) {
+        val list = lists.list(listId)?.list
+        AboutIca(list, me?.id, copy.households().any { it.id == list?.householdId })
+    }
     val about = found ?: return
     val list = about.list
     val status = reading(account, list?.icaName, list?.icaState) { ica.getIcaStatus() }
@@ -119,8 +123,8 @@ fun IcaScreen(account: Account, listId: String, ways: Ways) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (!it.available) Problem(stringResource(R.string.ica_off))
                     if (link != null) {
-                        Linked(account, list, link, about.personId, it, status.put, status.again, onStopped = onBack) { itemId ->
-                            ways.openItem(ToOpen.OnList(listId, itemId))
+                        Linked(account, list, link, about.personId, it, status.put, status.again, onStopped = onBack) {
+                            NotKnown(link.notPlaced.orEmpty(), { one -> one.placeToChange(listId, about.seesPantry) }, ways.openItem)
                         }
                     } else if (it.available) {
                         Intro(stringResource(R.string.ica_link_text))
@@ -289,16 +293,48 @@ private fun Mark(state: IcaLinkState) {
     )
 }
 
-/** What ICA does not recognise, so that it cannot say where in the store it is. */
+private fun IcaUnknown.placeToChange(listId: String, seesPantry: Boolean): ToOpen? {
+    val thing = thingId ?: return ToOpen.OnList(listId, itemId)
+
+    return if (seesPantry) ToOpen.InPantry(thing) else null
+}
+
+/**
+ * What ICA does not recognise, so that it cannot say where in the store it is. What has another name on the list than in
+ * ICA got that from the pantry, and is changed there by those who see it.
+ */
 @Composable
-private fun NotKnown(items: List<IcaUnknown>, onItem: (itemId: String) -> Unit) {
+private fun NotKnown(items: List<IcaUnknown>, placeOf: (IcaUnknown) -> ToOpen?, onOpen: (ToOpen) -> Unit) {
     if (items.isEmpty()) return
+    val (onList, inPantry) = items.partition { it.thingId == null }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.ica_not_known), Modifier.semantics { heading() }, style = Type.heading)
-        Hint(stringResource(R.string.ica_not_known_text))
-        Rows(items.map { { GoTo(Icons.lists, it.name, null) { onItem(it.itemId) } } })
+        NotKnownIn(onList, R.string.ica_not_known_text, Icons.lists, placeOf, onOpen)
+        NotKnownIn(inPantry, R.string.ica_not_known_pantry_text, Icons.pantry, placeOf, onOpen)
     }
+}
+
+@Composable
+private fun NotKnownIn(
+    items: List<IcaUnknown>,
+    @StringRes text: Int,
+    icon: ImageVector,
+    placeOf: (IcaUnknown) -> ToOpen?,
+    onOpen: (ToOpen) -> Unit,
+) {
+    if (items.isEmpty()) return
+
+    Hint(stringResource(text))
+    Rows(
+        items.map { one ->
+            {
+                val there = if (one.nameThere == one.name) null else stringResource(R.string.ica_got_name, one.nameThere)
+                val place = placeOf(one)
+                if (place == null) Line(icon, one.name, there, onClick = null) else GoTo(icon, one.name, there) { onOpen(place) }
+            }
+        },
+    )
 }
 
 @Composable
@@ -311,7 +347,7 @@ private fun Linked(
     onChanged: (IcaStatus) -> Unit,
     onFailed: () -> Unit,
     onStopped: () -> Unit,
-    onItem: (itemId: String) -> Unit,
+    notKnown: @Composable () -> Unit,
 ) {
     val isMine = link.through.id == personId
     val mustSignIn = status.available && link.state == IcaLinkState.SIGN_IN_AGAIN
@@ -338,7 +374,7 @@ private fun Linked(
     if (mustSignIn && isMine) {
         SignInToIca(account, onChanged)
     } else {
-        NotKnown(link.notPlaced.orEmpty(), onItem)
+        notKnown()
         WhatGoesWhere()
         Hint(stringResource(R.string.ica_when_put_away))
     }

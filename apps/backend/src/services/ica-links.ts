@@ -17,6 +17,7 @@ import { icaConnection, icaLink } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { listSeen, listsSeen } from './access.ts'
 import { authorOf } from './authors.ts'
+import { namedForIca } from './ica-names.ts'
 import { NOTHING_AGREED } from './ica-rules.ts'
 import { syncOnce } from './ica-sync.ts'
 import { readItems } from './items.ts'
@@ -58,9 +59,12 @@ export const linkOf = (db: Database, list_id: string): Row | undefined =>
 
 const asLink = (db: Database, row: Row): IcaLink[] => {
   const { list_id, ica_name, account_id, state, last_sent_at, last_fetched_at } = row
-  const not_placed = readItems(db, row.not_placed, null)
-    .filter(({ removed }) => removed === null)
-    .map((one) => ({ item_id: one.id, name: nameHere(one) }))
+  const items = readItems(db, row.not_placed, null).filter(({ removed }) => removed === null)
+  const not_placed = namedForIca(db, list_id, items).map(({ one, ...rest }) => ({
+    item_id: one.id,
+    name: nameHere(one),
+    ...rest,
+  }))
   const through = personById(db, account_id)
 
   return through === null

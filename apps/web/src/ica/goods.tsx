@@ -34,6 +34,9 @@ const useGoods = ({ contact }: Here, written: string): string[] => {
   return found?.q === q ? found.names : []
 }
 
+const focusField = (picked: HTMLElement) =>
+  picked.closest('.goods')?.previousElementSibling?.querySelector('input')?.focus()
+
 export const Goods = ({
   here,
   written,
@@ -50,6 +53,7 @@ export const Goods = ({
     <div
       class={isAnswered ? 'goods' : 'goods only-room'}
       role="group"
+      data-still="goods"
       aria-label={here.say('ica_calls_it')}
       onMouseDown={(event) => event.preventDefault()}
     >
@@ -60,7 +64,10 @@ export const Goods = ({
           type="button"
           class="chip"
           data-still={`goods ${name}`}
-          onClick={() => onPick(name)}
+          onClick={({ currentTarget }) => {
+            if (currentTarget === document.activeElement) focusField(currentTarget)
+            onPick(name)
+          }}
         >
           {name}
         </button>

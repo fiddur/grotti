@@ -434,6 +434,25 @@ const rawOf = ({ name, amount, unit, is_ticked }: IcaRow) => ({
 
 const GoodSchema = z.object({ name: z.string().trim().min(1).max(200) })
 
+const FEWEST_GOODS = 100
+const MOST_FIELDS = 12
+const LONGEST_FIELD = 40
+const DEEPEST = 4
+const LONGEST_SHAPE = 1000
+
+const shapeOf = (one: unknown, deep = 0): string => {
+  if (typeof one !== 'object' || one === null) return one === null ? 'null' : typeof one
+  if (deep === DEEPEST) return '…'
+  if (Array.isArray(one) && one.length === 0) return '[]'
+  if (Array.isArray(one)) return `${String(one.length)} × ${shapeOf(one[0], deep + 1)}`
+  const every = Object.entries(one)
+  const fields = every
+    .slice(0, MOST_FIELDS)
+    .map(([field, value]) => `${field.slice(0, LONGEST_FIELD)}: ${shapeOf(value, deep + 1)}`)
+
+  return `{ ${[...fields, ...(every.length > MOST_FIELDS ? ['…'] : [])].join(', ')} }`
+}
+
 const namesOf = (all: unknown): string[] =>
   Array.isArray(all) ? all.flatMap((one) => GoodSchema.safeParse(one).data?.name ?? []) : []
 
@@ -445,7 +464,11 @@ export const goodsAtIca = async (ask_ica: AskIca): Promise<string[]> => {
   )
   const lists = [namesOf(answer), ...Object.values(answer).map(namesOf)]
   const names = lists.reduce((most, some) => (some.length > most.length ? some : most))
-  if (names.length === 0) throw icaFailed('the goods: there is none that can be read')
+  if (names.length < FEWEST_GOODS) {
+    throw icaFailed(
+      `the goods: ${String(names.length)} could be read in ${shapeOf(answer).slice(0, LONGEST_SHAPE)}`,
+    )
+  }
 
   return names
 }

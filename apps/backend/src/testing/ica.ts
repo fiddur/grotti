@@ -83,7 +83,14 @@ const placeOf = (name: unknown): Fields => {
   return group === undefined ? {} : { articleGroupId: group, articleGroupIdExtended: group }
 }
 
-const goods = Object.entries(GOODS).map(([name, parentId], at) => ({
+const OTHERS = 100
+
+const others = Array.from({ length: OTHERS }, (_, at): [string, number] => [
+  `Påhittad vara ${String(at + 1)}`,
+  9,
+])
+
+const goods = [...Object.entries(GOODS), ...others].map(([name, parentId], at) => ({
   id: at + 1,
   name,
   pluralName: null,

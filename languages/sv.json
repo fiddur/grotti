@@ -548,6 +548,8 @@
     "ica_calls_it": "Hos ICA heter det",
     "ica_not_known": "Det här känner ICA inte igen",
     "ica_not_known_text": "Då vet ICA inte var i butiken varorna finns. Byt till namn som ICA har.",
+    "ica_not_known_pantry_text": "ICA får de svenska namnen från skafferiet. Ge varorna namn där som ICA har, så vet ICA var i butiken de finns.",
+    "ica_got_name": "ICA fick namnet ”{name}”",
     "ica_stop": "Ta bort kopplingen till ICA",
     "ica_stop_text": "Det som står på listorna finns kvar på båda.",
     "ica_stop_who": "Bara {name} och den som skapade listan kan ta bort kopplingen.",

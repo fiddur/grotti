@@ -12,7 +12,17 @@ export const IcaLinkStateSchema = named(
 export const IcaUnknownSchema = named(
   'IcaUnknown',
   'An item that ICA does not know by its name',
-  z.object({ item_id: z.string(), name: z.string() }),
+  z.object({
+    item_id: z.string(),
+    name: z.string().describe('What it is called on the list'),
+    name_there: z.string().describe('The name that ICA got'),
+    thing_id: z
+      .string()
+      .nullable()
+      .describe(
+        'The thing in the pantry whose Swedish name ICA gets. Null when the name on the list is what to change',
+      ),
+  }),
 )
 
 export const IcaGoodsSchema = named(

@@ -1,6 +1,6 @@
-import type { Change, Item, ListLang, Thing } from '@grotti/shared'
+import type { Change, Item } from '@grotti/shared'
 
-import { isSamePerson, rights, wasMainName } from '@grotti/shared'
+import { isSamePerson, rights } from '@grotti/shared'
 import { eq } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -12,6 +12,7 @@ import { account, list } from '../db/schema.ts'
 import { listsSeenBy } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { lastSeq } from './changes.ts'
+import { namedForIca } from './ica-names.ts'
 import {
   howItStands,
   isForIca,
@@ -26,10 +27,10 @@ import {
   withAdded,
 } from './ica-rules.ts'
 import { icaFailed } from './ica.ts'
-import { itemIdsNamed, itemsOn, nameOn, readItems } from './items.ts'
+import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { addItems, changeItem, removeItem, setItemAmount, updateItem } from './list-items.ts'
 import { settingsOf } from './settings.ts'
-import { readThings, thingNamed } from './things.ts'
+import { thingNamed } from './things.ts'
 
 export interface IcaReading {
   name: string
@@ -57,8 +58,6 @@ export type Synced =
 
 const ICA = 'ica'
 
-const ICA_SPEAKS = { lang: 'sv' } as const
-
 const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | undefined => {
   const found = deps.db.select().from(account).where(eq(account.id, account_id)).get()
   if (found === undefined || found.paused_at !== null || !settingsOf(deps.db).ica_on) return undefined
@@ -85,30 +84,11 @@ const callThrough = (deps: Deps, account_id: string, now: Date): SignedInCall | 
   }
 }
 
-const nameAtIca = (lang: ListLang | undefined, written: string, thing: Thing | undefined): string =>
-  nameOn(
-    ICA_SPEAKS,
-    written,
-    thing !== undefined && lang === 'as_written' && wasMainName(thing, written)
-      ? { ...thing, name: written }
-      : thing,
-  )
-
-const oursOn = (db: Database, list_id: string): Ours[] => {
-  const lang = db.select({ lang: list.lang }).from(list).where(eq(list.id, list_id)).get()?.lang
-  const items = itemsOn(db, list_id, null).filter(isForIca)
-  const things = new Map(
-    readThings(
-      db,
-      items.flatMap(({ thing_id }) => thing_id ?? []),
-    ).map((one) => [one.id, one]),
-  )
-
-  return items.map((one) => ({
+const oursOn = (db: Database, list_id: string): Ours[] =>
+  namedForIca(db, list_id, itemsOn(db, list_id, null).filter(isForIca)).map(({ one, name_there }) => ({
     ...oursOf(one),
-    name: nameAtIca(lang, one.name, things.get(one.thing_id ?? '')),
+    name: name_there,
   }))
-}
 
 const thingNamedOn = (db: Database, list_id: string): ThingNamed => {
   const household_id = db.select().from(list).where(eq(list.id, list_id)).get()?.household_id ?? null
