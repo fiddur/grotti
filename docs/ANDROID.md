@@ -120,8 +120,8 @@ that it is signed in to.
 - `Sync` sends what waits, and then reads what others have done. `Live` runs it while the app is open: when the server
   says on `/api/events` that something has happened, when the phone gets or loses its connection, and now and then. It
   also tells the server which list is on the screen, and learns who else is there.
-- When nobody answers a new connection within 5 seconds, the app connects once more before it gives up
-  (`core/ConnectingAgain.kt`). That happens when a phone changes networks. What has been sent is never sent again that way.
+- When nobody answers a new connection, the app connects once more before it gives up (`core/ConnectingAgain.kt`). That
+  happens when a phone changes networks. What has been sent is never sent again that way.
 - When the app is put away with something waiting, Android runs `SendJob` once there is a connection. If something that
   the person removed turns out to be kept, since someone else had changed it, they get a notification that leads to it.
   They also get one when a list they had changed is gone. The app asks whether they want that the first time something
