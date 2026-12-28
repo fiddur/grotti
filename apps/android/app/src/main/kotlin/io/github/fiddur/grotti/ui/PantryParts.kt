@@ -217,7 +217,7 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
         Text(whoDid(stock, me, now), style = Type.small, color = colors.textSoft)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PlainButton(
-                stringResource(R.string.move_some),
+                stringResource(R.string.move_it),
                 {
                     held.save()
                     isMoving = true
@@ -242,7 +242,7 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
             shown,
             stringResource(R.string.move_thing, thing.name),
             stringResource(R.string.move_to),
-            stringResource(R.string.move_some),
+            stringResource(R.string.move_it),
             notIn = listOf(placeId),
             text = if (placeId == null) stringResource(R.string.move_from_nowhere) else stringResource(R.string.move_from, place),
             below = stringResource(R.string.move_all_hint),

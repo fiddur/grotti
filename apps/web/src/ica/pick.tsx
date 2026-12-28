@@ -60,7 +60,7 @@ const Choosing = ({
     ...there.map(({ id, name, item_count: count }) => ({
       id,
       name,
-      text: say(count === 0 ? 'ica_left_none' : count === 1 ? 'ica_left_one' : 'ica_left_many', { count }),
+      text: say(count === 0 ? 'ica_left_none' : 'ica_left', { count }),
     })),
     { id: NEW, name: say('ica_new'), text: say('ica_new_text', { name: list.name }) },
   ]

@@ -58,6 +58,11 @@ pnpm dev:web       # http://localhost:5173, passes the rest on to the backend
 pnpm check && pnpm test
 ```
 
+## Translate it
+
+Grotti speaks Swedish and English. Each language is one file, and [Translating](docs/TRANSLATING.md) tells how to add
+yours.
+
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE). The fonts Figtree and Gabarito are under the

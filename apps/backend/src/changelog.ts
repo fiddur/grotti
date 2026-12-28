@@ -13,6 +13,10 @@ export const releases: Release[] = [
         sv: 'Slå ihop två rader som är samma sak, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
       },
+      {
+        sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
+        en: 'Grotti can now be translated into more languages. docs/TRANSLATING.md on GitHub tells how',
+      },
     ],
   },
   {

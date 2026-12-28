@@ -456,6 +456,22 @@
     }
   },
   {
+    "text": "3 skivor av brödet",
+    "item": {
+      "name": "brödet",
+      "amount": 3,
+      "unit": "skiva"
+    }
+  },
+  {
+    "text": "2 pkt Of Course choklad",
+    "item": {
+      "name": "Of Course choklad",
+      "amount": 2,
+      "unit": "pkt"
+    }
+  },
+  {
     "text": "500 g of flour",
     "item": {
       "name": "flour",

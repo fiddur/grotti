@@ -1,3 +1,5 @@
+import io.github.fiddur.grotti.languages.SpokenLanguages
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -14,6 +16,18 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+val repository = rootDir.resolve("../..")
+
+val spokenLanguages = tasks.register<SpokenLanguages>("spokenLanguages") {
+    languages = repository.resolve("languages")
+    api = repository.resolve("openapi.json")
+    folder = layout.buildDirectory.dir("generated/languages")
+}
+
+sourceSets.main {
+    kotlin.srcDir(spokenLanguages)
+}
+
 dependencies {
     api(project(":api"))
     testImplementation(libs.coroutines.test)
@@ -21,8 +35,6 @@ dependencies {
     testImplementation(libs.mockwebserver)
     testImplementation(libs.sqlite.jdbc)
 }
-
-val repository = rootDir.resolve("../..")
 
 tasks.test {
     useJUnitPlatform()

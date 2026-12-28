@@ -18,13 +18,13 @@ it('speaks as the account says when the answer comes from a server that does not
 })
 
 it('speaks as the browser when only a newer version knows the language', () => {
-  const own = { lang: 'de', lang_from: 'person' } as const
-  const usual = { lang: 'de', lang_from: 'server' } as const
+  const own = { lang: 'tlh', lang_from: 'person' } as const
+  const usual = { lang: 'tlh', lang_from: 'server' } as const
 
   expect(langFor({ me: own, chosen: undefined, server: 'auto', device: 'en' })).toBe('en')
-  expect(langFor({ me: usual, chosen: undefined, server: 'de', device: 'en' })).toBe('en')
-  expect(langFor({ me: usual, chosen: 'sv', server: 'de', device: 'en' })).toBe('sv')
-  expect(langFor({ me: null, chosen: undefined, server: 'de', device: 'en' })).toBe('en')
+  expect(langFor({ me: usual, chosen: undefined, server: 'tlh', device: 'en' })).toBe('en')
+  expect(langFor({ me: usual, chosen: 'sv', server: 'tlh', device: 'en' })).toBe('sv')
+  expect(langFor({ me: null, chosen: undefined, server: 'tlh', device: 'en' })).toBe('en')
 })
 
 it('shows someone who has not signed in what they chose, the server’s language or the browser’s', () => {

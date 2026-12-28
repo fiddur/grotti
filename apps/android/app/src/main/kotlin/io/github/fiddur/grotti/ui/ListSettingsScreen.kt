@@ -30,7 +30,7 @@ fun ListSettingsScreen(account: Account, listId: String, onBack: () -> Unit) {
 
     FullPage {
         PageHeader(stringResource(R.string.name_and_sorting), list?.name.orEmpty(), onBack)
-        if (list == null) Said(stringResource(R.string.list_gone)) else Settings(account, list, onBack)
+        if (list == null) Said(stringResource(R.string.list_gone_or_hidden)) else Settings(account, list, onBack)
     }
 }
 
