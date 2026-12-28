@@ -143,7 +143,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await staysWhile(ok, page, 'the connection is back', () => connect(elin))
   const close = await page.locator('.sent-now .round').boundingBox()
   await staysWhile(ok, page, 'it is told so no more', () =>
-    page.locator('.sent-now').waitFor({ state: 'detached' }),
+    page.locator('.sent-now').waitFor({ state: 'detached', timeout: 20_000 }),
   )
   const were = await ticked(page)
   await page.mouse.click((close?.x ?? 0) + 10, (close?.y ?? 0) + 10)
