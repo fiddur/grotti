@@ -1,6 +1,7 @@
 import type { Lang } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
+import { hasId } from '@grotti/shared'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -14,8 +15,15 @@ export const STILL = 4000
 const ELSEWHERE = 1000
 
 export const createStill = (now: () => number) => {
-  const state: { places: PlacedGroup[] | undefined; until: number; free_until: number; is_due: boolean } = {
+  const state: {
+    places: PlacedGroup[] | undefined
+    landed: readonly string[]
+    until: number
+    free_until: number
+    is_due: boolean
+  } = {
     places: undefined,
+    landed: [],
     until: 0,
     free_until: 0,
     is_due: false,
@@ -23,9 +31,23 @@ export const createStill = (now: () => number) => {
   const isFree = () => state.is_due || now() < state.free_until
 
   return {
-    show: (shown: ShownList, lang: Lang): { groups: PlacedGroup[]; has_moved: boolean } => {
-      const next = placed(groupsOf(shown, lang))
+    show: (
+      shown: ShownList,
+      lang: Lang,
+      landed: readonly string[] = [],
+    ): { groups: PlacedGroup[]; has_moved: boolean; has_landed: boolean } => {
+      const next = placed(groupsOf(shown, lang, landed))
       const { places } = state
+      const there = landed.filter(
+        (id) => state.landed.includes(id) || shown.items.some((item) => hasId(item, id)),
+      )
+      const has_landed = there.some((id) => !state.landed.includes(id))
+      const is_done = there.length === 0 && state.landed.length > 0
+      if (has_landed || is_done) {
+        state.until = 0
+        state.is_due = true
+      }
+      state.landed = there
       if (places !== undefined && now() >= state.until && !isFree() && isMoved(places, next)) {
         state.until = now() + STILL
       }
@@ -34,7 +56,7 @@ export const createStill = (now: () => number) => {
       state.is_due = false
       state.places = groups
 
-      return { groups, has_moved: places !== undefined && !isSame(places, groups) }
+      return { groups, has_moved: places !== undefined && !isSame(places, groups), has_landed }
     },
     touch: () => {
       state.until = now() + STILL
@@ -84,13 +106,14 @@ const inSight = ({ top, height }: Spot): boolean => height > 0 && top + height >
 export const useStill = (
   shown: ShownList,
   lang: Lang,
+  landed: readonly string[],
 ): { groups: PlacedGroup[]; rows: RefObject<HTMLDivElement> } => {
   const [still] = useState(() => createStill(() => performance.now()))
   const [, look] = useState(0)
   const rows = useRef<HTMLDivElement>(null)
   const touched_at = useRef<number>()
-  const { groups, has_moved } = still.show(shown, lang)
-  const before = has_moved ? spotsIn(rows.current).filter(inSight) : []
+  const { groups, has_moved, has_landed } = still.show(shown, lang, landed)
+  const before = has_moved && !has_landed ? spotsIn(rows.current).filter(inSight) : []
 
   const focused = has_moved ? focusedIn(rows.current) : undefined
 

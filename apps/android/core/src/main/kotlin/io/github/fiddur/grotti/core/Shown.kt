@@ -13,6 +13,7 @@ import io.github.fiddur.grotti.api.models.NewStock
 import io.github.fiddur.grotti.api.models.NewThing
 import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.PutAway
+import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SetStockInput
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
@@ -37,6 +38,7 @@ import io.github.fiddur.grotti.core.merge.thingToAddTo
 import io.github.fiddur.grotti.core.merge.thingToPutIn
 import io.github.fiddur.grotti.core.merge.withTotals
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -90,6 +92,14 @@ internal class OnTop(private val copy: LocalCopy, private val waiting: Waiting) 
     fun household(id: String, listIds: List<String>): Pair<Map<String, ItemsHere>, PantryHere?> =
         shown(listIds, setOf(id), doings()).let { it.lists to it.pantries[id] }
 
+    fun sections(listId: String): List<Section> {
+        val household = copy.list(listId)?.householdId
+        val listIds = if (household == null) emptyList() else copy.lists().filter { it.householdId == household }.map { it.id }
+        val names = waiting.unsent().filter { it.text("list_id") in listIds + listId }.mapNotNull { it.newSection }
+
+        return copy.sections(listId).with(names)
+    }
+
     private fun shown(listIds: List<String>, householdIds: Set<String>, doings: List<Doing>): Shown {
         val from = doings.filter { it.change.operation == "put_away" }.mapNotNull { it.change.text("list_id") }
             .filter { copy.list(it)?.householdId in householdIds }
@@ -107,8 +117,15 @@ internal class OnTop(private val copy: LocalCopy, private val waiting: Waiting) 
         val seen = copy.seen
 
         return waiting.unsent().mapIndexed { at, change ->
-            Doing(change, Made(seen + 1 + at, change.stamp.seen ?: (seen + at), authorOf(person), change.stamp.madeAt))
+            Doing(withSectionFound(change), Made(seen + 1 + at, change.stamp.seen ?: (seen + at), authorOf(person), change.stamp.madeAt))
         }
+    }
+
+    private fun withSectionFound(change: WaitingChange): WaitingChange {
+        val name = change.newSection ?: return change
+        val section = change.text("list_id")?.let(copy::sections).orEmpty().named(name)
+
+        return change.copy(input = JsonObject(change.input - "section_name" + ("section_id" to JsonPrimitive(section.id))))
     }
 }
 
@@ -147,6 +164,9 @@ private fun withHome(list: ItemsHere, pantry: PantryHere?): ItemsHere {
         },
     )
 }
+
+private val WaitingChange.newSection: String?
+    get() = if (operation == "update_item") text("section_name") else null
 
 private fun WaitingChange.isAbout(listId: String): Boolean = text("list_id")?.let { it == listId } ?: true
 

@@ -115,6 +115,27 @@ describe('the groups of a list', () => {
     ])
   })
 
+  it('have what was just added first, the latest at the top, until it is ticked', () => {
+    const given = shown([milk, apples, soap])
+    const names = (landed: string[], items = given) =>
+      groupsOf(items, 'sv', landed).map(({ kind, name, items: all }) => [
+        name || kind,
+        all.map((one) => one.name),
+      ])
+
+    expect(names(['Tvål', 'Mjölk'])).toEqual([
+      ['landed', ['Tvål', 'Mjölk']],
+      ['Frukt och grönt', ['Äpplen']],
+    ])
+    expect(names(['Tvål'], shown([milk, after(soap, at(5), 'ticked')]))).toEqual([
+      ['Mejeri och ägg', ['Mjölk']],
+      ['cart', ['Tvål']],
+    ])
+    expect(names(['Lättmjölk', 'Mjölk'], shown([{ ...milk, also_ids: ['Lättmjölk'] }]))).toEqual([
+      ['landed', ['Mjölk']],
+    ])
+  })
+
   it('have what was kept first, also when it is ticked', () => {
     const kept = after(after(milk, at(5, gun), 'ticked'), at(6, elin, 4), 'removed')
     expect(kept.kept).not.toBeNull()

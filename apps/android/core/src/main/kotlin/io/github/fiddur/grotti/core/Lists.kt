@@ -34,8 +34,11 @@ data class ShownList(
 /** What the server would not have, and the names of what it was about, as far as they are known. */
 data class RefusedChanges(val changes: List<WaitingChange>, val names: List<String>)
 
-/** What someone writes about an item. Null leaves it as it is, and an empty section is none. */
-data class NewDetails(val name: String?, val sectionId: String?)
+/**
+ * What someone writes about an item. Null leaves it as it is, and an empty section is none. The server makes the section
+ * [sectionName] if there is none with that name.
+ */
+data class NewDetails(val name: String? = null, val sectionId: String? = null, val sectionName: String? = null)
 
 class Lists(
     private val copy: LocalCopy,
@@ -62,7 +65,7 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), copy.sections(id), there, unsent, boughtIn(gone))
+            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(gone))
         }
     }
 
@@ -108,6 +111,7 @@ class Lists(
 
     fun forget(refused: RefusedChanges) = waiting.drop(*refused.changes.toTypedArray())
 
+    /** By [id] the item is found, also when it was on the list already. */
     fun add(listId: String, item: WrittenItem, thingId: String? = null, id: String = newId()) = make("add_items") {
         put("list_id", listId)
         putJsonArray("items") {
@@ -137,6 +141,7 @@ class Lists(
         on(listId, itemId)
         details.name?.let { put("name", it) }
         details.sectionId?.let { put("section_id", it) }
+        details.sectionName?.let { put("section_name", it) }
     }
 
     /** Only what was ticked when the person chose to clear, since others may tick more before this is sent. */

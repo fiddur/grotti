@@ -17,6 +17,7 @@ import { Dial } from './dial.tsx'
 import { FedBy } from './fed.tsx'
 import { IcaAgain, IcaMark } from './ica.tsx'
 import { findItem, ItemPanel } from './item.tsx'
+import { useLanding } from './landing.ts'
 import { type Asked, ListDialogs } from './menu.tsx'
 import { hasAnyLeft } from './places.ts'
 import { type OpenItem, Rows } from './rows.tsx'
@@ -30,7 +31,8 @@ const isPlainClick = ({ button, ctrlKey, metaKey, shiftKey, altKey }: MouseEvent
 const useMoving = (list_id: string) => {
   const { path, query, route } = useLocation()
   const at_list = `/lists/${list_id}`
-  const isAtList = path === at_list && query['add'] === undefined
+  const isAdding = path === at_list && query['add'] !== undefined
+  const isAtList = path === at_list && !isAdding
   const scrolled = useRef(0)
   const came_from_list = useRef(false)
 
@@ -49,9 +51,10 @@ const useMoving = (list_id: string) => {
 
   useLayoutEffect(() => {
     if (isAtList && scrolled.current > 0) scrollTo(0, scrolled.current)
-  }, [isAtList])
+    if (isAdding) scrollTo(0, 0)
+  }, [isAtList, isAdding])
 
-  return { route, goIn, goBack, at_list, isAdding: query['add'] !== undefined }
+  return { route, goIn, goBack, at_list, isAdding, isAtList }
 }
 
 const People = ({ shown: { list } }: { shown: ShownList }) => (
@@ -177,8 +180,9 @@ const Side = ({
 const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: string | undefined }) => {
   const { list } = shown
   const { live, household, households, choose } = here
-  const { route, goIn, goBack, at_list, isAdding } = useMoving(list.id)
-  const { groups, rows } = useStill(shown, here.lang)
+  const { route, goIn, goBack, at_list, isAdding, isAtList } = useMoving(list.id)
+  const { landed, land, adding } = useLanding(isAdding, isAtList, isPhone)
+  const { groups, rows } = useStill(shown, here.lang, landed)
   const hasLeft = hasAnyLeft(groups)
   const [asked, setAsked] = useState<Asked>()
   const [askedIca] = useState(list.ica_state === 'sign_in_again')
@@ -244,11 +248,13 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
             here={here}
             shown={shown}
             field={field}
+            section={adding}
             isAdding={isAdding}
             isEmpty={!hasLeft}
             onStart={() => {
               if (isPhone() && !isAdding) goIn(`${at_list}?add=1`)
             }}
+            onAdded={land}
           />
           <div class="all-things">
             {askedIca ? <IcaAgain here={here} list={list} onAsk={() => setAsked('ica')} /> : null}

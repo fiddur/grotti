@@ -10,7 +10,7 @@ import { AmountField } from '../amount-field.tsx'
 import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Comments } from '../comments.tsx'
-import { Button, Choice } from '../form.tsx'
+import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { MergeDialog } from '../merge.tsx'
@@ -18,6 +18,7 @@ import { canRemember, leftOfBoth, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
 import { NameField } from './name-field.tsx'
+import { SectionField } from './section-field.tsx'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
 interface InItem {
@@ -85,23 +86,6 @@ const Parts = ({ here, shown, item }: InItem) =>
       </ul>
     </section>
   )
-
-const Where = ({ here, shown, item }: InItem) => (
-  <Choice
-    label={here.say('section')}
-    value={shown.sections.find(({ id }) => id === item.section_id)?.id ?? ''}
-    options={[
-      { value: '', label: here.say('no_section') },
-      ...shown.sections.map(({ id, name }) => ({ value: id, label: name })),
-    ]}
-    onValue={(section_id) =>
-      void here.live.make({
-        operation: 'update_item',
-        input: { list_id: item.list_id, item_id: item.id, section_id },
-      })
-    }
-  />
-)
 
 const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
   const { list, sections } = shown
@@ -194,7 +178,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           ) : null}
         </p>
       )}
-      <Where here={here} shown={shown} item={item} />
+      <SectionField here={here} shown={shown} item={item} />
       {mergeable(shown, item).length > 1 ? (
         <div class="buttons">
           <Button onClick={() => setMerging(true)}>{say('merge')}</Button>

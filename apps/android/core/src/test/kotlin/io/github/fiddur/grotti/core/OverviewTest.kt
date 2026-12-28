@@ -127,6 +127,20 @@ class OverviewTest {
     }
 
     @Test
+    fun `has what was just added first, the last one at the top, until it is ticked`() {
+        val shown = ShownList(inStore, sections, listOf(apples, milk, yoghurt.copy(enough = true)))
+
+        assertEquals(
+            listOf("heading landed", "yoghurt", "milk", "heading section fruit", "apples"),
+            shown.sorted(listOf("yoghurt", "milk", "yoghurt")).rows().keys(),
+        )
+        assertEquals(
+            listOf("heading section fruit", "apples", "heading ticked", "milk"),
+            ShownList(inStore, sections, listOf(apples, milk.ticked())).sorted(listOf("milk")).rows().keys(),
+        )
+    }
+
+    @Test
     fun `keeps the lists where they were while the page is open`() {
         val food = changedAt("food", NOON)
         val tools = changedAt("tools", "2026-12-26T12:00:00.000Z")

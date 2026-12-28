@@ -1,8 +1,8 @@
 import type { Household, HouseholdRole, HouseholdSummary } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { sayIn } from '@grotti/shared'
-import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm'
+import { nameKey, sayIn } from '@grotti/shared'
+import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
@@ -24,7 +24,7 @@ import {
 } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
-import { householdRun, householdSeen, householdsSeen } from './access.ts'
+import { householdRun, householdSeen, householdsSeen, mustRunHousehold } from './access.ts'
 import { logChange } from './changes.ts'
 import { langOf } from './languages.ts'
 import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
@@ -307,6 +307,35 @@ const logItems = (db: Database, section_id: string, { by, at }: Doing): void => 
     const seq = logChange(db, { at, made_at: at, by, kind: 'item', object_id: id, did: 'details', ...where })
     db.update(item).set({ seq }).where(eq(item.id, id)).run()
   }
+}
+
+const MOST_SECTIONS = 100
+
+export const sectionNamed = (
+  db: Database,
+  viewer: Viewer,
+  household_id: string,
+  name: string,
+  doing: Doing,
+): { id: string; made: { seq: number; household: Household } | null } => {
+  const sections = sectionsOf(db, household_id)
+  const known = sections.find((one) => nameKey(one.name) === nameKey(name))
+  if (known !== undefined) return { id: known.id, made: null }
+  mustRunHousehold(db, viewer, household_id)
+  if (sections.length >= MOST_SECTIONS) throw refused('bad_request', 'The household has too many sections')
+  const id = newId()
+  const last = db
+    .select({ position: max(section.position) })
+    .from(section)
+    .where(eq(section.household_id, household_id))
+    .get()
+  db.insert(section)
+    .values({ id, household_id, name, position: (last?.position ?? -1) + 1 })
+    .run()
+  const seq = logHousehold(db, household_id, doing)
+  tellToReadAgain(db, household_id, doing)
+
+  return { id, made: { seq, household: getHousehold(db, viewer, household_id) } }
 }
 
 type Sections = ReadInputOf<'set_store_order'>['sections']
