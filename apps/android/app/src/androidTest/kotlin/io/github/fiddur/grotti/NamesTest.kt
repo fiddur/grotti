@@ -32,6 +32,9 @@ private const val LIST = "Till lägret"
 private const val MARSHMALLOWS = "Skumkanoner"
 private const val CORN = "Majskolvar"
 
+/** First in the alphabet, since only a few of all that the other tests have bought are shown. */
+private const val SHARED = "almonds"
+
 /** Shows a list in English, for things that have Swedish names in the pantry. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -139,7 +142,7 @@ class NamesTest {
     @Test
     fun tellsTwoThingsWithTheSameNameApart() = with(hands) {
         runBlocking {
-            things().forEach { elin.pantry.updateThing(it.id, UpdateThingInput(langNames = listOf(NewLangName(Lang.EN, "snacks")))) }
+            things().forEach { elin.pantry.updateThing(it.id, UpdateThingInput(langNames = listOf(NewLangName(Lang.EN, SHARED)))) }
             elin.lists.updateList(listId, UpdateListInput(lang = ListLang.EN))
             elin.lists.getList(listId).items.forEach { elin.items.tickItem(listId, it.id) }
             elin.items.clearTicked(listId)
@@ -148,8 +151,8 @@ class NamesTest {
         press(LIST)
         press(R.string.add)
         waitFor(R.string.often_bought)
-        waitFor(hasText("snacks") and hasText(MARSHMALLOWS, substring = true))
-        waitFor(hasText("snacks") and hasText(CORN, substring = true))
+        waitFor(hasText(SHARED) and hasText(MARSHMALLOWS, substring = true))
+        waitFor(hasText(SHARED) and hasText(CORN, substring = true))
         picture("same-names")
     }
 }
