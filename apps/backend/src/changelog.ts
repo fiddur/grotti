@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
+        sv: 'Klicka på en sak på listan för att ändra vad den heter. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
+        en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
+      },
+      {
         sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
         en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
       },

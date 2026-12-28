@@ -195,7 +195,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
     was_adding.current = isAdding
   }, [isAdding])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open !== undefined) {
       panel.current?.querySelector('h2')?.focus({ preventScroll: !isNarrow() })
       was_open.current = open
