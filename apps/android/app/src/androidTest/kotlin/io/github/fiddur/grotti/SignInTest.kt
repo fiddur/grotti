@@ -137,7 +137,7 @@ class SignInTest {
     /** As when the app was downloaded from the server at [address]. The tests' own app comes from no server. */
     private fun openAsDownloadedFrom(address: String): Phone {
         val app = rule.activity.application as GrottiApp
-        val phone = app.phoneFrom { address }
+        val phone = app.phoneFrom(address)
         rule.runOnUiThread {
             rule.activity.viewModelStore.clear()
             rule.activity.setContent { GrottiTheme { GrottiScreens(phone, app.updater) } }
@@ -186,6 +186,20 @@ class SignInTest {
 
         runBlocking { phone.leaveServer() }
         waitFor(R.string.sign_in_text, "other.invalid")
+    }
+
+    @Test
+    fun aButtonOnAPageComesBeforeTheServerThatTheAppCameFrom() {
+        val phone = openAsDownloadedFrom(madeUp.address)
+        waitFor(R.string.sign_in_text, here)
+
+        runBlocking { phone.comeBack("grotti://connect?address=${Uri.encode("https://other.invalid")}") }
+        waitFor(R.string.no_answer, "other.invalid")
+        waitFor(R.string.back_to_server, here)
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor(R.string.sign_in_text, here)
+        rule.onNodeWithText(say(R.string.no_answer, "other.invalid")).assertDoesNotExist()
     }
 
     @Test

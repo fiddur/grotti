@@ -60,6 +60,18 @@ To choose another server, or to sign in without the browser, people scan the QR 
 page, since another app could take a link that signs someone in. They can also write the address, or scan the code on
 `/app`.
 
+The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
+new refresh token before it uses the access token that came with it, since the old one stops working.
+
+An invitation is `<the server>/join#<token>`. Its page has "Open in the app", which is the link
+`grotti://join?address=<the server>&token=<token>`, and people can also scan or paste the invitation in the app. The
+server says which app to open: `APK_ID` is the id of the app that it carries. Someone who is signed in joins in the app.
+Someone new goes to the invitation's page in the browser and makes an account, and that page then goes on to sign in the
+phone too. The phone keeps the invitation until it is used or turned down.
+
+When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
+phone without them.
+
 ### How the app knows its server
 
 Every server hands out the same signed app, and none of them has the key. When a server sends `/app/grotti.apk`, it
@@ -72,19 +84,8 @@ address in it, so an update brings the address along.
 Since no signature covers the address, anyone who passes the file on can change it, just as they can send a link to a
 server of their own. So the app shows the server's name beside the button, and never connects before someone presses it.
 
-The address is the one the server was set up at. If it moves, people get the app with the new address from then on.
-
-The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
-new refresh token before it uses the access token that came with it, since the old one stops working.
-
-An invitation is `<the server>/join#<token>`. Its page has "Open in the app", which is the link
-`grotti://join?address=<the server>&token=<token>`, and people can also scan or paste the invitation in the app. The
-server says which app to open: `APK_ID` is the id of the app that it carries. Someone who is signed in joins in the app.
-Someone new goes to the invitation's page in the browser and makes an account, and that page then goes on to sign in the
-phone too. The phone keeps the invitation until it is used or turned down.
-
-When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
-phone without them.
+The address is the one the server was set up at. If it moves, new downloads get the new address. An app that is already
+on a phone gets it with its next update, and until then people choose "Use another server".
 
 ## How a Byggvir is connected
 
@@ -145,8 +146,9 @@ of. Android then installs it, and only if it has the same id and is signed with 
 The first time, people have to allow Grotti to install apps.
 
 Every build of `develop` in CI has a higher version than the one before, so the test app is offered each of them. Builds
-that you make yourself all have the version in `package.json`. The test app is therefore also offered another build of
-its own version.
+that you make yourself all have the version in `package.json`. A test app that was downloaded from a server is therefore
+also offered another build of its own version. One that was installed from a computer is not, since its file never is the
+same as the server's.
 
 ## The permanent key
 

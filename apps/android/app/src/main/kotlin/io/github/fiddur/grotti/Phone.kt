@@ -67,7 +67,8 @@ class Phone(
     private val installed: () -> InstalledApp,
     private val connect: (address: String) -> Grotti,
     private val accountOn: (address: String) -> Account,
-    readCameFrom: () -> String?,
+    /** The server that the app was downloaded from, which people can sign in to without saying where it is. */
+    val cameFrom: String?,
 ) {
     private val currentServer = MutableStateFlow(saved.getString(SERVER, null))
     private val currentAccount = MutableStateFlow(currentServer.value?.let(accountOn))
@@ -96,9 +97,6 @@ class Phone(
 
     /** The server that someone wants to connect to, by a button on its web pages. */
     val wanted: StateFlow<String?> = wantedServer
-
-    /** The server that the app was downloaded from, which people can sign in to without saying where it is. */
-    val cameFrom: String? by lazy(readCameFrom)
 
     /** The person wants another server than the one in [cameFrom]. */
     val isLookingElsewhere: StateFlow<Boolean> = lookingElsewhere

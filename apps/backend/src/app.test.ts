@@ -161,6 +161,26 @@ describe('the Android app', () => {
     }
   })
 
+  it('can be downloaded from where it stopped, unless the file has changed since', async () => {
+    const apk = path.join(tempDir(), 'grotti.apk')
+    writeFileSync(apk, 'not really an app')
+    const app = buildApp(testDeps({ APK_FILE: apk }, { android_app: carryApp(apk) }))
+    const { etag } = (await app.inject('/app/grotti.apk')).headers
+    const ask = async (headers: Record<string, string>) => {
+      const answer = await app.inject({ url: '/app/grotti.apk', headers })
+
+      return [answer.statusCode, answer.headers['content-range'], answer.body]
+    }
+
+    const rest = [206, 'bytes 4-16/17', 'really an app']
+    const whole = [200, undefined, 'not really an app']
+    expect(await ask({ range: 'bytes=4-' })).toEqual(rest)
+    expect(await ask({ range: 'bytes=4-', 'if-range': String(etag) })).toEqual(rest)
+    expect(await ask({ range: 'bytes=4-', 'if-range': '"another"' })).toEqual(whole)
+    expect(await ask({ range: 'bytes=4-8' })).toEqual(whole)
+    expect(await ask({ range: 'bytes=17-' })).toEqual([416, 'bytes */17', ''])
+  })
+
   it('is not found when the server carries none', async () => {
     const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
 

@@ -20,7 +20,7 @@ class GrottiApp : Application() {
 
     private val questions by lazy { client.newBuilder().callTimeout(Duration.ofSeconds(20)).build() }
 
-    val phone by lazy { phoneFrom { cameFrom(ownFile, plainHosts) } }
+    val phone by lazy { phoneFrom(ownServer) }
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -36,9 +36,12 @@ class GrottiApp : Application() {
 
     private val ownFile get() = File(applicationInfo.sourceDir)
 
-    private val ownHash by lazy { hashOf(ownFile) }
+    private val ownServer by lazy { cameFrom(ownFile, plainHosts) }
 
-    fun phoneFrom(server: () -> String?) = Phone(
+    /** Only an app that a server has written its address in can be the same file as the one that a server carries. */
+    private val ownHash by lazy { if (ownServer == null) null else hashOf(ownFile) }
+
+    fun phoneFrom(server: String?) = Phone(
         saved = getSharedPreferences("phone", MODE_PRIVATE),
         plainHosts = plainHosts,
         installed = {
@@ -46,7 +49,7 @@ class GrottiApp : Application() {
         },
         connect = { address -> Grotti(address, BuildConfig.VERSION_NAME, { null }, questions) },
         accountOn = { address -> Account(address, getSharedPreferences("account", MODE_PRIVATE), sql, questions, name) },
-        readCameFrom = server,
+        cameFrom = server,
     )
 }
 

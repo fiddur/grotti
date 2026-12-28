@@ -3,8 +3,15 @@ package io.github.fiddur.grotti.ui
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -15,10 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -67,12 +77,6 @@ private class Attempt(private val phone: Phone) : ViewModel() {
         private set
 
     fun forget() {
-        result = null
-    }
-
-    fun stop() {
-        running?.cancel()
-        looking = false
         result = null
     }
 
@@ -128,8 +132,10 @@ fun ConnectScreen(phone: Phone) {
     val cameFrom = phone.cameFrom
     val isLookingElsewhere by phone.isLookingElsewhere.collectAsStateWithLifecycle()
     val lookElsewhere = { isWanted: Boolean ->
-        attempt.stop()
-        phone.lookElsewhere(isWanted)
+        if (!attempt.looking) {
+            attempt.forget()
+            phone.lookElsewhere(isWanted)
+        }
     }
     if (cameFrom != null && !isLookingElsewhere) {
         KnownServer(
@@ -156,18 +162,20 @@ fun ConnectScreen(phone: Phone) {
             Text(stringResource(R.string.scan_text), color = colors.textSoft)
             HorizontalDivider(Modifier.padding(top = 4.dp), color = colors.line)
         }
-        AddressField(
-            stringResource(if (canScan) R.string.server_address else R.string.server_address_alone),
-            address,
-            onChange = {
-                address = it
-                attempt.forget()
-            },
-            onGo = connect,
-            readOnly = attempt.looking,
-            isWrong = problem != null,
-        )
-        if (problem != null) Problem(problem)
+        AboveKeyboard(problem) {
+            AddressField(
+                stringResource(if (canScan) R.string.server_address else R.string.server_address_alone),
+                address,
+                onChange = {
+                    address = it
+                    attempt.forget()
+                },
+                onGo = connect,
+                readOnly = attempt.looking,
+                isWrong = problem != null,
+            )
+            if (problem != null) Problem(problem)
+        }
         PlainButton(
             stringResource(if (attempt.looking) R.string.connecting else R.string.sign_in),
             onClick = connect,
@@ -175,7 +183,7 @@ fun ConnectScreen(phone: Phone) {
             enabled = !attempt.looking && address.isNotBlank(),
         )
         if (cameFrom != null) {
-            TextAction(stringResource(R.string.back_to_server, hostIn(cameFrom)), { lookElsewhere(false) })
+            TextAction(stringResource(R.string.back_to_server, hostIn(cameFrom)), { lookElsewhere(false) }, !attempt.looking)
         }
     }
 }
@@ -207,7 +215,23 @@ private fun KnownServer(
             icon = Icons.scan,
         )
     }
-    PlainButton(stringResource(R.string.other_server), onOther, Modifier.fillMaxWidth())
+    PlainButton(stringResource(R.string.other_server), onOther, Modifier.fillMaxWidth(), enabled = !isConnecting)
+}
+
+/** The keyboard would otherwise cover what went wrong, since only the field itself is scrolled to. */
+@Composable
+private fun AboveKeyboard(problem: String?, content: @Composable ColumnScope.() -> Unit) {
+    val into = remember { BringIntoViewRequester() }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+
+    LaunchedEffect(problem, keyboard) {
+        if (problem != null) {
+            // The page has to become shorter first.
+            withFrameNanos {}
+            into.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(into), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
 }
 
 fun scanOptions(prompt: String) = ScanOptions()

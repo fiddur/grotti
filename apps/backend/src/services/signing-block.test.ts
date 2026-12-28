@@ -23,7 +23,7 @@ const read = (apk: Buffer) => {
 
 describe('the address in an app', () => {
   it('stands beside the signature, and leaves all else as it was', () => {
-    for (const comment of ['', 'a comment']) {
+    for (const comment of ['', 'a comment', `PK\u0005\u0006${'a'.repeat(30)}`]) {
       const before = read(madeUpApk({ comment }))
       const after = read(withAddress(madeUpApk({ comment }), ADDRESS))
 

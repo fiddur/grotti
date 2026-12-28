@@ -178,6 +178,7 @@ class UpdateTest {
         assertNull(device.findObject(By.text("Sign in")))
         assertNull(device.findObject(By.text("Update now")))
         waitUntilTicked("Presenter", "Bok till Maja", by = listOf("Elin Ek"))
+        assertNull(device.findObject(By.text("A new Grotti is ready")))
         shoot("update-done")
 
         between.stop()
@@ -195,6 +196,5 @@ class UpdateTest {
         press("Disconnect from the server")
         find(By.text("Sign in"))
         find(By.textStartsWith("${server.removePrefix("http://")} opens in the browser"))
-        shoot("connect-known-after-update")
     }
 }
