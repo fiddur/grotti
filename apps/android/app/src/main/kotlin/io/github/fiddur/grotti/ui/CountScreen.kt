@@ -31,6 +31,7 @@ import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Stock
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
+import io.github.fiddur.grotti.core.RowKeys
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.countAgain
@@ -93,6 +94,7 @@ fun CountScreen(
     val make = making(account)
     val showing = showing(shown.household.measures)
     val now = nowFor(shown)
+    val keys = remember { RowKeys() }
     val count = { id: String -> counted = (counted - id) + id }
 
     FullPage(
@@ -116,7 +118,7 @@ fun CountScreen(
             )
         }
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-            itemsIndexed(rows, key = { _, (thing) -> thing.id }) { at, (thing, stock) ->
+            itemsIndexed(rows, key = { _, (thing) -> keys.of(thing.id, thing.alsoIds) }) { at, (thing, stock) ->
                 InCard(at == 0, at == rows.lastIndex) {
                     ToCount(thing, stock, me, now, showing, make, { onThing(thing.id) }) { count(thing.id) }
                 }

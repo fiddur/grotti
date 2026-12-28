@@ -24,6 +24,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.Phone
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.ConnectRecipeSourceInput
+import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
 import io.github.fiddur.grotti.api.models.RecipeSource
 import io.github.fiddur.grotti.api.models.RecipeSourceAnswer
 import io.github.fiddur.grotti.api.models.RecipeSourceState
@@ -80,24 +81,31 @@ fun MyByggvirScreen(phone: Phone, account: Account, onBack: () -> Unit) {
     val sources = recipeSources(account)
     val cameBack by phone.byggvirAnswer.collectAsStateWithLifecycle()
     var answer by rememberSaveable { mutableStateOf<RecipeSourceAnswer?>(null) }
+    var untold by keeping<FinishRecipeSourceInput>()
     val finishing = asking<RecipeSourceAnswer>(
         account,
         mapOf(RefusalCode.OTHER_SERVER_FAILED to R.string.byggvir_answer_failed),
     ) {
         answer = it
+        untold = null
         sources.again()
     }
+    val finish = { back: FinishRecipeSourceInput -> finishing.ask { recipes.finishRecipeSource(back).answer } }
 
     LaunchedEffect(cameBack) {
         val back = cameBack ?: return@LaunchedEffect
         answer = null
+        untold = back
         phone.forgetByggvirAnswer()
-        finishing.ask { recipes.finishRecipeSource(back).answer }
+        finish(back)
     }
     ScrolledPage("Byggvir", onBack) {
         Intro(stringResource(R.string.byggvir_text))
         if (finishing.isBusy) Hint(stringResource(R.string.byggvir_finishing))
-        finishing.problem?.let { Problem(it) }
+        finishing.problem?.let {
+            Problem(it)
+            untold?.let { back -> PlainButton(stringResource(R.string.try_again), { finish(back) }) }
+        }
         answer?.let {
             if (it == RecipeSourceAnswer.CONNECTED) {
                 Notice(Icons.check, stringResource(textOf(it)), stringResource(R.string.byggvir_find_now)) {}

@@ -32,6 +32,7 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.core.ChosenRow
 import io.github.fiddur.grotti.core.ChosenRows
 import io.github.fiddur.grotti.core.Goes
+import io.github.fiddur.grotti.core.RowKeys
 import io.github.fiddur.grotti.core.RowToPut
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
@@ -85,6 +86,7 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
     var isChecked by rememberSaveable { mutableStateOf(false) }
     val rows = remember(items, pantry, chosen, showing) { pantry.toPutAway(items, chosen, showing) }
     val kept = rows.count { it.isKept }
+    val keys = remember { RowKeys() }
     val putAll: () -> Unit = {
         val wrong = rows.indexOfFirst { it.isWrong }
         isChecked = true
@@ -124,7 +126,7 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
                     color = colors.textSoft,
                 )
             }
-            itemsIndexed(rows, key = { _, row -> row.item.id }) { at, row ->
+            itemsIndexed(rows, key = { _, row -> keys.of(row.item.id, row.item.alsoIds) }) { at, row ->
                 InCard(at == 0, at == rows.lastIndex) {
                     ToPut(row, pantry, showing, isChecked && row.isWrong) { chosen = chosen.with(row.item, it) }
                 }

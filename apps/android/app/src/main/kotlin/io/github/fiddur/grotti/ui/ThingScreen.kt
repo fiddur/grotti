@@ -57,7 +57,7 @@ private fun Account.openThing(thingId: String): OpenThing {
         if (householdId == null || thing == null) emptyList() else lists.pantry.toBuy(householdId)[thing.id].orEmpty(),
         copy.lists().filter { householdId != null && it.householdId == householdId }.sortedBy { nameKey(it.name) },
         me,
-        copy.readAt != null,
+        copy.isComplete && copy.unreadPantries.isEmpty(),
     )
 }
 

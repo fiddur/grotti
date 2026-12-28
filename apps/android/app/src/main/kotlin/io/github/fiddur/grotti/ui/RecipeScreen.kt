@@ -25,6 +25,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -56,6 +57,7 @@ import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Recipe
 import io.github.fiddur.grotti.api.models.RecipeIngredient
 import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.UpdateThingInput
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.AboutIngredient
@@ -133,13 +135,19 @@ private data class ComparedWith(val householdId: String?, val servings: Double, 
 /** A list that was perhaps made, though the answer was lost. [known] are those that were there before. */
 private data class TriedList(val name: String, val known: Set<String>)
 
+/** What was sent when the answer was lost. Another list is another addition. */
+private data class TriedAdding(val listId: String, val input: AddRecipeToListInput)
+
 private sealed interface Added {
     data class To(val listId: String, val name: String, val count: Int) : Added
 
     data object ListGone : Added
 }
 
-private fun AddRecipeToListInput.isSameAs(other: AddRecipeToListInput): Boolean = copy(change = null) == other.copy(change = null)
+private fun TriedAdding.isSameAs(other: TriedAdding): Boolean = withoutId == other.withoutId
+
+private val TriedAdding.withoutId: TriedAdding
+    get() = copy(input = input.copy(change = null))
 
 @Composable
 private fun OneRecipe(
@@ -157,16 +165,19 @@ private fun OneRecipe(
     var chosenServings by rememberSaveable { mutableStateOf<Double?>(null) }
     val first = rememberSaveable { now.lists.firstFor(wantedList, now.household?.id)?.id ?: NEW_LIST }
     var otherList by keeping<String>()
-    val chosenList = otherList ?: first
+    var savedList by rememberSaveable { mutableStateOf<String?>(null) }
+    SideEffect { savedList = otherList ?: savedList }
+    val chosenList = otherList ?: savedList ?: first
     var picks by rememberSaveable { mutableStateOf(emptyMap<String, Boolean>()) }
     var newName by rememberSaveable { mutableStateOf(recipe.recipe.title) }
     var asksAbout by rememberSaveable { mutableStateOf<String?>(null) }
     var added by keeping<Added>()
     var triedList by keeping<TriedList>()
-    var triedInput by keeping<AddRecipeToListInput>()
+    var tried by keeping<TriedAdding>()
     val servings = chosenServings ?: recipe.servingsWritten
     val list = now.lists.find { it.id == chosenList }
-    val household = if (chosenList == NEW_LIST) now.household else now.households.find { it.id == list?.householdId }
+    val isNew = chosenList == NEW_LIST
+    val household = if (isNew) now.household else now.households.find { it.id == list?.householdId }
 
     val asked = reading(account, household?.id, servings, said = readingRecipes - RefusalCode.NOT_FOUND) {
         delay(PATIENCE)
@@ -174,9 +185,11 @@ private fun OneRecipe(
 
         ComparedWith(household?.id, servings, compared)
     }
-    val compared = asked.value?.takeIf { it.householdId == household?.id && it.servings == servings }?.comparison
-    val problem = asked.problem.takeIf { on && household != null && compared == null }
-    val isAwaited = household != null && compared == null && problem == null
+    val latest = asked.value?.takeIf { it.householdId == household?.id }
+    val compared = latest?.comparison
+    val isUpToDate = household == null || latest?.servings == servings
+    val problem = asked.problem.takeIf { on && !isUpToDate && !asked.isBusy }
+    val isAwaited = !isUpToDate && problem == null
     val rows = recipe.rows(compared, isAwaited, picks)
     val picked = rows.filter { it.isPicked }
     val showing = showing(household?.measures)
@@ -184,11 +197,12 @@ private fun OneRecipe(
     val adding = asking<Added>(account, readingRecipes + (RefusalCode.CONFLICT to R.string.ask_conflict)) {
         added = it
         if (it is Added.To) {
-            triedInput = null
+            tried = null
             picks = recipe.ingredients.associate { one -> one.id to false }
         }
     }
-    val canAdd = on && !adding.isBusy && !isAwaited && picked.isNotEmpty() && (list != null || newName.isNotBlank())
+    val isGone = !isNew && list == null && !adding.isBusy && added !is Added.To
+    val canAdd = on && !adding.isBusy && !isAwaited && picked.isNotEmpty() && if (isNew) newName.isNotBlank() else list != null
     val add = {
         val name = newName.trim()
         val chosen = list?.let { it.id to it.name }
@@ -197,7 +211,7 @@ private fun OneRecipe(
             val (listId, listName) = chosen ?: (listCalled(account, name, now, triedList) { triedList = it } to name)
             otherList = listId
             triedList = null
-            addTo(listId, listName, recipe, servings, picked.map { it.ingredient.id }, triedInput, account.now()) { triedInput = it }
+            addTo(listId, listName, recipe, servings, picked.map { it.ingredient.id }, tried, account.now()) { tried = it }
         }
     }
     val pickAll = { isPicked: Boolean -> picks = recipe.ingredients.associate { it.id to isPicked } }
@@ -206,7 +220,7 @@ private fun OneRecipe(
         bottom = {
             if (recipe.ingredients.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (added as? Added.To)?.let { AddedTo(it) { onList(it.listId) } }
-                if (added == Added.ListGone) Problem(stringResource(R.string.recipe_list_gone))
+                if (added == Added.ListGone || isGone) Problem(stringResource(R.string.recipe_list_gone))
                 adding.problem?.let { Problem(it) }
                 MainButton(
                     if (picked.isEmpty()) {
@@ -258,7 +272,7 @@ private fun OneRecipe(
                         Select(
                             stringResource(R.string.recipe_put_on),
                             now.lists.map { it.id to nameOf(it, now) } + (NEW_LIST to stringResource(R.string.recipe_new_list)),
-                            if (list == null) NEW_LIST else chosenList,
+                            chosenList,
                             Modifier.fillMaxWidth(),
                         ) { next ->
                             val before = household?.id
@@ -267,7 +281,7 @@ private fun OneRecipe(
                             added = null
                             if (before != after) picks = emptyMap()
                         }
-                        if (list == null) {
+                        if (isNew) {
                             Field(
                                 newName,
                                 { newName = it },
@@ -322,9 +336,9 @@ private suspend fun Grotti.addTo(
     recipe: Recipe,
     servings: Double,
     ingredientIds: List<String>,
-    tried: AddRecipeToListInput?,
+    tried: TriedAdding?,
     now: Instant,
-    onTry: (AddRecipeToListInput) -> Unit,
+    onTry: (TriedAdding) -> Unit,
 ): Added {
     val seen = try {
         lists.getList(listId).seen
@@ -334,10 +348,10 @@ private suspend fun Grotti.addTo(
     }
     val (id, sourceId) = recipe.recipe
     val stamp = ChangeStamp(UUID.randomUUID().toString(), now.toString(), seen)
-    val wanted = AddRecipeToListInput(sourceId, id, servings, ingredientIds, stamp)
-    val input = tried?.takeIf { it.isSameAs(wanted) } ?: wanted
-    onTry(input)
-    recipes.addRecipeToList(listId, input)
+    val wanted = TriedAdding(listId, AddRecipeToListInput(sourceId, id, servings, ingredientIds, stamp))
+    val adding = tried?.takeIf { it.isSameAs(wanted) } ?: wanted
+    onTry(adding)
+    recipes.addRecipeToList(listId, adding.input)
 
     return Added.To(listId, listName, ingredientIds.size)
 }
@@ -498,14 +512,21 @@ private fun textOf(about: AboutIngredient, showing: Showing): String {
     }
 }
 
+/** What the server knows of, since it is what remembers the name. */
+private fun Account.knownThings(householdId: String): List<Thing>? {
+    val sent = copy.things(householdId) ?: return null
+
+    return lists.pantry.of(householdId)?.things?.filter { sent.withId(it.id) != null }
+}
+
 /** The name in the recipe is remembered on the thing, so that it is found the next time too. */
 @Composable
 private fun HaveIt(account: Account, householdId: String, name: String, onClose: () -> Unit, onDone: () -> Unit) {
-    val shown by account.here(householdId) { lists.pantry.of(householdId) }
+    val shown by account.here(householdId) { knownThings(householdId) }
     var text by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val asking = asking<Unit>(account) { onDone() }
-    val all = shown?.things.orEmpty()
+    val all = shown.orEmpty()
     val wanted = nameKey(text)
     val found = all.filter { thing -> (thing.otherNames + thing.name).any { wanted in nameKey(it) } }
 

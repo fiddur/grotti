@@ -54,3 +54,19 @@ fun ShownPantry.thingsLike(wanted: String): List<Thing> = things.filter { thing 
 
 fun ShownPantry.placesLike(wanted: String): List<Place> =
     places.filter { isNamed(it.name, wanted) || isNamed(it.room, wanted) }
+
+/**
+ * A row keeps its key when what it is about turns out to have another id, since someone else had added the same. What is
+ * being written there then stays.
+ */
+class RowKeys {
+    private val first = mutableMapOf<String, String>()
+
+    fun of(id: String, alsoIds: List<String>): String {
+        val ids = alsoIds + id
+        val key = ids.firstNotNullOfOrNull(first::get) ?: id
+        ids.forEach { first.putIfAbsent(it, key) }
+
+        return key
+    }
+}

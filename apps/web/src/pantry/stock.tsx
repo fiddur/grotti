@@ -169,6 +169,7 @@ export const StockCard = (all: InPlace) => {
   const { say, live } = here
   const { place_id } = stock
   const [isMoving, setMoving] = useState(false)
+  const has_elsewhere = place_id !== null || pantry.places.length > 0
   const written = useWritten()
   const place = placeName(pantry, place_id, say)
   const where = [pantry.places.find(({ id }) => id === place_id)?.room ?? '', stock.spot]
@@ -193,7 +194,7 @@ export const StockCard = (all: InPlace) => {
       <StockAmount {...all} label={say('amount_if_known')} written={written} />
       <p class="hint">{whoDid(here, stock)}</p>
       <div class="buttons halves">
-        <Button icon="move" off={stock.level === 'out'} onClick={() => setMoving(true)}>
+        <Button icon="move" off={stock.level === 'out' || !has_elsewhere} onClick={() => setMoving(true)}>
           {say('move_it')}
         </Button>
         <Button

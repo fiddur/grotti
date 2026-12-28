@@ -87,7 +87,7 @@ class FirstLookTest {
         waitFor("Veckohandling")
 
         rule.onNodeWithText(say(R.string.pantry)).performClick()
-        rule.waitUntilExactlyOneExists(heading and hasText(say(R.string.pantry)))
+        waitFor(say(R.string.where_is_it))
 
         rule.onNodeWithContentDescription(say(R.string.your_account)).performClick()
         waitFor(say(R.string.this_phone))

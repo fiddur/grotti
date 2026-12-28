@@ -608,9 +608,9 @@ describe('a late choice about a pantry thing', () => {
         .values({ id: `in-${id}`, thing_id: 'flour', place_id: id, level: 'some', amount: 1, unit: 'kg' })
         .run()
     }
-    const doAs = (who: typeof elin, deed: ThingDeed): number => {
+    const doAs = (who: typeof elin, deed: ThingDeed, seen: number | 'everything' = 'everything'): number => {
       const now = deps.now()
-      const made = { at: now.toISOString(), seen: 'everything' as const }
+      const made = { at: now.toISOString(), seen }
 
       return changeThing(db, { deps, now, viewer: who.viewer(), made, acting_for: null }, 'flour', deed).seq
     }
@@ -649,6 +649,31 @@ describe('a late choice about a pantry thing', () => {
     expect(kept?.kept).toMatchObject({
       removal: { did: 'used_up', place_id: 'b' },
       because: [{ did: 'kept_there', place_id: 'b' }],
+    })
+  })
+
+  it('is about the whole thing while that is what is marked, also when a place was used up afterwards', async () => {
+    const start = async () => {
+      const { ask, elin, maja, doAs, choose } = pantry()
+      await ask(maja, 'add_comment', { thing_id: 'flour', text: 'Behövs' })
+      doAs(elin, { did: 'removed' }, 0)
+      const seen = doAs(maja, { did: 'used_up', place_id: 'a' })
+
+      return { maja, seen, choose }
+    }
+
+    const one = await start()
+    const kept = await one.choose(one.maja, true, one.seen)
+    expect(kept).toMatchObject({ kept: null, removed: null })
+    expect(kept?.stock.map(({ place_id, level }) => [place_id, level])).toEqual([
+      ['a', 'out'],
+      ['b', 'some'],
+    ])
+
+    const other = await start()
+    expect(await other.choose(other.maja, false, other.seen)).toMatchObject({
+      kept: null,
+      removed: { did: 'removed' },
     })
   })
 

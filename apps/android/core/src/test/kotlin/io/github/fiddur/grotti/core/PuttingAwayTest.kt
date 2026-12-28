@@ -14,6 +14,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class PuttingAwayTest {
+    @Test
+    fun aRowKeepsItsKeyWhenItsIdChanges() {
+        val keys = RowKeys()
+
+        assertEquals("mine", keys.of("mine", emptyList()))
+        assertEquals("mine", keys.of("first", listOf("mine")))
+        assertEquals("mine", keys.of("first", emptyList()))
+        assertEquals("other", keys.of("other", emptyList()))
+    }
+
     private val showing = Showing(Lang.EN, Measures.KITCHEN)
     private val rice = thing("rice", 1, "Rice", stock("larder", StockLevel.SOME, 500.0, "g"))
     private val home = household("dairy").copy(places = listOf(place("larder"), place("fridge")))

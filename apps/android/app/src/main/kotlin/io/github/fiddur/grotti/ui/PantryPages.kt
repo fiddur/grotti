@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import androidx.compose.runtime.key
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -53,7 +54,9 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
     composable<PantryPage.OneThing> {
         val (thingId) = it.toRoute<PantryPage.OneThing>()
         val ways = waysFrom(it)
-        ThingScreen(account, thingId, FromThing({ ways.open(PantryPage.ThingDetails(thingId)) }, ways.openItem, ways.back))
+        key(thingId) {
+            ThingScreen(account, thingId, FromThing({ ways.open(PantryPage.ThingDetails(thingId)) }, ways.openItem, ways.back))
+        }
     }
     composable<PantryPage.ThingDetails> {
         ThingDetailsScreen(account, it.toRoute<PantryPage.ThingDetails>().thingId, waysFrom(it).back)

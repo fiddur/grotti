@@ -127,6 +127,9 @@ describe('connecting a Byggvir', () => {
 
     const { state } = await comeBack(elin)
     expect(await finish(phone, { state, error: 'access_denied' })).toEqual({ answer: 'said_no' })
+    expect(await goBack(null, `/api/recipe-sources/callback?state=${state}&code=x`)).toBe(
+      `/app/byggvir#state=${state}&code=x`,
+    )
     expect(await answerTo(phone, 'finish_recipe_source', await comeBack(elin))).toBe('yes')
     expect(await answerTo(phone, 'finish_recipe_source', { state: (await comeBack(elin)).state })).toBe(
       'other_server_failed',

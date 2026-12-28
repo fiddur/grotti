@@ -26,11 +26,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.infrastructure.ClientException
 import io.github.fiddur.grotti.api.models.RecipeSource
 import io.github.fiddur.grotti.api.models.RecipeSourceState
 import io.github.fiddur.grotti.api.models.RecipeSummary
 import io.github.fiddur.grotti.api.models.Recipes
 import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.matching
 import io.github.fiddur.grotti.core.shortAddress
 import kotlinx.coroutines.delay
@@ -46,6 +48,9 @@ val readingRecipes = mapOf(
     RefusalCode.CONFLICT to R.string.byggvir_sign_in_again_text,
     RefusalCode.OTHER_SERVER_FAILED to R.string.byggvir_unread,
 )
+
+/** Then the connection to the Byggvir may have ended, which its card tells of. */
+private val aboutTheSource = setOf(RefusalCode.CONFLICT, RefusalCode.NOT_ALLOWED, RefusalCode.NOT_FOUND)
 
 private data class Found(val text: String, val recipes: Recipes)
 
@@ -66,7 +71,12 @@ fun FindRecipes(
     val connected = sources.value?.takeIf { it.canConnect }?.sources.orEmpty().filter { it.state == RecipeSourceState.CONNECTED }
     val search = reading(account, text, connected.map { it.id }, said = readingRecipes) {
         if (text.isNotEmpty()) delay(PATIENCE)
-        Found(text, recipes.searchRecipes(text, limit = MOST).also { if (it.unanswered.isNotEmpty()) sources.again() })
+        try {
+            Found(text, recipes.searchRecipes(text, limit = MOST).also { if (it.unanswered.isNotEmpty()) sources.again() })
+        } catch (failure: ClientException) {
+            if (refusalIn(failure)?.error in aboutTheSource) sources.again()
+            throw failure
+        }
     }
     val held = opened.orEmpty()
     val known = sources.value

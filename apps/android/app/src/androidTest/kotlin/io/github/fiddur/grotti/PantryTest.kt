@@ -131,6 +131,7 @@ class PantryTest {
         press(R.string.save)
         waitFor("Köp gärna ekologiskt")
         waitUntil("the note is saved") { pantry().thing("Grötris")?.note == "Köp gärna ekologiskt" }
+        runBlocking { olle.pantry.updateThing(requireNotNull(pantry().thing("Grötris")).id, UpdateThingInput(note = "")) }
     }
 
     @Test

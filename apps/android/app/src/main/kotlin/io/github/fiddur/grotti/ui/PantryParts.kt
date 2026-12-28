@@ -203,6 +203,7 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
     val place = nameOfPlace(shown, placeId)
     val where = listOf(shown.place(placeId)?.room.orEmpty(), stock.spot).filter { it.isNotEmpty() }.joinToString()
     val isOut = stock.level == StockLevel.OUT
+    val hasElsewhere = placesToChoose(shown).any { (id) -> id != placeId }
     val label =
         if (placeId == null) stringResource(R.string.how_much_without_place) else stringResource(R.string.how_much_in, place)
 
@@ -222,7 +223,7 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
                     isMoving = true
                 },
                 Modifier.weight(1f),
-                enabled = !isOut,
+                enabled = !isOut && hasElsewhere,
                 icon = Icons.move,
             )
             PlainButton(

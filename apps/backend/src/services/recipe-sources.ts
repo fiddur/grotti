@@ -175,10 +175,11 @@ const saveSource = (
   if (known !== undefined) endApproval(deps, known, refreshTokenOf(deps, known))
 }
 
-export const isFinishedInApp = (deps: Deps, state: string, now: Date): boolean => {
+/** When nobody knows where it was started any more, someone who is not signed in here has most likely come from the app. */
+export const isFinishedInApp = (deps: Deps, state: string, is_signed_in: boolean, now: Date): boolean => {
   const started = readChallenge(deps.db, state, PURPOSE, now)
 
-  return started !== undefined && flowIn(deps, state, started.kept).is_in_app
+  return started === undefined ? !is_signed_in : flowIn(deps, state, started.kept).is_in_app
 }
 
 export const finishConnecting = async (

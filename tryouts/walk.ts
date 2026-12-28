@@ -381,6 +381,12 @@ const getApp = async ({ shoot, open }: Walking, page: Page, { has_app }: Server)
     opened === `grotti://connect?address=${encodeURIComponent(new URL(page.url()).origin)}`,
     'a phone can open the app with the address of the server',
   )
+  await inPhone.page.goto('/app/byggvir#state=a%2Bb&code=c')
+  const back = await inPhone.page.getByRole('link', { name: 'Back to the app' }).getAttribute('href')
+  ok(
+    back === `${opened?.replace('connect', 'byggvir')}&state=a%2Bb&code=c`,
+    'a phone takes the answer from Byggvir to the app',
+  )
   await inPhone.context.close()
   await page.goto('/account')
   await press(page, 'Show the code')

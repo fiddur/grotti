@@ -247,8 +247,11 @@ const removalSeen = (db: Database, { id, also_ids }: Thing, seen: number) => {
 
 const thingChoice = (db: Database, found: Thing, seen: Made['seen'], keep: boolean): ThingDeed | null => {
   if (isSettled(found, seen, keep)) return null
+  const marked = found.kept?.removal
   const removal =
-    (seen === 'everything' ? null : removalSeen(db, found, seen)) ?? found.kept?.removal ?? found.removed
+    seen === 'everything' || (marked !== undefined && marked.seq <= seen)
+      ? (marked ?? found.removed)
+      : (removalSeen(db, found, seen) ?? marked ?? found.removed)
   if (removal === null) return null
 
   return removal.did === 'used_up'

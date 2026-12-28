@@ -12,11 +12,11 @@ export const registerRecipeSourceRoutes = (app: FastifyInstance, deps: Deps): vo
     limitSignIns(deps, request)
     const { searchParams } = new URL(request.url, 'http://localhost')
     const state = searchParams.get('state') ?? ''
-    if (isFinishedInApp(deps, state, deps.now())) {
+    const { viewer } = callOf(deps, request)
+    if (isFinishedInApp(deps, state, viewer !== null, deps.now())) {
       return reply.redirect(`/app/byggvir#${searchParams.toString()}`)
     }
 
-    const { viewer } = callOf(deps, request)
     const { answer, failure } = await finishConnecting(
       deps,
       {
