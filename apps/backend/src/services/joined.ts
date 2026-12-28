@@ -3,11 +3,12 @@ import type { Item, ItemPart, ItemWrite, Made, Removal, Stock, Thing, ThingDeed,
 import {
   compareTimes,
   emptyStock,
+  goneSince,
   hasId,
+  knows,
   mergeItem,
   mergeThing,
   nameKey,
-  touchOf,
   withLevels,
   withNames,
   withRemovals,
@@ -21,9 +22,10 @@ import type { Sides } from './joining.ts'
 
 import { joinedItems, joinedThings } from '../db/schema.ts'
 import { lastSeq } from './changes.ts'
-import { homeOf } from './items.ts'
+import { boughtForNeedsOf, homeOf } from './items.ts'
 import { isGone, onListOfBoth, stockOfBoth } from './joining.ts'
-import { isMore } from './placing.ts'
+import { needAgain } from './need-again.ts'
+import { isLasting, isMore } from './placing.ts'
 import { readThings, thingIdOf } from './things.ts'
 
 type Row = Item | Thing
@@ -117,6 +119,8 @@ const itemsToKeep = ({ one, other }: Sides<Item>): Sides<Item> => ({
 
 const isGoneFromBoth = ({ one, other }: Sides<Row>): boolean => isGone(one) && isGone(other)
 
+const lastThere = ({ one, other }: Sides<Row>): Side => (goneSince(one) > goneSince(other) ? 'one' : 'other')
+
 type ItemDid = ItemWrite['deed']
 
 const takesOff = ({ did }: ItemDid | ThingDeed): boolean =>
@@ -129,6 +133,18 @@ const withoutTouchesOf = <One extends Row>(row: One, half: One): One => {
   const theirs = new Set(half.touches.map(({ seq }) => seq))
 
   return { ...row, touches: row.touches.filter(({ seq }) => !theirs.has(seq)) }
+}
+
+const withTouchesOf = <One extends Row>(row: One, halves: Sides<One>): One => {
+  const own = new Set(row.touches.map(({ seq }) => seq))
+  const theirs = names.flatMap((name) => (isGone(halves[name]) ? [] : halves[name].touches))
+
+  return {
+    ...row,
+    touches: [...row.touches, ...theirs.filter(({ seq }) => !own.has(seq))].toSorted(
+      (one, other) => compareTimes(one.at, other.at) || one.seq - other.seq,
+    ),
+  }
 }
 
 const stillOn = (now: Item, { one, other }: Sides<Item>): Pick<Item, 'parts' | 'ticks'> => ({
@@ -243,7 +259,9 @@ const itemDeeds = (made: Made, deed: ItemDid, countHome: (item: Item) => Item): 
         ticks: ticksOnto(was.ticks, is.ticks, now.ticks, ticks),
       }
 
-      return areGone ? told : withRemovals(told, removalsOnto(before, after, changed, [now, told]))
+      return areGone
+        ? told
+        : withRemovals(withTouchesOf(told, after), removalsOnto(before, after, changed, [now, told]))
     },
   }
 }
@@ -294,14 +312,8 @@ const stockOnto = (
 const isStillAsJoined = (was: readonly Stock[], now: Thing, place_id: string | null): boolean =>
   !isCountedSince(stockIn(was, place_id), stockIn(now.stock, place_id))
 
-const stockLastThere = ({ one, other }: Sides<Thing>): Stock[] => {
-  const isOneLast = (one.removed?.seq ?? 0) > (other.removed?.seq ?? 0)
-
-  return stockOfBoth({
-    one: isOneLast ? { ...one, removed: null } : one,
-    other: isOneLast ? other : { ...other, removed: null },
-  })
-}
+const stockWith = (both: Sides<Thing>, side: Side): Stock[] =>
+  stockOfBoth({ ...both, [side]: { ...both[side], removed: null } })
 
 const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
   const merge = (thing: Thing): Thing => mergeThing(thing, made, deed)
@@ -317,8 +329,9 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
       const [side, beside] = [after[changed], after[besides[changed]]]
       const [wereGone, areGone] = [isGoneFromBoth(before), isGoneFromBoth(after)]
       const usual = areGone && !wereGone ? merge(withoutTouchesOf(now, beside)) : merged
-      const was = wereGone && !areGone ? stockLastThere(before) : stockOfBoth(before)
-      const is = areGone ? was : stockOfBoth(after)
+      const last = lastThere(before)
+      const was = wereGone ? stockWith(before, last) : stockOfBoth(before)
+      const is = areGone ? (wereGone ? stockWith(after, last) : was) : stockOfBoth(after)
       const isHalf =
         deed.did === 'used_up'
           ? isStillAsJoined(was, now, deed.place_id) &&
@@ -335,7 +348,10 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
       return withLevels(
         areGone
           ? changedThing
-          : withRemovals(changedThing, removalsOnto(before, after, changed, [now, told])),
+          : withRemovals(
+              withTouchesOf(changedThing, after),
+              removalsOnto(before, after, changed, [now, told]),
+            ),
       )
     },
   }
@@ -356,6 +372,60 @@ const thingJoins = (db: Database, thing_id: string, seen: number): Joined<Thing>
     .where(and(eq(joinedThings.thing_id, thing_id), gt(joinedThings.seq, seen)))
     .orderBy(asc(joinedThings.seq))
     .all()
+
+const withKeptHalves = <One extends Row>(
+  now: One,
+  joins: readonly Joined<One>[],
+  back: (half: One, row: One) => One,
+): Joined<One>[] =>
+  joins.reduceRight<Joined<One>[]>((later, joined) => {
+    const row = later.flatMap(({ one, other }) => [one, other]).find(({ id }) => id === joined.one.id) ?? now
+    const side = lastThere(joined)
+    const isKept = isGoneFromBoth(joined) && !isGone(row)
+
+    return [isKept ? { ...joined, [side]: back(joined[side], row) } : joined, ...later]
+  }, [])
+
+const thereAgain = <One extends Row>(half: One): One =>
+  withRemovals(
+    half,
+    half.removals.filter((removal) => !isWhole(removal)),
+  )
+
+const countedNow = (db: Database, item: Item): Item => {
+  const [home] = item.thing_id === null ? [] : readThings(db, [thingIdOf(db, item.thing_id)])
+
+  return withTotals({ ...item, bought: boughtForNeedsOf(db, item) }, homeOf(home))
+}
+
+const itemJoinsNow = (db: Database, now: Item, seen: number): Joined<Item>[] =>
+  withKeptHalves(now, itemJoins(db, now.id, seen), (half, row) => ({
+    ...thereAgain(half),
+    ticks: half.ticks.filter(({ seq }) => row.ticks.some((tick) => tick.seq === seq)),
+  })).map(inBoth((half) => countedNow(db, half)))
+
+const thingJoinsNow = (db: Database, now: Thing, seen: number): Joined<Thing>[] =>
+  withKeptHalves(now, thingJoins(db, now.id, seen), thereAgain)
+
+const saveItemJoins = (db: Database, joins: readonly Joined<Item>[]): void => {
+  for (const { seq, ...sides } of joins) {
+    db.update(joinedItems).set(itemsToKeep(sides)).where(eq(joinedItems.seq, seq)).run()
+  }
+}
+
+const saveThingJoins = (db: Database, joins: readonly Joined<Thing>[]): void => {
+  for (const { seq, ...sides } of joins) {
+    db.update(joinedThings).set(thingsToKeep(sides)).where(eq(joinedThings.seq, seq)).run()
+  }
+}
+
+const inBoth =
+  <One>(change: (half: One) => One) =>
+  (joined: Joined<One>): Joined<One> => ({
+    ...joined,
+    one: change(joined.one),
+    other: change(joined.other),
+  })
 
 export const noteJoinedItems = (db: Database, { seq }: Made, one: Item, other: Item): void => {
   db.insert(joinedItems)
@@ -384,7 +454,7 @@ const halfNow = (now: Item, half: Item): Item => ({
 })
 
 export const halvesSeen = (db: Database, item: Item, seen: number): Item[] => {
-  const halves = halvesOf(itemJoins(db, item.id, seen)).map(({ row }) => row)
+  const halves = halvesOf(itemJoinsNow(db, item, seen)).map(({ row }) => row)
 
   return halves.length === 0
     ? [item]
@@ -392,82 +462,171 @@ export const halvesSeen = (db: Database, item: Item, seen: number): Item[] => {
 }
 
 export const halfSeen = (db: Database, item: Item, id: string, seen: number): Item => {
-  const half = halvesOf(itemJoins(db, item.id, seen)).find(({ row }) => hasId(row, id))
+  const half = halvesOf(itemJoinsNow(db, item, seen)).find(({ row }) => hasId(row, id))
 
   return half === undefined ? item : halfNow(item, half.row)
 }
-
-const withNeedsOf =
-  (now: Item) =>
-  (half: Item): Item => {
-    const grown = half.parts.flatMap((part) => {
-      const later = now.parts.find(({ id }) => id === part.id)
-
-      return part.kind === 'need' && later !== undefined && isMore({ want: later, part }) ? [later] : []
-    })
-    const later = new Map(grown.map((part) => [part.id, part]))
-
-    return {
-      ...half,
-      parts: half.parts.map((part) => later.get(part.id) ?? part),
-      touches: [...half.touches, ...grown.map((part) => touchOf(part, 'needs'))],
-    }
-  }
 
 export interface Taken {
   item: Item
   taken: Item | null
 }
 
-const isOfWhole = ({ did }: ItemDid): boolean => did === 'needs' || did === 'not_needed'
+const isBack = (before: Item, after: Item): boolean => isGone(before) && !isGone(after)
 
-export const changeHalfOfItem = (
+const isNeed = ({ kind }: ItemPart): boolean => kind === 'need'
+
+const isLeftover = ({ parts, ticks, touches }: Item): boolean =>
+  parts.length === 0 && ticks.length === 0 && !touches.some(isLasting)
+
+const withNeeds =
+  (made: Made, { parts, drops }: ItemDid & { did: 'needs' }) =>
+  (half: Item): Item => {
+    const own = new Map(half.parts.filter(isNeed).map((part) => [part.id, part]))
+    const changed = parts.filter(({ id }) => own.has(id))
+    const gone = drops.filter((id) => own.has(id))
+    if (changed.length === 0 && gone.length === 0) return half
+
+    const { list_id, id: item_id } = half
+    const change = (deed: Exclude<ItemDid, { did: 'added' }>, one: Item): Item =>
+      mergeItem([one], made, { list_id, item_id, deed }) ?? one
+    const needs_more = changed.some((want) => isMore({ want, part: own.get(want.id) }))
+    const bought = isGone(half) && needs_more ? half.parts.filter((part) => !isNeed(part)) : []
+    const after = change(
+      { did: 'needs', parts: changed, drops: [...gone, ...bought.map(({ id }) => id)], needs_more },
+      half,
+    )
+
+    return isLeftover(after) ? change({ did: 'not_needed' }, after) : after
+  }
+
+const changeNeedsOfHalves = (
   db: Database,
-  { now, usual, made, joins_seen }: { now: Item; usual: Item; made: Made; joins_seen: number },
-  id: string,
+  item_id: string,
+  made: Made,
+  deed: ItemDid & { did: 'needs' },
+): Item[] => {
+  const joins = itemJoins(db, item_id, 0)
+  const change = withNeeds(made, deed)
+  saveItemJoins(db, joins.map(inBoth(change)))
+
+  return halvesOf(joins).flatMap(({ row }) => (isGone(row) && !isGone(change(row)) ? [change(row)] : []))
+}
+
+const withNeedsChanged = (
+  db: Database,
+  { now, usual, made }: { now: Item; usual: Item; made: Made },
+  deed: ItemDid & { did: 'needs' },
+): Taken => {
+  const halves = changeNeedsOfHalves(db, now.id, made, deed)
+  needAgain(db, now.id, isBack(now, usual) && halves.length === 0 ? 'all of it' : halves, deed.did)
+
+  return { item: usual, taken: null }
+}
+
+type Telling = ItemDid & { did: 'added' | 'unticked' | 'kept' }
+
+const isTelling = (deed: ItemDid): deed is Telling =>
+  deed.did === 'added' || deed.did === 'unticked' || deed.did === 'kept'
+
+const toldOf =
+  (made: Made, { did }: Telling) =>
+  (half: Item): Item => {
+    if (did !== 'kept') return { ...half, ticks: half.ticks.filter((tick) => !knows(made, tick)) }
+    if (half.kept === null) return half
+
+    return mergeItem([half], made, { list_id: half.list_id, item_id: half.id, deed: { did } }) ?? half
+  }
+
+const madeOf = <One extends Row>(known: readonly Joined<One>[], id: string): Joined<One>[] => {
+  const about = new Set([id])
+
+  return known.toReversed().filter(({ one, other }) => {
+    if (!about.has(one.id)) return false
+    about.add(other.id)
+
+    return true
+  })
+}
+
+const withAllChanged = (
+  db: Database,
+  { now, usual }: { now: Item; usual: Item },
+  { did }: ItemDid,
+): Taken => {
+  if (isBack(now, usual)) needAgain(db, now.id, 'all of it', did)
+
+  return { item: usual, taken: isGone(usual) && !isGone(now) ? now : null }
+}
+
+interface Changing<One> {
+  now: One
+  usual: One
+  made: Made
+  joins_seen: number
+}
+
+const withHalfChanged = (
+  db: Database,
+  { now, usual, made }: Changing<Item>,
+  { joins, half: { from, row } }: { joins: readonly Joined<Item>[]; half: Half<Item> },
   deed: ItemDid,
 ): Taken => {
-  const withNeeds = withNeedsOf(now)
-  const joins = (isOfWhole(deed) ? [] : itemJoins(db, now.id, joins_seen)).map((joined) => ({
-    ...joined,
-    one: withNeeds(joined.one),
-    other: withNeeds(joined.other),
-  }))
-  const half = halfFor(joins, now, { id, name: deed.did === 'added' ? deed.name : undefined })
-  if (half === undefined) return { item: usual, taken: isGone(usual) && !isGone(now) ? now : null }
+  const deeds = itemDeeds(made, deed, (one) => countedNow(db, one))
+  const changed = deeds.merge(row)
+  if (isBack(row, changed)) needAgain(db, now.id, [changed], deed.did)
 
-  const countHome = (item: Item): Item =>
-    withTotals(item, homeOf(readThings(db, item.thing_id === null ? [] : [thingIdOf(db, item.thing_id)])[0]))
-  const { from, row } = half
-  const passed = passOn(itemDeeds(made, deed, countHome), joins.slice(from), row.id, (_, merged) => merged)
-  for (const { seq, ...sides } of passed.joins) {
-    db.update(joinedItems).set(itemsToKeep(sides)).where(eq(joinedItems.seq, seq)).run()
-  }
+  const passed = passOn(deeds, joins.slice(from), row.id, (_, merged) => merged)
+  saveItemJoins(db, passed.joins)
   const item = passed.onto(now, usual)
+  if (isBack(now, item) && !isBack(row, changed)) needAgain(db, now.id, 'all of it', deed.did)
   if (isGone(now) || isGone(item)) return { item, taken: isGone(now) ? null : now }
 
-  const changed = halvesOf(passed.joins).find((one) => one.row.id === row.id)?.row
-  const isTaken = changed !== undefined && isGone(changed) && !isGone(row) && isTakenIn(item, made)
+  const isTaken = isBack(changed, row) && isTakenIn(item, made)
 
   return { item, taken: isTaken ? { ...halfNow(now, row), id: now.id, thing_id: now.thing_id } : null }
 }
 
+export const changeHalfOfItem = (
+  db: Database,
+  changing: Changing<Item>,
+  id: string,
+  deed: ItemDid,
+): Taken => {
+  if (deed.did === 'needs') return withNeedsChanged(db, changing, deed)
+
+  const { now, made, joins_seen } = changing
+  const joins = deed.did === 'not_needed' ? [] : itemJoinsNow(db, now, joins_seen)
+  const half = halfFor(joins, now, { id, name: deed.did === 'added' ? deed.name : undefined })
+  if (isTelling(deed)) {
+    const known = itemJoins(db, now.id, 0).filter(({ seq }) => seq <= joins_seen)
+    saveItemJoins(db, madeOf(known, half?.row.id ?? now.id).map(inBoth(toldOf(made, deed))))
+  }
+
+  return half === undefined
+    ? withAllChanged(db, changing, deed)
+    : withHalfChanged(db, changing, { joins, half }, deed)
+}
+
 export const changeHalfOfThing = (
   db: Database,
-  { now, made, joins_seen }: { now: Thing; made: Made; joins_seen: number },
+  { now, made, joins_seen }: Omit<Changing<Thing>, 'usual'>,
   id: string,
   deed: ThingDeed,
 ): Thing => {
   const usual = mergeThing(now, made, deed)
-  const joins = thingJoins(db, now.id, joins_seen)
+  const joins = thingJoinsNow(db, now, joins_seen)
   const half = halfFor(joins, now, { id, name: deed.did === 'added' ? deed.name : undefined })
+  if (deed.did === 'kept' || deed.did === 'kept_there') {
+    const keep = (one: Thing): Thing => (one.kept === null ? one : mergeThing(one, made, deed))
+    const known = thingJoins(db, now.id, 0).filter(({ seq }) => seq <= joins_seen)
+    saveThingJoins(db, madeOf(known, half?.row.id ?? now.id).map(inBoth(keep)))
+  }
   if (half === undefined) return usual
 
   const { from, row } = half
   const passed = passOn(thingDeeds(made, deed), joins.slice(from), row.id, (_, merged) => merged)
-  for (const { seq, ...sides } of passed.joins) {
-    db.update(joinedThings).set(thingsToKeep(sides)).where(eq(joinedThings.seq, seq)).run()
-  }
+  saveThingJoins(db, passed.joins)
 
   return passed.onto(now, usual)
 }
@@ -477,10 +636,5 @@ export const forgetPlaceInHalves = (db: Database, thing_id: string, place_id: st
     ...thing,
     stock: thing.stock.filter((stock) => stock.place_id !== place_id),
   })
-  for (const { seq, one, other } of thingJoins(db, thing_id, 0)) {
-    db.update(joinedThings)
-      .set({ one: without(one), other: without(other) })
-      .where(eq(joinedThings.seq, seq))
-      .run()
-  }
+  saveThingJoins(db, thingJoins(db, thing_id, 0).map(inBoth(without)))
 }

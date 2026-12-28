@@ -142,9 +142,14 @@ was about, and passes on what that alters. The result is the same as if the chan
 - Removing it, clearing it or putting it away takes only its part from the row. If somebody else had changed that one, or
   an app needs more of it than it did, the row stays as it was, with a mark.
 - When both are gone, so is the row. A change that brings one of them back brings back only that one, not ticked and with a
-  mark.
+  mark, and what an app needed of it is needed again. If somebody who knew brings the row back, it is the one that went
+  last.
 - A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
-- The row is ticked when both have been ticked, and what is left is ticked when the other is gone.
+- The row is ticked when both have been ticked, and what is left is ticked when the other is gone. When somebody who knew
+  adds more to the row or takes away its tick, neither of the two counts as ticked any longer.
+- When somebody who knew wants to keep the row, the one that the mark was about is kept.
+- What an app needs is about the one it needs it of. When it needs more of one that was ticked or bought, that one is left to
+  buy again, whatever happens to the other.
 - Changing a name, a section or a note is about the row that is left. New other names do not take away the name of the one
   that is gone.
 
