@@ -14,7 +14,32 @@ permissions:
   contents: read
 
 jobs:
+  tried:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      already: ${{ steps.look.outputs.already }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: See if the release pull request has tried exactly these files
+        id: look
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          run=$(.github/tried.sh) || run=
+          if [ -n "$run" ]; then
+            echo "::notice::These files passed every test in $run, so they are only built, signed and published here"
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   check:
+    needs: tried
+    if: needs.tried.outputs.already != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +64,7 @@ jobs:
           test "$released" != "$version"
 
   android:
+    needs: tried
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -69,13 +95,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Test, look for mistakes and build the app
+        if: needs.tried.outputs.already != 'true'
         working-directory: apps/android
         run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :buildSrc:test :api:test :core:test :app:lintDevelop :app:assembleDevelop :app:assembleRelease :updating:assembleDevelop
+        env:
+          GROTTI_VERSION: ${{ steps.version.outputs.version }}
+      - name: Build the app of a release that has been tried
+        if: needs.tried.outputs.already == 'true'
+        working-directory: apps/android
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew :app:assembleRelease
         env:
           GROTTI_VERSION: ${{ steps.version.outputs.version }}
       - name: Try the commands that make a key and sign with it, with a key that is thrown away
         run: apps/android/try-signing.sh apps/android/app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.tried.outputs.already != 'true'
         with:
           name: android-app
           path: apps/android/app/build/outputs/apk/develop/app-develop.apk
@@ -122,7 +156,8 @@ jobs:
           if-no-files-found: error
 
   phone:
-    needs: android
+    needs: [tried, android]
+    if: needs.tried.outputs.already != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -173,7 +208,7 @@ jobs:
           if-no-files-found: ignore
 
   image:
-    needs: [check, android, phone, sign]
+    needs: [tried, check, android, phone, sign]
     if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
@@ -234,17 +269,19 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Start the image on an empty volume and look at it
-        run: pnpm tryout "$TRIED"
+        run: pnpm tryout "$TRIED" ${{ needs.tried.outputs.already == 'true' && 'start' || 'walk' }}
         env:
           BUILD_SHA: ${{ github.sha }}
           GROTTI_VERSION: ${{ needs.android.outputs.version }}
           EXPECT_APP: ${{ github.ref != 'refs/heads/main' || needs.sign.outputs.signed == 'true' }}
           SHOTS: ${{ github.workspace }}/shots
       - name: Connect a real Byggvir and shop from its recipes
+        if: needs.tried.outputs.already != 'true'
         run: pnpm tryout:byggvir ghcr.io/fiddur/byggvir:main
         env:
           SHOTS: ${{ github.workspace }}/shots
       - name: Link lists to a made-up ICA
+        if: needs.tried.outputs.already != 'true'
         run: pnpm tryout:ica
         env:
           SHOTS: ${{ github.workspace }}/shots
@@ -254,6 +291,19 @@ jobs:
           name: pictures
           path: shots
           if-no-files-found: ignore
+      - name: Name the files that were tried
+        id: files
+        if: needs.tried.outputs.already != 'true'
+        run: |
+          git rev-parse 'HEAD^{tree}' > tried.txt
+          echo "tree=$(cat tried.txt)" >> "$GITHUB_OUTPUT"
+      - name: Remember them, so that main does not try them again
+        if: needs.tried.outputs.already != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tried-${{ steps.files.outputs.tree }}
+          path: tried.txt
+          overwrite: true
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         if: env.PUBLISH == 'true'
         with:
