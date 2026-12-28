@@ -9,6 +9,10 @@ export const releases: Release[] = [
         sv: 'Varorna i skafferiet ligger också kvar medan du använder det, som raderna på en lista. Det som någon annan lägger till medan du har skafferiet öppet hamnar sist, och ett tryck på något som just har flyttat sig gör ingenting',
         en: 'The things in the pantry also stay where they are while you use it, like the rows of a list. What someone else adds while you have the pantry open goes last, and pressing something that has just moved does nothing',
       },
+      {
+        sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
+        en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
+      },
     ],
   },
   {
