@@ -43,15 +43,15 @@ export const afterWhatWasSeen = (
   { made: { at, seen }, now }: SignedInCall,
   by: AuthorRow,
 ): string => {
-  if (seen === 'everything') return at
-  const last = db.select({ at: change.at }).from(change).where(eq(change.seq, seen)).get()
+  const upTo = seen === 'everything' ? lastSeq(db) : seen
+  const last = db.select({ at: change.at }).from(change).where(eq(change.seq, upTo)).get()
 
   if (last === undefined || last.at < at) return at
 
   const own = db
     .select({ at: max(change.made_at) })
     .from(change)
-    .where(and(eq(change.by, by.id), gt(change.seq, seen)))
+    .where(and(eq(change.by, by.id), gt(change.seq, upTo)))
     .get()
   const latest = Math.max(Date.parse(last.at), Date.parse(own?.at ?? last.at))
 

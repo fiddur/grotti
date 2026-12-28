@@ -4505,16 +4505,15 @@
             "description": "When the person did it, by the server’s clock. An app whose clock differs corrects it with the Date header of an answer. A time in the future counts as now"
           },
           "seen": {
+            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change. Leave it out when the change is sent at once by an app that has not read the list. It then counts as made by someone who has seen everything",
             "type": "integer",
             "minimum": 0,
-            "format": "int64",
-            "description": "The last change number the person had seen when they did it: seen from get_list, get_changes or /api/events, never from the answer to a change"
+            "format": "int64"
           }
         },
         "required": [
           "id",
-          "made_at",
-          "seen"
+          "made_at"
         ],
         "description": "For apps that keep changes until they have a connection. Sending the same id again gives the first answer and changes nothing"
       },

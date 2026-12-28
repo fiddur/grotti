@@ -235,6 +235,93 @@ describe('adding', () => {
   })
 })
 
+describe('adding from an app that cannot read the list', () => {
+  const open = () => {
+    const house = openHouse()
+    const { deps, elin, list_id, ask, maja } = house
+    const app = makeApp(deps, elin, { rights: ['lists:add'], lists: [list_id] })
+    const stamp = () => ({ id: crypto.randomUUID(), made_at: new Date().toISOString() })
+    const send = (change = stamp(), amount = 3) =>
+      ask(app, 'add_items', { list_id, items: [{ name: 'Kaffe', amount, unit: 'pkt' }], change })
+    const coffee = async () => (await ask(maja, 'get_list', { list_id })).items
+
+    return { ...house, app, stamp, send, coffee }
+  }
+
+  it('is done once when it is sent again', async () => {
+    const { stamp, send, coffee } = open()
+    const change = stamp()
+
+    expect(await send(change)).toEqual(await send(change))
+    expect(await coffee()).toMatchObject([{ total: [{ amount: 3, unit: 'pkt' }] }])
+  })
+
+  it('takes away the tick that somebody else has put there', async () => {
+    const { ask, maja, list_id, send, coffee } = open()
+    await send()
+    const [there] = await coffee()
+    await ask(maja, 'tick_item', { list_id, item_id: there?.id ?? '' })
+    await send()
+
+    expect(await coffee()).toMatchObject([{ ticks: [], kept: null, total: [{ amount: 6, unit: 'pkt' }] }])
+  })
+
+  it('starts anew after somebody else has bought it or taken it off', async () => {
+    for (const buys of [true, false]) {
+      const { ask, maja, list_id, send, coffee } = open()
+      await send()
+      const [there] = await coffee()
+      const which = { list_id, item_id: there?.id ?? '' }
+      if (buys) await ask(maja, 'tick_item', which)
+      await (buys ? ask(maja, 'clear_ticked', { list_id }) : ask(maja, 'remove_item', which))
+      expect(await coffee()).toEqual([])
+      await send(undefined, 1)
+
+      expect(await coffee()).toMatchObject([
+        { ticks: [], kept: null, removed: null, total: [{ amount: 1, unit: 'pkt' }] },
+      ])
+    }
+  })
+
+  it('answers that a deleted list is gone', async () => {
+    const { answerTo, ask, app, elin, list_id, stamp } = open()
+    await ask(elin, 'delete_list', { list_id })
+
+    expect(await answerTo(app, 'add_items', { list_id, items: [{ name: 'Kaffe' }], change: stamp() })).toBe(
+      'deleted',
+    )
+  })
+})
+
+describe('a change that does not say what was seen', () => {
+  const aWhileAgo = () => ({
+    id: crypto.randomUUID(),
+    made_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+  })
+
+  it('counts as made after everything before it, also when its clock is slow', async () => {
+    const { ask, elin, maja, list_id, ...house } = openHouse()
+    const which = await withItem({ ask, elin, maja, list_id, ...house })
+    await ask(maja, 'set_item_amount', { ...which, amount: 4, unit: 'l' })
+    await ask(maja, 'update_item', { ...which, name: 'Lättmjölk' })
+    await ask(elin, 'set_item_amount', { ...which, amount: 9, unit: 'l', change: aWhileAgo() })
+    await ask(elin, 'update_item', { ...which, name: 'Havremjölk', change: aWhileAgo() })
+
+    expect((await ask(maja, 'get_list', { list_id })).items).toMatchObject([
+      { name: 'Havremjölk', total: [{ amount: 9, unit: 'l' }] },
+    ])
+  })
+
+  it('does not become the one who added what was there', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, list_id } = house
+    const { added_by } = await add(house)
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }], change: aWhileAgo() })
+
+    expect((await ask(maja, 'get_list', { list_id })).items).toMatchObject([{ added_by }])
+  })
+})
+
 describe('changing an item', () => {
   it('changes what is said, and an empty section takes it away', async () => {
     const house = openHouse()
