@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
+        en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
+      },
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-28',
     notes: [

@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.Tick
+import io.github.fiddur.grotti.core.merge.hasId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -163,7 +164,7 @@ class StillTest {
 
     @Test
     fun `keeps the order of a page that is open, also when two things turn out to be the same`() {
-        val order = SameOrder()
+        val order = SameOrder<Item> { hasId(it.id) }
         fun of(vararg items: Item) = order.of(items.toList()).map { it.id }
 
         assertEquals(listOf("milk", "bread"), of(milk, bread))

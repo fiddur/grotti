@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -151,12 +152,14 @@ private fun Offer(name: String, about: String, amount: String, isAdded: Boolean 
 
 /** Each of [rows] with a line between. */
 @Composable
-fun Rows(rows: List<@Composable () -> Unit>) =
+fun Rows(rows: List<@Composable () -> Unit>, keys: List<Any> = rows.indices.toList()) =
     Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
         Column {
             rows.forEachIndexed { at, row ->
-                if (at > 0) HorizontalDivider(color = colors.line)
-                row()
+                key(keys[at]) {
+                    if (at > 0) HorizontalDivider(color = colors.line)
+                    row()
+                }
             }
         }
     }

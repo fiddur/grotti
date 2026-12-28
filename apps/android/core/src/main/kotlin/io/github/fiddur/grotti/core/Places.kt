@@ -32,13 +32,13 @@ fun hasSamePlaces(one: List<ListRow>, other: List<ListRow>): Boolean = one.place
 /** Whether anything is left to buy or to choose about, as far as the rows show it. */
 fun List<ListRow>.hasAnyLeft(): Boolean = any { it is ListRow.OfItem && it.group != ENOUGH_AT_HOME && it.group != TICKED_OFF }
 
-/** Keeps the order that things had when a page opened. What comes later goes last. */
-class SameOrder {
-    private var before = emptyList<Item>()
+/** Keeps the order that things had when a page opened. What comes later goes last. [isSameAs] knows one from before. */
+class SameOrder<Value>(private val isSameAs: Value.(before: Value) -> Boolean) {
+    private var before = emptyList<Value>()
 
-    fun of(items: List<Item>): List<Item> {
+    fun of(values: List<Value>): List<Value> {
         val places = before.withIndex()
-        before = items.sortedBy { item -> places.find { (_, one) -> item.hasId(one.id) }?.index ?: before.size }
+        before = values.sortedBy { value -> places.find { (_, one) -> value.isSameAs(one) }?.index ?: before.size }
 
         return before
     }
