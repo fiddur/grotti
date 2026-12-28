@@ -2,7 +2,7 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
-import { add, connect, cut, inGroup, makeList, openList, thing, tick } from './shopping.ts'
+import { add, connect, cut, inGroup, makeList, openList, thing, tick, untilStill } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -63,19 +63,26 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   })
   await inGroup(page, 'In the cart', 'thing 03').waitFor()
 
+  await untilStill(page)
   const spot = await tickAt(page, 'thing 05')
   await page.mouse.click(spot.x, spot.y)
+  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor()
+  const same = await tickAt(page, 'thing 05')
+  ok(same.y === spot.y, 'a row that is ticked stays under the finger')
   await page.mouse.click(spot.x, spot.y)
-  ok(!(await ticked(page)).includes('thing 06'), 'two taps at the same spot never tick the next row')
+  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor({ state: 'detached' })
+  ok(!(await ticked(page)).includes('thing 06'), 'a second tap at the same spot takes the tick back')
   await page.mouse.click(spot.x, spot.y)
-  ok((await ticked(page)).includes('thing 05'), 'a row that is ticked stays under the finger')
+  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor()
+
+  await inGroup(page, 'In the cart', 'thing 05').waitFor()
 
   await staysWhile(ok, page, 'the connection is lost', () => cut(elin))
+  await tick(page, 'thing 10')
   await staysWhile(ok, page, 'the connection is back', () => connect(elin))
   await staysWhile(ok, page, 'it is told so no more', () =>
     page.locator('.sent-now').waitFor({ state: 'detached' }),
   )
-  await inGroup(page, 'In the cart', 'thing 05').waitFor()
 
   await page.mouse.move(5, 5)
   await page.waitForTimeout(500)

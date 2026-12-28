@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { answerOf, textIn } from './asking.ts'
+import { untilStill } from './shopping.ts'
 import { heading, looks, ok, openBrowser, press, walking, write } from './walk.ts'
 
 const asked_for = process.argv.at(2)
@@ -279,6 +280,7 @@ try {
     await own.page.getByRole('link', { name: /Glutenfria mandelscones/ }).click()
     await own.page.locator('.ingredients .status').first().waitFor()
     await shoot(own.page, 'recipe', look, { whole: true })
+    await untilStill(own.page)
     await own.page.locator('.ingredients li button').last().click()
     await own.page.getByRole('dialog').getByRole('button', { name: 'Smör', exact: true }).waitFor()
     await shoot(own.page, 'recipe-have-it', look)
