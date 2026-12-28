@@ -12,7 +12,7 @@ import { account, connection, deviceLink, household, invite, list, listGuest, me
 import { refused } from '../refusal.ts'
 import { listsSeenBy } from './access.ts'
 import { accountById } from './accounts.ts'
-import { passOnHouseholds } from './households.ts'
+import { passOnHouseholds, stopLinksForMany } from './households.ts'
 import { forgetLinksBy, makeLockedOutLink } from './links.ts'
 import { giveNotice } from './notices.ts'
 import { endOtherSessions } from './sessions.ts'
@@ -135,6 +135,8 @@ export const pauseUser = (db: Database, viewer: Viewer, account_id: string, { at
     endOtherSessions(db, account_id)
     db.delete(deviceLink).where(eq(deviceLink.account_id, account_id)).run()
     forgetLinksBy(db, account_id)
+    const theirs = db.select().from(member).where(eq(member.account_id, account_id)).all()
+    for (const { household_id } of theirs) stopLinksForMany(db, household_id)
   }
 
   return userNow(db, account_id)

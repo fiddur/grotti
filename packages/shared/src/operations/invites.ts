@@ -17,7 +17,7 @@ export const invites = area({
     method: 'POST',
     path: '/api/invites',
     about:
-      'Make a link that lets one person into the server, a household or a list. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.',
+      'Make a link that lets someone into the server, a household or a list. It works for one person, or with for_many for everyone who gets it. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.',
     needs: { all: ['households:write'] },
     reads: false,
     asks_others: true,
@@ -25,6 +25,12 @@ export const invites = area({
       to: InviteTargetSchema,
       household_id: IdSchema.optional().describe('For an invitation to a household'),
       list_id: IdSchema.optional().describe('For an invitation to a list'),
+      for_many: z
+        .boolean()
+        .optional()
+        .describe(
+          'Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It stops working when someone leaves or is removed from the household',
+        ),
       email: z.email().max(200).optional(),
       lang: LangSchema.optional().describe('The language of the email'),
     }),
@@ -63,7 +69,7 @@ export const invites = area({
     method: 'POST',
     path: '/api/invites/accept',
     about:
-      'Join with an invitation, as the person who is signed in. The link then stops working, unless they were in already.',
+      'Join with an invitation, as the person who is signed in. The link then stops working, unless it is for many or they were in already.',
     needs: { all: ['account:write'] },
     reads: false,
     input: z.object({ token: TokenSchema }),

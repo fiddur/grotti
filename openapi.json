@@ -921,8 +921,8 @@
         "tags": [
           "invites"
         ],
-        "summary": "Make a link that lets one person into the server, a household or a list",
-        "description": "Make a link that lets one person into the server, a household or a list. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
+        "summary": "Make a link that lets someone into the server, a household or a list",
+        "description": "Make a link that lets someone into the server, a household or a list. It works for one person, or with for_many for everyone who gets it. It works for 7 days, as long as the one who made it could still make it. With an email address it is also sent there, if the server can send email. To a household: for those who run it. To a list: for everyone who sees it. To the server: for admins. An app needs the right lists:write too for a list, and server:write for the server.\n\nNeeds the right households:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1100,7 +1100,7 @@
           "invites"
         ],
         "summary": "Join with an invitation, as the person who is signed in",
-        "description": "Join with an invitation, as the person who is signed in. The link then stops working, unless they were in already.\n\nNeeds the right account:write.",
+        "description": "Join with an invitation, as the person who is signed in. The link then stops working, unless it is for many or they were in already.\n\nNeeds the right account:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4926,6 +4926,10 @@
             "type": "string",
             "pattern": "^[\\w-]{1,60}$"
           },
+          "for_many": {
+            "description": "Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It stops working when someone leaves or is removed from the household",
+            "type": "boolean"
+          },
           "email": {
             "type": "string",
             "maxLength": 200,
@@ -5407,6 +5411,10 @@
                 "$ref": "#/components/schemas/Person"
               }
             ]
+          },
+          "for_many": {
+            "description": "Everyone with the link can join, until it expires or someone leaves the household",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5421,7 +5429,7 @@
           "expires_at",
           "used_by"
         ],
-        "description": "An invitation. It works for one person"
+        "description": "An invitation. It works for one person, unless it is for many"
       },
       "InviteOffer": {
         "type": "object",

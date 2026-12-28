@@ -13,6 +13,7 @@ import {
   account,
   connectionHousehold,
   household,
+  invite,
   item,
   list,
   listGuest,
@@ -183,6 +184,12 @@ export const setMemberRole = (
   return getHousehold(db, viewer, household_id)
 }
 
+export const stopLinksForMany = (db: Database, household_id: string): void => {
+  db.delete(invite)
+    .where(and(eq(invite.household_id, household_id), eq(invite.for_many, true)))
+    .run()
+}
+
 const takeOut = (db: Database, household_id: string, account_id: string, doing: Doing): void => {
   const its_lists = db.select({ id: list.id }).from(list).where(eq(list.household_id, household_id))
   changingSight(db, [account_id], doing, () => {
@@ -191,6 +198,7 @@ const takeOut = (db: Database, household_id: string, account_id: string, doing: 
       .where(and(eq(listGuest.account_id, account_id), inArray(listGuest.list_id, its_lists)))
       .run()
   })
+  stopLinksForMany(db, household_id)
   logPeopleIn(db, household_id, doing)
 }
 

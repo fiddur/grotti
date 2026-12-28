@@ -141,6 +141,7 @@ class SettingsTest {
         press(R.string.invite_by_link)
         waitFor(R.string.send_link)
         picture("invite")
+        waitOnServer("The invitation for many is") { invites.listInvites(householdId).invites.single().forMany == true }
         press(R.string.invite_another)
         press(R.string.invite_stop)
         waitOnServer("No invitation is") { invites.listInvites(householdId).invites.isEmpty() }

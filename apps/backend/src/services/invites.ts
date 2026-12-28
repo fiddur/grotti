@@ -142,6 +142,7 @@ const described = (db: Database, row: InviteRow): Invite => {
     made_at: row.created_at,
     expires_at: row.expires_at,
     used_by: null,
+    for_many: row.for_many,
   }
 }
 
@@ -159,11 +160,14 @@ const invitation = (
 export const createInvite = async (
   deps: Deps,
   viewer: Viewer,
-  { email, lang = viewer.account.lang, ...wanted }: ReadInputOf<'create_invite'>,
+  { email, lang = viewer.account.lang, for_many = false, ...wanted }: ReadInputOf<'create_invite'>,
   now: Date,
 ) => {
   const { db, attempts, send_mail } = deps
   const target = targetOf(wanted)
+  if (for_many && (target.to !== 'household' || email !== undefined)) {
+    throw refused('bad_request', 'Only a link to a household can be for many, and not one sent by email')
+  }
   const permit = () => {
     mayInvite(db, viewer, target)
     if (target.to === 'server' && settingsOf(db).who_can_join === 'nobody') {
@@ -200,6 +204,7 @@ export const createInvite = async (
         token_hash,
         ...target,
         email,
+        for_many,
         made_by: viewer.account.id,
         created_at: now.toISOString(),
         expires_at: new Date(now.getTime() + LASTS).toISOString(),
@@ -312,7 +317,8 @@ export const acceptInvite = (
   doing: Doing,
 ) => {
   const row = workingInvite(db, token_hash, now)
-  if (letIn(db, targetOf(row), account_id, doing) || is_new) {
+  const has_joined = letIn(db, targetOf(row), account_id, doing) || is_new
+  if (has_joined && !row.for_many) {
     db.update(invite)
       .set({ used_at: now.toISOString(), used_by: account_id })
       .where(eq(invite.id, row.id))

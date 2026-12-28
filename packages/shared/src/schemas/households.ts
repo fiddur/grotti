@@ -79,7 +79,7 @@ export const InviteTargetSchema = named(
 
 export const InviteSchema = named(
   'Invite',
-  'An invitation. It works for one person',
+  'An invitation. It works for one person, unless it is for many',
   z.object({
     id: z.string(),
     to: InviteTargetSchema,
@@ -91,6 +91,10 @@ export const InviteSchema = named(
     made_at: TimeSchema,
     expires_at: TimeSchema,
     used_by: PersonSchema.nullable(),
+    for_many: z
+      .boolean()
+      .optional()
+      .describe('Everyone with the link can join, until it expires or someone leaves the household'),
   }),
 )
 
