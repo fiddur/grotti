@@ -26,8 +26,8 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.Overview
-
-private const val ONLY_ME = ""
+import io.github.fiddur.grotti.core.PickedWhoSees
+import io.github.fiddur.grotti.core.whoSees
 
 private class NewList(
     val canMake: Boolean,
@@ -58,17 +58,17 @@ fun NewListForm(
     nameFocus: FocusRequester = remember { FocusRequester() },
     starters: List<String> = emptyList(),
 ) {
-    val ofChosen = overview.household?.id
+    val shown = overview.household?.id
     var name by rememberSaveable { mutableStateOf("") }
-    var picked by rememberSaveable(ofChosen) { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable { mutableStateOf<PickedWhoSees?>(null) }
     val making = newList(account) { listId ->
         name = ""
         picked = null
         onMade(listId)
     }
     val households = overview.households.map { it.id to stringResource(R.string.everyone_in, it.name) }
-    val whose = picked?.takeIf { it == ONLY_ME || overview.households.any { one -> one.id == it } } ?: ofChosen ?: ONLY_ME
-    val makeNamed = { wanted: String -> making.make(wanted, whose.takeIf { it != ONLY_ME }) }
+    val householdId = whoSees(picked, shown, overview.households)
+    val makeNamed = { wanted: String -> making.make(wanted, householdId) }
     val canMake = making.canMake && name.isNotBlank()
     val make = { if (canMake) makeNamed(name) }
 
@@ -84,9 +84,9 @@ fun NewListForm(
         if (households.isNotEmpty()) {
             Choice(
                 stringResource(R.string.who_sees_it),
-                households + (ONLY_ME to stringResource(R.string.only_me)),
-                whose,
-                onChoose = { picked = it },
+                households + (null to stringResource(R.string.only_me)),
+                householdId,
+                onChoose = { picked = PickedWhoSees(it, shown) },
             )
         }
         making.problem?.let { Problem(it) }

@@ -1,11 +1,13 @@
 package io.github.fiddur.grotti
 
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +25,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val HOME = "Majas kök"
+private const val WIDE = 600
+private const val TURNING = 20_000L
 
 /** Maja makes the first list in a household of her own. Runs against the server that the argument `server` names. */
 @RunWith(AndroidJUnit4::class)
@@ -42,6 +46,14 @@ class NewListTest {
     private fun listNamed(name: String): ListSummary? =
         runBlocking { maja.lists.listLists().lists.find { it.name == name && it.deletedAt == null } }
 
+    private val isTablet
+        get() = rule.activity.resources.configuration.smallestScreenWidthDp >= WIDE
+
+    private fun turn(way: Int, isTurned: (widthDp: Int) -> Boolean) {
+        rule.runOnUiThread { rule.activity.requestedOrientation = way }
+        rule.waitUntil("the phone is turned", TURNING) { isTurned(rule.activity.resources.configuration.screenWidthDp) }
+    }
+
     @Before
     fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
 
@@ -58,6 +70,7 @@ class NewListTest {
     fun namesTheFirstListAndChoosesWhoSeesIt() = with(Hands(rule)) {
         val everyone = say(R.string.everyone_in, HOME)
         val household = homeId
+        val named = hasSetTextAction() and hasText("Båtgrejer")
         signIn(phoneLink("maja"))
         press(heading and hasText("Ekbacken"))
         press(HOME)
@@ -69,6 +82,13 @@ class NewListTest {
 
         write(R.string.list_name, "Båtgrejer")
         press(R.string.only_me)
+        turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) { it >= WIDE || isTablet }
+        waitFor(named)
+        rule.onNodeWithText(say(R.string.only_me)).assertIsSelected()
+        turn(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) { it < WIDE || isTablet }
+        waitFor(named)
+        rule.onNodeWithText(say(R.string.only_me)).assertIsSelected()
+        waitFor(hasText(say(R.string.make_list)) and isEnabled())
         press(R.string.make_list)
         waitFor(R.string.list_empty)
         waitFor(heading and hasText("Båtgrejer"))
@@ -80,7 +100,7 @@ class NewListTest {
         runBlocking { maja.lists.deleteList(made.id) }
         waitFor(R.string.no_lists)
         rule.onNodeWithText(everyone).assertIsSelected()
-        rule.onAllNodes(hasSetTextAction() and hasText("Båtgrejer")).assertCountEquals(0)
+        rule.onAllNodes(named).assertCountEquals(0)
 
         press(hasText(say(R.string.pharmacy)) and hasClickAction())
         waitFor(R.string.list_empty)
