@@ -47,6 +47,8 @@
     <string name="change_who">Choose who sees the list</string>
     <string name="choices_changed">Something you can choose has changed since the page was opened. Have a look and try again.</string>
     <string name="code_old">The code has run out.</string>
+    <string name="contact_email">Email for questions</string>
+    <string name="contact_email_text">Where people write when they wonder about their data. It is shown on the same pages.</string>
     <string name="copied">Copied</string>
     <string name="copy">Copy</string>
     <string name="copy_link">Copy the link</string>
@@ -252,6 +254,8 @@
     <string name="roles">Roles</string>
     <string name="room">Room</string>
     <string name="room_text">Places in the same room are shown together. Can be left empty.</string>
+    <string name="run_by">Who runs the server</string>
+    <string name="run_by_text">Your name, or the name of your group. Anyone can read it on the pages Privacy and Terms.</string>
     <string name="runs">Runs the household</string>
     <string name="scan_invitation">Scan the invitation</string>
     <string name="scan_invitation_prompt">Point the camera at the invitation.</string>

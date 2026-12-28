@@ -187,6 +187,21 @@ fun ServerNameScreen(account: Account, onBack: () -> Unit) =
         NameField(stringResource(R.string.name), setting.now.name, setting.canChange) {
             setting.change(UpdateServerSettingsInput(name = it))
         }
+        NameField(
+            stringResource(R.string.run_by),
+            setting.now.runBy.orEmpty(),
+            setting.canChange,
+            below = stringResource(R.string.run_by_text),
+            canBeEmpty = true,
+        ) { setting.change(UpdateServerSettingsInput(runBy = it)) }
+        NameField(
+            stringResource(R.string.contact_email),
+            setting.now.contactEmail.orEmpty(),
+            setting.canChange,
+            below = stringResource(R.string.contact_email_text),
+            canBeEmpty = true,
+            kind = KeyboardType.Email,
+        ) { setting.change(UpdateServerSettingsInput(contactEmail = it)) }
     }
 
 @Composable

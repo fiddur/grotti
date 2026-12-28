@@ -79,6 +79,18 @@ also shows:
 | Google   | `https://grotti.example.org/api/auth/google/callback` |
 | Your own | `https://grotti.example.org/api/auth/oidc/callback`   |
 
+Google also asks for two addresses when you set up its consent screen. Anyone can read both pages, in Swedish or English
+after the language of their browser:
+
+| Google asks for       | Address                              |
+| --------------------- | ------------------------------------ |
+| Privacy policy link   | `https://grotti.example.org/privacy` |
+| Terms of service link | `https://grotti.example.org/terms`   |
+
+First write who runs the server and an email for questions under Server and Settings, since the pages say so. They tell
+what Grotti itself saves and sends. If you do more with the data, such as keeping the log of your proxy, tell people
+that yourself.
+
 Nobody gets an account by signing in with a service. They need an invitation, unless the settings let anyone join.
 
 ### Someone is locked out

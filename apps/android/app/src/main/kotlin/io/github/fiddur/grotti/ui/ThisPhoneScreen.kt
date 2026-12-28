@@ -142,6 +142,16 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                PlainButton(
+                    stringResource(R.string.privacy),
+                    onClick = { pages.open("$address/privacy") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                PlainButton(
+                    stringResource(R.string.terms),
+                    onClick = { pages.open("$address/terms") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (pages.isMissing) {
                     Text(
                         stringResource(R.string.no_browser),

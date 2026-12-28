@@ -77,6 +77,8 @@ describe('who may look after the people of the server', () => {
       { address: 'https://evil.example' },
       { oidc_address: 'https://evil.example' },
       { email_server: 'evil.example' },
+      { run_by: 'Somebody else' },
+      { contact_email: 'someone@evil.example' },
     ]) {
       expect(await answerTo(app, 'update_server_settings', change)).toBe('not_allowed')
     }

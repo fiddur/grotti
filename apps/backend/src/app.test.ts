@@ -121,7 +121,7 @@ describe('the web app', () => {
   it('is served at the start page and at every page address', async () => {
     const app = buildApp(testDeps({ WEB_DIST: builtWeb() }))
 
-    for (const url of ['/', '/pantry', '/lists/abc?from=mail', '/app']) {
+    for (const url of ['/', '/pantry', '/lists/abc?from=mail', '/app', '/privacy', '/terms']) {
       const page = await app.inject(url)
       expect([url, page.statusCode, page.body]).toEqual([url, 200, '<title>Grotti</title>'])
       expect(page.headers['cache-control']).toBe('no-cache')
