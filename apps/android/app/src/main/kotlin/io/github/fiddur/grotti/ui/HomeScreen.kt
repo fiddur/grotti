@@ -128,7 +128,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
             when (tab) {
                 Tab.LISTS -> {
                     Scrolled(header, inside, lists)
-                    if (isComplete) {
+                    if (isComplete && overview?.groups.orEmpty().isNotEmpty()) {
                         MainAction(
                             stringResource(R.string.new_list),
                             Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),

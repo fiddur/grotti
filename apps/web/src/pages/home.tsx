@@ -127,7 +127,7 @@ const FirstHousehold = ({ here }: { here: Here }) => {
 const FirstList = ({ here, name }: { here: Here; name: string }) => (
   <Page title={here.say('what_to_buy')} text={here.say('first_list_text', { name })}>
     <Card>
-      <NewList here={here} hasStarters onMade={useMade()} />
+      <NewList key={here.household?.id} here={here} hasStarters onMade={useMade()} />
     </Card>
     <NextSteps here={here} />
     <DeletedLink here={here} />

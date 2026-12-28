@@ -19,6 +19,7 @@ export ADDRESS="http://10.0.2.2:3000" BYGGVIR="http://localhost:3001"
 people=$(node "$root/tryouts/seed.ts" "$data")
 cookie=$(sed -n 's/^elin *//p' <<< "$people")
 olle=$(sed -n 's/^olle *//p' <<< "$people")
+maja=$(sed -n 's/^maja *//p' <<< "$people")
 
 DATA_DIR="$data" APK_FILE="$data/grotti.apk" APK_ID=io.github.fiddur.grotti.develop PORT=3000 node "$root/apps/backend/src/server.ts" > "$data/server.log" 2>&1 &
 server=$!
@@ -48,7 +49,8 @@ run() {
   rm -rf "$outputs"
   (cd "$here" && ./gradlew ":$module:connectedDevelopAndroidTest" \
     -Pandroid.testInstrumentationRunnerArguments.cookie="$cookie" \
-    -Pandroid.testInstrumentationRunnerArguments.olle="$olle" "$@") || result=$?
+    -Pandroid.testInstrumentationRunnerArguments.olle="$olle" \
+    -Pandroid.testInstrumentationRunnerArguments.maja="$maja" "$@") || result=$?
   find "$outputs" -name '*.png' | while read -r picture; do
     mkdir -p "$root/shots"
     cp "$picture" "$root/shots/$(basename "$picture" .png)-android-$look.png"

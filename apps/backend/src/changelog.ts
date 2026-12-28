@@ -29,6 +29,10 @@ export const releases: Release[] = [
         sv: 'En app som planerar, till exempel måltiderna på ett läger, kan hålla en lista uppdaterad. På listan står vad som behövs, vad som finns hemma och vad som är kvar att köpa. Det ni har köpt förblir köpt',
         en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
       },
+      {
+        sv: 'När du inte har några listor kan du ge den första ett namn och välja vem som ser den direkt på Androidappens startsida, som på webben',
+        en: 'When you have no lists, you can name the first one and choose who sees it right on the start page of the Android app, as on the web',
+      },
     ],
   },
   {
