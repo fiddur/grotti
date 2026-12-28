@@ -157,14 +157,14 @@ export const updateThing = (
   const details = { ...detailsToWrite(wanted), ...alwaysAtHome(seen, before, always_at_home) }
   if (Object.keys(details).length === 0) return []
 
-  return [changeThing(db, call, before.id, { did: 'details', details })]
+  return [changeThing(db, call, thing_id, { did: 'details', details })]
 }
 
 export const doToThing = (call: SignedInCall, thing_id: string, deed: ThingDeed): Change[] => {
   const { db } = call.deps
-  const { id } = thingSeen(db, call.viewer, thing_id, 'pantry:write')
+  thingSeen(db, call.viewer, thing_id, 'pantry:write')
 
-  return [changeThing(db, call, id, deed)]
+  return [changeThing(db, call, thing_id, deed)]
 }
 
 export const setStock = (

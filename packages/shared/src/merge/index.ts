@@ -1,4 +1,5 @@
-export { hasId, touchOf, withTouch, type Made } from './held.ts'
+export { compareTimes, hasId, type Made } from './held.ts'
 export * from './items.ts'
-export { countedAs, isThere } from './stock.ts'
+export * from './joined.ts'
+export { countedAs, emptyStock, isThere } from './stock.ts'
 export * from './things.ts'

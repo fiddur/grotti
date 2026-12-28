@@ -1,6 +1,6 @@
 import type { Item, Quantity, Thing } from '@grotti/shared'
 
-import { addUp, nameKey } from '@grotti/shared'
+import { nameKey, toBuyOfBoth } from '@grotti/shared'
 
 import type { ShownList, ShownPantry } from './copy/shown.ts'
 
@@ -48,14 +48,30 @@ export const alike = <One extends Named>(all: readonly One[], one: Named, search
 export const mergeable = ({ items }: ShownList, item: Item): Item[] =>
   items.filter((one) => one.ticks.length > 0 === item.ticks.length > 0)
 
-type Buying = Pick<Item, 'to_buy'>
+const inPantry = (pantry: ShownPantry | undefined, { thing_id }: Item): Thing | undefined =>
+  pantry?.things.find(({ id }) => id === thing_id)
 
-export const amountsOf = (one: Buying, other: Buying): Quantity[] =>
-  addUp([...one.to_buy, ...other.to_buy], null)
+export const canRemember = (pantry: ShownPantry | undefined, one: Item, other: Item): boolean =>
+  inPantry(pantry, one)?.id !== inPantry(pantry, other)?.id
 
-export const canRemember = (pantry: ShownPantry | undefined, one: Item, other: Item): boolean => {
-  const inPantry = ({ thing_id }: Item) => pantry?.things.find(({ id }) => id === thing_id)?.id
-  const [own, theirs] = [inPantry(one), inPantry(other)]
+export interface Joining {
+  kept: Item
+  gone: Item
+  remembers: boolean
+}
 
-  return own !== theirs
+export const leftOfBoth = (
+  pantry: ShownPantry | undefined,
+  { kept, gone, remembers }: Joining,
+): Quantity[] => {
+  const isNeeded = [...kept.parts, ...gone.parts].some(({ kind }) => kind === 'need')
+  if (pantry === undefined && isNeeded) return []
+  const things = [inPantry(pantry, kept), inPantry(pantry, gone)].flatMap((thing) => thing ?? [])
+  const [own, theirs] = remembers ? things : things.slice(0, 1)
+  const isSame = own?.id === theirs?.id
+
+  return toBuyOfBoth(kept, gone, {
+    stock: [...(own?.stock ?? []), ...(isSame ? [] : (theirs?.stock ?? []))],
+    grams_per_dl: own?.grams_per_dl ?? theirs?.grams_per_dl ?? null,
+  })
 }

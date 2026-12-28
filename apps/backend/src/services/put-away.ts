@@ -13,8 +13,9 @@ import { householdsSeen } from './access.ts'
 import { noteBought, settleNeeds } from './bought.ts'
 import { lastOfEach } from './changes.ts'
 import { itemIdsNamed, linkToThing, readItems } from './items.ts'
+import { halfSeen, joinsSeen } from './joined.ts'
 import { changingList } from './lists.ts'
-import { addThing, changeThing, findThingFor, madeNext, writeItem } from './writes.ts'
+import { addThing, changeThing, findThingFor, madeNext, takeItem } from './writes.ts'
 
 type ListAtHome = Pick<SeenList['list'], 'id' | 'made_by'> & { household_id: string }
 
@@ -69,19 +70,15 @@ const putInPantry = (
 }
 
 const byItem = (db: Database, call: SignedInCall, list_id: string, all: readonly PutAway[]) => {
-  const found = all.map((one) => {
-    const [id] = itemIdsNamed(db, list_id, one.item_id)
-    if (id === undefined) throw refused('not_found', `There is no item ${one.item_id}`)
+  const seen = joinsSeen(db, call)
+  const idOf = (item_id: string): string => {
+    const [now] = readItems(db, itemIdsNamed(db, list_id, item_id), null)
+    if (now === undefined) throw refused('not_found', `There is no item ${item_id}`)
 
-    return { id, one }
-  })
+    return halfSeen(db, now, item_id, seen).id
+  }
 
-  return [...Map.groupBy(found, ({ id }) => id)].flatMap(([id, wanted]) =>
-    readItems(db, [id], call.viewer.account).map((item) => ({
-      item,
-      wanted: wanted.map(({ one }) => one),
-    })),
-  )
+  return [...Map.groupBy(all, ({ item_id }) => idOf(item_id))].map(([id, wanted]) => ({ id, wanted }))
 }
 
 const notInPantry = (
@@ -114,13 +111,25 @@ const settle = (
   return readItems(db, [item.id], call.viewer.account)[0] ?? null
 }
 
+const meantOn = (
+  db: Database,
+  call: SignedInCall,
+  list_id: string,
+  id: string,
+): { now: Item; item: Item } => {
+  const [now] = readItems(db, itemIdsNamed(db, list_id, id), call.viewer.account)
+  if (now === undefined) throw refused('not_found')
+
+  return { now, item: halfSeen(db, now, id, joinsSeen(db, call)) }
+}
+
 const putAwayItem = (
   db: Database,
   call: SignedInCall,
   list: ListAtHome,
-  item: Item,
-  wanted: readonly PutAway[],
+  { id, wanted }: { id: string; wanted: readonly PutAway[] },
 ): Change[] => {
+  const { now, item } = meantOn(db, call, list.id, id)
   const is_there = isPutAwayAlready(item, madeNext(db, call))
   if (is_there && call.made.seen === 'everything') {
     throw refused('conflict', `${item.name} has been put away already. Count it in the pantry instead`)
@@ -128,15 +137,15 @@ const putAwayItem = (
 
   const find = is_there ? findThingFor : thingFor
   const thing = find(db, call, list.household_id, item)
-  if (thing !== undefined) linkToThing(db, item.id, thing.id)
+  if (thing !== undefined && (item === now || now.thing_id === null)) linkToThing(db, now.id, thing.id)
   const put = is_there || thing === undefined ? [] : putInPantry(db, call, thing, wanted)
-  const taken = writeItem(db, call, list, { item_id: item.id, deed: { did: 'put_away' } })
-  if (item.removed !== null || !taken.item?.removed) return [...put, taken]
+  const { change, taken } = takeItem(db, call, list, { item_id: id, deed: { did: 'put_away' } })
+  if (taken === null) return [...put, change]
 
   const counting = is_there && thing?.skips_pantry ? undefined : thing
-  const settled = settle(db, call, list, { ...item, thing_id: thing?.id ?? null }, wanted, counting)
+  const settled = settle(db, call, list, { ...taken, thing_id: thing?.id ?? null }, wanted, counting)
 
-  return [...put, { ...taken, item: settled }]
+  return [...put, { ...change, item: settled }]
 }
 
 export const putAway = (
@@ -147,11 +156,7 @@ export const putAway = (
   const putAll = (seen: SeenList): Change[] => {
     const list = atHome(db, call, seen)
 
-    return lastOfEach(
-      byItem(db, call, list.id, items).flatMap(({ item, wanted }) =>
-        putAwayItem(db, call, list, item, wanted),
-      ),
-    )
+    return lastOfEach(byItem(db, call, list.id, items).flatMap((one) => putAwayItem(db, call, list, one)))
   }
 
   return changingList(call, list_id, putAll, putAll)
