@@ -149,7 +149,7 @@ private fun Grip(
     onDrag: (Float) -> Unit,
     onEnd: () -> Unit,
 ) {
-    val label = stringResource(R.string.move_it, one.name)
+    val label = stringResource(R.string.move_thing, one.name)
     val (up, down) = stringResource(R.string.move_up) to stringResource(R.string.move_down)
     val start by rememberUpdatedState(onStart)
     val move by rememberUpdatedState(onDrag)

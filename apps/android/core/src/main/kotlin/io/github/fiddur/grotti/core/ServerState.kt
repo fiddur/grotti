@@ -27,6 +27,7 @@ data class ServerState(
     val oidc: String? = null,
     @SerialName("sends_email") val sendsEmail: Boolean = false,
     @SerialName("offers_android_app") val offersAndroidApp: Boolean = false,
+    @SerialName("offers_ica") val offersIca: Boolean = false,
 )
 
 suspend fun askState(client: OkHttpClient, address: String): ServerState = withContext(Dispatchers.IO) {

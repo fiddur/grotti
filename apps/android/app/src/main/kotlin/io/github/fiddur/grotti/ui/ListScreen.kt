@@ -79,6 +79,7 @@ import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
+import io.github.fiddur.grotti.core.icaWaitsFor
 import io.github.fiddur.grotti.core.isLeft
 import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isSamePersonAs
@@ -121,6 +122,7 @@ fun ListScreen(
     onItem: (ToOpen) -> Unit,
     onSettings: () -> Unit,
     onShare: () -> Unit,
+    onIca: () -> Unit,
     onPutAway: () -> Unit,
     onRecipes: () -> Unit,
     onDeleted: () -> Unit,
@@ -130,6 +132,7 @@ fun ListScreen(
     val open = found ?: return
     val shown = open.shown
     val make = making(account)
+    val offersIca by phone.offersIca.collectAsStateWithLifecycle()
     var inMenu by rememberSaveable { mutableStateOf<InMenu?>(null) }
 
     LaunchedEffect(open.household?.id) {
@@ -139,11 +142,14 @@ fun ListScreen(
     FullPage(bottom = if (shown == null || !open.hasRead) null else ({ AddButton(onAdd) })) {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
-            Said(stringResource(R.string.list_gone))
+            Said(stringResource(R.string.list_gone_or_hidden))
             return@FullPage
         }
         Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
-        AboveTheList { Connection(phone, account, listId, onItem, onDeleted, Modifier.padding(bottom = 12.dp)) }
+        AboveTheList {
+            Connection(phone, account, listId, onItem, onDeleted, onIca, Modifier.padding(bottom = 12.dp))
+            shown.list.icaWaitsFor(open.me?.id)?.let { IcaWaits(it, onIca) }
+        }
         if (open.hasRead) {
             Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
         } else {
@@ -151,7 +157,9 @@ fun ListScreen(
         }
     }
     if (shown != null) {
-        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, ListLeads(onSettings, onShare, onPutAway, onRecipes), onLeft = onBack)
+        val lead = ListLeads(onSettings, onShare, onIca, onPutAway, onRecipes)
+
+        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, lead, offersIca, onLeft = onBack)
     }
 }
 

@@ -45,6 +45,8 @@ import io.github.fiddur.grotti.core.KeptThing
 import io.github.fiddur.grotti.core.RefusedChanges
 import io.github.fiddur.grotti.core.Sent
 import io.github.fiddur.grotti.core.SentNow
+import io.github.fiddur.grotti.core.icaWaitsFor
+import io.github.fiddur.grotti.core.isAboutIcaSignIn
 import io.github.fiddur.grotti.mayNotify
 import io.github.fiddur.grotti.scope
 import io.github.fiddur.grotti.textOf
@@ -74,6 +76,7 @@ fun Connection(
     onList: String?,
     onOpen: (ToOpen) -> Unit,
     onDeleted: () -> Unit,
+    onIca: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
@@ -81,7 +84,9 @@ fun Connection(
     val sent by account.live.sent.collectAsStateWithLifecycle()
     val told by account.here {
         val settled = copy.untold.kept.filterNot(lists::isOpen).toSet()
-        ToTell(lists.waitingCount(), lists.refused(), copy.notices().filter(lists::isOpen), settled)
+        val isOnPage = onList?.let(copy::list)?.icaWaitsFor(me?.id) != null
+        val notices = copy.notices().filter(lists::isOpen).filterNot { isOnPage && it.isAboutIcaSignIn }
+        ToTell(lists.waitingCount(), lists.refused(), notices, settled)
     }
     val (waiting, refused, notices, settled) = told ?: return
     val scope = LocalContext.current.scope
@@ -91,7 +96,7 @@ fun Connection(
         when {
             contact.isCutOff -> CutOff(
                 stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
-                stringResource(R.string.saved_here),
+                stringResource(R.string.saved_on_phone),
                 waiting,
             )
 
@@ -106,7 +111,7 @@ fun Connection(
         if (contact.isCutOff && waiting > 0) AskToNotify(phone)
         refused?.let { RefusedCard(account, it) }
         notices.filter { onList == null || it.listId != onList }.forEach {
-            key(it.id) { NoticeCard(account, it, onOpen, onDeleted) }
+            key(it.id) { NoticeCard(account, it, onOpen, onDeleted, onIca) }
         }
     }
 }
@@ -240,7 +245,7 @@ private fun RefusedCard(account: Account, refused: RefusedChanges) {
 }
 
 @Composable
-private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Unit, onDeleted: () -> Unit) {
+private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Unit, onDeleted: () -> Unit, onIca: () -> Unit) {
     val context = LocalContext.current
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val me by account.here { me }
@@ -296,6 +301,25 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
                     understood,
                     Modifier.fillMaxWidth(),
                     enabled = contact == Contact.GOOD && !asking.isBusy,
+                )
+            }
+        }
+
+        NoticeKind.APP_STOPPED -> {
+            val listId = notice.listId
+
+            Notice(
+                Icons.sync,
+                if (listId == null) stringResource(R.string.ica_again) else stringResource(R.string.ica_notice_gone, notice.name),
+                stringResource(if (listId == null) R.string.ica_notice_again_text else R.string.ica_notice_gone_text),
+            ) {
+                asking.problem?.let { Problem(it) }
+                TwoButtons(
+                    stringResource(if (listId == null) R.string.ica_sign_in else R.string.recipe_open_list),
+                    stringResource(R.string.understood),
+                    onYes = { if (listId == null) onIca() else onOpen(ToOpen.WholeList(listId)) },
+                    onNo = understood,
+                    canNo = contact == Contact.GOOD && !asking.isBusy,
                 )
             }
         }

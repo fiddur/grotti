@@ -216,11 +216,11 @@ fun AddScreen(account: Account, listId: String, onBack: () -> Unit) {
     FullPage {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
-            Said(stringResource(R.string.list_gone))
+            Said(stringResource(R.string.list_gone_or_hidden))
             return@FullPage
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        PageHeader(stringResource(R.string.add_to_list, shown.list.name), "", onBack)
+        PageHeader(stringResource(R.string.add_to, shown.list.name), "", onBack)
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

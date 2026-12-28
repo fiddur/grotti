@@ -41,7 +41,7 @@ fun household(vararg sections: String) = Household(
 
 fun list(id: String, seq: Long = 1, name: String = id, household: String? = "home") = ListSummary(
     id, seq, name, ListSort.STORE, household, SeenAs.MEMBER, false, null, 0, 0, emptyList(), emptyList(), emptyList(),
-    emptyList(), null, null, null, null,
+    emptyList(), null, null, null, null, null, null,
 )
 
 fun stock(placeId: String?, level: StockLevel, amount: Double? = null, unit: String? = null) =

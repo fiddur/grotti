@@ -64,6 +64,7 @@ export const summaryOf = (
 ): ListSummary => {
   const { db } = deps
   const { id, seq, name, sort, household_id, made_by, deleted_at } = list
+  const link = db.select().from(icaLink).where(eq(icaLink.list_id, id)).get()
   const own = {
     id,
     seq,
@@ -73,7 +74,8 @@ export const summaryOf = (
     seen_as,
     can_manage,
     ...countOf(db, id),
-    ica_name: db.select().from(icaLink).where(eq(icaLink.list_id, id)).get()?.ica_name ?? null,
+    ica_name: link?.ica_name ?? null,
+    ica_state: link?.state,
     deleted_at,
   }
 
@@ -85,6 +87,7 @@ export const summaryOf = (
         guests: guestsOn(db, id),
         fed_by: feedersOf(db, id),
         latest: latestOn(db, id),
+        ica_through: (link === undefined ? null : personById(db, link.account_id)) ?? undefined,
         ...presenceOn(deps, list, now),
       }
     : { ...own, ...NOBODY }

@@ -5,8 +5,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 ## Where things are
 
-- `packages/shared`: Zod schemas (`src/schemas`), their types, texts in Swedish and English (`src/texts`), and
-  rules that the server and the apps share.
+- `packages/shared`: Zod schemas (`src/schemas`), their types, and rules that the server and the apps share.
+- `languages`: every text of both apps and the emails, one file per language, and the names of units. `en.json` is the
+  original, and what a language lacks is shown in English. `packages/shared/src/texts` reads them for the server and the
+  web, and `apps/android/buildSrc` makes Android's texts of them. [docs/TRANSLATING.md](docs/TRANSLATING.md) has the rules
+  for texts and for a new language.
 - `packages/shared/src/operations/<area>.ts`: every function of Grotti, defined once: its method, path, rights,
   input and answer. REST, the MCP tools, `openapi.json`, the web app's `call` and the Kotlin client are all made
   from it.
@@ -37,6 +40,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
   Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
+- `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
+  to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
+  `ica-accounts.ts` the sign-ins. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to
+  what the real one has been seen to answer. `docs/ICA.md` has the rules.
+- `apps/backend/src/serve.ts` is the server that `server.ts` starts. A tryout gives it other `deps`.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
   been sent. `copy.ts` is what is kept, `shown.ts` and `shown-things.ts` put the queue on top of it with the shared merge
@@ -46,6 +54,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `pantry.test.ts` try what two people do to the same thing without a connection.
 - `apps/web/src/pantry`: the pages of the pantry, and putting the shopping away (`put-away.tsx`). `putting.ts` says where
   a thing goes and what is sent. A new thing is first added with an id of its own, so that it can be changed at once.
+- `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
+  `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
   of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
   lists and the pantry, and when nobody is writing.
@@ -82,7 +92,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 
 - To build one, add its handler and take its name out of `operations/not-built.ts`. Until then it answers 501,
   and is not among the MCP tools. The list has to be empty at 1.0.
-- After a change to an operation or a schema, run `pnpm generate` and commit `openapi.json`.
+- After a change to an operation or a schema, run `pnpm generate` and commit `openapi.json`. Run it after a new language
+  or a new text in the Android app too.
 - What does not exist and what the caller may not see both answer `not_found`. What the caller sees but may not
   do answers `not_allowed`.
 - A write runs in one transaction with its `change` id, so a handler never starts one. An operation that has to
@@ -109,6 +120,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - What is logged reaches everyone who sees the list or household it names, by itself. Log with `account_id` only
   what is for one person.
 - `account:write` is only for Grotti's own apps. Never offer it to another app or a key.
+- A new field in an answer that the apps know may be left out, so that a new app can read an older server. A test
+  checks this.
 - An input field may be left out or be null, never both. Every object and every choice has a name, through
   `named`, and no name or field is a word in Kotlin. A test checks this.
 - `openapi-oldest.json` is `openapi.json` as the oldest supported Android app knows it. CI stops a change that
@@ -146,11 +159,13 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `merge-cases/` or `amount-cases/`.
 - When the input of an operation that the apps keep waiting changes, the web app (`copy/waiting.ts`) and the Android app
   each get a step in `inputSteps`, so that what an older version left waiting can still be sent.
-- `packages/shared/src/texts/legal.ts` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
+- `legal` in the files in `languages` tells people on `/privacy` what is saved, sent and shown to whom, and for how long.
   Google holds servers to it. When a change makes any of it untrue, change it in the same pull request, with the date in
   `pages/legal.tsx` and a line in the changelog.
-- The Android app has its own texts in `res/values` and `res/values-sv`, and the web app's colors and icons by the
-  same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in both apps.
+- No text is written in the code, and every text is in Swedish and English. Both apps use the same one for the same
+  thing. What only the Android app says is in the area `android`.
+- The Android app has the web app's colors and icons by the same names in `ui/Theme.kt` and `ui/Icons.kt`. Change them in
+  both apps.
 - A proxy closes a connection that has been silent for a minute, and Apache only notices that someone has left a stream
   when it has something to pass on. So `/api/events` sends `seen` every 5 seconds, and the web app says when it leaves one.
 - A page that is left must let go of IndexedDB (`rest` in `shelf.ts`). WebKit otherwise lets the next page wait for it.
@@ -177,6 +192,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - CI publishes `ghcr.io/fiddur/grotti:develop` and `:main`, each release by its version, and `:pr-<number>` for a
   release pull request, so that it can be tried out. Builds also get `:sha-<commit>`, but when several merges
   come close together some of them are skipped.
+- A run of CI that has tried everything leaves an artifact named after its files (`tried-<git tree>`). When a release is
+  merged within a week and `main` has exactly those files, `.github/tried.sh` finds it, and CI only builds, signs, starts and publishes.
+  Otherwise it tries everything first. To try it all again on `main`, run the workflow by hand.
 
 ## Before pushing
 
@@ -187,10 +205,12 @@ docker build -t grotti:tried . && pnpm tryout grotti:tried
 ```
 
 When the Android app changed, in `apps/android`:
-`./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
+`./gradlew :buildSrc:test :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop`.
 
 When anything about recipes changed, `pnpm tryout:byggvir <folder>`, with a folder where Byggvir is checked out and installed, or its image. It
 connects a real Byggvir and shops from it.
+
+When anything about ICA changed, `pnpm tryout:ica`. Nobody but a server in Sweden reaches the real one.
 
 The tryouts use the installed Chrome, or the browser that `CHROMIUM` points at, and save pictures in `shots/`.
 

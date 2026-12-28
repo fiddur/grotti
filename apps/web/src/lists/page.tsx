@@ -15,6 +15,7 @@ import { pantryOf } from '../pantry/words.ts'
 import { Add } from './add.tsx'
 import { Dial } from './dial.tsx'
 import { FedBy } from './fed.tsx'
+import { IcaAgain, IcaMark } from './ica.tsx'
 import { findItem, ItemPanel } from './item.tsx'
 import { type Asked, ListDialogs } from './menu.tsx'
 import { type OpenItem, Rows } from './rows.tsx'
@@ -74,6 +75,7 @@ const Head = ({ here, shown, onAsk }: { here: Here; shown: ShownList; onAsk: (wh
         <div class="who">
           {list.people.length > 1 && !isCutOff(here) ? <People shown={shown} /> : null}
           <span class="soft">{statusOf(here, shown, 'page')}</span>
+          <IcaMark here={here} list={list} onAsk={() => onAsk('ica')} />
         </div>
         <span class="unseen">{say('left_of', { left: list.left, ticked: list.ticked })}</span>
       </div>
@@ -235,6 +237,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
             }}
           />
           <div class="all-things">
+            <IcaAgain here={here} list={list} onAsk={() => setAsked('ica')} />
             <FedBy here={here} list={list} />
             <Empty here={here} shown={shown} />
             <Rows here={here} shown={shown} open={open} onOpen={openItem} onClear={() => setAsked('clear')} />

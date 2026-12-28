@@ -89,6 +89,7 @@ private fun NavHostController.openList(listId: String) = navigate(OneList(listId
 /** The list is behind the item, so that going back leads there. */
 private fun NavHostController.openItem(what: ToOpen) = when (what) {
     is ToOpen.InPantry -> navigate(PantryPage.OneThing(what.thingId)) { launchSingleTop = true }
+    is ToOpen.WholeList -> openList(what.listId)
     is ToOpen.OnList -> openItem(what)
 }
 
@@ -278,6 +279,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onItem = { what -> navigation.from(it) { openItem(what) } },
                 onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
                 onShare = { waysFrom(it).open(SettingsPage.ShareList(listId)) },
+                onIca = { waysFrom(it).open(SettingsPage.IcaOfList(listId)) },
                 onPutAway = { pantryWaysFrom(it).open(PantryPage.PutAway(listId)) },
                 onRecipes = { pantryWaysFrom(it).open(PantryPage.FindRecipe(listId)) },
                 onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },

@@ -1,5 +1,7 @@
+import type { Lang } from '@grotti/shared'
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 
+import { sayIn } from '@grotti/shared'
 import { ShoppingListSchema, ShoppingListsSchema } from '@grotti/shared/schemas'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -276,11 +278,11 @@ const join = async (
 ) => {
   const joined = await openWithPasskeys(look)
   const { page } = joined
-  const isSwedish = look.locale === 'sv-SE'
+  const say = sayIn(look.locale === 'sv-SE' ? 'sv' : 'en')
   await page.goto(link)
-  await write(page, isSwedish ? 'Ditt namn' : 'Your name', name)
+  await write(page, say('your_name'), name)
   await shoot(page, what, look, { whole: true })
-  await press(page, isSwedish ? 'Gå med med passkey' : 'Join with a passkey')
+  await press(page, say('join_passkey'))
 
   return joined
 }
@@ -413,32 +415,32 @@ const onTheList = async (page: Page) => {
 const lookAtList = async (
   page: Page,
   list_id: string,
-  lang: 'sv' | 'en',
+  lang: Lang,
   shoot: (what: string) => Promise<void>,
 ) => {
-  const isSwedish = lang === 'sv'
+  const say = sayIn(lang)
   await page.goto(`/lists/${list_id}`)
   await settled(page)
-  const field = page.getByLabel(isSwedish ? 'Lägg till på listan' : 'Add to the list', { exact: true })
+  const field = page.getByLabel(say('add_to_list'), { exact: true })
   await field.fill('3 dl mi')
   await page.locator('.offers').waitFor()
   await page.waitForTimeout(400)
   await shoot('list-add')
   await page.goto(`/lists/${list_id}`)
-  await press(page, isSwedish ? 'Mer om listan' : 'More about the list')
+  await press(page, say('list_menu'))
   await shoot('list-menu')
   await page
     .getByRole('dialog')
     .getByRole('button')
-    .filter({ hasText: isSwedish ? 'Namn och sortering' : 'Name and sorting' })
+    .filter({ hasText: say('name_and_sorting') })
     .click()
   await shoot('list-settings')
   await page.keyboard.press('Escape')
-  await press(page, isSwedish ? 'Mer om listan' : 'More about the list')
+  await press(page, say('list_menu'))
   await page
     .getByRole('dialog')
     .getByRole('button')
-    .filter({ hasText: isSwedish ? 'Vem ser den' : 'Who sees it' })
+    .filter({ hasText: say('who_sees_it') })
     .click()
   await shoot('list-share')
   await page.context().setOffline(true)
@@ -449,7 +451,7 @@ const lookAtList = async (
   await page.goto('/')
   await settled(page)
   await page
-    .getByRole('button', { name: isSwedish ? 'Ny lista' : 'New list' })
+    .getByRole('button', { name: say('new_list') })
     .filter({ visible: true })
     .first()
     .click()
@@ -472,25 +474,25 @@ const lookAtEmptyPantry = async ({ shoot, open }: Walking, owner: Page) => {
 const lookAtPantry = async (
   page: Page,
   list_id: string,
-  lang: 'sv' | 'en',
+  lang: Lang,
   shoot: (what: string, options?: { whole?: boolean }) => Promise<void>,
 ) => {
-  const isSwedish = lang === 'sv'
+  const say = sayIn(lang)
   const see = async (what: string) => {
     await settled(page)
     await shoot(what, { whole: true })
   }
   await page.goto('/pantry')
   await see('pantry')
-  await press(page, isSwedish ? 'Lägg till i skafferiet' : 'Add to pantry')
+  await press(page, say('add_to_pantry'))
   await shoot('pantry-add')
   await page.keyboard.press('Escape')
-  await press(page, isSwedish ? 'Efter sak' : 'By thing')
+  await press(page, say('by_thing'))
   await see('pantry-things')
   await page.getByRole('link', { name: 'porridge rice', exact: true }).click()
   await heading(page, 'porridge rice')
   await see('thing')
-  await press(page, isSwedish ? 'Namn och mer' : 'Name and more')
+  await press(page, say('name_and_more'))
   await shoot('thing-details')
   await page.goto('/pantry/count')
   await see('count-which')
@@ -552,7 +554,7 @@ const lookEverywhere = async ({ shoot, open }: Walking, owner: Page, invitation:
     await page.goto('/household')
     await page.locator('.switcher .chosen').click()
     await shoot(page, 'switcher', look)
-    await press(page, lang === 'sv' ? 'Starta ett hushåll' : 'Start a household')
+    await press(page, sayIn(lang)('start_household'))
     await page.getByRole('dialog').waitFor()
     await shoot(page, 'start-household', look)
     await page.goto('/server')

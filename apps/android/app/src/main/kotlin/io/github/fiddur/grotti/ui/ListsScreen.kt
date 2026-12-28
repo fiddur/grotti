@@ -101,7 +101,7 @@ private fun NoLists(account: Account, found: Overview, onMade: (listId: String) 
     val starters = listOf(R.string.weekly_shopping, R.string.building_supplies, R.string.pharmacy).map { stringResource(it) }
 
     Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
+        Text(stringResource(R.string.what_to_buy), Modifier.semantics { heading() }, style = Type.display)
         Text(
             found.household?.let { stringResource(R.string.first_list_text, it.name) } ?: stringResource(R.string.first_list_alone),
             Modifier.padding(bottom = 4.dp),

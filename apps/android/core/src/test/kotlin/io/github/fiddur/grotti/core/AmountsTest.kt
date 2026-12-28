@@ -81,12 +81,30 @@ class AmountsTest {
 
     @Test
     fun `the units are the ones in the cases`() {
-        val own = units.map { unit ->
-            fun texts(of: Map<Lang, String>) = of.mapKeys { it.key.value }
-            UnitCase(unit.id, unit.kind.name.lowercase(), unit.gramsOrMl, texts(unit.one), texts(unit.many), unit.also)
-        }
+        val cases = casesIn<List<UnitCase>>("amount-cases/units.json")
+        assertEquals(
+            cases.map { Triple(it.id, it.kind, it.gramsOrMl) },
+            units.map { Triple(it.id, it.kind.name.lowercase(), it.gramsOrMl) },
+        )
 
-        assertEquals(casesIn<List<UnitCase>>("amount-cases/units.json"), own)
+        for (case in cases) {
+            for (lang in listOf(Lang.SV, Lang.EN)) {
+                val shown = listOf(1.0, 0.5, 2.0, 0.0).map { unitLabel(case.id, it, Showing(lang, Measures.KITCHEN)) }
+                val (one, many) = case.one[lang.value] to case.many[lang.value]
+                assertEquals(listOf(one, one, many, many), shown, case.id)
+            }
+            for (word in listOfNotNull(case.id, case.one["sv"], case.many["sv"]) + case.also) {
+                assertEquals(case.id, findUnit(word)?.id, word)
+            }
+        }
+    }
+
+    @Test
+    fun `takes the form of a unit from the phone, and the last one when that is missing`() {
+        val few = Showing(Lang.EN, Measures.KITCHEN, formFor = { if (it == 2.0) "few" else "one" })
+
+        assertEquals("2 bags", showQuantity(Quantity(2.0, "påse"), few))
+        assertEquals("5 bag", showQuantity(Quantity(5.0, "påse"), few))
     }
 
     @Test

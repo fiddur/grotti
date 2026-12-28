@@ -1,6 +1,6 @@
 import type { LangChoice, Me, Say, SignInState } from '@grotti/shared'
 
-import { langNames } from '@grotti/shared'
+import { nameOfLang } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
@@ -13,6 +13,7 @@ import { useSignOut } from '../sign-out.tsx'
 import { useDoing } from '../use.ts'
 import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
+import { IcaCard } from './ica.tsx'
 import { PhoneCard } from './phone.tsx'
 import { Ways } from './ways.tsx'
 
@@ -21,7 +22,7 @@ const notChosen = ({ default_lang }: SignInState, say: Say): string => {
 
   return lang === undefined
     ? say('language_of_device')
-    : say('language_of_server', { language: langNames[lang] })
+    : say('language_of_server', { language: nameOfLang(lang) })
 }
 
 const ownLang = ({ lang, lang_from }: Me): LangChoice =>
@@ -90,6 +91,7 @@ export const AccountPage = ({ here }: { here: Here }) => {
           {state.offers_android_app ? <PhoneCard here={here} /> : null}
           <You here={here} />
           <ByggvirCard lang={here.lang} say={say} />
+          <IcaCard here={here} />
         </div>
         <div>
           <Ways here={here} />

@@ -21,6 +21,7 @@ Self-hosted, on the web and Android, with the same functions for other apps and 
 - It works in a store without signal. Changes are merged when the connection is back.
 - The shopping goes from the list to its place in the pantry, and the pantry says where things are.
 - What one removed and another changed stays, with a mark, until someone chooses.
+- In Sweden, a list can [follow one in ICA's app](docs/ICA.md), both ways.
 
 ## Run it
 
@@ -56,6 +57,11 @@ pnpm dev:backend   # http://localhost:3000
 pnpm dev:web       # http://localhost:5173, passes the rest on to the backend
 pnpm check && pnpm test
 ```
+
+## Translate it
+
+Grotti speaks Swedish and English. Each language is one file, and [Translating](docs/TRANSLATING.md) tells how to add
+yours.
 
 ## Licence
 

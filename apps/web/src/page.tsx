@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 
 import { useEffect } from 'preact/hooks'
 
+import type { Problems } from './api.ts'
 import type { Asked } from './use.ts'
 
 import { problemIn } from './api.ts'
@@ -66,9 +67,19 @@ export const Card = ({
   </section>
 )
 
-export const NotLoaded = ({ failure, load, say }: { failure: unknown; load: () => void; say: Say }) => (
+export const NotLoaded = ({
+  failure,
+  load,
+  say,
+  problems,
+}: {
+  failure: unknown
+  load: () => void
+  say: Say
+  problems?: Problems
+}) => (
   <div class="stack">
-    <Problem>{problemIn(failure, say)}</Problem>
+    <Problem>{problemIn(failure, say, problems)}</Problem>
     <div class="buttons">
       <Button onClick={load}>{say('try_again')}</Button>
     </div>
@@ -78,15 +89,17 @@ export const NotLoaded = ({ failure, load, say }: { failure: unknown; load: () =
 export const Loaded = <Value,>({
   asked: { answer, load },
   say,
+  problems = {},
   children,
 }: {
   asked: Asked<Value>
   say: Say
+  problems?: Problems
   children: (value: Value) => ComponentChildren
 }) => {
   if (answer.state === 'waiting') return <p class="soft">{say('waiting')}</p>
   if (answer.state === 'failed') {
-    return <NotLoaded failure={answer.failure} load={() => void load()} say={say} />
+    return <NotLoaded failure={answer.failure} load={() => void load()} say={say} problems={problems} />
   }
 
   return <>{children(answer.value)}</>

@@ -3,6 +3,7 @@ import type { Measures, Quantity } from './types.ts'
 import type { Unit } from './units.ts'
 
 import { tidy } from './amounts.ts'
+import { langs } from './lang.ts'
 import { findUnit, unitLabel } from './units.ts'
 
 export interface Showing {
@@ -88,11 +89,15 @@ const inGoodUnit = (amount: number, unit: Unit, measures: Measures): Quantity =>
   return better !== undefined && isEasy(better) ? better : own
 }
 
-const asDecimal = (amount: number, lang: Lang): string => {
-  const text = String(rounded(amount))
+const decimalSigns = new Map(
+  langs.map((lang) => [
+    lang,
+    new Intl.NumberFormat(lang).formatToParts(1 / 2).find(({ type }) => type === 'decimal')?.value,
+  ]),
+)
 
-  return lang === 'sv' ? text.replace('.', ',') : text
-}
+const asDecimal = (amount: number, lang: Lang): string =>
+  String(rounded(amount)).replace('.', decimalSigns.get(lang) ?? '.')
 
 export const showNumber = (amount: number, unit: string | null, lang: Lang): string => {
   const known = unit === null ? undefined : findUnit(unit)

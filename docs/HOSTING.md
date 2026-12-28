@@ -119,7 +119,7 @@ passkeys work again.
 Grotti speaks English and Swedish. Everyone can choose a language on their account page, and it goes for the web and the
 Android app. For those who have not, you can choose a default language under Server and Settings. It is also what people
 meet on the sign-in page, where they can change it. Without a default, Grotti speaks the language of the browser or the
-phone.
+phone. If yours is missing, you can [add it](TRANSLATING.md).
 
 ## Email
 
@@ -134,6 +134,13 @@ internet with `https` works. Under Server and Settings you can turn that off, or
 A Byggvir on your own network, or without `https`, has to be on that list. Grotti's container has to reach it at the same
 address as the browsers do, so `http://localhost:3001` does not work from inside Docker. Grotti
 trusts what is on the list, so only add servers that are yours.
+
+## ICA
+
+Under Server and Settings you can let users link their lists to their lists in ICA's app. It is off to begin with, and only
+works from a server in Sweden, since ICA refuses all others. Grotti's container has to reach `ims.icagruppen.se` and
+`apimgw-pub.ica.se`. [Lists that follow ICA](ICA.md) tells what is sent and saved. It is not official, so it
+can stop working. Turning it off stops all sending and fetching, and the links wait until it is turned on again.
 
 ## The Android app
 

@@ -2,19 +2,41 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-28',
+    notes: [
+      {
+        sv: 'Koppla en lista till en av dina listor hos ICA, så synkas varor, mängder och vad som är avbockat åt båda hållen. Du gör det under ICA i listans meny. Den som driver servern slår på det under Inställningar, och servern måste stå i Sverige',
+        en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
+      },
+      {
+        sv: 'Sidan om dina uppgifter berättar nu också vad som sparas och skickas när en lista är kopplad till ICA, och villkoren säger vad som gäller för kopplingen',
+        en: 'The page about your data now also tells what is saved and sent when a list is linked to ICA, and the terms say what goes for the link',
+      },
+      {
+        sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
+        en: 'Grotti can now be translated into more languages. docs/TRANSLATING.md on GitHub tells how',
+      },
+      {
+        sv: 'Svenskan är genomarbetad överallt: på webben, i Androidappen och i mejlen. Det som står på listor och i skafferiet heter nu varor, och när ni kommer hem från affären packar ni upp dem',
+        en: 'The Swedish has been gone through everywhere: on the web, in the Android app and in emails',
+      },
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-28',
     notes: [
       {
-        sv: 'Klicka på en sak på listan för att ändra vad den heter. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
+        sv: 'Klicka på en vara på listan för att byta namn på den. Namnet står i ett eget fält ovanför mängden och sparas när du är klar, precis som mängden',
         en: 'Click a thing on the list to change what it is called. The name has a field of its own above the amount and is saved when you are done, just like the amount',
       },
       {
-        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som förut alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du göra det en gång till',
+        sv: 'Språket du väljer på din kontosida gäller nu också i Androidappen, som tidigare alltid följde telefonen. Du kan också låta det följa webbläsaren och telefonen. Har du redan valt ett språk behöver du välja det en gång till',
         en: 'The language that you choose on your account page now goes for the Android app too, which until now always followed the phone. You can also let it follow the browser and the phone. If you have chosen a language already, you need to do it once more',
       },
       {
-        sv: 'Den som sköter servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
+        sv: 'Den som driver servern kan välja ett standardspråk under Inställningar. Det gäller för alla som inte själva har valt språk, och på inloggningssidan. Där kan man också byta språk innan man loggar in',
         en: 'Whoever runs the server can choose a default language under Settings. It is for everyone who hasn’t chosen a language themselves, and for the sign-in page. You can also change the language there before you sign in',
       },
       {
@@ -22,11 +44,11 @@ export const releases: Release[] = [
         en: 'The Android app knows which server it was downloaded from. Open it and press “Sign in”, and there is no code to scan or address to write. You can still choose another server',
       },
       {
-        sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, också utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
+        sv: 'Två nya sidor, om dina uppgifter och om villkoren. Alla kan läsa dem på /privacy och /terms, även utan att logga in. Länkarna finns där du loggar in, längst ner på varje sida och i Androidappen',
         en: 'Two new pages, about your data and about the terms. Anyone can read them at /privacy and /terms, also without signing in. The links are where you sign in, at the bottom of each page and in the Android app',
       },
       {
-        sv: 'Den som sköter servern kan skriva vem det är och vart man vänder sig med frågor. Det står under Inställningar och visas på de två sidorna',
+        sv: 'Den som driver servern kan ange sitt namn och vart man vänder sig med frågor. Det står under Inställningar och visas på de två sidorna',
         en: 'Whoever runs the server can write who they are and where to send questions. It is under Settings, and shown on the two pages',
       },
       {
@@ -34,11 +56,11 @@ export const releases: Release[] = [
         en: 'Old invitations, with the email address they were sent to, are deleted 30 days after they have stopped working',
       },
       {
-        sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
+        sv: 'Bjud in hela familjen till hushållet med en enda länk, till exempel i familjechatten. Den fungerar för flera i sju dagar, om du inte väljer att den bara ska gälla för en person. Den slutar fungera om någon lämnar hushållet eller tas bort',
         en: 'Invite the whole family to the household with a single link, for example in the family chat. It works for several people for seven days, unless you choose that it is for one person only. It stops working if someone leaves the household or is removed',
       },
       {
-        sv: 'Det du skriver för att lägga till på en lista tappas inte om du börjar skriva i samma stund som listan öppnas',
+        sv: 'Det du skriver för att lägga till något på en lista försvinner inte längre om du börjar skriva i samma stund som listan öppnas',
         en: 'What you write to add to a list is not lost if you start writing the moment the list opens',
       },
     ],
@@ -48,15 +70,15 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
-        sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
+        sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter vara, sök efter var något är, inventera en plats i taget och flytta varor mellan platser',
         en: 'The pantry on the web. See what is at home by place or by thing, search for where something is, count one place at a time and move things between places',
       },
       {
-        sv: 'Ställ undan det ni har handlat. Var och en av sakerna hamnar där den stod förra gången, med den mängd du verkligen köpte',
+        sv: 'Packa upp det ni har handlat. Varje vara hamnar där den låg förra gången, med den mängd ni faktiskt köpte',
         en: 'Put away what you bought. Each thing goes where it was put last time, with the amount you really bought',
       },
       {
-        sv: 'Skafferiet fungerar också utan anslutning. Det du gör skickas när den är tillbaka',
+        sv: 'Skafferiet fungerar även utan anslutning. Det du gör skickas när anslutningen är tillbaka',
         en: 'The pantry also works without a connection. What you do is sent when it is back',
       },
       {
@@ -64,11 +86,11 @@ export const releases: Release[] = [
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
       {
-        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och listor och skafferi också utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och med listor och skafferi även utan anslutning. Hämta den genom att öppna /app på din server med telefonen',
         en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
       },
       {
-        sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
+        sv: 'En mängd som du håller på att skriva sparas även om du stänger eller laddar om sidan',
         en: 'An amount that you are writing is saved also when you close the page or load it again',
       },
       {
@@ -80,11 +102,11 @@ export const releases: Release[] = [
         en: 'An app that plans, such as the meals at a camp, can keep a list up to date. The list shows what is needed, what is at home and what is left to buy. What you have bought stays bought',
       },
       {
-        sv: 'Om du byter hushåll innan du gör din första lista hamnar den i rätt hushåll',
+        sv: 'Om du byter hushåll innan du skapar din första lista hamnar den i rätt hushåll',
         en: 'If you switch household before you make your first list, it is made in the right household',
       },
       {
-        sv: 'Menyn där du väljer hushåll öppnas under sin knapp också när du har rullat ned på sidan',
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp även när du har rullat ner på sidan',
         en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
       },
     ],
@@ -102,11 +124,11 @@ export const releases: Release[] = [
         en: 'Sign in with a passkey, Google or your own sign-in service. There are no passwords',
       },
       {
-        sv: 'Inköpslistor som alla i hushållet ser och ändrar tillsammans. En bock syns direkt hos de andra, och listor kan delas med någon utanför hushållet',
+        sv: 'Inköpslistor som alla i hushållet ser och ändrar tillsammans. Det någon bockar av syns direkt hos de andra, och listor kan delas med någon utanför hushållet',
         en: 'Shopping lists that everyone in the household sees and changes together. A tick shows at once for the others, and a list can be shared with someone outside the household',
       },
       {
-        sv: 'Listorna fungerar också utan anslutning i webbläsaren. Det du gör skickas när den är tillbaka. Har någon ändrat det du tog bort så finns det kvar, med ett märke, tills någon av er väljer',
+        sv: 'Listorna i webbläsaren fungerar även utan anslutning. Det du gör skickas när anslutningen är tillbaka. Har någon ändrat det du tog bort finns det kvar, med en markering, tills någon av er väljer',
         en: 'Lists also work without a connection in the browser. What you do is sent when it is back. If someone changed what you removed, it stays with a mark until one of you chooses',
       },
       {
@@ -114,7 +136,7 @@ export const releases: Release[] = [
         en: 'Start a household, invite those you live with and set up storage places and store order',
       },
       {
-        sv: 'Assistenter och andra appar kan ansluta till Grotti, och du kan göra API-nycklar. Du väljer vad var och en får göra och på vilka listor',
+        sv: 'Assistenter och andra appar kan ansluta till Grotti, och du kan skapa API-nycklar. Du väljer vad var och en får göra och på vilka listor',
         en: 'Assistants and other apps can connect to Grotti, and you can make API keys. You choose what each may do and on which lists',
       },
       {
@@ -122,7 +144,7 @@ export const releases: Release[] = [
         en: 'Assistants and other apps can read and change the household’s pantry: what there is, how much and where. They can add a whole pantry at once',
       },
       {
-        sv: 'Koppla din Byggvir på din kontosida, välj ett recept och lägg bara det som fattas hemma på en lista',
+        sv: 'Anslut din Byggvir på din kontosida, välj ett recept och lägg bara det som saknas hemma på en lista',
         en: 'Connect your Byggvir on your account page, choose a recipe and put only what is short at home on a list',
       },
     ],

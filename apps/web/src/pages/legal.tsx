@@ -1,6 +1,7 @@
 import type { SignInState, TextKey } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
+import { localeOf } from '@grotti/shared'
 import { useEffect } from 'preact/hooks'
 
 import type { Outer, Words } from '../here.ts'
@@ -30,6 +31,7 @@ const privacy: readonly Section[] = [
       'privacy_saved_invites',
       'privacy_saved_apps',
       'privacy_saved_byggvir',
+      'privacy_saved_ica',
       'privacy_saved_log',
     ],
   },
@@ -53,6 +55,7 @@ const privacy: readonly Section[] = [
       'privacy_seen_runner',
       'privacy_seen_apps',
       'privacy_seen_services',
+      'privacy_seen_ica',
       'privacy_seen_sold',
     ],
   },
@@ -67,6 +70,7 @@ const privacy: readonly Section[] = [
       'privacy_kept_pantry',
       'privacy_kept_bought',
       'privacy_kept_invites',
+      'privacy_kept_ica',
       'privacy_kept_account',
       'privacy_kept_log',
     ],
@@ -165,7 +169,7 @@ const Legal = ({
   const asked = useAnswer(signInState)
   useTitle(say(title))
   useEffect(() => globalThis.scrollTo(0, 0), [])
-  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(
+  const date = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(LAST_CHANGED),
   )
 

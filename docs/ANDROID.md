@@ -6,6 +6,8 @@ A native app in Kotlin and Compose, for Android 8 and later. It is in `apps/andr
   operation has it.
 - `core`: everything that needs no phone, such as reading an address. Plain Kotlin, with fast tests.
 - `app`: the screens, and what only Android can do.
+- `buildSrc`: makes the app's texts out of the files in `languages`, in every language, when it builds. See
+  [Translating](TRANSLATING.md).
 - `updating`: a test that updates an older build from the server. It runs outside of the app, because Android closes the
   app when it updates.
 
@@ -16,7 +18,7 @@ downloaded by the build.
 
 ```sh
 cd apps/android
-./gradlew :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
+./gradlew :buildSrc:test :api:test :core:test :app:lintDevelop :app:assembleDevelop :updating:assembleDevelop
 ```
 
 The app is then `app/build/outputs/apk/develop/app-develop.apk`. It is called Grotti develop, has the id
@@ -36,7 +38,7 @@ pnpm install && pnpm build
 apps/android/try.sh light dark wide update
 ```
 
-It starts a server and a made-up Byggvir with two recipes (`tryouts/made-up-byggvir.ts`), runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
+It starts a server with a made-up ICA (`tryouts/with-made-up-ica.ts`) and a made-up Byggvir with two recipes (`tryouts/made-up-byggvir.ts`), runs the tests in `app/src/androidTest` on the phone once for each look, and saves pictures in
 `shots/`. One of them turns the phone's network off for a while. Afterwards the phone switches between light and dark by itself. On a real phone, first run
 `adb reverse tcp:3000 tcp:3000` and add
 `-Pandroid.testInstrumentationRunnerArguments.server=http://localhost:3000` to the Gradle call in the script.
@@ -141,9 +143,9 @@ them uses, and which addresses only the web asks. Every difference needs a reaso
 - The secrets of Google, a sign-in service and a mail server are only given in the browser. The app can turn them on and
   off once they are set up.
 
-What is not a list or the pantry needs a connection: sharing, recipes, the household, the account and the server. Those pages are read again
+What is not a list or the pantry needs a connection: sharing, recipes, ICA, the household, the account and the server. Those pages are read again
 when someone comes back to them, also from the browser. What is shown once, such as a new API key, is never written to
-the phone.
+the phone, and neither is what someone signs in to ICA with.
 
 ## How it updates
 
