@@ -35,6 +35,7 @@ export interface Agreed {
   leaving: string[]
   seen: number
   held_since: string | null
+  gone_since: string | null
 }
 
 export type Step =
@@ -53,7 +54,7 @@ export interface Sending {
   deleted: string[]
 }
 
-export const NOTHING_AGREED: Agreed = { pairs: [], leaving: [], seen: 0, held_since: null }
+export const NOTHING_AGREED: Agreed = { pairs: [], leaving: [], seen: 0, held_since: null, gone_since: null }
 
 const LONGEST_NAME = 200
 const LONGEST_UNIT = 40
@@ -250,6 +251,7 @@ export const takeIn = (
       leaving,
       seen,
       held_since: waits ? since : null,
+      gone_since: null,
     },
     steps: [...[...known, ...met].flatMap(({ steps }) => steps), ...taken_off, ...added],
   }

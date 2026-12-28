@@ -1,11 +1,14 @@
 import path from 'node:path'
 
+import type { Deps } from './deps.ts'
+
 import { buildApp } from './app.ts'
 import { readConfig } from './config.ts'
 import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
 import { createAttempts } from './services/attempts.ts'
+import { createIcaRounds } from './services/ica-rounds.ts'
 import { createLive } from './services/live.ts'
 import { sendBySmtp } from './services/mail.ts'
 import { askOutside } from './services/outgoing.ts'
@@ -33,22 +36,20 @@ runMigrations(handle)
 
 const android_app = readAndroidApp(config.apk_file)
 const now = () => new Date()
-const app = buildApp(
-  {
-    db: handle.db,
-    config,
-    android_app,
-    now,
-    key: readKey(config.data_dir),
-    attempts: createAttempts(now),
-    live: createLive(),
-    renewals: createRenewals(),
-    fetch,
-    ask_outside: askOutside,
-    send_mail: sendBySmtp,
-  },
-  { logger: true },
-)
+const deps: Deps = {
+  db: handle.db,
+  config,
+  android_app,
+  now,
+  key: readKey(config.data_dir),
+  attempts: createAttempts(now),
+  live: createLive(),
+  renewals: createRenewals(),
+  fetch,
+  ask_outside: askOutside,
+  send_mail: sendBySmtp,
+}
+const app = buildApp(deps, { logger: true })
 
 const PRUNE_EVERY = 6 * 60 * 60 * 1000
 
@@ -63,9 +64,18 @@ const pruneNow = () => {
 pruneNow()
 setInterval(pruneNow, PRUNE_EVERY).unref()
 
+const ICA_EVERY = 1000
+
+const ica = createIcaRounds(deps, (failure) => app.log.info(failure, 'ICA was not in step'))
+const icaEvery = setInterval(
+  () => void ica.tick().catch((failure: unknown) => app.log.error(failure, 'Could not look after ICA')),
+  ICA_EVERY,
+).unref()
+
 const PATIENCE = 3000
 
 const stop = async () => {
+  clearInterval(icaEvery)
   setTimeout(() => app.server.closeAllConnections(), PATIENCE).unref()
   await app.close()
   handle.close()

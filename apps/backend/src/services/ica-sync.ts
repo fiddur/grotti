@@ -27,7 +27,7 @@ import { itemIdsNamed, itemsOn, readItems } from './items.ts'
 import { addItems, changeItem, removeItem, setItemAmount, updateItem } from './list-items.ts'
 
 export interface IcaList {
-  read: () => Promise<IcaRow[]>
+  read: () => Promise<IcaRow[] | 'gone'>
   send: (sending: Sending) => Promise<void>
 }
 
@@ -38,7 +38,12 @@ export interface Linked {
   save: (agreed: Agreed) => void
 }
 
-export type Synced = 'cannot_see' | 'paused' | 'stopped' | { is_in_step: boolean; has_sent: boolean }
+export type Synced =
+  | 'gone'
+  | 'cannot_see'
+  | 'paused'
+  | 'stopped'
+  | { is_in_step: boolean; has_sent: boolean; seen: number }
 
 const ICA = 'ica'
 
@@ -129,7 +134,9 @@ export const syncOnce = async (
   ica: IcaList,
 ): Promise<Synced> => {
   const { db } = deps
-  const before = theirsIn(await ica.read())
+  const first = await ica.read()
+  if (first === 'gone') return 'gone'
+  const before = theirsIn(first)
   const call = callThrough(deps, account_id, deps.now())
   const takeAndAgree = () => {
     if (call === undefined) return 'paused'
@@ -151,9 +158,11 @@ export const syncOnce = async (
   const { ours, sending, agreed, seen } = ready
   const has_sent = !isNothing(sending)
   if (has_sent) await ica.send(sending)
-  const after = has_sent ? theirsIn(await ica.read()) : before
+  const last = has_sent ? await ica.read() : first
+  if (last === 'gone') return 'gone'
+  const after = theirsIn(last)
   const settled = settle(agreed, { ours, before, after, seen })
   save(settled)
 
-  return { is_in_step: isInStep(settled, { ours, theirs: after }), has_sent }
+  return { is_in_step: isInStep(settled, { ours, theirs: after }), has_sent, seen }
 }

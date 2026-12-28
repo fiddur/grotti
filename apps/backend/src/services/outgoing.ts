@@ -8,6 +8,8 @@ import { BlockList, isIP } from 'node:net'
 export interface OutsideAnswer {
   status: number
   body: string
+  location?: string | undefined
+  cookies?: string[] | undefined
 }
 
 export interface Asking {
@@ -119,7 +121,12 @@ export const askOutside: AskOutside = (
           else parts.push(part)
         })
         answer.on('end', () =>
-          resolve({ status: answer.statusCode ?? 0, body: Buffer.concat(parts).toString('utf8') }),
+          resolve({
+            status: answer.statusCode ?? 0,
+            body: Buffer.concat(parts).toString('utf8'),
+            location: answer.headers.location,
+            cookies: answer.headers['set-cookie'],
+          }),
         )
         answer.on('error', reject)
       },

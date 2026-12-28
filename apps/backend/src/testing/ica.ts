@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 
+import type { AskOutside } from '../services/outgoing.ts'
+
 type Fields = Record<string, unknown>
 
 interface MadeList {
@@ -213,7 +215,16 @@ export const makeIca = (now = () => new Date()) => {
       })
     }
     for (const row of listIn(body['changedRows'])) {
-      list.rows = list.rows.map((one) => (is_same(one, row['offlineId']) ? { ...row, id: one['id'] } : one))
+      list.rows = list.rows.map((one) =>
+        is_same(one, row['offlineId'])
+          ? {
+              ...row,
+              id: one['id'],
+              quantity: row['quantity'] ?? one['quantity'],
+              unit: row['unit'] ?? one['unit'],
+            }
+          : one,
+      )
     }
     const deleted: unknown[] = Array.isArray(body['deletedRows']) ? body['deletedRows'] : []
     list.rows = list.rows.filter((one) => !deleted.includes(one['offlineId']))
@@ -266,5 +277,20 @@ export const makeIca = (now = () => new Date()) => {
       : new Response(null, { status: 404 })
   }
 
-  return { ask, add, lists, held, seen, refresh, person: PERSON }
+  const ask_outside: AskOutside = async (url, { method, headers = {}, body }) => {
+    const answer = await ask(url.toString(), {
+      ...(method === undefined ? {} : { method }),
+      headers,
+      ...(body === undefined ? {} : { body }),
+    })
+
+    return {
+      status: answer.status,
+      body: await answer.text(),
+      location: answer.headers.get('location') ?? undefined,
+      cookies: answer.headers.getSetCookie(),
+    }
+  }
+
+  return { ask, ask_outside, add, lists, held, seen, refresh, person: PERSON }
 }

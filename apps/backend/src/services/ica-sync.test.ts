@@ -333,10 +333,10 @@ describe('later', () => {
     }
     const again = { is_in_step: false, has_sent: true }
 
-    expect(await sync()).toEqual(again)
-    expect(await sync()).toEqual(again)
-    expect(await sync()).toEqual({ is_in_step: true, has_sent: true })
-    expect(await sync()).toEqual({ is_in_step: true, has_sent: false })
+    expect(await sync()).toMatchObject(again)
+    expect(await sync()).toMatchObject(again)
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: true })
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
     expect(shown()).toContain('Ost 500 g + 2 pkt')
     expect(there.shown()).toContain('Ost 500 g')
   })

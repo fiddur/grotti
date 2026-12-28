@@ -18,6 +18,7 @@ import { listSeen, listsSeen } from './access.ts'
 import { authorOf } from './authors.ts'
 import { NOTHING_AGREED } from './ica-rules.ts'
 import { syncOnce } from './ica-sync.ts'
+import { giveNotice } from './notices.ts'
 import { personById } from './people.ts'
 import { settingsOf } from './settings.ts'
 import { logList } from './sight.ts'
@@ -44,7 +45,10 @@ const AgreedSchema = z.object({
   leaving: z.array(z.string()),
   seen: z.int(),
   held_since: z.string().nullable(),
+  gone_since: z.string().nullable(),
 })
+
+const GONE_FOR = 60 * 60 * 1000
 
 export const linkOf = (db: Database, list_id: string): Row | undefined =>
   db.select().from(icaLink).where(eq(icaLink.list_id, list_id)).get()
@@ -56,13 +60,23 @@ const asLink = (db: Database, row: Row): IcaLink[] => {
   return through === null ? [] : [{ list_id, ica_name, through, state, last_sent_at, last_fetched_at }]
 }
 
+export const isSignedInAtIca = (db: Database, account_id: string): boolean =>
+  db.select().from(icaConnection).where(eq(icaConnection.account_id, account_id)).get()?.state === 'connected'
+
+export const linkIn = (db: Database, list_id: string): IcaLink => {
+  const row = linkOf(db, list_id)
+  const [link] = row === undefined ? [] : asLink(db, row)
+  if (link === undefined) throw refused('not_found', 'The list is not linked to ICA')
+
+  return link
+}
+
 export const icaStatus = (db: Database, viewer: Viewer): OutputOf<'get_ica_status'> => {
   const seen = new Set(listsSeen(db, viewer).map(({ list: { id } }) => id))
-  const own = db.select().from(icaConnection).where(eq(icaConnection.account_id, viewer.account.id)).get()
 
   return {
     available: settingsOf(db).ica_on,
-    signed_in: own?.state === 'connected',
+    signed_in: isSignedInAtIca(db, viewer.account.id),
     links: db
       .select()
       .from(icaLink)
@@ -116,7 +130,7 @@ export const unlinkList = (call: SignedInCall, list_id: string): { done: true } 
 
 export const syncLink = async (
   deps: Deps,
-  { list_id, account_id, ica_list_id }: Row,
+  { list_id, account_id, ica_list_id, ica_name }: Row,
   ica: IcaList,
 ): Promise<Synced> => {
   const { db } = deps
@@ -134,15 +148,29 @@ export const syncLink = async (
     return now === undefined ? undefined : AgreedSchema.parse(now.agreed)
   }
 
-  try {
-    const synced = await syncOnce(
-      deps,
-      { list_id, account_id, agreed, save: (to) => update({ agreed: to }) },
-      ica,
+  const stop = (at: string, is_gone: boolean): void =>
+    db.transaction(
+      () => {
+        const doing = { by: null, at }
+        if (is_gone && linkOf(db, list_id) !== undefined) {
+          giveNotice(db, { account_id, kind: 'app_stopped', name: ica_name, list_id }, doing)
+        }
+        stopLink(db, list_id, doing)
+      },
+      { behavior: 'immediate' },
     )
-    const at = deps.now().toISOString()
-    if (synced === 'cannot_see') {
-      db.transaction(() => stopLink(db, list_id, { by: null, at }), { behavior: 'immediate' })
+
+  try {
+    const linked = { list_id, account_id, agreed, save: (to: Agreed) => update({ agreed: to }) }
+    const synced = await syncOnce(deps, linked, ica)
+    const now = deps.now()
+    const at = now.toISOString()
+    if (synced === 'cannot_see') stop(at, false)
+    else if (synced === 'gone') {
+      const known = agreed()
+      const gone_since = known?.gone_since ?? at
+      if (now.getTime() - Date.parse(gone_since) >= GONE_FOR) stop(at, true)
+      else if (known !== undefined) update({ state: 'waiting', agreed: { ...known, gone_since } })
     } else if (typeof synced !== 'string') {
       update({
         state: synced.is_in_step ? 'in_step' : 'waiting',
@@ -153,7 +181,7 @@ export const syncLink = async (
 
     return synced
   } catch (failure) {
-    update({ state: 'waiting' })
+    update({ state: isSignedInAtIca(db, account_id) ? 'waiting' : 'sign_in_again' })
     throw failure
   }
 }
