@@ -443,6 +443,19 @@ describe('later', () => {
     expect(there.shown()).toEqual(['Bröd', 'Mjölk 4 l'])
   })
 
+  it('brings a thing that was ticked back as it is at ICA, when it was both unticked and changed there', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    await ask(elin, 'tick_item', on('Mjölk'))
+    await sync()
+    await ask(elin, 'remove_item', on('Mjölk'))
+    there.change(there.idOf('Mjölk'), { amount: 3, is_ticked: false })
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 3 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
   it('does not bring a thing back because it was ticked at ICA', async () => {
     const { ask, maja, on, there, sync, shown } = await linked()
     await ask(maja, 'remove_item', on('Mjölk'))
@@ -680,6 +693,67 @@ describe('later', () => {
 
     expect(await sync()).toMatchObject({ is_in_step: true })
     expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l', 'Ost'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it.each([
+    ['taken back', { is_ticked: false }, ['Bröd', 'Mjölk 2 l', 'Ost']],
+    ['taken off', null, ['Bröd', 'Ost']],
+  ])('takes over what is %s at ICA after two answers in a row were lost', async (_, to, both) => {
+    const { add, ask, elin, maja, on, there, sync, syncFor, shown } = await linked()
+    const { send } = there.ica
+    there.ica.send = async (sending) => {
+      await send(sending)
+      throw new Error('The line broke')
+    }
+    await ask(maja, 'tick_item', on('Mjölk'))
+    await expect(sync()).rejects.toThrow('The line broke')
+    await add(elin, 'Ost')
+    await expect(sync()).rejects.toThrow('The line broke')
+    there.ica.send = send
+    const id = there.idOf('Mjölk')
+    if (to === null) there.remove(id)
+    else there.change(id, to)
+    await syncFor(5)
+
+    expect(shown()).toEqual(both)
+    expect(there.shown()).toEqual(shown())
+  })
+
+  it('sends an amount that is taken back here, after another was lost and ICA has got one of its own', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    const { send } = there.ica
+    const amount = (to: number | null) =>
+      ask(elin, 'set_item_amount', { ...on('Bröd'), amount: to, unit: to === null ? null : 'st' })
+    there.ica.send = () => Promise.reject(new Error('The line broke'))
+    await amount(1)
+    there.change(there.idOf('Bröd'), { amount: 2, unit: 'st' })
+    await expect(sync()).rejects.toThrow('The line broke')
+    await amount(null)
+    there.ica.send = send
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it('sends an amount that is taken back here, after somebody at ICA wrote over the one that was sent', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    const amount = (to: number | null) =>
+      ask(elin, 'set_item_amount', { ...on('Bröd'), amount: to, unit: to === null ? null : 'st' })
+    await amount(1)
+    there.between.push(
+      () => undefined,
+      () => undefined,
+      () => there.change(there.idOf('Bröd'), { amount: 2, unit: 'st' }),
+    )
+    await sync()
+    await amount(null)
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l'])
     expect(shown()).toEqual(there.shown())
   })
 

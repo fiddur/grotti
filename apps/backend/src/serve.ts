@@ -77,10 +77,11 @@ export const serve = async (instead: Partial<Deps> = {}): Promise<void> => {
 
   const stop = async () => {
     clearInterval(icaEvery)
+    const renewed = deps.renewals.stop()
     setTimeout(() => app.server.closeAllConnections(), PATIENCE).unref()
     setTimeout(() => process.exit(0), LONGEST_STOP)
     await app.close()
-    await deps.renewals.done()
+    await renewed
     handle.close()
     process.exit(0)
   }

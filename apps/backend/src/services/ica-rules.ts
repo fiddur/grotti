@@ -214,16 +214,16 @@ const takeChanges = (pair: Pair, ours: Ours | undefined, row: Theirs): Taken => 
   const { item_id, seen } = pair
   const known = pair.theirs ?? pair.ours
   const changed = fields.filter((field) => !isSame(field, known, row))
+  const bringsBack = !row.is_ticked && changed.some((field) => field !== 'is_ticked')
   const wanted = changed.filter((field) =>
-    ours === undefined
-      ? field !== 'is_ticked' && !row.is_ticked
-      : isSame(field, ours, pair.ours) && !isSame(field, ours, row),
+    ours === undefined ? bringsBack : isSame(field, ours, pair.ours) && !isSame(field, ours, row),
   )
   const alike = fields.filter((field) => ours !== undefined && isSame(field, ours, row))
-  const agreed = { ...pair.ours, ...only(row, [...alike, ...wanted]) }
+  const agreed = { ...pair.ours, ...only(row, [...alike, ...changed]) }
+  const seen_there = ours !== undefined && alike.length === fields.length ? ours.seq : seen
 
   return {
-    pair: { ...pair, ours: agreed, theirs: faceOf(row) },
+    pair: { ...pair, seen: seen_there, ours: agreed, theirs: faceOf(row) },
     steps: wanted.length === 0 ? [] : [{ do: 'change', item_id, seen, to: only(row, wanted) }],
   }
 }
@@ -485,7 +485,7 @@ const settled = (pair: Pair, one: Ours, before: Theirs | undefined, after: Their
     ...pair,
     tries: again.length === 0 ? 0 : tries,
     seen: took.length === fields.length ? one.seq : pair.seen,
-    ours: { ...(pair.theirs === null ? faceOf(after) : pair.ours), ...only(one, took) },
+    ours: { ...pair.ours, ...only(after, sent), ...only(one, took) },
     theirs: { ...(pair.theirs ?? faceOf(after)), ...only(after, sent) },
   }
 }

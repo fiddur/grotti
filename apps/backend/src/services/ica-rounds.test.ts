@@ -11,6 +11,7 @@ import { makeApp } from '../testing/people.ts'
 import { askerFor } from './ica-accounts.ts'
 import { createIcaRounds } from './ica-rounds.ts'
 import { listsAtIca } from './ica.ts'
+import { createRenewals } from './renewals.ts'
 import { saveSettings } from './settings.ts'
 
 const MINUTE = 60_000
@@ -639,12 +640,13 @@ describe('keeping in step', () => {
     clock.at += 20 * MINUTE
     void rounds.tick()
     const meanwhile = saved()
-    await deps.renewals.done()
+    await deps.renewals.stop()
 
     expect(meanwhile).toBe(before)
     expect([...ica.refresh.keys()]).not.toEqual(spent)
     expect(saved()).not.toBe(before)
-    expect((await listsAtIca(askerFor(deps, elin.id))).map(({ name }) => name)).toEqual(['Hemma'])
+    const later = { ...deps, renewals: createRenewals() }
+    expect((await listsAtIca(askerFor(later, elin.id))).map(({ name }) => name)).toEqual(['Hemma'])
   })
 })
 
