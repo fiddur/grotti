@@ -7,7 +7,7 @@ import type { Database } from '../db/client.ts'
 
 import { connection, needSet } from '../db/schema.ts'
 import { withPicks } from '../gateway/viewer.ts'
-import { listsSeen } from './access.ts'
+import { isOutsider, listsSeen } from './access.ts'
 
 export type NeedSet = typeof needSet.$inferSelect
 
@@ -26,12 +26,12 @@ export const connectionsOf = (db: Database, app_key: string) =>
 export const setsOn = (db: Database, list_id: string): NeedSet[] =>
   db.select().from(needSet).where(eq(needSet.list_id, list_id)).orderBy(needSet.id).all()
 
-const isFeeding = (db: Database, { list_id, app_key }: NeedSet): boolean =>
+export const isFeeding = (db: Database, { list_id, app_key }: NeedSet): boolean =>
   connectionsOf(db, app_key).some(
     (row) =>
       hasRight(row.rights, 'lists:write') &&
       listsSeen(db, { account: { id: row.account_id }, connection: withPicks(db, row) }).some(
-        ({ list }) => list.id === list_id,
+        (found) => found.list.id === list_id && !isOutsider(found),
       ),
   )
 

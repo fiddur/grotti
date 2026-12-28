@@ -77,7 +77,7 @@ export const changingBought = (
   doing: Doing,
   need_set_ids: readonly string[],
   save: () => void,
-): void => {
+): string[] => {
   const needed = db
     .select({ id: itemPart.item_id })
     .from(itemPart)
@@ -89,11 +89,10 @@ export const changingBought = (
   const before = amountsOn(db, shown)
   save()
   const after = amountsOn(db, shown)
-  logItems(
-    db,
-    doing,
-    shown.filter(({ id }) => before.get(id) !== after.get(id)),
-  )
+  const changed = shown.filter(({ id }) => before.get(id) !== after.get(id))
+  logItems(db, doing, changed)
+
+  return changed.map(({ id }) => id)
 }
 
 export const changingToBuy = (db: Database, doing: Doing, saved: Thing, save: () => void): void => {

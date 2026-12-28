@@ -118,6 +118,47 @@ describe('who may send what is needed', () => {
     expect(await answerTo(app, 'replace_needs', { list_id, needs: [rice(1)] })).toBe('not_allowed')
   })
 
+  it('is left behind when the list comes to a household that whoever let the app in is not in', async () => {
+    const house = openHouse()
+    const { ask, answerTo, deps, elin, nils, household_id } = house
+    const list_id = makeList(deps, { maker: elin, guests: [nils] })
+    const given = { rights, lists: 'every' as const, kind: 'key' as const, name: 'Sage Burner' }
+    const app = makeApp(deps, nils, given)
+    const list = async () => ask(elin, 'get_list', { list_id })
+    await ask(app, 'replace_needs', { list_id, needs: [rice(5)] })
+    expect((await list()).list.fed_by).toMatchObject([{ name: 'Sage Burner' }])
+
+    await ask(elin, 'set_list_household', { list_id, household_id })
+    expect((await list()).list.fed_by).toEqual([])
+    expect(await answerTo(app, 'replace_needs', { list_id, needs: [rice(6)] })).toBe('not_allowed')
+    await ask(makeApp(deps, elin, given), 'replace_needs', { list_id, needs: [rice(5)] })
+    expect((await list()).items.map(({ to_buy }) => to_buy)).toEqual([[{ amount: 5, unit: 'kg' }]])
+  })
+
+  it('can still be taken away by an app that may no longer send it', async () => {
+    const { ask, deps, elin, nils, household_id } = openHouse()
+    const list_id = makeList(deps, { maker: elin, guests: [nils] })
+    const app = makeApp(deps, nils, { rights, lists: 'every' })
+    await ask(app, 'replace_needs', { list_id, needs: [rice(5)] })
+    await ask(elin, 'set_list_household', { list_id, household_id })
+
+    await ask(app, 'replace_needs', { list_id, needs: [] })
+    expect((await ask(elin, 'get_list', { list_id })).items).toEqual([])
+  })
+
+  it('does not tell a guest what is at home when they give it the name of something else', async () => {
+    const { ask, elin, nils, list_id, send, the, haveAtHome } = openBurn()
+    await haveAtHome('Kaviar', 3, 'kg')
+    await send([rice(5)])
+    const { id: item_id } = await the('Ris')
+    await ask(nils, 'update_item', { list_id, item_id, name: 'Kaviar' })
+    expect((await the('Kaviar')).to_buy).toEqual([{ amount: 5, unit: 'kg' }])
+
+    await ask(nils, 'update_item', { list_id, item_id, name: 'Ris' })
+    await ask(elin, 'update_item', { list_id, item_id, name: 'Kaviar' })
+    expect((await the('Kaviar')).to_buy).toEqual([{ amount: 2, unit: 'kg' }])
+  })
+
   it('is refused with the same key twice, or a list that is deleted', async () => {
     const { ask, answerTo, app, deps, elin, maja, clock, db, list_id, items } = openBurn()
     const twice = [rice(1), { ...rice(2), name: 'Bulgur' }]
@@ -260,7 +301,7 @@ describe('what an app needs', () => {
 
   it('tells those who follow the list what a new key takes over that an old one had bought', async () => {
     const house = openBurn()
-    const { ask, answerTo, app, elin, list_id, send, buyAndClear, the } = house
+    const { ask, app, elin, list_id, send, buyAndClear, the } = house
     await send([rice(2)])
     await buyAndClear('Ris')
     await send([])
@@ -270,8 +311,10 @@ describe('what an app needs', () => {
     await ask(elin, 'disconnect_app', { app_id: app.id })
     const { seen: after } = await ask(elin, 'get_list', { list_id })
 
-    expect(await answerTo(newer, 'replace_needs', { list_id, needs: [rice(2)] })).toBe('yes')
-    const { changes } = await ask(elin, 'get_changes', { after })
+    const answer = await ask(newer, 'replace_needs', { list_id, needs: [rice(2)] })
+    expect(answer.changes).toMatchObject([{ kind: 'item', item: { name: 'Ris', enough: true } }])
+    const { changes, seen } = await ask(elin, 'get_changes', { after })
+    expect(answer.seen).toBeLessThanOrEqual(seen)
     expect((await the('Ris')).enough).toBe(true)
     expect(changes).toContainEqual(
       expect.objectContaining({ kind: 'item', item: expect.objectContaining({ name: 'Ris', enough: true }) }),
