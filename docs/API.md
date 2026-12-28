@@ -326,7 +326,8 @@ another app.
 `suggest_things` for a linked list also gives ICA's own names for goods, with `is_from_ica`, and `find_ica_goods` finds
 them for a name anywhere else. ICA sorts by name, so a list is easier to shop from with those. `get_ica_status` tells in
 `not_placed` which items ICA has no department for, and the name that ICA got in `name_there`. When that comes
-from the pantry rather than from the list, `thing_id` is the thing to give another Swedish name.
+from the pantry rather than from the list, `thing_id` is the thing to give another Swedish name. It is null for those who
+may not see the pantry. When `name_there` then differs from `name`, it came from the pantry, so do not change the item.
 
 ## Keeping a list up to date
 

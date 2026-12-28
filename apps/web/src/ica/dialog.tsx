@@ -75,8 +75,9 @@ const Unknown = ({
   here,
   list,
   one: { item_id, name, name_there, thing_id },
+  is_from_pantry,
   onClose,
-}: About & { one: IcaUnknown }) => {
+}: About & { one: IcaUnknown; is_from_pantry: boolean }) => {
   const seesPantry = pantryOf(here, list.household_id) !== undefined
   const about = (
     <span class="grow">
@@ -84,7 +85,7 @@ const Unknown = ({
       {name_there === name ? null : <small>{here.say('ica_got_name', { name: name_there })}</small>}
     </span>
   )
-  if (thing_id !== null && !seesPantry) return <span class="row">{about}</span>
+  if (is_from_pantry && !seesPantry) return <span class="row">{about}</span>
 
   return (
     <a
@@ -100,21 +101,28 @@ const Unknown = ({
 
 const NotKnown = ({ link: { not_placed = [] }, ...about }: About & { link: IcaLink }) => {
   const { say } = about.here
+  const seesPantry = pantryOf(about.here, about.list.household_id) !== undefined
+  const isFromPantry = ({ thing_id, name, name_there }: IcaUnknown) =>
+    thing_id !== null || (!seesPantry && name_there !== name)
   const groups = [
-    { text: say('ica_not_known_text'), all: not_placed.filter(({ thing_id }) => thing_id === null) },
-    { text: say('ica_not_known_pantry_text'), all: not_placed.filter(({ thing_id }) => thing_id !== null) },
+    {
+      text: say('ica_not_known_text'),
+      is_from_pantry: false,
+      all: not_placed.filter((one) => !isFromPantry(one)),
+    },
+    { text: say('ica_not_known_pantry_text'), is_from_pantry: true, all: not_placed.filter(isFromPantry) },
   ].filter(({ all }) => all.length > 0)
 
   return groups.length === 0 ? null : (
     <section class="stack">
       <h3>{say('ica_not_known')}</h3>
-      {groups.map(({ text, all }) => (
+      {groups.map(({ text, is_from_pantry, all }) => (
         <Fragment key={text}>
           <p class="soft">{text}</p>
           <ul class="rows">
             {all.map((one) => (
               <li key={one.item_id} data-still={`not known ${one.item_id}`}>
-                <Unknown {...about} one={one} />
+                <Unknown {...about} one={one} is_from_pantry={is_from_pantry} />
               </li>
             ))}
           </ul>
