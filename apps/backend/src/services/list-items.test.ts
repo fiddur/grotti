@@ -339,6 +339,71 @@ describe('changing an item', () => {
     expect(await answerTo(maja, 'update_item', { ...which, section_id: 'elsewhere' })).toBe('not_found')
   })
 
+  it('makes a new section last in the store, and tells everyone about it', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, list_id, household_id } = house
+    await ask(elin, 'set_store_order', { household_id, sections: [{ name: 'Bröd' }, { name: 'Fryst' }] })
+    const which = await withItem(house)
+    const { seen } = await ask(nils, 'get_changes', { after: Number.MAX_SAFE_INTEGER })
+
+    const { changes } = await ask(elin, 'update_item', { ...which, section_name: 'Te & kaffe' })
+    const { sections } = await ask(maja, 'get_household', { household_id })
+    expect(sections.map(({ name }) => name)).toEqual(['Bröd', 'Fryst', 'Te & kaffe'])
+    expect(changes).toMatchObject([
+      { kind: 'item', item: { section_id: sections[2]?.id } },
+      { kind: 'household', id: household_id, household: { sections } },
+    ])
+    expect((await ask(nils, 'get_list', { list_id })).sections).toEqual(sections)
+    expect((await ask(nils, 'get_changes', { after: seen })).changes).toMatchObject([
+      { kind: 'list_added', id: list_id },
+      { kind: 'item' },
+    ])
+  })
+
+  it('takes the section that is there when it has the same name', async () => {
+    const house = openHouse()
+    const { ask, elin, maja, nils, household_id } = house
+    const { sections } = await ask(elin, 'set_store_order', { household_id, sections: [{ name: 'Bröd' }] })
+    const which = await withItem(house)
+
+    for (const who of [elin, maja, nils]) {
+      await ask(who, 'update_item', { ...which, section_id: '' })
+      const { changes } = await ask(who, 'update_item', { ...which, section_name: ' bröd' })
+      expect(changes).toMatchObject([{ item: { section_id: sections[0]?.id } }])
+    }
+    expect((await ask(elin, 'get_household', { household_id })).sections).toEqual(sections)
+  })
+
+  it('lets only those who run the household make a section', async () => {
+    const naming = async (house: House) => ({ ...(await withItem(house)), section_name: 'Te & kaffe' })
+
+    expect(await whoMay('update_item', naming)).toEqual({
+      runs: 'yes',
+      member: 'not_allowed',
+      guest: 'not_allowed',
+      stranger: 'not_found',
+    })
+  })
+
+  it('makes no section when the item is not there, or on a list without a household', async () => {
+    const house = openHouse()
+    const { ask, answerTo, deps, elin, list_id, household_id } = house
+    const { sections } = await ask(elin, 'get_household', { household_id })
+    const which = await withItem(house)
+    const wanted = { section_name: 'Te & kaffe' }
+
+    expect(await answerTo(elin, 'update_item', { list_id, item_id: 'none', ...wanted })).toBe('not_found')
+    expect(await answerTo(elin, 'update_item', { ...which, section_id: '', ...wanted })).toBe('bad_request')
+    expect((await ask(elin, 'get_household', { household_id })).sections).toEqual(sections)
+
+    const alone = makeList(deps, { maker: elin })
+    const { id } = itemIn(await ask(elin, 'add_items', { list_id: alone, items: [{ name: 'Te' }] }))
+    const there = { list_id: alone, item_id: id, ...wanted }
+    expect(await answerTo(elin, 'update_item', there)).toBe('not_found')
+    const late = await seenNow(house)
+    expect(itemIn(await ask(elin, 'update_item', { ...there, ...late() })).section_id).toBeNull()
+  })
+
   it('goes with another thing in the pantry when it gets another name', async () => {
     const house = openHouse()
     const { ask, maja } = house

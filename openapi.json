@@ -1667,7 +1667,7 @@
           "items"
         ],
         "summary": "Change the name of an item, or the section of the store it is in",
-        "description": "Change the name of an item, or the section of the store it is in.\n\nNeeds the right lists:write.",
+        "description": "Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -8456,6 +8456,12 @@
             "description": "An empty text: no section",
             "type": "string",
             "pattern": "^[\\w-]{0,60}$"
+          },
+          "section_name": {
+            "description": "The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",

@@ -6,6 +6,7 @@ import type { Making } from './waiting.ts'
 import { makeApp } from '../../../backend/src/testing/people.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { newId } from './new-id.ts'
+import { pickSection } from './shown.ts'
 
 const START = Date.parse('2026-12-27T14:30:00.000Z')
 
@@ -316,5 +317,74 @@ describe('what is shown before it is sent', () => {
     expect(elin.shown(house.list_id)?.items.map(({ name }) => name)).toEqual(['Smör'])
     await elin.catchUp()
     expect(elin.shown(house.list_id)?.items.map(({ name }) => name)).toEqual(['Smör'])
+  })
+})
+
+describe('a new section', () => {
+  const inNew = (two: Two, section_name: string): Making => ({
+    operation: 'update_item',
+    input: { ...two.on, section_name },
+  })
+  const sectionOf = (browser: Browser, name: string) => {
+    const { section_id } = browser.item(name) ?? {}
+
+    return browser.shown(browser.item(name)?.list_id ?? '')?.sections.find(({ id }) => id === section_id)
+      ?.name
+  }
+
+  it('is there at once without a connection, also for other things, and is made once', async () => {
+    const two = await startTwo()
+    const { elin, maja, house } = two
+    const { list_id } = two.on
+    await elin.make(add(list_id, 'Oolong'))
+    await elin.catchUp()
+    const before = elin.shown(list_id)?.sections ?? []
+    elin.state.is_online = false
+    await elin.make(inNew(two, 'Te & kaffe'))
+
+    const offline = elin.shown(list_id)?.sections ?? []
+    expect(offline.map(({ name }) => name)).toEqual([...before.map(({ name }) => name), 'Te & kaffe'])
+    expect(sectionOf(elin, 'Mjölk')).toBe('Te & kaffe')
+
+    const picked = pickSection(offline, offline.at(-1) ?? { id: '', name: '' })
+    expect(picked).toEqual({ section_name: 'Te & kaffe' })
+    const oolong = { list_id, item_id: elin.item('Oolong')?.id ?? '' }
+    await elin.make({ operation: 'update_item', input: { ...oolong, ...picked } })
+    expect(sectionOf(elin, 'Oolong')).toBe('Te & kaffe')
+
+    elin.state.is_online = true
+    house.pass(1)
+    await elin.catchUp()
+    await maja.catchUp()
+    for (const browser of [elin, maja]) {
+      expect(browser.shown(list_id)?.sections.map(({ name }) => name)).toEqual(
+        offline.map(({ name }) => name),
+      )
+      expect(['Mjölk', 'Oolong'].map((name) => sectionOf(browser, name))).toEqual([
+        'Te & kaffe',
+        'Te & kaffe',
+      ])
+    }
+    expectNothingWaits(elin, maja)
+  })
+
+  it('is known as soon as the server has answered', async () => {
+    const two = await startTwo()
+    const { elin } = two
+    await elin.make(inNew(two, 'Te & kaffe'))
+    elin.state.whenAsked = (question) => {
+      if (question.startsWith('GET /api/changes')) elin.state.is_online = false
+    }
+    await elin.catchUp()
+
+    expectNothingWaits(elin)
+    expect(sectionOf(elin, 'Mjölk')).toBe('Te & kaffe')
+  })
+
+  it('is the one that is there when it is called the same', async () => {
+    const sections = [{ id: 'bread', name: 'Bröd' }]
+
+    expect(pickSection(sections, { id: '+', name: 'bröd' })).toEqual({ section_id: 'bread' })
+    expect(pickSection(sections, { id: 'bread', name: 'Bröd' })).toEqual({ section_id: 'bread' })
   })
 })

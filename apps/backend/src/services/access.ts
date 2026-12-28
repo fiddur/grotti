@@ -163,6 +163,12 @@ export const householdRun = (db: Database, viewer: Viewer, household_id: string)
   return found
 }
 
+export const mustRunHousehold = (db: Database, viewer: Viewer, household_id: string): void => {
+  mustHave(viewer, 'households:write')
+  const [found] = householdsWhere(db, viewer, eq(household.id, household_id))
+  if (found?.role !== 'runs') throw refused('not_allowed', 'Only for those who run the household')
+}
+
 export const householdForLists = (db: Database, viewer: Viewer, household_id: string): string => {
   const { account, connection } = viewer
   const [found] = householdsWhere(db, { account, connection: null }, eq(household.id, household_id))

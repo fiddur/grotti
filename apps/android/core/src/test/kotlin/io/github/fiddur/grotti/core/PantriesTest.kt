@@ -242,9 +242,9 @@ class PantriesTest {
         assertEquals(2, lists.list("week")?.items?.size)
 
         val id = onList("round rice").id
-        lists.update("week", id, NewDetails("Milk powder", null))
+        lists.update("week", id, NewDetails("Milk powder"))
         assertNull(onList("Milk powder").thingId)
-        lists.update("week", id, NewDetails("Salt", null))
+        lists.update("week", id, NewDetails("Salt"))
         assertEquals("salt", onList("Salt").thingId)
         assertEquals(listOf("week"), pantry.toBuy("home")["salt"]?.map { it.list.id })
         assertEquals(setOf("milk-thing", "salt"), pantry.toBuy("home").keys)

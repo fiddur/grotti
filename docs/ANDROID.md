@@ -132,6 +132,8 @@ that it is signed in to.
 - The pantry works in the same way as the lists: looking, changing, counting and putting the shopping away. A new thing
   gets its id on the phone and is sent first, so that it can be counted at once. `core/PuttingAway.kt` and
   `core/Counting.kt` say what is sent.
+- A new section can be made for something on a list without a connection. The server makes it when the change is sent, and
+  uses the one that is there if somebody else has made it meanwhile.
 - What is in one spot of a place, such as a box, is a row that folds out below itself (`core/PantryRows.kt`). It is as high
   when it is open, and the button that puts a thing on a list takes as much room as the one that undoes it, so that
   nothing moves under the finger.

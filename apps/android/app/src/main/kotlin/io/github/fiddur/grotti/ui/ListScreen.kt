@@ -76,10 +76,12 @@ import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ENOUGH_AT_HOME
 import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
+import io.github.fiddur.grotti.core.JUST_ADDED
 import io.github.fiddur.grotti.core.ListRow
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
+import io.github.fiddur.grotti.core.RowsNow
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.StillRows
@@ -166,8 +168,17 @@ fun ListScreen(
         if (told.first.isNotEmpty()) AboveTheList { Messages(told.first) }
         Box(Modifier.weight(1f).missedWhenItMoves().missedWhereItLay(lying)) {
             if (open.hasRead) {
-                val isElsewhere = inMenu != null
-                Items(account, open, shown, make, isElsewhere, covered.height, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
+                ItemsOnList(
+                    account,
+                    open,
+                    shown,
+                    make,
+                    isElsewhere = inMenu != null,
+                    covered.height,
+                    onClear = { inMenu = InMenu.CLEAR },
+                    onPutAway,
+                    onItem = { onItem(ToOpen.OnList(listId, it)) },
+                )
             } else {
                 Said(readingText(account))
             }
@@ -251,8 +262,12 @@ private fun AddButton(onAdd: () -> Unit) =
 @Composable
 fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.textSoft)
 
+/**
+ * While someone adds things there are only the rows after what is [first], and those with [added] ids, the last one first,
+ * are at the top of them.
+ */
 @Composable
-private fun Items(
+fun ItemsOnList(
     account: Account,
     open: OpenList,
     shown: ShownList,
@@ -261,11 +276,14 @@ private fun Items(
     covered: Dp,
     onClear: () -> Unit,
     onPutAway: () -> Unit,
-    onItem: (ToOpen) -> Unit,
+    onItem: (itemId: String) -> Unit,
+    added: List<String>? = null,
+    first: (@Composable () -> Unit)? = null,
 ) {
+    val isAdding = added != null
     val isFed = remember(shown) { shown.items.any { it.isNeeded } }
-    val feeding = shown.list.fedBy
-    val above = if (feeding.isEmpty()) 0 else 1
+    val feeding = if (isAdding) emptyList() else shown.list.fedBy
+    val above = listOf(first != null, feeding.isNotEmpty()).count { it }
     val showing = showing(open.household?.measures)
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isWaiting = contact != null && contact != Contact.GOOD
@@ -273,11 +291,15 @@ private fun Items(
     val place = rememberLazyListState()
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
-    val rows = stillRows(still, shown.sorted().rows(), shown.items, place, isElsewhere)
+    val sorted = remember(shown, added) { shown.sorted(added.orEmpty()).rows() }
+    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), place, isElsewhere)
+    val rows = placed.rows
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
-            if (!hasSamePlaces(before, rows)) {
+            if (placed.hasLanded) {
+                place.requestScrollToItem(0)
+            } else if (!hasSamePlaces(before, rows)) {
                 val touchedAt = touched[0].takeIf { it != NOT_TOUCHED }
                 rowToKeep(place.layoutInfo.spots(), before, rows, touchedAt)
                     ?.let { place.requestScrollToItem(it.at + above, -it.top) }
@@ -296,15 +318,16 @@ private fun Items(
         state = place,
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp + covered),
     ) {
+        if (first != null) item(key = "first") { first() }
         if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
-                is ListRow.Heading -> Heading(row, onClear, onPutAway.takeIf { open.hasPantry })
+                is ListRow.Heading -> Heading(row, onClear.takeIf { !isAdding }, onPutAway.takeIf { open.hasPantry && !isAdding })
 
                 is ListRow.OfItem -> {
                     val item = row.item
                     val kept = item.kept.takeIf { row.group == NEEDS_A_LOOK && !row.isGone }
-                    val onOpen = { onItem(ToOpen.OnList(item.listId, item.id)) }
+                    val onOpen = { onItem(item.id) }
                     if (kept == null) {
                         ItemRow(
                             Modifier.neverLower(row.group),
@@ -326,7 +349,7 @@ private fun Items(
                 }
             }
         }
-        if (!rows.hasAnyLeft()) item(key = "nothing left") {
+        if (!isAdding && !rows.hasAnyLeft()) item(key = "nothing left") {
             NothingLeft(account, open, shown, make, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
         }
     }
@@ -340,9 +363,10 @@ private fun stillRows(
     still: StillRows,
     next: List<ListRow>,
     items: List<Item>,
+    added: List<String>,
     place: LazyListState,
     isElsewhere: Boolean,
-): List<ListRow> {
+): RowsNow {
     var looks by remember { mutableIntStateOf(0) }
     val leave: () -> Unit = {
         still.leave()
@@ -362,7 +386,7 @@ private fun stillRows(
         looks++
     }
 
-    return remember(next, looks) { still.show(next, items) }
+    return remember(next, looks) { still.show(next, items, added) }
 }
 
 /** What stands under a row stays there when the row has less to say. */
@@ -433,7 +457,7 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make
     }
 
 @Composable
-private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() -> Unit)?) =
+private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -441,16 +465,17 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() ->
     ) {
         GroupName(
             when (row.group) {
+                JUST_ADDED -> stringResource(R.string.just_added)
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
                 TICKED_OFF -> stringResource(R.string.in_the_cart)
                 else -> row.name ?: stringResource(R.string.other_things)
             },
         )
-        if (row.group == TICKED_OFF) {
+        if (row.group == TICKED_OFF && (onPutAway != null || onClear != null)) {
             FlowRow(Modifier.padding(top = 8.dp)) {
                 if (onPutAway != null) TextAction(stringResource(R.string.put_away), onPutAway)
-                TextAction(stringResource(R.string.clear), onClear)
+                if (onClear != null) TextAction(stringResource(R.string.clear), onClear)
             }
         }
     }
