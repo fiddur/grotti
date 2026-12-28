@@ -469,7 +469,7 @@ private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (()
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
                 TICKED_OFF -> stringResource(R.string.in_the_cart)
-                else -> row.name ?: stringResource(R.string.other_things)
+                else -> row.name?.let { sectionText(it) } ?: stringResource(R.string.other_things)
             },
         )
         if (row.group == TICKED_OFF && (onPutAway != null || onClear != null)) {

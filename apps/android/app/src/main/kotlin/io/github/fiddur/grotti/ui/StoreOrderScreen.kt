@@ -24,7 +24,8 @@ import io.github.fiddur.grotti.core.insisting
 /** What the sections become, from those that the server has now. Null when what it is about is gone. */
 private typealias Change = (List<SectionInput>) -> List<SectionInput>?
 
-private fun List<Section>.sorted(): List<Sorted> = map { Sorted(it.id, it.name) }
+@Composable
+private fun List<Section>.sorted(): List<Sorted> = map { Sorted(it.id, sectionText(it.name)) }
 
 private fun Section.asInput() = SectionInput(name, id)
 
@@ -106,7 +107,7 @@ fun SectionScreen(account: Account, householdId: String, sectionId: String?, onB
     val household = household(account, householdId) ?: return
     val section = household.sections.find { it.id == sectionId }
 
-    ScrolledPage(section?.name ?: stringResource(R.string.add_section), onBack, household.name) {
+    ScrolledPage(section?.let { sectionText(it.name) } ?: stringResource(R.string.add_section), onBack, household.name) {
         when {
             sectionId != null && section == null -> Intro(stringResource(R.string.ask_gone))
             else -> SectionForm(account, household, section, onBack)
@@ -116,7 +117,8 @@ fun SectionScreen(account: Account, householdId: String, sectionId: String?, onB
 
 @Composable
 private fun SectionForm(account: Account, household: Household, section: Section?, onDone: () -> Unit) {
-    val before = rememberSaveable { section?.name.orEmpty() }
+    val shown = section?.let { sectionText(it.name) }.orEmpty()
+    val before = rememberSaveable { shown }
     var name by rememberSaveable { mutableStateOf(before) }
     val saving = ordering(account, household.id, onDone)
     val moving = ordering(account, household.id)

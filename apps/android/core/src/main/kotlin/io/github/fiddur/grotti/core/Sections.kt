@@ -7,8 +7,11 @@ private const val NOT_MADE_YET = "new "
 /** The server gives a new section its id, so until then it has one made of its name. */
 private fun idUntilMade(name: String) = "$NOT_MADE_YET${nameKey(name)}"
 
-internal fun List<Section>.named(name: String): Section =
-    find { nameKey(it.name) == nameKey(name) } ?: Section(idUntilMade(name), name)
+/** A usual section has a name in each language, but the one that is called just [name] comes first. */
+private fun List<Section>.with(name: String): Section? =
+    find { nameKey(it.name) == nameKey(name) } ?: usualSection(name)?.let { key -> find { usualSection(it.name) == key } }
+
+internal fun List<Section>.named(name: String): Section = with(name) ?: Section(idUntilMade(name), name)
 
 /** With those that people have named on this phone and the server has not made yet. */
 internal fun List<Section>.with(names: List<String>): List<Section> =

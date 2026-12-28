@@ -37,6 +37,10 @@ export const releases: Release[] = [
         sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
         en: 'See one room at a time in the pantry, and sort by name or by where the things are',
       },
+      {
+        sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
+        en: 'The usual sections, such as Dairy and eggs, are shown in your language, also when the household was made in another one. Sections that you have named yourselves keep their names',
+      },
     ],
   },
   {

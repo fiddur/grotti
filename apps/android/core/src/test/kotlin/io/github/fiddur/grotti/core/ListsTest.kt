@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
+import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.api.models.Quantity
@@ -117,6 +118,18 @@ class ListsTest {
         lists.update("week", "butter", before.intoSection(chosen))
         assertEquals("Te & kaffe", lists.list("week")?.sectionOf("butter"))
         assertEquals(2, lists.list("week")?.sections?.size)
+    }
+
+    @Test
+    fun `shows a usual section in the language of whoever looks, and knows it by its name in any language`() {
+        assertEquals("Mejeri och ägg", sectionIn(Lang.SV, "Dairy and eggs"))
+        assertEquals("Dairy and eggs", sectionIn(Lang.EN, "mejeri och ägg"))
+        assertEquals("Från gården", sectionIn(Lang.EN, "Från gården"))
+
+        val shown = requireNotNull(lists.list("week"))
+        val (dairy, mejeri) = listOf(Section("d", "Dairy and eggs"), Section("m", "Mejeri och ägg"))
+        assertEquals(NewDetails(sectionId = "d"), shown.copy(sections = listOf(dairy)).intoNewSection("mejeri och ägg"))
+        assertEquals(NewDetails(sectionId = "m"), shown.copy(sections = listOf(dairy, mejeri)).intoNewSection("Mejeri och ägg"))
     }
 
     @Test

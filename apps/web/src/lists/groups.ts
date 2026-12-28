@@ -1,6 +1,6 @@
 import type { Item, Lang, ListSort } from '@grotti/shared'
 
-import { hasId } from '@grotti/shared'
+import { hasId, sectionIn } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 
@@ -35,7 +35,7 @@ const leftIn = ({ sections, list }: ShownList, items: Item[], sort: ListSort, la
     ...sections.map(({ id, name }) => ({
       id,
       kind: 'section' as const,
-      name,
+      name: sectionIn(lang, name),
       items: items.filter(({ section_id }) => section_id === id),
     })),
     { id: list.id, kind: others.length === items.length ? 'all' : 'other', name: '', items: others },

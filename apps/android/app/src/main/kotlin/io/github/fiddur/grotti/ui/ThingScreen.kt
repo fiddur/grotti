@@ -310,7 +310,7 @@ private fun Details(shown: ShownPantry, thing: Thing, onSave: (NewThingDetails?)
     )
     Select(
         stringResource(R.string.section),
-        listOf(NO_SECTION to stringResource(R.string.no_section)) + shown.household.sections.map { it.id to it.name },
+        listOf(NO_SECTION to stringResource(R.string.no_section)) + shown.household.sections.map { it.id to sectionText(it.name) },
         section.now,
         Modifier.fillMaxWidth(),
     ) { section.now = it }

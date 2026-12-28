@@ -11,7 +11,7 @@ import type {
   Thing,
 } from '@grotti/shared'
 
-import { hasId, isPutAwayAlready, mergeItem, nameKey, withTotals } from '@grotti/shared'
+import { hasId, isPutAwayAlready, mergeItem, nameKey, sectionWith, withTotals } from '@grotti/shared'
 
 import type { Copy, HeldList, HeldPantry } from './copy.ts'
 import type { Building, Doing } from './shown-things.ts'
@@ -61,7 +61,7 @@ const sectionsHeld = ({ households }: Copy, { list, sections }: HeldList): Secti
 const isIn = ({ list }: HeldList, list_id: string): boolean => list.id === list_id
 
 const sectionNamed = (sections: readonly Section[], name: string): Section =>
-  sections.find((one) => nameKey(one.name) === nameKey(name)) ?? {
+  sectionWith(sections, name) ?? {
     id: `${NOT_MADE_YET}${nameKey(name)}`,
     name,
   }

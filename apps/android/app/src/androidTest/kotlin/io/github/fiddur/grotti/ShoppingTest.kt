@@ -33,6 +33,8 @@ import io.github.fiddur.grotti.api.models.SetItemAmountInput
 import io.github.fiddur.grotti.api.models.SetStoreOrderInput
 import io.github.fiddur.grotti.core.EventStream
 import io.github.fiddur.grotti.core.instantOf
+import io.github.fiddur.grotti.core.langNamed
+import io.github.fiddur.grotti.core.sectionIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -237,10 +239,11 @@ class ShoppingTest {
         picture("item")
 
         press(R.string.section)
-        press("Fryst")
+        val frozen = sectionIn(langNamed(say(R.string.language_tag)), "Fryst")
+        press(frozen)
         picture("item-section")
         press(R.string.save)
-        waitFor(R.string.item_where_you, "Fryst")
+        waitFor(R.string.item_where_you, frozen)
 
         press(R.string.section)
         press(R.string.new_section)

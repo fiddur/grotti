@@ -1,6 +1,6 @@
 import type { Thing } from '@grotti/shared'
 
-import { hasId, readNumber } from '@grotti/shared'
+import { hasId, readNumber, sectionIn } from '@grotti/shared'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -103,7 +103,7 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           value={now.section_id}
           options={[
             { value: '', label: say('no_section') },
-            ...pantry.sections.map(({ id, name }) => ({ value: id, label: name })),
+            ...pantry.sections.map(({ id, name }) => ({ value: id, label: sectionIn(here.lang, name) })),
           ]}
           onValue={(section_id) => put({ section_id })}
         />

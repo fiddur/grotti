@@ -25,6 +25,7 @@ import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.langNamed
 import io.github.fiddur.grotti.core.lastChanged
+import io.github.fiddur.grotti.core.sectionIn
 import io.github.fiddur.grotti.core.showQuantities
 import java.time.Duration
 import java.time.Instant
@@ -40,6 +41,9 @@ fun showing(measures: Measures?): Showing {
 
     return remember(tag, measures) { showingIn(tag, measures ?: Measures.KITCHEN) }
 }
+
+@Composable
+fun sectionText(name: String): String = sectionIn(langNamed(stringResource(R.string.language_tag)), name)
 
 /** Half a bottle is one bottle in a language that only tells one from many. */
 private fun showingIn(tag: String, measures: Measures): Showing {

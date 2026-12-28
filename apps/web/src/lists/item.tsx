@@ -1,6 +1,6 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
-import { adderOf, doerOf, hasId } from '@grotti/shared'
+import { adderOf, doerOf, hasId, sectionIn } from '@grotti/shared'
 import { useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -90,7 +90,11 @@ const Parts = ({ here, shown, item }: InItem) =>
 const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
   const { list, sections } = shown
   const pantry = pantryOf(here, list.household_id)
-  const sectionOf = ({ section_id }: Item) => sections.find(({ id }) => id === section_id)?.name
+  const sectionOf = ({ section_id }: Item) => {
+    const known = sections.find(({ id }) => id === section_id)
+
+    return known === undefined ? undefined : sectionIn(here.lang, known.name)
+  }
 
   return (
     <MergeDialog
@@ -119,7 +123,8 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
   const removed = useRef(false)
   const figures = figuresOf(here, shown, item)
   const adder = adderOf(item.added_by, shown.list.fed_by)
-  const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
+  const known = shown.sections.find(({ id }) => id === item.section_id)
+  const section = known === undefined ? say('without_section') : sectionIn(here.lang, known.name)
 
   const leaveRemoved = () => {
     removed.current = true
