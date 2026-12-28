@@ -65,7 +65,7 @@ fun overview(lists: List<ListSummary>, households: List<Household>, chosen: Hous
 }
 
 /** As the server sorts, where å, ä and ö come last. */
-private val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("sv")).let { alphabet ->
+internal val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("sv")).let { alphabet ->
     Comparator { one, other -> alphabet.compare(one, other) }
 }
 

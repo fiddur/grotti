@@ -1,0 +1,101 @@
+[
+  {
+    "about": "both are added up",
+    "one": [{ "id": "a", "kind": "added", "amount": 1, "unit": "l" }],
+    "other": [
+      { "id": "b", "kind": "recipe", "amount": 5, "unit": "dl" },
+      { "id": "c", "kind": "added", "amount": 2, "unit": "pkt" }
+    ],
+    "at_home": [],
+    "parts": ["a added 1 l", "b recipe 5 dl", "c added 2 pkt"],
+    "to_buy": [
+      { "amount": 1.5, "unit": "l" },
+      { "amount": 2, "unit": "pkt" }
+    ]
+  },
+  {
+    "about": "the whole amount of one counts beside what the other has",
+    "one": [{ "id": "a", "kind": "total", "amount": 2, "unit": "l" }],
+    "other": [
+      { "id": "b", "kind": "recipe", "amount": 5, "unit": "dl" },
+      { "id": "c", "kind": "added", "amount": 1, "unit": "l" }
+    ],
+    "at_home": [],
+    "parts": ["a total 2 l", "b recipe 5 dl", "c added 1 l"],
+    "to_buy": [{ "amount": 3.5, "unit": "l" }]
+  },
+  {
+    "about": "the whole amounts of both are added up, and what they were written over stays without an amount",
+    "one": [
+      { "id": "a", "kind": "need", "amount": 9, "unit": "l" },
+      { "id": "b", "kind": "total", "amount": 2, "unit": "l" }
+    ],
+    "other": [
+      { "id": "c", "kind": "recipe", "amount": null, "unit": null },
+      { "id": "d", "kind": "total", "amount": 3, "unit": "l" }
+    ],
+    "at_home": [],
+    "parts": ["a need 9 l", "b total 2 l", "c recipe", "d added 3 l"],
+    "to_buy": [{ "amount": 5, "unit": "l" }]
+  },
+  {
+    "about": "what an app needs goes on counting beside the whole amount of the other",
+    "one": [{ "id": "a", "kind": "total", "amount": 2, "unit": "l" }],
+    "other": [{ "id": "b", "kind": "need", "amount": 3, "unit": "l" }],
+    "at_home": [{ "amount": 1, "unit": "l" }],
+    "parts": ["a added 2 l", "b need 3 l"],
+    "to_buy": [{ "amount": 4, "unit": "l" }]
+  },
+  {
+    "about": "and the other way round",
+    "one": [{ "id": "a", "kind": "need", "amount": 3, "unit": "l" }],
+    "other": [
+      { "id": "b", "kind": "recipe", "amount": null, "unit": null },
+      { "id": "c", "kind": "total", "amount": 2, "unit": "l" }
+    ],
+    "at_home": [],
+    "parts": ["a need 3 l", "b recipe", "c added 2 l"],
+    "to_buy": [{ "amount": 5, "unit": "l" }]
+  },
+  {
+    "about": "what was written over what an app needs stays so, and the rest is what is left now",
+    "one": [
+      { "id": "a", "kind": "need", "amount": 9, "unit": "l" },
+      { "id": "b", "kind": "total", "amount": 2, "unit": "l" }
+    ],
+    "other": [
+      { "id": "c", "kind": "need", "amount": 3, "unit": "l" },
+      { "id": "d", "kind": "added", "amount": 1, "unit": "pkt" },
+      { "id": "e", "kind": "recipe", "amount": 2, "unit": "l" }
+    ],
+    "at_home": [{ "amount": 1, "unit": "l" }],
+    "parts": [
+      "a need 9 l",
+      "b total 2 l",
+      "c need 3 l",
+      "e recipe",
+      "other-left-0 added 4 l",
+      "other-left-1 added 1 pkt"
+    ],
+    "to_buy": [
+      { "amount": 6, "unit": "l" },
+      { "amount": 1, "unit": "pkt" }
+    ]
+  },
+  {
+    "about": "what is at home counts once for what an app needs of both",
+    "one": [{ "id": "a", "kind": "need", "amount": 2, "unit": "l" }],
+    "other": [{ "id": "b", "kind": "need", "amount": 3, "unit": "l" }],
+    "at_home": [{ "amount": 1, "unit": "l" }],
+    "parts": ["a need 2 l", "b need 3 l"],
+    "to_buy": [{ "amount": 4, "unit": "l" }]
+  },
+  {
+    "about": "what has no amount",
+    "one": [{ "id": "a", "kind": "added", "amount": null, "unit": null }],
+    "other": [{ "id": "b", "kind": "added", "amount": null, "unit": null }],
+    "at_home": [],
+    "parts": ["a added", "b added"],
+    "to_buy": []
+  }
+]

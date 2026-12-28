@@ -16,7 +16,9 @@ import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ListsTest {
     private val sql = TestSql(Files.createTempDirectory("lists").resolve("grotti.db").toString())
@@ -168,6 +170,8 @@ class ListsTest {
         lists.add("week", WrittenItem("eggs", null, null))
         assertEquals(setOf("milk", "new-1"), lists.list("week")?.unsent)
         assertEquals(3, lists.waitingCount())
+        assertTrue(lists.isWaiting(setOf("butter", "crisps")))
+        assertFalse(lists.isWaiting(setOf("butter")))
 
         lists.remove("week", "milk")
         assertNull(lists.list("week")?.item("milk"))
