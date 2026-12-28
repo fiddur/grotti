@@ -67,6 +67,8 @@ class Phone(
     private val installed: () -> InstalledApp,
     private val connect: (address: String) -> Grotti,
     private val accountOn: (address: String) -> Account,
+    /** The server that the app was downloaded from, which people can sign in to without saying where it is. */
+    val cameFrom: String?,
 ) {
     private val currentServer = MutableStateFlow(saved.getString(SERVER, null))
     private val currentAccount = MutableStateFlow(currentServer.value?.let(accountOn))
@@ -79,6 +81,8 @@ class Phone(
     private val lastByggvirAnswer = MutableStateFlow<FinishRecipeSourceInput?>(null)
     private val lastInvited = MutableStateFlow(savedInvitation())
     private val askedToNotify = MutableStateFlow(saved.getBoolean(ASKED_TO_NOTIFY, false))
+
+    private val lookingElsewhere = MutableStateFlow(false)
 
     private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
 
@@ -93,6 +97,9 @@ class Phone(
 
     /** The server that someone wants to connect to, by a button on its web pages. */
     val wanted: StateFlow<String?> = wantedServer
+
+    /** The person wants another server than the one in [cameFrom]. */
+    val isLookingElsewhere: StateFlow<Boolean> = lookingElsewhere
 
     /** Kept until the person has answered it, also while they connect and sign in. */
     val invited: StateFlow<Invited?> = lastInvited
@@ -131,6 +138,7 @@ class Phone(
         val signedIn = link?.let { account.signInWith(it) }
         isNewServer = link == null && invitation == null && !isFromPage
         useServer(address, account, asked)
+        lookElsewhere(false)
         invitation?.let { keep(Invited(it)) }
         lastSigningIn.value = signedIn
 
@@ -161,8 +169,8 @@ class Phone(
         invitationIn(written, plainHosts)?.takeIf { it.address == currentServer.value }
 
     /** Null when the invitation does not work any more. Nobody has to be signed in to read it. */
-    suspend fun offerIn(by: Invitation): InviteOffer? = try {
-        connect(by.address).invites.readInvite(ReadInviteInput(by.token))
+    suspend fun offerIn(by: Invitation, asWhom: Grotti = connect(by.address)): InviteOffer? = try {
+        asWhom.invites.readInvite(ReadInviteInput(by.token))
     } catch (failure: ClientException) {
         if (refusalIn(failure)?.error == RefusalCode.NOT_FOUND) null else throw failure
     }
@@ -173,18 +181,19 @@ class Phone(
 
     fun forgetInvitation() = keep(null)
 
-    /** Forgets it, and says so, when it was used in the browser on the way here. */
+    /** Forgets it, and says so, when it was used in the browser on the way here. One for many still works after that. */
     suspend fun haveUsedInvitation(): Boolean {
         val invited = lastInvited.value ?: return true
         if (!invited.isInBrowser) return false
-        val isGone = try {
-            offerIn(invited.by) == null
+        val account = currentAccount.value ?: return false
+        val isUsed = try {
+            offerIn(invited.by, account.grotti).let { it == null || it.isIn == true }
         } catch (stopped: CancellationException) {
             throw stopped
         } catch (_: Exception) {
             false
         }
-        if (!isGone || lastInvited.value?.by != invited.by) return false
+        if (!isUsed || lastInvited.value?.by != invited.by) return false
         forgetInvitation()
 
         return true
@@ -206,6 +215,10 @@ class Phone(
     fun showPantryByThing(isWanted: Boolean) {
         saved.edit { putBoolean(PANTRY_BY_THING, isWanted) }
         byThing.value = isWanted
+    }
+
+    fun lookElsewhere(isWanted: Boolean) {
+        lookingElsewhere.value = isWanted
     }
 
     fun forgetWanted() {
@@ -245,7 +258,7 @@ class Phone(
         saidNotNow.value = update.app.sha256
     }
 
-    suspend fun leaveServer() {
+    suspend fun leaveServer(isForAnother: Boolean = false) {
         val account = currentAccount.value
         val tokens = try {
             account?.signOut()
@@ -253,6 +266,7 @@ class Phone(
             lastSigningIn.value = SigningIn.NOT_SAVED
             return
         }
+        lookElsewhere(isForAnother)
         useServer(null, null, null)
         if (tokens != null) account?.giveBack(tokens)
     }
