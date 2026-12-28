@@ -22,8 +22,8 @@ export const releases: Release[] = [
         en: 'When you are not shopping the list is in alphabetical order, so that it is easy to see if something is on it already. If you would rather have it in the order things were added, choose that in the list’s menu',
       },
       {
-        sv: 'Sidan om integritet säger att andra på listan ser när du handlar från den, och hur länge det sparas',
-        en: 'The page about privacy says that others on the list see when you shop from it, and how long that is kept',
+        sv: 'Under ”Dina uppgifter” står det nu att andra på listan ser när du handlar från den, och hur länge det sparas',
+        en: 'Under “Privacy” it now says that others on the list see when you shop from it, and how long that is kept',
       },
     ],
   },
