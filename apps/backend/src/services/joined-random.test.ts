@@ -205,7 +205,7 @@ const expectNothingLost = async <In extends World>(
 }
 
 interface ListWorld extends World {
-  need: (name: Name, more: number) => Promise<unknown>
+  need: (name: Name, more: number, meal?: string) => Promise<unknown>
 }
 
 const onListIn = (world: ListWorld, { name, minutes }: Step) => ({
@@ -232,6 +232,7 @@ const doingsOnList: Record<string, Doing<ListWorld>> = {
     return world.ask(world[step.by], 'clear_ticked', { list_id, item_ids: [item_id], change })
   },
   'need more': async ({ need }, { name, amount }) => need(name, amount),
+  'need for another meal': async ({ need }, { amount, minutes }) => need('Mjölk', amount, `Meal ${minutes}`),
   'keep, knowing': async ({ ask, elin, items }) => {
     for (const { id, kept } of await items()) {
       if (kept !== null) await ask(elin, 'resolve_kept', { item_id: id, keep: true })
@@ -249,10 +250,11 @@ const openListWorld = async (is_merged: boolean, own: Record<Name, number>): Pro
     lists: 'every',
     households: 'every',
   })
-  const needed = new Map<Name, number>()
-  const need = async (name: Name, more: number) => {
-    needed.set(name, (needed.get(name) ?? 0) + more)
-    const needs = [...needed].map(([key, amount]) => ({ key, name: key, ...litres(amount) }))
+  const needed = new Map<string, { name: Name; amount: number }>()
+  const need = async (name: Name, more: number, meal = 'Meal') => {
+    const key = `${meal}: ${name}`
+    needed.set(key, { name, amount: (needed.get(key)?.amount ?? 0) + more })
+    const needs = [...needed].map(([one, { amount, ...rest }]) => ({ key: one, ...rest, ...litres(amount) }))
 
     return ask(app, 'replace_needs', { list_id, needs })
   }
@@ -282,7 +284,7 @@ const leftOnList = async ({ items }: ListWorld): Promise<Left> => {
 
 const withoutNeedsAfterAmounts = (steps: Step[]): Step[] =>
   steps.map((step, at) =>
-    step.doing === 'need more' && steps.slice(0, at).some(({ doing }) => doing === 'write')
+    step.doing.startsWith('need') && steps.slice(0, at).some(({ doing }) => doing === 'write')
       ? { ...step, doing: 'comment' }
       : step,
   )

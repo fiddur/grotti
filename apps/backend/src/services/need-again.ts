@@ -11,14 +11,15 @@ const boughtForNeedsOf = (db: Database, item_id: string, { parts }: Item): strin
   const ids = parts.filter(({ kind }) => kind === 'need').map(({ id }) => id)
 
   return db
-    .select({ id: needBought.id })
+    .select({ id: needBought.id, part_id: itemPart.id })
     .from(needBought)
-    .innerJoin(
+    .leftJoin(
       itemPart,
       and(eq(itemPart.need_set_id, needBought.need_set_id), eq(itemPart.need_key, needBought.need_key)),
     )
-    .where(and(eq(needBought.item_id, item_id), inArray(itemPart.id, ids)))
+    .where(eq(needBought.item_id, item_id))
     .all()
+    .filter(({ part_id }) => part_id === null || ids.includes(part_id))
     .map(({ id }) => id)
 }
 

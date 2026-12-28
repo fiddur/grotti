@@ -249,13 +249,12 @@ const itemDeeds = (made: Made, deed: ItemDid, countHome: (item: Item) => Item): 
       const was = wereGone && !areGone ? stillOn(now, before) : onListOfBoth(before)
       const is = areGone ? was : onListOfBoth(after)
       const isHalf = takesOff(deed) && (isTakenIn(side, made) || (isGone(side) && !areGone))
-      const parts = deed.did === 'added' ? usual.parts : now.parts
       const ticks = isHalf || deed.did === 'ticked' ? now.ticks : usual.ticks
 
       const told = {
         ...(isHalf ? now : usual),
         seq: made.seq,
-        parts: partsOnto(was.parts, is.parts, parts, deed.did === 'amount' ? made : null),
+        parts: partsOnto(was.parts, is.parts, now.parts, deed.did === 'amount' ? made : null),
         ticks: ticksOnto(was.ticks, is.ticks, now.ticks, ticks),
       }
 
@@ -480,10 +479,10 @@ const isLeftover = ({ parts, ticks, touches }: Item): boolean =>
   parts.length === 0 && ticks.length === 0 && !touches.some(isLasting)
 
 const withNeeds =
-  (made: Made, { parts, drops }: ItemDid & { did: 'needs' }) =>
+  (made: Made, { parts, drops }: ItemDid & { did: 'needs' }, isNewFor: (half: Item, id: string) => boolean) =>
   (half: Item): Item => {
     const own = new Map(half.parts.filter(isNeed).map((part) => [part.id, part]))
-    const changed = parts.filter(({ id }) => own.has(id))
+    const changed = parts.filter(({ id }) => own.has(id) || isNewFor(half, id))
     const gone = drops.filter((id) => own.has(id))
     if (changed.length === 0 && gone.length === 0) return half
 
@@ -507,7 +506,8 @@ const changeNeedsOfHalves = (
   deed: ItemDid & { did: 'needs' },
 ): Item[] => {
   const joins = itemJoins(db, item_id, 0)
-  const change = withNeeds(made, deed)
+  const known = new Set(joins.flatMap(({ one, other }) => [...one.parts, ...other.parts]).map(({ id }) => id))
+  const change = withNeeds(made, deed, (half, id) => half.id === item_id && !known.has(id))
   saveItemJoins(db, joins.map(inBoth(change)))
 
   return halvesOf(joins).flatMap(({ row }) => (isGone(row) && !isGone(change(row)) ? [change(row)] : []))
