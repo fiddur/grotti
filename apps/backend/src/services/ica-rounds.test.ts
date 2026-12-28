@@ -89,6 +89,24 @@ describe('signing in to ICA', () => {
     expect(await answerTo(elin, 'connect_ica', person)).toBe('too_many')
   })
 
+  it('counts only the sign-ins that went wrong, and a right one does not make up for them', async () => {
+    const { answerTo, ask, elin, person } = openServer()
+    const wrong = { ...person, password: 'fel' }
+    for (let times = 0; times < 4; times += 1) await answerTo(elin, 'connect_ica', wrong)
+    for (let times = 0; times < 6; times += 1) await ask(elin, 'connect_ica', person)
+
+    expect(await answerTo(elin, 'connect_ica', wrong)).toBe('not_allowed')
+    expect(await answerTo(elin, 'connect_ica', person)).toBe('too_many')
+  })
+
+  it('does not let more through when they are all sent at once', async () => {
+    const { answerTo, elin, person } = openServer()
+    const wrong = { ...person, password: 'fel' }
+    const answers = await Promise.all(Array.from({ length: 8 }, () => answerTo(elin, 'connect_ica', wrong)))
+
+    expect(answers.filter((answer) => answer === 'too_many')).toHaveLength(3)
+  })
+
   it('does not say why in a way that gives away the personal number', async () => {
     const { ask, elin, person } = openServer()
     const failure: unknown = await ask(elin, 'connect_ica', { ...person, password: 'fel' }).catch(
