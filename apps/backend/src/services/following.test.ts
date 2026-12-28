@@ -246,7 +246,8 @@ const play = async (seed: number) => {
     const { things, places } = await ask(who, 'get_pantry', { household_id })
     const name = pick(['Mjölk', 'Te', 'Ost'])
     const stock = [{ amount: 1 + random(3), unit: pick(['l', 'kg']) }]
-    const which = { thing_id: pick(['thing-0', ...things.map(({ id }) => id)]), place_id: null }
+    const thing_ids = ['thing-0', ...things.map(({ id }) => id)]
+    const which = { thing_id: pick(thing_ids), place_id: null }
     await pick([
       () => ask(who, 'add_things', { household_id, things: [{ name, stock }] }),
       () => ask(who, 'add_things', { household_id, things: [{ name, other_names: ['Smör'] }] }),
@@ -254,7 +255,7 @@ const play = async (seed: number) => {
       () => ask(who, 'remove_thing', { thing_id: which.thing_id }),
       () => ask(who, 'restore_thing', { thing_id: which.thing_id }),
       () => ask(who, 'use_up', which),
-      () => ask(who, 'merge_things', { thing_id: which.thing_id, other_id: pick(things).id }),
+      () => ask(who, 'merge_things', { thing_id: which.thing_id, other_id: pick(thing_ids) }),
       () => ask(who, 'set_stock', { ...which, place_id: places[0]?.id ?? null, level: 'plenty' }),
     ])()
   }

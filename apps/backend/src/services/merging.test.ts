@@ -194,6 +194,25 @@ describe('merging two items on a list', () => {
     ])
   })
 
+  it('tells an app that a notice is gone with the row it was about', async () => {
+    const { ask, add, merge, deps, elin, maja, list_id, itemCalled } = openHome()
+    const app = makeApp(deps, maja, { rights: ['lists:read'], lists: 'every' })
+    await add({ name: 'Mjölk' }, { name: 'Milk' })
+    const { id: item_id } = await itemCalled('Milk')
+    const { seen } = await ask(maja, 'get_list', { list_id })
+    await ask(elin, 'add_comment', { item_id, text: 'Laktosfri' })
+    const change = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+    await ask(maja, 'remove_item', { list_id, item_id, change })
+    const before = await ask(app, 'get_changes', { after: seen })
+    const [notice] = before.changes.flatMap((one) => one.notice ?? [])
+
+    await merge(['Mjölk', 'Milk'])
+
+    const { changes } = await ask(app, 'get_changes', { after: before.seen })
+    expect(notice).toBeDefined()
+    expect(changes.filter(({ kind }) => kind === 'notice')).toMatchObject([{ id: notice?.id, notice: null }])
+  })
+
   it('goes on counting what another app needs', async () => {
     const { ask, deps, elin, list_id, add, merge, shown } = openHome()
     const rights: Right[] = ['lists:write', 'pantry:write']
