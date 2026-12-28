@@ -11,10 +11,14 @@ import { momentOf } from '../dates.ts'
 
 export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, authorOf(me))
 
-export const whoIs = (here: Here, by: Author): string => (isMe(here, by) ? here.say('you_name') : by.name)
+export const nameOf = ({ say }: Pick<Here, 'say'>, { kind, name, through }: Author): string =>
+  kind === 'outside_person' && through !== null ? say('through_app', { who: name, app: through }) : name
+
+export const whoIs = (here: Here, by: Author): string =>
+  isMe(here, by) ? here.say('you_name') : nameOf(here, by)
 
 export const amountIn = (
-  { lang, copy }: Here,
+  { lang, copy }: Pick<Here, 'lang' | 'copy'>,
   household_id: string | null,
   quantities: readonly Quantity[],
 ): string => {
@@ -23,8 +27,11 @@ export const amountIn = (
   return showQuantities(quantities, { lang, measures: household?.measures ?? 'kitchen' })
 }
 
-export const amountOf = (here: Here, { list }: ShownList, quantities: readonly Quantity[]): string =>
-  amountIn(here, list.household_id, quantities)
+export const amountOf = (
+  here: Pick<Here, 'lang' | 'copy'>,
+  { list }: ShownList,
+  quantities: readonly Quantity[],
+): string => amountIn(here, list.household_id, quantities)
 
 const namesNow = (here: Here, { list }: ShownList): { others: Person[]; ticking: Person | undefined } => {
   const present = here.present.find(({ list_id }) => list_id === list.id)
@@ -66,7 +73,7 @@ export const keptBetween = (here: Here, { removal, because }: Kept): string => {
   const { say } = here
   const others = because.filter(({ by }) => !isSamePerson(by, removal.by))
   const other = (others.find(({ by }) => isMe(here, by)) ?? others[0])?.by
-  const [who, name] = [removal.by.name, other?.name ?? say('someone')]
+  const [who, name] = [nameOf(here, removal.by), other === undefined ? say('someone') : nameOf(here, other)]
   if (removal.did === 'used_up') {
     return say('used_up_by_changed_by', { who: whoIs(here, removal.by), other: name })
   }

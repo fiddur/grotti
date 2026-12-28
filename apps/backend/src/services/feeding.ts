@@ -51,9 +51,14 @@ export const feedersOf = (db: Database, list_id: string): ListSummary['fed_by'] 
       last_sent_at: replaced_at,
     }))
 
-const addressOf = (db: Database, id: string): string | null =>
-  db.select({ address: connection.address }).from(connection).where(eq(connection.id, id)).get()?.address ??
-  null
+const addressOf = (db: Database, id: string): string | null => {
+  const { address = null } =
+    db.select({ address: connection.address }).from(connection).where(eq(connection.id, id)).get() ?? {}
+  if (address === null) return null
+  const site = address.includes('://') ? address : `https://${address}`
+
+  return URL.canParse(site) ? new URL(site).origin : null
+}
 
 export const feedingApp = (db: Database, { viewer }: SignedInCall) => {
   const app_key = appKeyOf(viewer)

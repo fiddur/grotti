@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
 
-import { item, list, listGuest, member, needSet, notice } from '../db/schema.ts'
+import { item, list, listGuest, member, notice } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeApp, makeHousehold, makeList, makePerson } from '../testing/people.ts'
 import { NOTHING } from './changes.ts'

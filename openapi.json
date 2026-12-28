@@ -5043,6 +5043,7 @@
           },
           "address": {
             "nullable": true,
+            "description": "Its site, to open in a browser, when Grotti knows it",
             "type": "string"
           },
           "last_sent_at": {
