@@ -150,9 +150,9 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await cut(elin)
   await page
     .getByRole('region', { name: 'In the cart' })
-    .getByRole('link', { name: 'Put away', exact: true })
+    .getByRole('link', { name: 'Put in the pantry', exact: true })
     .click()
-  await page.getByRole('heading', { level: 1, name: 'Put away', exact: true }).waitFor()
+  await page.getByRole('heading', { level: 1, name: 'Put in the pantry', exact: true }).waitFor()
   ok(
     (await page.getByLabel('Where porridge rice goes').locator('option:checked').textContent()) === 'Larder',
     'what is in the pantry already goes to the place where it is',
@@ -188,7 +188,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await countIn(olle.page, 'Larder', '200 g')
   await olle.page.getByText(/^Counted by you/).waitFor()
   await openList(olle.page, SUNDAY)
-  await chooseInMenu(olle.page, 'Put away')
+  await chooseInMenu(olle.page, 'Put in the pantry')
   await olle.page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
   await olle.page.getByLabel('Amount of almond flour').fill('500 g')
   await olle.page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
@@ -224,7 +224,7 @@ const lastTimesPlace = async (ok: Ok, { page }: Shopper) => {
   await add(page, '1 l milk', '1 bottle dish soap')
   await tick(page, 'milk')
   await tick(page, 'dish soap')
-  await chooseInMenu(page, 'Put away')
+  await chooseInMenu(page, 'Put in the pantry')
   const milk = await page.getByLabel('Where milk goes').locator('option:checked').textContent()
   const soap = await page.getByLabel('Where dish soap goes').locator('option:checked').textContent()
   ok(milk === 'Fridge' && soap === 'Not in the pantry', 'the next time, each thing goes where it went last')
