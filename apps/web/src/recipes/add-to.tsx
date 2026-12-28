@@ -5,6 +5,7 @@ import { useRef, useState } from 'preact/hooks'
 import type { Here } from '../here.ts'
 
 import { call, codeOf } from '../api.ts'
+import { newId } from '../copy/new-id.ts'
 import { Button, Choice, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { useDoing } from '../use.ts'
@@ -37,7 +38,7 @@ const useSameId = () => {
 
   return {
     idFor: (key: string): string => {
-      if (last.current?.key !== key) last.current = { key, id: crypto.randomUUID() }
+      if (last.current?.key !== key) last.current = { key, id: newId() }
 
       return last.current.id
     },

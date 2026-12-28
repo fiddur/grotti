@@ -331,19 +331,7 @@ main > .kept-choice {
   justify-content: flex-end;
 }
 
-@media (max-width: 760px) {
-  .add.more-things label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-
-  .page-head .segmented {
-    flex-basis: 100%;
-  }
-
+@media (max-width: 1000px) {
   .with-back {
     flex-wrap: wrap;
     gap: 8px;
@@ -367,6 +355,50 @@ main > .kept-choice {
 
   .with-back > .buttons .button {
     padding-inline: 12px;
+  }
+
+  .rows > .to-count {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .to-count .grow {
+    flex: 1 1 50%;
+  }
+
+  .to-count .segmented {
+    width: 100%;
+  }
+
+  .rows > .to-put {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 0;
+  }
+
+  .to-put .grow {
+    flex-basis: 100%;
+  }
+
+  .to-put select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .add.more-things label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .page-head .segmented {
+    flex-basis: 100%;
   }
 
   .all-in-pantry thead {
@@ -407,36 +439,6 @@ main > .kept-choice {
 
   .all-in-pantry tbody td:empty {
     display: none;
-  }
-
-  .rows > .to-count {
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 14px 0;
-  }
-
-  .to-count .grow {
-    flex: 1 1 50%;
-  }
-
-  .to-count .segmented {
-    width: 100%;
-  }
-
-  .rows > .to-put {
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 14px 0;
-  }
-
-  .to-put .grow {
-    flex-basis: 100%;
-  }
-
-  .to-put select {
-    flex: 1;
-    width: auto;
-    min-width: 0;
   }
 
   #app:has(.put-away-page) nav,

@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest'
 
 import type { House } from '../testing/house.ts'
 
-import { connection, item, need, needBought, needSet } from '../db/schema.ts'
+import { connection, item, need, needBought, needSet, notice } from '../db/schema.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
-import { makeApp, makeHousehold } from '../testing/people.ts'
+import { makeApp, makeHousehold, makeList } from '../testing/people.ts'
 import { newId } from '../tokens.ts'
 import { lastSeq } from './changes.ts'
 import { prune } from './prune.ts'
@@ -92,7 +92,7 @@ describe('who may send what is needed', () => {
       })
 
     expect(await send(elin)).toBe('yes')
-    expect(await send(nils)).toBe('yes')
+    expect(await send(nils)).toBe('not_allowed')
     expect(await send(sten)).toBe('not_found')
     expect(await send(elin, { lists: [] })).toBe('not_found')
     expect(await send(elin, { rights: ['lists:read'] })).toBe('not_allowed')
@@ -109,13 +109,26 @@ describe('who may send what is needed', () => {
     ])
   })
 
+  it('is an app of a guest only on a list without a household, since it tells what is at home', async () => {
+    const { deps, elin, nils, list_id, answerTo } = openHouse()
+    const app = makeApp(deps, nils, { rights, lists: 'every' })
+    const shared = makeList(deps, { maker: elin, guests: [nils] })
+
+    expect(await answerTo(app, 'replace_needs', { list_id: shared, needs: [rice(1)] })).toBe('yes')
+    expect(await answerTo(app, 'replace_needs', { list_id, needs: [rice(1)] })).toBe('not_allowed')
+  })
+
   it('is refused with the same key twice, or a list that is deleted', async () => {
-    const { ask, answerTo, app, elin, list_id, items } = openBurn()
+    const { ask, answerTo, app, deps, elin, maja, clock, db, list_id, items } = openBurn()
     const twice = [rice(1), { ...rice(2), name: 'Bulgur' }]
     expect(await answerTo(app, 'replace_needs', { list_id, needs: twice })).toBe('bad_request')
     expect(await items()).toEqual([])
     await ask(elin, 'delete_list', { list_id })
+    const change = { id: newId(), made_at: new Date(clock.now).toISOString(), seen: 0 }
     expect(await answerTo(app, 'replace_needs', { list_id, needs: [] })).toBe('deleted')
+    const majas = makeApp(deps, maja, { rights, lists: 'every' })
+    expect(await answerTo(majas, 'replace_needs', { list_id, needs: [], change })).toBe('deleted')
+    expect(db.select().from(notice).all()).toEqual([])
   })
 })
 
@@ -243,6 +256,26 @@ describe('what an app needs', () => {
 
     await resend([])
     expect(await shown()).toEqual([])
+  })
+
+  it('tells those who follow the list what a new key takes over that an old one had bought', async () => {
+    const house = openBurn()
+    const { ask, answerTo, app, elin, list_id, send, buyAndClear, the } = house
+    await send([rice(2)])
+    await buyAndClear('Ris')
+    await send([])
+    const newer = sageBurnerFor(house)
+    await ask(newer, 'replace_needs', { list_id, needs: [rice(2)] })
+    expect((await the('Ris')).enough).toBe(false)
+    await ask(elin, 'disconnect_app', { app_id: app.id })
+    const { seen: after } = await ask(elin, 'get_list', { list_id })
+
+    expect(await answerTo(newer, 'replace_needs', { list_id, needs: [rice(2)] })).toBe('yes')
+    const { changes } = await ask(elin, 'get_changes', { after })
+    expect((await the('Ris')).enough).toBe(true)
+    expect(changes).toContainEqual(
+      expect.objectContaining({ kind: 'item', item: expect.objectContaining({ name: 'Ris', enough: true }) }),
+    )
   })
 
   it('keeps apart what a new key for the same app means by another name', async () => {

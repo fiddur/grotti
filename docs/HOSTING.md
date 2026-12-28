@@ -117,10 +117,9 @@ trusts what is on the list, so only add servers that are yours.
 
 ## The Android app
 
-From the first release with an Android app, the image carries the app that fits it, and `/app` on your server is the
-page to download it from. Until then, that page says that there is no app. There is nothing to set up. Phones
-reach the server at the same address as browsers, so it needs a certificate that phones trust, such as one from
-Let's Encrypt. A certificate from an authority of your own does not work.
+From 0.2.0 on, each release carries the app that fits it, and `/app` on your server is the page to download it from.
+There is nothing to set up. Phones reach the server at the same address as browsers, so it needs a certificate that
+phones trust, such as one from Let's Encrypt. A certificate from an authority of your own does not work.
 
 The image `develop` carries a test version, Grotti develop, which can be installed beside the real one.
 
@@ -149,7 +148,8 @@ take a backup first.
 To go from `develop` to the releases, wait for a release that is newer than the image you run. Then remove `GROTTI_TAG`
 from `.env` and update as above. An older one may not understand what `develop` has done to the database. Compare when
 they were [published](https://github.com/fiddur/grotti/pkgs/container/grotti) and not their numbers, since the release
-`0.2.0` is newer than the build `0.2.57` that led up to it.
+`0.2.0` is newer than the build `0.2.57` that led up to it. Phones with the test version of the app then need the real one
+from `/app`. Remove the test version when it has sent what was waiting in it.
 
 ## Backup
 

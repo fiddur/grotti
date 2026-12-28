@@ -13,6 +13,7 @@ import type { Group, Placed, Wanted } from './placing.ts'
 import { itemPart, need, needBought, thing, thingAlias } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
+import { listSeen } from './access.ts'
 import { authorOf } from './authors.ts'
 import { lastOfEach } from './changes.ts'
 import { feedingApp, saveSet, setOf } from './feeding.ts'
@@ -302,5 +303,17 @@ const replaceOn = (call: SignedInCall, on: List, needs: readonly Sent[]): Change
   return lastOfEach(changes)
 }
 
-export const replaceNeeds = (call: SignedInCall, { list_id, needs }: ReadInputOf<'replace_needs'>): Written =>
-  changingList(call, list_id, ({ list: on }) => replaceOn(call, on, needs))
+const mustSeePantry = ({ list: { household_id }, seen_as }: SeenList): void => {
+  if (household_id !== null && seen_as === 'guest') {
+    throw refused('not_allowed', 'Only for an app that somebody in the household has connected')
+  }
+}
+
+export const replaceNeeds = (
+  call: SignedInCall,
+  { list_id, needs }: ReadInputOf<'replace_needs'>,
+): Written => {
+  mustSeePantry(listSeen(call.deps.db, call.viewer, list_id))
+
+  return changingList(call, list_id, ({ list: on }) => replaceOn(call, on, needs))
+}

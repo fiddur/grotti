@@ -13,6 +13,7 @@ import { appKeyOf } from './authors.ts'
 import { connectionsOf, setsOn } from './feeders.ts'
 import { isSameThing } from './placing.ts'
 import { changingFeeders } from './sight.ts'
+import { changingBought } from './to-buy.ts'
 
 const addressOf = (db: Database, id: string): string | null => {
   const { address = null } =
@@ -87,7 +88,9 @@ export const saveSet = (
       .onConflictDoUpdate({ target: needSet.id, set: { ...app, replaced_at } })
       .returning({ id: needSet.id })
       .get()
-    for (const left of leftBy(db, list_id, app)) takeOver(db, left.id, id)
+    for (const left of leftBy(db, list_id, app)) {
+      changingBought(db, doing, [left.id, id], () => takeOver(db, left.id, id))
+    }
 
     return id
   })

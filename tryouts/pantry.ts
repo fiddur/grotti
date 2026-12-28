@@ -61,6 +61,16 @@ const addToPantry = async (page: Page, name: string, amount: string, place: stri
   await dialog.waitFor({ state: 'detached' })
 }
 
+const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 800, height: 900 })
+  const widths = await page
+    .locator(names)
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
+  ok(widths.length > 0 && Math.min(...widths) > 150, `${names} has room on a tablet held upright`)
+  if (before !== null) await page.setViewportSize(before)
+}
+
 const startFromEmpty = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openPantry(olle.page)
   await olle.page.getByText('Fill it as it suits you').waitFor()
@@ -102,6 +112,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
     'what is in the pantry already goes to the place where it is',
   )
   await page.getByText('300 g there already').waitFor()
+  await namesFitOnTablet(ok, page, '.to-put .grow')
   await page.getByLabel('Amount of almond flour').fill('half a')
   await page.getByRole('button', { name: 'Put 4 in the pantry' }).click()
   await page.locator('.wrong').waitFor()
@@ -185,6 +196,7 @@ const countAPlace = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await page.getByRole('button', { name: 'Count a place' }).click()
   await page.getByRole('link', { name: /^Larder/ }).click()
   await page.getByRole('heading', { level: 1, name: 'Larder', exact: true }).waitFor()
+  await namesFitOnTablet(ok, page, '.to-count .grow')
   await cut(olle)
   await page
     .getByRole('group', { name: 'almond flour' })
