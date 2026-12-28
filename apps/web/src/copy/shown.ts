@@ -75,7 +75,7 @@ const indexes = new WeakMap<readonly Thing[], NamedThings>()
 const indexOf = (things: readonly Thing[]): NamedThings => {
   const known = indexes.get(things)
   if (known !== undefined) return known
-  const there = things.filter(isThere).toReversed()
+  const there = things.filter(isThere).toSorted((one, other) => (one.id < other.id ? 1 : -1))
   const index = {
     by_id: new Map(there.flatMap((thing) => [thing.id, ...thing.also_ids].map((id) => [id, thing] as const))),
     by_name: new Map([
@@ -99,6 +99,17 @@ export const thingFor = (
 
 type Items = Building<Item>
 
+const linked = (item: Item, things: readonly Thing[]): Item =>
+  item.thing_id === null ? { ...item, thing_id: thingFor(things, item)?.id ?? null } : item
+
+const linkedAgain = (before: Item, after: Item, things: readonly Thing[]): Item => {
+  if (nameKey(before.name) === nameKey(after.name)) return after
+  const named = thingFor(things, { thing_id: null, name: after.name })?.id
+  const isNeeded = after.parts.some(({ kind }) => kind === 'need')
+
+  return { ...after, thing_id: named ?? (isNeeded ? after.thing_id : null) }
+}
+
 const sectionBefore = (items: readonly Item[], name: string): string | null =>
   items.find((item) => item.section_id !== null && nameKey(item.name) === nameKey(name))?.section_id ?? null
 
@@ -112,7 +123,8 @@ const withNew = (
   news.reduce((so_far, wanted, at) => {
     const id = wanted.id ?? `${waiting.id}-${at}`
     const thing = thingFor(things, { thing_id: wanted.thing_id ?? null, name: wanted.name })
-    const item = mergeItem(so_far.all, made, {
+    const all = so_far.all.map((one) => linked(one, things))
+    const item = mergeItem(all, made, {
       list_id,
       deed: {
         did: 'added',
@@ -212,12 +224,15 @@ const doneTo = (building: Items, list_id: string, doing: Doing, things: readonly
       const id = on?.item_id
       if (on === undefined || id === undefined) return building
 
-      return withDeed(
-        building,
-        doing,
-        building.all.find((item) => hasId(item, id)),
-        on.deed,
-      )
+      const before = building.all.find((item) => hasId(item, id))
+      const after = withDeed(building, doing, before, on.deed)
+
+      return before === undefined
+        ? after
+        : {
+            ...after,
+            all: after.all.map((one) => (one.id === before.id ? linkedAgain(before, one, things) : one)),
+          }
     }
   }
 }

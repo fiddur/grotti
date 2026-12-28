@@ -311,3 +311,89 @@ it('adds to what is on the list when a thing is written by another of its names,
     before?.map(({ amounts }) => amounts),
   )
 })
+
+const shownItems = ({ elin, house }: Two) =>
+  (elin.shown(house.list_id)?.items ?? [])
+    .map(({ name, total, thing_id }) => ({ name, total, thing_id }))
+    .toSorted((one, other) => (one.name < other.name ? -1 : 1))
+
+it.each<[string, (two: Two) => Making[]]>([
+  [
+    'an item gets another name, and more of the first is added',
+    ({ house: { list_id } }) => {
+      const id = newId()
+
+      return [
+        {
+          operation: 'add_items',
+          input: { list_id, items: [{ id, name: 'Grötris', amount: 2, unit: 'kg' }] },
+        },
+        { operation: 'update_item', input: { list_id, item_id: id, name: 'Havredryck' } },
+        {
+          operation: 'add_items',
+          input: { list_id, items: [{ id: newId(), name: 'Grötris', amount: 1, unit: 'kg' }] },
+        },
+      ]
+    },
+  ],
+  [
+    'an item gets the name of a thing in the pantry',
+    ({ house: { list_id } }) => {
+      const id = newId()
+
+      return [
+        { operation: 'add_items', input: { list_id, items: [{ id, name: 'Havredryck' }] } },
+        { operation: 'update_item', input: { list_id, item_id: id, name: 'grötris' } },
+      ]
+    },
+  ],
+  [
+    'a thing comes to the pantry with another name for what is on the list',
+    ({ house: { list_id, household_id } }) => [
+      {
+        operation: 'add_items',
+        input: { list_id, items: [{ id: newId(), name: 'Linser', amount: 3, unit: 'kg' }] },
+      },
+      {
+        operation: 'add_things',
+        input: { household_id, things: [{ id: newId(), name: 'Linser', other_names: ['röda linser'] }] },
+      },
+      {
+        operation: 'add_items',
+        input: { list_id, items: [{ id: newId(), name: 'röda linser', amount: 1, unit: 'kg' }] },
+      },
+    ],
+  ],
+  [
+    'two things have the same other name',
+    ({ house: { list_id, household_id } }) => [
+      {
+        operation: 'add_things',
+        input: {
+          household_id,
+          things: [
+            { id: 'b'.repeat(32), name: 'Basmatiris', other_names: ['ris'] },
+            { id: 'a'.repeat(32), name: 'Jasminris', other_names: ['ris'] },
+          ],
+        },
+      },
+      { operation: 'add_items', input: { list_id, items: [{ id: newId(), name: 'Jasminris' }] } },
+      { operation: 'add_items', input: { list_id, items: [{ id: newId(), name: 'ris' }] } },
+    ],
+  ],
+])('shows the same list before and after sending when %s', async (_, making) => {
+  const two = await startTwo()
+  const { elin, house } = two
+  elin.state.is_online = false
+  for (const made of making(two)) {
+    house.pass(1)
+    await elin.make(made)
+  }
+  const before = shownItems(two)
+  elin.state.is_online = true
+  await elin.catchUp()
+
+  expect(before.length).toBeGreaterThan(0)
+  expect(elin.store.now().waiting).toEqual([])
+  expect(shownItems(two)).toEqual(before)
+})

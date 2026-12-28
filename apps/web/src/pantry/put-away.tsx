@@ -204,8 +204,8 @@ const Putting = (all: InPutAway) => {
                 isWrong={isChecked && isWrong(going)}
                 onChoose={(change) =>
                   setChosen((before) => ({
-                    ...before,
-                    [going.item.id]: { ...before[going.item.id], ...change },
+                    ...Object.fromEntries(Object.entries(before).filter(([id]) => !hasId(going.item, id))),
+                    [going.item.id]: { ...chosenFor(before, going.item), ...change },
                   }))
                 }
               />

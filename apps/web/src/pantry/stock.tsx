@@ -47,9 +47,11 @@ export const StockLevel = ({
 }: Omit<InField, 'pantry'>) => {
   const { place_id, level } = stock
   const choose = (wanted: 'plenty' | 'some' | 'out') => {
-    const just_written = written.current?.on === stock ? written.current.quantity : null
-    if (wanted === 'some' && just_written !== null && just_written.amount > 0) return
-    const counted = wanted === 'some' ? countAgain(stock) : { level: wanted }
+    const just_written = written.current?.on === stock ? written.current : undefined
+    written.current = undefined
+    if (wanted === 'some' && just_written !== undefined && just_written.quantity?.amount !== 0) return
+    const now = just_written === undefined ? stock : { level: 'some' as const, amounts: [] }
+    const counted = wanted === 'some' ? countAgain(now) : { level: wanted }
     if (counted === undefined) return
     onCounted?.()
     void live.make({ operation: 'set_stock', input: { thing_id, place_id, ...counted } })

@@ -223,5 +223,7 @@ it('changes only the names that somebody took away or wrote, and keeps what othe
   expect(namesAfter(['tomater, krossade', 'passata'], 'tomater, krossade, passata', 'passata')).toEqual([
     'passata',
   ])
+  expect(namesAfter(['tomater, krossade'], 'tomater, krossade', 'tomater')).toEqual(['tomater'])
+  expect(namesAfter([], 'kanel, kanelstång', 'kanel')).toEqual([])
   expect(namesAfter(['passata'], '', 'Passata')).toEqual(['passata'])
 })
