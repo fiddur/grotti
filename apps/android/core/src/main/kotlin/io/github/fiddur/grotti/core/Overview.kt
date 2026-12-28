@@ -132,6 +132,7 @@ fun lastChanged(at: String, now: Instant, zone: ZoneId): LastChanged {
 data class SectionOfItems(val section: Section?, val items: List<Item>)
 
 data class SortedItems(
+    val landed: List<Item>,
     val kept: List<Item>,
     val left: List<SectionOfItems>,
     val enough: List<Item>,
@@ -142,10 +143,12 @@ private val byName = compareBy<Item, String>(byAlphabet) { it.name }
 
 /**
  * What someone has to choose about comes first, and then all in the order that the list is walked through, or by name or
- * age. What was ticked last comes first of the ticked.
+ * age. What was ticked last comes first of the ticked. While someone adds things, those with [added] ids stay together
+ * before all of that.
  */
-fun ShownList.sorted(): SortedItems {
-    val (kept, others) = items.partition { it.kept != null }
+fun ShownList.sorted(added: List<String> = emptyList()): SortedItems {
+    val landed = added.mapNotNull(::item).distinctBy { it.id }.filter { it.kept == null && !it.isTicked }
+    val (kept, others) = (items - landed.toSet()).partition { it.kept != null }
     val (ticked, rest) = others.partition { it.isTicked }
     val (left, enough) = rest.partition { it.isLeft }
     val ordered = when (list.sort) {
@@ -162,6 +165,7 @@ fun ShownList.sorted(): SortedItems {
         }
 
     return SortedItems(
+        landed,
         kept.sortedWith(byName),
         bySection.filter { it.items.isNotEmpty() },
         enough.sortedWith(byName),
@@ -190,6 +194,7 @@ sealed interface ListRow {
     }
 }
 
+const val JUST_ADDED = "landed"
 const val NEEDS_A_LOOK = "kept"
 const val ENOUGH_AT_HOME = "enough"
 const val TICKED_OFF = "ticked"
@@ -208,5 +213,6 @@ fun SortedItems.rows(): List<ListRow> {
         rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
     }
 
-    return rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) + rowsOf(TICKED_OFF, ticked)
+    return rowsOf(JUST_ADDED, landed) + rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) +
+        rowsOf(TICKED_OFF, ticked)
 }
