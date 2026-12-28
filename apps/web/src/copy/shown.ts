@@ -19,6 +19,7 @@ import {
   nameIn,
   nameKey,
   namesBeside,
+  sectionWith,
   thingIdAfter,
   withTotals,
 } from '@grotti/shared'
@@ -71,7 +72,7 @@ const sectionsHeld = ({ households }: Copy, { list, sections }: HeldList): Secti
 const isIn = ({ list }: HeldList, list_id: string): boolean => list.id === list_id
 
 const sectionNamed = (sections: readonly Section[], name: string): Section =>
-  sections.find((one) => nameKey(one.name) === nameKey(name)) ?? {
+  sectionWith(sections, name) ?? {
     id: `${NOT_MADE_YET}${nameKey(name)}`,
     name,
   }

@@ -374,6 +374,21 @@ describe('changing an item', () => {
     expect((await ask(elin, 'get_household', { household_id })).sections).toEqual(sections)
   })
 
+  it('knows a usual section by its name in any language', async () => {
+    const house = openHouse()
+    const { ask, elin, household_id } = house
+    const { sections } = await ask(elin, 'set_store_order', {
+      household_id,
+      sections: [{ name: 'Dairy and eggs' }],
+    })
+
+    const { changes } = await ask(elin, 'update_item', {
+      ...(await withItem(house)),
+      section_name: 'Mejeri och ägg',
+    })
+    expect(changes).toMatchObject([{ item: { section_id: sections[0]?.id } }])
+  })
+
   it('lets only those who run the household make a section', async () => {
     const naming = async (house: House) => ({ ...(await withItem(house)), section_name: 'Te & kaffe' })
 
