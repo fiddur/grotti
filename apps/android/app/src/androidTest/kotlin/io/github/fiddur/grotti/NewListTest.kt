@@ -24,11 +24,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val HOME = "Majas kök"
+private const val HOME = "Guns kök"
 private const val WIDE = 600
 private const val TURNING = 20_000L
 
-/** Maja makes the first list in a household of her own. Runs against the server that the argument `server` names. */
+/** Gun makes the first list in a new household. SettingsTest pauses Maja, who is then signed out. Runs against the server that the argument `server` names. */
 @RunWith(AndroidJUnit4::class)
 class NewListTest {
     @get:Rule(order = 0)
@@ -40,11 +40,11 @@ class NewListTest {
     @get:Rule(order = 9)
     val failure = PictureOfFailure()
 
-    private val maja = Grotti(server, BuildConfig.VERSION_NAME, { null }, browserOf("maja"))
-    private val homeId by lazy { runBlocking { maja.households.createHousehold(CreateHouseholdInput(HOME)).id } }
+    private val gun = Grotti(server, BuildConfig.VERSION_NAME, { null }, browserOf("gun"))
+    private val homeId by lazy { runBlocking { gun.households.createHousehold(CreateHouseholdInput(HOME)).id } }
 
     private fun listNamed(name: String): ListSummary? =
-        runBlocking { maja.lists.listLists().lists.find { it.name == name && it.deletedAt == null } }
+        runBlocking { gun.lists.listLists().lists.find { it.name == name && it.deletedAt == null } }
 
     private val isTablet
         get() = rule.activity.resources.configuration.smallestScreenWidthDp >= WIDE
@@ -60,8 +60,8 @@ class NewListTest {
     @After
     fun leave() {
         runBlocking {
-            maja.lists.listLists().lists.filter { it.householdId == null }.forEach { maja.lists.deleteList(it.id) }
-            maja.households.leaveHousehold(homeId, LeaveHouseholdInput(andDelete = true))
+            gun.lists.listLists().lists.filter { it.householdId == null }.forEach { gun.lists.deleteList(it.id) }
+            gun.households.leaveHousehold(homeId, LeaveHouseholdInput(andDelete = true))
         }
         startWithoutServer()
     }
@@ -71,7 +71,7 @@ class NewListTest {
         val everyone = say(R.string.everyone_in, HOME)
         val household = homeId
         val named = hasSetTextAction() and hasText("Båtgrejer")
-        signIn(phoneLink("maja"))
+        signIn(phoneLink("gun"))
         press(heading and hasText("Ekbacken"))
         press(HOME)
         waitFor(R.string.no_lists)
@@ -97,7 +97,7 @@ class NewListTest {
 
         goBack()
         waitFor(R.string.new_list)
-        runBlocking { maja.lists.deleteList(made.id) }
+        runBlocking { gun.lists.deleteList(made.id) }
         waitFor(R.string.no_lists)
         rule.onNodeWithText(everyone).assertIsSelected()
         rule.onAllNodes(named).assertCountEquals(0)
