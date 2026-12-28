@@ -38,6 +38,10 @@ sealed interface ItemDeed {
     ) : ItemDeed
     data object Tick : ItemDeed
     data object Untick : ItemDeed
+
+    /** Leaves it for next time. */
+    data object PutOff : ItemDeed
+    data object BringBack : ItemDeed
     data object Keep : ItemDeed
     data object Remove : ItemDeed
     data object Clear : ItemDeed
@@ -60,11 +64,16 @@ private fun Item.touched(made: Made, did: Deed, amount: Double? = null, unit: St
 private fun Item.withoutKnownTicks(made: Made, forNeeds: Boolean = false): Item =
     copy(ticks = ticks.filterNot { made.knows(it.seq, Doer(it.by), it.at, forNeeds) })
 
-private fun Item.ticked(made: Made): Item {
-    val others = ticks.filterNot { it.by.isSamePersonAs(made.by) }
+private fun Item.withoutKnownNextTimes(made: Made, forNeeds: Boolean = false): Item =
+    copy(nextTime = nextTime.orEmpty().filterNot { made.knows(it.seq, Doer(it.by), it.at, forNeeds) })
 
-    return copy(ticks = (others + Tick(made.seq, made.by, made.at)).inOrder({ it.at }, { it.by.id }))
-}
+private fun Item.asLeftToGet(made: Made, forNeeds: Boolean = false): Item =
+    withoutKnownTicks(made, forNeeds).withoutKnownNextTimes(made, forNeeds)
+
+private fun List<Tick>.with(made: Made): List<Tick> =
+    (filterNot { it.by.isSamePersonAs(made.by) } + Tick(made.seq, made.by, made.at)).inOrder({ it.at }, { it.by.id })
+
+private fun Item.ticked(made: Made): Item = withoutKnownNextTimes(made).run { copy(ticks = ticks.with(made)) }
 
 private fun List<ItemPart>.inOrder() = inOrder({ it.at }, { it.id })
 
@@ -107,7 +116,7 @@ private fun Item.withoutComment(id: String): Item {
 private fun Item.kept(made: Made): Item {
     val wasBought = removals.any { (it.did == Deed.CLEARED || it.did == Deed.PUT_AWAY) && made.knows(it) }
 
-    return (if (wasBought) withoutKnownTicks(made) else this).held { withKept(made) }
+    return (if (wasBought) asLeftToGet(made) else this).held { withKept(made) }
 }
 
 private fun Item.withNeeds(made: Made, deed: ItemDeed.ChangeNeeds): Item {
@@ -115,7 +124,7 @@ private fun Item.withNeeds(made: Made, deed: ItemDeed.ChangeNeeds): Item {
     val changed = copy(parts = (parts.filter { it.id !in gone } + deed.parts).inOrder())
 
     return if (deed.needsMore) {
-        changed.withoutKnownTicks(made, forNeeds = true).touched(made, Deed.NEEDS)
+        changed.asLeftToGet(made, forNeeds = true).touched(made, Deed.NEEDS)
     } else {
         changed
     }
@@ -129,6 +138,10 @@ private fun Item.changed(made: Made, deed: ItemDeed): Item = when (deed) {
     ItemDeed.Tick -> ticked(made).touched(made, Deed.TICKED)
 
     ItemDeed.Untick -> withoutKnownTicks(made).touched(made, Deed.UNTICKED)
+
+    ItemDeed.PutOff -> copy(nextTime = nextTime.orEmpty().with(made))
+
+    ItemDeed.BringBack -> withoutKnownNextTimes(made)
 
     is ItemDeed.AddComment ->
         copy(comments = comments.with(made, deed.commentId, deed.text)).touched(made, Deed.COMMENTED, text = deed.text)
@@ -170,6 +183,7 @@ private fun newItem(listId: String, made: Made, deed: AddedItem) = Item(
     touches = emptyList(),
     removals = emptyList(),
     written = emptyMap(),
+    nextTime = emptyList(),
 )
 
 fun Item.hasId(id: String): Boolean = this.id == id || id in alsoIds
@@ -179,7 +193,7 @@ private fun Item.withAdded(made: Made, deed: AddedItem): Item {
     val isNeed = deed.part.kind == ItemPartKind.NEED
     val part = deed.part.run { ItemPart(id, made.seq, kind, made.by, made.at, amount, unit, label, url) }
 
-    return withoutKnownTicks(made, isNeed).copy(
+    return asLeftToGet(made, isNeed).copy(
         parts = (parts.filter { it.id != part.id } + part).inOrder(),
         thingId = thingId ?: deed.thingId,
         sectionId = if ("section_id" in written) sectionId else sectionId ?: deed.sectionId,

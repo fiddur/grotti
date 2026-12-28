@@ -107,7 +107,7 @@ class Account(
     private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
     private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).addInterceptor(::unlessLeaving).build()
     val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
-    val lists = Lists(copy, waiting)
+    val lists = Lists(copy, waiting, now = clock::now)
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
     /** Shown at once when someone comes back to the overview. */

@@ -49,6 +49,8 @@ private const val CHOSEN = "chosen_household"
 private const val ADDS_TO = "adds_to"
 private const val UNTOLD = "untold"
 private const val KNOWN = "known"
+private const val SHOPPING = "shopping"
+private const val HINTED = "shopping_hint"
 
 private val often = Duration.ofSeconds(30)
 private const val MOST_RECIPES = 100
@@ -194,6 +196,26 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     fun chooseListToAddTo(householdId: String, listId: String) {
         if (listToAddTo(householdId) != listId) write { setFact("$ADDS_TO $householdId", listId) }
+    }
+
+    internal fun trip(listId: String): Trip? = fact("$SHOPPING $listId")?.let { decoded(Trip.serializer(), it) }
+
+    internal fun keepTrip(listId: String, trip: Trip?) = write { saveTrip(listId, trip) }
+
+    /** No screen shows when a list was touched. */
+    internal fun keepTouched(listId: String, trip: Trip) = together { saveTrip(listId, trip) }
+
+    private fun saveTrip(listId: String, trip: Trip?) {
+        val name = "$SHOPPING $listId"
+        if (trip == null) forgetFact(name) else setFact(name, json.encodeToString(Trip.serializer(), trip))
+    }
+
+    /** Whether the person has seen how shopping works. */
+    val knowsShopping: Boolean
+        get() = fact(HINTED) == YES
+
+    fun haveShownShopping() {
+        if (!knowsShopping) write { setFact(HINTED, YES) }
     }
 
     /** Written down only when it is new, since that has every screen read again. */

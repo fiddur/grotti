@@ -157,6 +157,8 @@ private fun itemDeedIn(deed: JsonObject): ItemDeed = when (val did = deed.text("
     "details" -> ItemDeed.WriteDetails(deed.new("name"), deed.new("section_id"))
     "ticked" -> ItemDeed.Tick
     "unticked" -> ItemDeed.Untick
+    "put_off" -> ItemDeed.PutOff
+    "brought_back" -> ItemDeed.BringBack
     "kept" -> ItemDeed.Keep
     "removed" -> ItemDeed.Remove
     "cleared" -> ItemDeed.Clear

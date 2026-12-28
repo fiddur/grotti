@@ -264,11 +264,13 @@ private fun withAdded(items: List<Item>, listId: String, things: Things?, made: 
 private fun sectionBefore(items: List<Item>, name: String): String? =
     items.find { it.sectionId != null && nameKey(it.name) == nameKey(name) }?.sectionId
 
+private val changingNoAmounts = setOf(ItemDeed.Tick, ItemDeed.Untick, ItemDeed.PutOff, ItemDeed.BringBack)
+
 /** A tick changes no amounts, and the phone cannot always add them up as the server does. */
 private fun withDeed(item: Item, things: Things?, made: Made, deed: ItemDeed): Item {
     val merged = mergeItem(item, made, deed)
 
-    return if (deed is ItemDeed.Tick || deed is ItemDeed.Untick) {
+    return if (deed in changingNoAmounts) {
         merged
     } else {
         linkedAgain(item, merged, things, made, deed).withTotals(null)
@@ -314,6 +316,10 @@ private fun itemDeedIn(change: WaitingChange): ItemDeed? = when (change.operatio
     "tick_item" -> ItemDeed.Tick
 
     "untick_item" -> ItemDeed.Untick
+
+    "put_off_item" -> ItemDeed.PutOff
+
+    "bring_back_item" -> ItemDeed.BringBack
 
     "remove_item" -> ItemDeed.Remove
 

@@ -29,8 +29,10 @@ fun isMoved(before: List<ListRow>, after: List<ListRow>): Boolean {
 
 fun hasSamePlaces(one: List<ListRow>, other: List<ListRow>): Boolean = one.places() == other.places()
 
+private val outOfTheWay = setOf(ENOUGH_AT_HOME, NEXT_TIME, TICKED_OFF)
+
 /** Whether anything is left to buy or to choose about, as far as the rows show it. */
-fun List<ListRow>.hasAnyLeft(): Boolean = any { it is ListRow.OfItem && it.group != ENOUGH_AT_HOME && it.group != TICKED_OFF }
+fun List<ListRow>.hasAnyLeft(): Boolean = any { it is ListRow.OfItem && it.group !in outOfTheWay }
 
 /**
  * Keeps the order that things had when a page opened, or when someone last sorted them. What comes later goes last.
