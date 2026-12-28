@@ -33,7 +33,8 @@ export const legal = area({
     privacy_saved_written:
       'Det du skriver och gör: listor, varor, mängder, kommentarer och skafferiet, med ditt namn och tiden.',
     privacy_saved_bought: 'Vad som har köpts och när, så att Grotti kan föreslå det igen.',
-    privacy_saved_invites: 'Inbjudningar du gör, med mottagarens e-postadress om du skickar dem med e-post.',
+    privacy_saved_invites:
+      'Inbjudningar du gör, med mottagarens e-postadress om du skickar dem med e-post. Gäller inbjudan en enda person sparas också vem som använde den och när.',
     privacy_saved_apps:
       'Telefoner, appar och assistenter du ansluter: vad de heter, vad de får göra och när de användes, och vilken version Androidappen har. Skriver en app åt personer utan konto här sparas också namnen som appen ger dem.',
     privacy_saved_byggvir:
@@ -60,7 +61,7 @@ export const legal = area({
     privacy_seen_invites:
       'Den som öppnar en inbjudan från dig ser ditt namn, namnet på hushållet eller listan och hur många varor listan har. Skickade du den med e-post ser också andra som sköter hushållet, listan eller servern adressen, och appar som de låter göra det.',
     privacy_seen_admins:
-      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn, version av Androidappen och när var och en senast var här. Grotti visar dem inte dina listor. En superadmin kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.',
+      'Serverns admins ser alla användares namn, e-postadress, sätt att logga in, hushållens namn och när var och en senast var här. Grotti visar dem inte dina listor. En superadmin ser också vilken version av Androidappen var och en har, och kan göra en länk som loggar in på ditt konto, till exempel om du har tappat bort din passkey. Då får du ett meddelande om det.',
     privacy_seen_runner:
       'Den som driver servern kan komma åt allt som är sparat på den, eftersom det är deras dator.',
     privacy_seen_apps:
@@ -166,7 +167,7 @@ export const legal = area({
       'What you write and do: lists, items, amounts, comments and the pantry, with your name and the time.',
     privacy_saved_bought: 'What has been bought and when, so that Grotti can suggest it again.',
     privacy_saved_invites:
-      'Invitations you make, with the email address of whoever gets them if you send them by email.',
+      'Invitations you make, with the email address of whoever gets them if you send them by email. If an invitation is for one person only, who used it and when is saved too.',
     privacy_saved_apps:
       'Phones, apps and assistants you connect: what they are called, what they may do and when they were used, and which version the Android app has. If an app writes for people without an account here, the names it gives them are saved too.',
     privacy_saved_byggvir:
@@ -193,7 +194,7 @@ export const legal = area({
     privacy_seen_invites:
       'Whoever opens an invitation from you sees your name, the name of the household or list and how many items the list has. If you sent it by email, others who run the household, the list or the server see the address too, and so do apps that they let do it.',
     privacy_seen_admins:
-      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households, the version of their Android app and when they were last here. Grotti does not show them your lists. A superadmin can make a link that signs in to your account, for example if you have lost your passkey. You then get a message about it.',
+      'The server’s admins see everyone’s name, email address, ways to sign in, the names of their households and when they were last here. Grotti does not show them your lists. A superadmin also sees which version of the Android app each person has, and can make a link that signs in to your account, for example if you have lost your passkey. You then get a message about it.',
     privacy_seen_runner:
       'Whoever runs the server can reach everything that is saved on it, since it is their computer.',
     privacy_seen_apps:
