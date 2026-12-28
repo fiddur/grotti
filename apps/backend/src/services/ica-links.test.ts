@@ -10,12 +10,14 @@ import { openHouse } from '../testing/house.ts'
 import { openIcaList } from '../testing/ica-list.ts'
 import { makeList } from '../testing/people.ts'
 import { icaStatus, linkOf, startLink, stopLink, syncLink, unlinkList } from './ica-links.ts'
+import { saveSettings } from './settings.ts'
 
 const doing = { by: null, at: '2026-12-28T08:00:00.000Z' }
 
 const openLinked = (through: (house: House) => Someone = ({ elin }) => elin) => {
   const house = openHouse()
   const { deps, db, list_id } = house
+  saveSettings(db, { ica_on: true })
   const owner = through(house)
   db.insert(icaConnection).values({ account_id: owner.id, state: 'connected', connected_at: doing.at }).run()
   const link = (to: string, ica_list_id = 'ICA-1') =>
@@ -167,6 +169,58 @@ describe('stopping a link', () => {
 
     expect(await sync()).toBe('stopped')
     expect((await ask(elin, 'get_list', { list_id })).items).toEqual([])
+  })
+
+  const stops = {
+    'ICA is turned off': ({ ask, sten }: House) => ask(sten, 'update_server_settings', { ica_on: false }),
+    'the person is paused': ({ ask, sten, elin }: House) => ask(sten, 'pause_user', { account_id: elin.id }),
+  }
+
+  it.each(['ICA is turned off', 'the person is paused'] as const)(
+    'changes nothing on either side when %s while it reads',
+    async (what) => {
+      const linked = openLinked()
+      const { ask, maja, list_id, there, sync, row } = linked
+      await sync()
+      const before = row().state
+      await ask(maja, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+      there.add('Smör')
+      there.between.push(() => stops[what](linked))
+
+      expect(await sync()).toBe('paused')
+      expect([before, row().state]).toEqual(['in_step', 'waiting'])
+      expect((await ask(maja, 'get_list', { list_id })).items).toMatchObject([{ name: 'Mjölk' }])
+      expect(there.shown()).toEqual(['Smör'])
+    },
+  )
+
+  it.each(['ICA is turned off', 'the person is paused'] as const)(
+    'does not say that it is in step when %s while it sends',
+    async (what) => {
+      const linked = openLinked()
+      const { ask, maja, list_id, there, sync, row } = linked
+      await sync()
+      await ask(maja, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
+      there.between.push(
+        () => undefined,
+        () => stops[what](linked),
+      )
+
+      expect(await sync()).toMatchObject({ is_in_step: false, has_sent: true })
+      expect(row().state).toBe('waiting')
+    },
+  )
+
+  it('asks ICA nothing with the key of somebody who is paused', async () => {
+    const linked = openLinked()
+    const reads = { count: 0 }
+    linked.there.between.push(() => {
+      reads.count += 1
+    })
+    await stops['the person is paused'](linked)
+
+    expect(await linked.sync()).toBe('paused')
+    expect(reads.count).toBe(0)
   })
 
   it('does nothing for somebody who is paused, and starts again afterwards', async () => {
