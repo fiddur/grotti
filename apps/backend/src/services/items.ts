@@ -37,6 +37,13 @@ const boughtFor = (db: Database, parts: readonly PartRow[]) => {
     .all()
 }
 
+const asBought = ({ by, at, amount, unit }: typeof needBought.$inferSelect, find: FindAuthor): Bought => ({
+  by: find(by),
+  at,
+  amount,
+  unit,
+})
+
 const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart => {
   const { id, seq, kind, by, at, amount, unit, label, url } = row
   const added_by = find(by)
@@ -118,9 +125,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         added_by: find(row.added_by),
         parts: mine.map((part) => asPart(part, reader?.id ?? null, find)),
         total: [],
-        bought: needs
-          .flatMap((need) => boughtOf.get(need) ?? [])
-          .map(({ by, at, amount, unit }): Bought => ({ by: find(by), at, amount, unit })),
+        bought: needs.flatMap((need) => boughtOf.get(need) ?? []).map((one) => asBought(one, find)),
         to_buy: [],
         enough: false,
         ticks: (ticksOf.get(row.id) ?? []).map(({ seq, by, at }): Tick => ({ seq, by: find(by), at })),
@@ -131,6 +136,17 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
       homeOf(known),
     )
   })
+}
+
+export const boughtForNeedsOf = (db: Database, { parts }: Item): Bought[] => {
+  const ids = parts.filter(({ kind }) => kind === 'need').map(({ id }) => id)
+  const all = boughtFor(db, db.select().from(itemPart).where(inArray(itemPart.id, ids)).all())
+  const find = authorsById(
+    db,
+    all.map(({ by }) => by),
+  )
+
+  return all.map((one) => asBought(one, find))
 }
 
 export const linkToThing = (db: Database, item_id: string, thing_id: string): void => {

@@ -1,4 +1,4 @@
-import type { ItemPart } from '@grotti/shared'
+import type { Deed, ItemPart, Touch } from '@grotti/shared'
 
 import { takeAway } from '@grotti/shared'
 import { and, eq, ne, sql } from 'drizzle-orm'
@@ -111,6 +111,10 @@ export const isSameNeed = (want: Wanted, sent: NeedRow | undefined, place: Place
     ? sent !== undefined && isSameThing(want, sent)
     : isSameThing(want, place) || (has_same_name && place.thing_id === null)
 }
+
+const lasting: readonly Deed[] = ['commented', 'details', 'kept']
+
+export const isLasting = ({ did }: Pick<Touch, 'did'>): boolean => lasting.includes(did)
 
 type Amount = Pick<ItemPart, 'amount' | 'unit'>
 

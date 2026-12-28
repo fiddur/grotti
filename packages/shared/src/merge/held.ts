@@ -130,6 +130,13 @@ const inForce = (held: Removed, removals: readonly Removal[]): Removal | null =>
 
 const removalOfAll = (held: Removed): Removal | null => inForce(held, held.removals.filter(isWhole))
 
+export const goneSince = (held: Removed): number =>
+  Math.min(
+    ...held.removals
+      .filter((removal) => isWhole(removal) && isUnhindered(held, removal))
+      .map(({ seq }) => seq),
+  )
+
 const isInForce = (held: Removed, removal: Removal): boolean =>
   inForce(
     held,
@@ -148,11 +155,7 @@ export const removalOf = (made: Made, did: Deed, place_id: string | null = null)
   place_id,
 })
 
-export const touchOf = (
-  made: Pick<Made, 'seq' | 'by' | 'at'>,
-  did: Deed,
-  more: Partial<Touch> = {},
-): Touch => ({
+export const touchOf = (made: Made, did: Deed, more: Partial<Touch> = {}): Touch => ({
   seq: made.seq,
   by: made.by,
   at: made.at,

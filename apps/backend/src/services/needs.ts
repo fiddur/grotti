@@ -1,4 +1,4 @@
-import type { Change, Deed, Item, ItemPart, Written } from '@grotti/shared'
+import type { Change, Item, ItemPart, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { nameKey } from '@grotti/shared'
@@ -20,7 +20,7 @@ import { feedingApp, saveSet, setOf } from './feeding.ts'
 import { readItems } from './items.ts'
 import { knownFor } from './list-items.ts'
 import { changingList } from './lists.ts'
-import { forgetsUnknown, isChanged, isSameNeed, placed, placesOn } from './placing.ts'
+import { forgetsUnknown, isChanged, isLasting, isSameNeed, placed, placesOn } from './placing.ts'
 import { thingsByName } from './things.ts'
 import { madeNext, writeItem } from './writes.ts'
 
@@ -82,11 +82,9 @@ interface Writing {
   set_id: string
 }
 
-const lasting: readonly Deed[] = ['commented', 'details', 'kept']
-
 const firstToLast = ({ touches }: Item, joined: boolean): number | undefined =>
   touches
-    .filter(({ did }) => lasting.includes(did) && !(joined && did === 'details'))
+    .filter((touch) => isLasting(touch) && !(joined && touch.did === 'details'))
     .map(({ seq }) => seq)
     .toSorted((one, other) => one - other)
     .at(0)
