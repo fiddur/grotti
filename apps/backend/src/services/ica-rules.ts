@@ -408,8 +408,8 @@ const rowFor = (one: Ours): Pair => ({
   tries: 0,
 })
 
-const withNameOf = (to: Partial<Face>, row: Theirs): Partial<Face> =>
-  to.quantity === undefined ? to : { name: row.name, ...to }
+const withTextOf = (to: Partial<Face>, { name, quantity }: Theirs): Partial<Face> =>
+  to.name === undefined && to.quantity === undefined ? to : { name, quantity, ...to }
 
 export const sendOut = (
   before: Agreed,
@@ -448,7 +448,7 @@ export const sendOut = (
 
         return one === undefined || row === undefined || changed.length === 0
           ? []
-          : [{ id: pair.row_id, to: withNameOf(only(one, changed), row) }]
+          : [{ id: pair.row_id, to: withTextOf(only(one, changed), row) }]
       }),
       deleted: leaving.filter((id) => rows.has(id)),
     },

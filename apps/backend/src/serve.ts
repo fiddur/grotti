@@ -7,6 +7,7 @@ import { readConfig } from './config.ts'
 import { createDb } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
 import { hasAccounts } from './services/accounts.ts'
+import { carryApp } from './services/android-app.ts'
 import { createAttempts } from './services/attempts.ts'
 import { createIcaRounds } from './services/ica-rounds.ts'
 import { createLive } from './services/live.ts'
@@ -16,7 +17,6 @@ import { prune } from './services/prune.ts'
 import { createRenewals } from './services/renewals.ts'
 import { readKey } from './services/secrets.ts'
 import { setupCode } from './services/setup.ts'
-import { readAndroidApp } from './services/versions.ts'
 
 const PRUNE_EVERY = 6 * 60 * 60 * 1000
 const ICA_EVERY = 1000
@@ -39,7 +39,7 @@ export const serve = async (instead: Partial<Deps> = {}): Promise<void> => {
   const handle = openDb()
   runMigrations(handle)
 
-  const android_app = readAndroidApp(config.apk_file)
+  const android_app = carryApp(config.apk_file)
   const now = () => new Date()
   const deps: Deps = {
     db: handle.db,

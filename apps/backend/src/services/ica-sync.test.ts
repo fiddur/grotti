@@ -155,6 +155,20 @@ describe('the first time', () => {
     expect(there.shown()).toEqual(['7 up 6 st', 'mjölk 3 l'])
     expect(shown()).toEqual(there.shown())
   })
+
+  it('keeps the amount that was written in the name when the name changes here', async () => {
+    const { ask, elin, on, there, sync, shown } = openLink()
+    there.add('2 l mjölk')
+    there.add('Bröd')
+    await sync()
+    await ask(elin, 'update_item', { ...on('mjölk'), name: 'Havremjölk' })
+    await ask(elin, 'update_item', { ...on('Bröd'), name: 'Limpa' })
+    await sync()
+    await sync()
+
+    expect(shown()).toEqual(['Havremjölk 2 l', 'Limpa'])
+    expect(there.shown()).toEqual(shown())
+  })
 })
 
 describe('later', () => {

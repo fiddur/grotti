@@ -1,7 +1,6 @@
-import type { AndroidApp } from '@grotti/shared'
-
 import type { Config } from './config.ts'
 import type { Database } from './db/client.ts'
+import type { CarriedApp } from './services/android-app.ts'
 import type { Attempts } from './services/attempts.ts'
 import type { Live } from './services/live.ts'
 import type { SendMail } from './services/mail.ts'
@@ -11,7 +10,7 @@ import type { Renewals } from './services/renewals.ts'
 export interface Deps {
   db: Database
   config: Config
-  android_app: AndroidApp | null
+  android_app: CarriedApp | null
   now: () => Date
   key: Buffer
   attempts: Attempts

@@ -7,10 +7,20 @@ import path from 'node:path'
 
 import type { Deps } from '../deps.ts'
 
+import { androidAppOf } from '../services/android-app.ts'
+
 const wantsPage = (request: FastifyRequest): boolean =>
   (request.method === 'GET' || request.method === 'HEAD') && isPage(request.url.split('?')[0] ?? '')
 
-export const registerWebRoutes = (app: FastifyInstance, { config, android_app }: Deps): void => {
+const resumedFrom = ({ method, headers }: FastifyRequest, etag: string): number | undefined => {
+  if (method !== 'GET' || (headers['if-range'] ?? etag) !== etag) return undefined
+  const from = /^bytes=(\d+)-$/.exec(headers.range ?? '')?.[1]
+
+  return from === undefined ? undefined : Number(from)
+}
+
+export const registerWebRoutes = (app: FastifyInstance, deps: Deps): void => {
+  const { config } = deps
   const built = existsSync(path.join(config.web_dist, 'index.html'))
 
   void app.register(fastifyStatic, {
@@ -27,12 +37,28 @@ export const registerWebRoutes = (app: FastifyInstance, { config, android_app }:
     },
   })
 
-  if (android_app !== null) {
-    app.get('/app/grotti.apk', (_request, reply) =>
-      reply
+  if (deps.android_app !== null) {
+    app.get('/app/grotti.apk', (request, reply) => {
+      const carried = androidAppOf(deps)
+      if (carried === null) return reply.code(404).send({ error: 'not_found' })
+
+      const { about, content } = carried
+      const etag = `"${about.sha256}"`
+      void reply
         .type('application/vnd.android.package-archive')
-        .sendFile(path.basename(config.apk_file), path.dirname(config.apk_file)),
-    )
+        .headers({ 'cache-control': 'no-cache', 'accept-ranges': 'bytes', etag })
+
+      const from = resumedFrom(request, etag)
+      if (from === undefined) return reply.send(content)
+      if (from >= content.length) {
+        return reply.code(416).header('content-range', `bytes */${content.length}`).send()
+      }
+
+      return reply
+        .code(206)
+        .header('content-range', `bytes ${from}-${content.length - 1}/${content.length}`)
+        .send(content.subarray(from))
+    })
   }
 
   app.setNotFoundHandler((request, reply) => {
