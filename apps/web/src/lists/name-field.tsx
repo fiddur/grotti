@@ -9,7 +9,8 @@ import type { Here } from '../here.ts'
 
 import { shownIn } from '../copy/shown.ts'
 import { Switch, TextField } from '../form.tsx'
-import { canBeNamed, langName } from '../names-in.ts'
+import { Goods } from '../ica/goods.tsx'
+import { canBeNamed, isNamedAsIca, langName } from '../names-in.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { useTyped } from '../use-typed.ts'
 
@@ -68,6 +69,9 @@ export const NameField = ({
   const naming = namingOf(value)
   const asked = useRef(naming)
   asked.current = naming ?? asked.current
+  const isNew = value.trim() !== item.name
+  const wasWritten = useRef(isNew)
+  wasWritten.current ||= isNew
   const latest = useRef(save)
   latest.current = save
   useEffect(() => () => latest.current(), [])
@@ -84,6 +88,9 @@ export const NameField = ({
       }}
     >
       <TextField label={say('name')} value={value} onValue={write} autocomplete="off" />
+      {wasWritten.current && isNamedAsIca(list) ? (
+        <Goods here={here} written={isNew ? value : ''} onPick={write} />
+      ) : null}
       {asked.current === undefined ? null : (
         <div
           class={naming === undefined ? 'only-room' : undefined}

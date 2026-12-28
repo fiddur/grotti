@@ -11,7 +11,9 @@ import type { Reading } from './summaries.ts'
 
 import { bought, thing, thingName } from '../db/schema.ts'
 import { householdsSeen, itemFor, listSeen, listsSeen } from './access.ts'
+import { goodsForList } from './ica-goods.ts'
 import { itemsOn, nameOn } from './items.ts'
+import { howWell } from './matching.ts'
 import { groupBy } from './saved.ts'
 import { readThings } from './things.ts'
 
@@ -157,10 +159,28 @@ const atHome = (found: Thing | undefined): Pick<Suggestion, 'level' | 'at_home'>
         ),
       }
 
-const matchOf = ({ names }: Candidate, wanted: string): number => {
-  if (names.some((name) => name.startsWith(wanted))) return 2
+const matchOf = ({ names }: Candidate, wanted: string): number => howWell(names, wanted)
 
-  return names.some((name) => name.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(wanted))) ? 1 : 0
+const goodsFor = (
+  db: Database,
+  { list }: SeenList,
+  known: readonly Candidate[],
+  wanted: string,
+): Suggestion[] => {
+  const names = new Set(known.flatMap((one) => one.names))
+
+  return goodsForList(db, list, wanted, MOST)
+    .filter((name) => !names.has(nameKey(name)))
+    .map((name) => ({
+      name,
+      thing_id: null,
+      item_id: null,
+      on_list: [],
+      bought_every_days: null,
+      level: null,
+      at_home: [],
+      is_from_ica: true,
+    }))
 }
 
 export const suggestThings = (
@@ -192,15 +212,15 @@ export const suggestThings = (
     fitting.flatMap(({ is_known, thing_id }) => (is_known && thing_id !== null ? [thing_id] : [])),
   )
 
-  return {
-    suggestions: fitting.map(({ name, thing_id, thing_name, item, days, is_known }) => ({
-      name,
-      thing_id: is_known ? thing_id : null,
-      ...(thing_name === null || isSameName(thing_name, name) ? {} : { thing_name }),
-      item_id: item?.id ?? null,
-      on_list: item?.total ?? [],
-      bought_every_days: everyDays(days),
-      ...atHome(known.find(({ id }) => id === thing_id)),
-    })),
-  }
+  const own = fitting.map(({ name, thing_id, thing_name, item, days, is_known }) => ({
+    name,
+    thing_id: is_known ? thing_id : null,
+    ...(thing_name === null || isSameName(thing_name, name) ? {} : { thing_name }),
+    item_id: item?.id ?? null,
+    on_list: item?.total ?? [],
+    bought_every_days: everyDays(days),
+    ...atHome(known.find(({ id }) => id === thing_id)),
+  }))
+
+  return { suggestions: [...own, ...goodsFor(db, seen, all, wanted)].slice(0, MOST) }
 }

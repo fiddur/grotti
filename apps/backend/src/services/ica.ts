@@ -20,6 +20,8 @@ export const ICA_SERVICE = 'https://apimgw-pub.ica.se'
 
 export const ICA_LISTS = '/sverige/digx/mobile/shoppinglistservice/v1/shoppinglists'
 
+export const ICA_GOODS = '/sverige/digx/mobile/shoppinglistservice/v1/articles'
+
 const AUTHORIZE = '/oauth/v2/authorize'
 
 const TOKEN = '/oauth/v2/token'
@@ -349,6 +351,7 @@ const RowSchema = z.looseObject({
   quantity: z.number().nullish(),
   unit: z.string().nullish(),
   isStrikedOver: z.boolean().nullish(),
+  articleGroupId: z.unknown().optional(),
 })
 
 const ListSchema = z.object({
@@ -406,12 +409,20 @@ export const makeListAtIca = async (deps: Asker, ask_ica: AskIca, name: string):
   return id
 }
 
-const asRow = ({ offlineId, productName, quantity, unit, isStrikedOver }: RawRow): IcaRow => ({
+const asRow = ({
+  offlineId,
+  productName,
+  quantity,
+  unit,
+  isStrikedOver,
+  articleGroupId,
+}: RawRow): IcaRow => ({
   id: idOf(offlineId),
   name: productName ?? '',
   amount: quantity ?? null,
   unit: unit ?? null,
   is_ticked: isStrikedOver ?? false,
+  is_placed: typeof articleGroupId === 'number',
 })
 
 const rawOf = ({ name, amount, unit, is_ticked }: IcaRow) => ({
@@ -420,6 +431,47 @@ const rawOf = ({ name, amount, unit, is_ticked }: IcaRow) => ({
   unit,
   isStrikedOver: is_ticked,
 })
+
+const GoodSchema = z.object({ name: z.string().trim().min(1).max(200) })
+
+const FEWEST_GOODS = 100
+const MOST_FIELDS = 12
+const LONGEST_FIELD = 40
+const DEEPEST = 4
+const LONGEST_SHAPE = 1000
+
+const shapeOf = (one: unknown, deep = 0): string => {
+  if (typeof one !== 'object' || one === null) return one === null ? 'null' : typeof one
+  if (deep === DEEPEST) return '…'
+  if (Array.isArray(one) && one.length === 0) return '[]'
+  if (Array.isArray(one)) return `${String(one.length)} × ${shapeOf(one[0], deep + 1)}`
+  const every = Object.entries(one)
+  const fields = every
+    .slice(0, MOST_FIELDS)
+    .map(([field, value]) => `${field.slice(0, LONGEST_FIELD)}: ${shapeOf(value, deep + 1)}`)
+
+  return `{ ${[...fields, ...(every.length > MOST_FIELDS ? ['…'] : [])].join(', ')} }`
+}
+
+const namesOf = (all: unknown): string[] =>
+  Array.isArray(all) ? all.flatMap((one) => GoodSchema.safeParse(one).data?.name ?? []) : []
+
+export const goodsAtIca = async (ask_ica: AskIca): Promise<string[]> => {
+  const answer = read(
+    'the goods',
+    z.union([z.array(z.unknown()), z.looseObject({})]),
+    await ask_ica(ICA_GOODS),
+  )
+  const lists = [namesOf(answer), ...Object.values(answer).map(namesOf)]
+  const names = lists.reduce((most, some) => (some.length > most.length ? some : most))
+  if (names.length < FEWEST_GOODS) {
+    throw icaFailed(
+      `the goods: ${String(names.length)} could be read in ${shapeOf(answer).slice(0, LONGEST_SHAPE)}`,
+    )
+  }
+
+  return names
+}
 
 const canBeRead = (rows: readonly RawRow[]): boolean =>
   rows.length === 0 ||

@@ -121,6 +121,7 @@ export interface IcaRow {
   amount: number | null
   unit: string | null
   is_ticked: boolean
+  is_placed?: boolean
 }
 
 const tidied = (text: string): string => text.normalize('NFC').trim().replaceAll(/\s+/g, ' ')
@@ -384,6 +385,11 @@ const newRowId = (): string => newId().toUpperCase()
 const losesAmount = (pair: Pair, now: Ours): boolean =>
   now.quantity === null && changesFor(pair, now).includes('quantity')
 
+const isAnother = (pair: Pair, now: Ours): boolean =>
+  pair.theirs !== null &&
+  changesFor(pair, now).includes('name') &&
+  nameKey(now.name) !== nameKey(pair.theirs.name)
+
 const isAsSent = ({ ours }: Pair, now: Ours): boolean => fields.every((field) => isSame(field, now, ours))
 
 const isResting = (pair: Pair, now: Ours): boolean =>
@@ -423,7 +429,9 @@ export const sendOut = (
 
     return one === undefined ? [] : [{ pair, one }]
   })
-  const replaced = held.filter(({ pair, one }) => losesAmount(pair, one)).map(({ pair }) => pair.row_id)
+  const replaced = held
+    .filter(({ pair, one }) => losesAmount(pair, one) || isAnother(pair, one))
+    .map(({ pair }) => pair.row_id)
   const kept = held.map(({ pair, one }) =>
     replaced.includes(pair.row_id)
       ? { ...pair, row_id: newRowId(), ours: faceOf(one), theirs: null }
@@ -513,6 +521,15 @@ export const settle = (
       return row === undefined ? notThere(pair) : settled(pair, one, earlier.get(row.id), row)
     }),
   }
+}
+
+export const notPlacedIn = ({ pairs }: Agreed, rows: readonly IcaRow[] = []): string[] => {
+  if (!rows.some(({ is_placed }) => is_placed === true)) return []
+  const unknown = new Set(
+    rows.filter(({ is_placed, is_ticked }) => is_placed === false && !is_ticked).map(({ id }) => id),
+  )
+
+  return pairs.filter(({ row_id }) => unknown.has(row_id)).map(({ item_id }) => item_id)
 }
 
 export const howItStands = (

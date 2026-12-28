@@ -51,8 +51,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
   to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
-  `ica-accounts.ts` the sign-ins. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to
-  what the real one has been seen to answer. `docs/ICA.md` has the rules.
+  `ica-accounts.ts` the sign-ins. `ica-names.ts` tells which name of an item ICA gets, and `ica-goods.ts` keeps what ICA
+  calls its goods. The password is never saved or logged. `testing/ica.ts` is an ICA for tests: change it only to what the
+  real one has been seen to answer. `docs/ICA.md` has the rules.
 - `apps/backend/src/serve.ts` is the server that `server.ts` starts. A tryout gives it other `deps`.
 - `apps/web`: Preact app. `src/app.css` starts with every color as a variable, light and dark.
 - `apps/web/src/copy`: the lists and pantries as kept in the browser (IndexedDB), and the queue of changes that have not
@@ -68,8 +69,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
 - An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
   the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
-- `apps/web/src/ica`: signing in to ICA, choosing a list there and how a link is doing. The Android app has the same in
-  `ui/IcaScreens.kt`, with what is decided in `core/Ica.kt`.
+- `apps/web/src/ica`: signing in to ICA, choosing a list there, how a link is doing and names to pick from (`goods.tsx`).
+  The Android app has the same in `ui/IcaScreens.kt` and `ui/Goods.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files
   of the build into it. `src/new-version.ts` loads a new version by itself, but only on the start page, the
   lists and the pantry, and when nobody is writing.

@@ -14,6 +14,10 @@ export const releases: Release[] = [
         en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
       },
       {
+        sv: 'En lista som är kopplad till ICA föreslår ICA:s egna varunamn när du skriver, så att ICA vet var i butiken varan finns. Under ICA i listans meny står det vad ICA inte känner igen',
+        en: 'A list that is linked to ICA suggests ICA’s own names for goods as you write, so that ICA knows where in the store they are. Under ICA in the list’s menu you see what ICA does not recognise',
+      },
+      {
         sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
         en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
       },

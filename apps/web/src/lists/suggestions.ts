@@ -11,7 +11,7 @@ import { boughtBefore } from '../copy/shown.ts'
 
 export type Known = Pick<
   Suggestion,
-  'name' | 'thing_id' | 'thing_name' | 'item_id' | 'bought_every_days' | 'level' | 'at_home'
+  'name' | 'thing_id' | 'thing_name' | 'item_id' | 'bought_every_days' | 'level' | 'at_home' | 'is_from_ica'
 >
 
 const MOST = 6

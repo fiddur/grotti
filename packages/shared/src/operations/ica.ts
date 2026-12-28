@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
-import { IcaLinkSchema, IcaListsSchema, IcaStatusSchema } from '../schemas/ica.ts'
+import { IcaGoodsSchema, IcaLinkSchema, IcaListsSchema, IcaStatusSchema } from '../schemas/ica.ts'
 import { area } from './define.ts'
 
 export const ica = area({
@@ -38,6 +38,16 @@ export const ica = area({
     asks_others: true,
     input: z.object({}),
     output: IcaListsSchema,
+  },
+  find_ica_goods: {
+    method: 'GET',
+    path: '/api/ica/goods',
+    about:
+      'What ICA calls its goods, in Swedish. ICA knows where in the store something with such a name is. Empty until a list is linked to ICA.',
+    needs: { all: ['lists:read'] },
+    reads: true,
+    input: z.object({ q: z.string().trim().min(1).max(200).describe('The start of a word') }),
+    output: IcaGoodsSchema,
   },
   link_ica_list: {
     method: 'POST',

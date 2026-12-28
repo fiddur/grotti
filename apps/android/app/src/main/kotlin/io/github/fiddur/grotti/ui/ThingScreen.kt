@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Author
+import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Quantity
@@ -32,6 +34,7 @@ import io.github.fiddur.grotti.core.NewThingDetails
 import io.github.fiddur.grotti.core.OnList
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.WrittenItem
+import io.github.fiddur.grotti.core.isIcaName
 import io.github.fiddur.grotti.core.listFor
 import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.namesAfter
@@ -239,7 +242,7 @@ fun ThingDetailsScreen(account: Account, thingId: String, onBack: () -> Unit) {
         if (thing == null) {
             Intro(stringResource(R.string.thing_gone, shown.gone(thingId)?.name.orEmpty()))
         } else {
-            Details(shown, thing, lists) { change ->
+            Details(account, shown, thing, lists) { change ->
                 if (change != null) make { pantry.update(thing.id, change) }
                 onBack()
             }
@@ -271,7 +274,13 @@ private fun writing(first: String): Written {
 }
 
 @Composable
-private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, onSave: (NewThingDetails?) -> Unit) {
+private fun Details(
+    account: Account,
+    shown: ShownPantry,
+    thing: Thing,
+    lists: List<ListSummary>,
+    onSave: (NewThingDetails?) -> Unit,
+) {
     val name = writing(thing.name)
     val inEach = namesIn.map { lang ->
         lang to writing(thing.langNames.orEmpty().find { it.lang == lang }?.name.orEmpty())
@@ -310,6 +319,8 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
     }
 
     Field(name.now, { name.now = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.name), onEnter = save)
+    val wereWritten = remember { mutableSetOf<Lang>() }
+    inEach.filter { (_, written) -> written.isNew }.mapTo(wereWritten) { (lang) -> lang }
     inEach.filter { (lang) -> lang.value in asksIn }.forEach { (lang, written) ->
         Field(
             written.now,
@@ -319,6 +330,9 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
             longest = LONGEST_NAME,
             onEnter = save,
         )
+        if (lang in wereWritten && thing.isIcaName(lang, lists)) {
+            Goods(account, if (written.isNew) written.now else "") { written.now = it }
+        }
     }
     if (namesIn.any { it.value !in asksIn }) {
         Select(

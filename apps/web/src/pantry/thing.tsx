@@ -1,6 +1,7 @@
-import type { LangName, Thing } from '@grotti/shared'
+import type { Lang, LangName, Thing } from '@grotti/shared'
 
 import { hasId, isSameName, langs, namesBeside, readNumber, sectionsIn } from '@grotti/shared'
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -11,12 +12,13 @@ import { Comments } from '../comments.tsx'
 import { newId } from '../copy/new-id.ts'
 import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Button, Choice, Form, Switch, TextField } from '../form.tsx'
+import { Goods } from '../ica/goods.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { useInOrder } from '../keys.ts'
 import { amountIn } from '../lists/words.ts'
 import { MergeDialog } from '../merge.tsx'
-import { langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
+import { isIcaName, langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
 import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
 import { namesAfter } from './names.ts'
@@ -35,29 +37,53 @@ const MOST_NAMES = 30
 const LONGEST_NAME = 200
 
 const NamesIn = ({
-  here: { say, lang: spoken },
+  here,
+  thing,
   names,
   onNames,
 }: {
   here: Here
+  thing: Thing
   names: readonly LangName[]
   onNames: (names: LangName[]) => void
 }) => {
+  const { say, lang: spoken } = here
   const others = langs.filter((lang) => !names.some((one) => one.lang === lang))
   const add = (chosen: string) =>
     onNames([...names, ...others.flatMap((lang) => (lang === chosen ? [{ lang, name: '' }] : []))])
 
+  const change = (changed: LangName) =>
+    onNames(names.map((one) => (one.lang === changed.lang ? changed : one)))
+  const isNew = ({ lang, name }: LangName) =>
+    name !== (thing.lang_names?.find((one) => one.lang === lang)?.name ?? '')
+  const written = useRef(new Set<Lang>())
+  for (const one of names) if (isNew(one)) written.current.add(one.lang)
+  const isAsIca = (lang: Lang) =>
+    isIcaName(
+      thing,
+      lang,
+      here.lists.map(({ list }) => list),
+    )
+
   return (
     <>
       {names.map(({ lang, name }) => (
-        <TextField
-          key={lang}
-          label={say('name_in', { lang: langName(lang, spoken) })}
-          value={name}
-          onValue={(now) => onNames(names.map((one) => (one.lang === lang ? { lang, name: now } : one)))}
-          autocomplete="off"
-          maxLength={LONGEST_NAME}
-        />
+        <Fragment key={lang}>
+          <TextField
+            label={say('name_in', { lang: langName(lang, spoken) })}
+            value={name}
+            onValue={(now) => change({ lang, name: now })}
+            autocomplete="off"
+            maxLength={LONGEST_NAME}
+          />
+          {written.current.has(lang) && isAsIca(lang) ? (
+            <Goods
+              here={here}
+              written={isNew({ lang, name }) ? name : ''}
+              onPick={(picked) => change({ lang, name: picked })}
+            />
+          ) : null}
+        </Fragment>
       ))}
       {others.length === 0 ? null : (
         <Choice
@@ -135,7 +161,12 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
           pattern=".*\S.*"
           autocomplete="off"
         />
-        <NamesIn here={here} names={now.lang_names} onNames={(lang_names) => put({ lang_names })} />
+        <NamesIn
+          here={here}
+          thing={thing}
+          names={now.lang_names}
+          onNames={(lang_names) => put({ lang_names })}
+        />
         <TextField
           label={say('other_names')}
           hint={say('other_names_text')}

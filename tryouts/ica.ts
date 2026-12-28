@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -20,7 +20,8 @@ import { saveSettings } from '../apps/backend/src/services/settings.ts'
 import { seedEkbacken } from '../apps/backend/src/testing/ekbacken.ts'
 import { makeIca } from '../apps/backend/src/testing/ica.ts'
 import { answerOf } from './asking.ts'
-import { add } from './shopping.ts'
+import { add, untilStill } from './shopping.ts'
+import { seenAtOnce } from './still.ts'
 import { looks, ok, openBrowser, press, walking, write } from './walk.ts'
 
 const root = path.join(import.meta.dirname, '..')
@@ -31,7 +32,7 @@ const startGrotti = async () => {
   const handle = createDb(path.join(folder, 'grotti.sqlite'))
   runMigrations(handle)
   const now = () => new Date()
-  const { people, lists } = seedEkbacken({ db: handle.db, now })
+  const { people, households, lists } = seedEkbacken({ db: handle.db, now })
   const ica = makeIca()
   const deps: Deps = {
     db: handle.db,
@@ -58,7 +59,7 @@ const startGrotti = async () => {
     handle.close()
   }
 
-  return { base, ica, people, lists, stop }
+  return { base, ica, people, households, lists, stop }
 }
 
 const until = async (what: string, isSo: () => boolean) => {
@@ -73,7 +74,7 @@ const until = async (what: string, isSo: () => boolean) => {
 }
 
 const grotti = await startGrotti()
-const { base, ica, people, lists } = grotti
+const { base, ica, people, households, lists } = grotti
 const there = ica.add('Handla', [
   { productName: 'Krossade tomater', quantity: 2, unit: 'st' },
   { productName: 'Knäckebröd' },
@@ -91,11 +92,27 @@ const signIn = async (page: Page, password: string) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Sign in to ICA' }).click()
 }
 
+const missesATapAtOnce = async (page: Page, field: Locator, what: string) => {
+  const picked = page.getByRole('button', { name: 'Kardemumma' })
+  await field.fill('kard')
+  await seenAtOnce(picked)
+  const { x = 0, y = 0 } = (await picked.boundingBox()) ?? {}
+  await page.mouse.click(x + 10, y + 10)
+  await page.waitForTimeout(200)
+  const missed = await field.inputValue()
+  await untilStill(page)
+  await picked.click()
+  ok(
+    missed === 'kard' && (await field.inputValue()) === 'Kardemumma',
+    `a tap just as names from ICA come picks none, and a later one does, ${what} (${missed})`,
+  )
+}
+
 const browser = await openBrowser()
 try {
   mkdirSync(shots, { recursive: true })
   const { shoot, open } = walking(browser, { base, shots })
-  const [first] = looks
+  const [first, , , onPhone] = looks
   const at_list = `/lists/${lists.veckohandling}`
   const signedIn = async (look: (typeof looks)[number], token: string) => {
     const opened = await open(look)
@@ -176,6 +193,111 @@ try {
   await press(page, 'Close')
   await page.getByRole('checkbox', { name: 'Tick off Knäckebröd', checked: true }).waitFor()
   ok(true, 'what is ticked off in ICA is ticked off here')
+
+  const adding = /^(Add to the list|Lägg till på listan)$/
+  await inEveryLook('ica-goods', at_list, async (own) => {
+    await own.getByLabel(adding).fill('sall')
+    await own.getByRole('button', { name: /^Salladslök/ }).waitFor()
+  })
+  await page.goto(at_list)
+  await add(page, 'Grottipåse')
+  await until('something ICA has never heard of gets there too', () => namesThere().includes('Grottipåse'))
+  await inEveryLook('ica-not-known', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).waitFor()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  await page.reload()
+  await askIca(page, 'More about the list')
+  await page.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).waitFor()
+  await untilStill(page)
+  await page.getByRole('dialog').getByRole('link', { name: 'Grottipåse' }).click()
+  await page.getByRole('heading', { level: 2, name: 'Grottipåse' }).waitFor()
+  const opened = page.url()
+  await inEveryLook('ica-name', opened, async (own) => {
+    await own.getByLabel(/^(Name|Namn)$/).fill('kard')
+    await own.getByRole('button', { name: 'Kardemumma' }).waitFor()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  const inHand = await signedIn(onPhone, people.elin.token)
+  await inHand.page.goto(opened)
+  const named = inHand.page.getByLabel('Name', { exact: true })
+  await missesATapAtOnce(inHand.page, named, 'on a phone')
+  await named.fill('Grottipåse')
+  await named.press('Enter')
+  await inHand.context.close()
+
+  await page.goto(opened)
+  const topOfAmount = async () => (await page.getByLabel('Amount', { exact: true }).boundingBox())?.y
+  await page.getByLabel('Name', { exact: true }).fill('k')
+  const typed = await topOfAmount()
+  await page.getByLabel('Name', { exact: true }).fill('kard')
+  await page.getByRole('button', { name: 'Kardemumma' }).waitFor()
+  const answered = await topOfAmount()
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Kardemumma' }).press('Enter')
+  ok(
+    await page.getByLabel('Name', { exact: true }).evaluate((field) => field === document.activeElement),
+    'a name that is picked with the keyboard leaves the person in the field',
+  )
+  await page.getByLabel('Name', { exact: true }).press('Enter')
+  await page.getByRole('heading', { level: 2, name: 'Kardemumma' }).waitFor()
+  ok(
+    typed !== undefined && typed === answered && typed === (await topOfAmount()),
+    'nothing moves when names from ICA come and go',
+  )
+  await until('a name that ICA has is picked, and gets its place in the store', () =>
+    there.rows.some((row) => row['productName'] === 'Kardemumma' && row['articleGroupId'] === 9),
+  )
+  ok(!namesThere().includes('Grottipåse'), 'and what ICA had never heard of is gone there')
+
+  const in_pantry = `/api/households/${households.ekbacken}/things`
+  await answerOf(page, 'POST', in_pantry, {
+    things: [{ name: 'Porridge rice', lang_names: [{ lang: 'sv', name: 'Grötris extra fin' }] }],
+  })
+  await answerOf(page, 'PATCH', `/api/lists/${lists.veckohandling}`, { lang: 'en' })
+  await page.goto(at_list)
+  await add(page, 'Porridge rice')
+  await until('a list in English gives ICA the Swedish name', () =>
+    namesThere().includes('Grötris extra fin'),
+  )
+  const rice = /^Porridge rice/
+  await inEveryLook('ica-not-known-in-pantry', at_list, async (own) => {
+    await (await openMenu(own)).click()
+    await own.getByRole('dialog').getByRole('link', { name: rice }).waitFor()
+  })
+  await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
+  const nils = await signedIn(first, people.nils.token)
+  await nils.page.goto(at_list)
+  await askIca(nils.page, 'More about the list')
+  await nils.page.getByRole('dialog').getByText('Porridge rice').waitFor()
+  ok(
+    (await nils.page.getByRole('dialog').getByRole('link', { name: rice }).count()) === 0,
+    'someone who does not see the pantry is not led there',
+  )
+  await nils.context.close()
+  const later = await signedIn(onPhone, people.elin.token)
+  await later.page.goto(at_list)
+  await askIca(later.page, 'More about the list')
+  await later.page.getByRole('dialog').getByRole('link', { name: rice }).waitFor()
+  await untilStill(later.page)
+  await later.page.getByRole('dialog').getByRole('link', { name: rice }).click()
+  await press(later.page, 'Name and more')
+  const swedish = later.page.getByLabel('Name in Swedish')
+  const others = later.page.getByLabel('Other names')
+  await missesATapAtOnce(later.page, swedish, 'in the pantry')
+  const top = (await others.boundingBox())?.y
+  await swedish.fill('Grötris extra fin')
+  const again = (await others.boundingBox())?.y
+  ok(top !== undefined && top === again, `what is below stays where it is (${top}, ${again})`)
+  await swedish.fill('Grötris')
+  await press(later.page, 'Save')
+  await until('the Swedish name in the pantry is what to change', () =>
+    there.rows.some((row) => row['productName'] === 'Grötris' && row['articleGroupId'] === 9),
+  )
+  ok(later.problems.length === 0, `in the pantry ${later.problems.join(' | ')}`)
+  await later.context.close()
+  await answerOf(page, 'PATCH', `/api/lists/${lists.veckohandling}`, { lang: 'as_written' })
 
   await inEveryLook('ica-list', at_list, (own) => own.getByText('Knäckebröd').waitFor())
   await inEveryLook('ica-menu', at_list, openMenu)
