@@ -183,13 +183,30 @@ describe('the address of a picture', () => {
     expect(answer.rawPayload.equals(jpegOf(256))).toBe(true)
   })
 
-  it('answers nothing once the picture has been replaced', async () => {
-    const { deps, give } = opened()
+  it('answers nothing once the picture is no longer shown', async () => {
+    const { ask, deps, elin, give, google } = opened()
     const app = buildApp(deps)
-    const { picture: id } = await give(pngOf(256))
-    await give(pngOf(255))
+    const answerAt = async (id = '') => {
+      const { status, body } = await openBrowser(app).ask('GET', `/api/pictures/${id}`)
 
-    const { status, body } = await openBrowser(app).ask('GET', `/api/pictures/${id}`)
-    expect([status, body.error]).toEqual([404, 'not_found'])
+      return status === 200 ? 'a picture' : [status, body.error]
+    }
+    const gone = [404, 'not_found']
+
+    const { picture: first } = await give(pngOf(256))
+    await give(pngOf(255))
+    expect(await answerAt(first)).toEqual(gone)
+
+    google(pngOf(96))
+    const { picture: googles } = await ask(elin, 'choose_picture', { from: 'google' })
+    expect(await answerAt(googles)).toBe('a picture')
+    const { google_picture } = await give(pngOf(254))
+    expect(await answerAt(googles)).toEqual(gone)
+    expect(await answerAt(google_picture)).toBe('a picture')
+
+    const { picture: again } = await ask(elin, 'choose_picture', { from: 'google' })
+    expect(again).toBe(google_picture)
+    await ask(elin, 'choose_picture', { from: 'letter' })
+    expect(await answerAt(again)).toEqual(gone)
   })
 })

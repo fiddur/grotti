@@ -32,7 +32,15 @@ export const choosePicture = async (ok: Ok, page: Page) => {
   await page.context().setOffline(true)
   await page.goto('/')
   await isDrawn(page, 'main .avatar')
-  await page.context().setOffline(false)
-  await page.goto('/')
   ok(true, 'the picture is shown on the lists, also without a connection')
+
+  const pictures = '**/api/pictures/*'
+  await page.context().route(pictures, (route) => route.abort('internetdisconnected'))
+  await page.goto('/')
+  await page.locator('main .avatar').first().waitFor()
+  await page.locator('main .avatar img').first().waitFor({ state: 'detached' })
+  await page.context().unroute(pictures)
+  await page.context().setOffline(false)
+  await isDrawn(page, 'main .avatar')
+  ok(true, 'a picture that could not be fetched comes when the connection is back')
 }

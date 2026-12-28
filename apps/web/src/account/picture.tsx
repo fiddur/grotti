@@ -47,11 +47,7 @@ export const Picture = ({ here: { say, me, state, contact, refresh, live } }: { 
               {say('use_google_picture')}
             </Button>
           )}
-          <Button
-            busy={doing.busy}
-            off={isOff || picture === undefined}
-            onClick={() => choose(google_picture === undefined ? 'google' : 'letter')}
-          >
+          <Button busy={doing.busy} off={isOff || picture === undefined} onClick={() => choose('letter')}>
             {say('remove_picture')}
           </Button>
         </div>

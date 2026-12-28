@@ -239,7 +239,11 @@ export const finishAsking = async (
     )
     if ('problem' in outcome) return outcome
 
-    return { ...outcome, ...(await takePicture(deps, outcome.account_id, profile, now)) }
+    const taken = await takePicture(deps, outcome.account_id, profile, now)
+    const account = accountById(db, outcome.account_id)
+    if (account === undefined || account.paused_at !== null) return { problem: 'paused', page: '/sign-in' }
+
+    return { ...outcome, ...taken }
   } catch (failure) {
     return { problem: 'provider_failed', ...back, failure }
   }

@@ -1,7 +1,7 @@
 import type { Author, Person } from '@grotti/shared'
 
 import { createContext } from 'preact'
-import { useContext, useState } from 'preact/hooks'
+import { useContext, useEffect, useState } from 'preact/hooks'
 
 import type { Faces } from './faces.ts'
 
@@ -15,11 +15,18 @@ const colorOf = (id: string) =>
 const accountOf = (person: Person | Author): string =>
   'account_id' in person ? (person.account_id ?? person.id) : person.id
 
-export const KnownFaces = createContext<Faces>(new Map())
+export const KnownFaces = createContext<{ known: Faces; has_contact: boolean }>({
+  known: new Map(),
+  has_contact: false,
+})
 
 export const Avatar = ({ person, large = false }: { person: Person | Author; large?: boolean }) => {
-  const picture = pictureOf(useContext(KnownFaces), person)
+  const { known, has_contact } = useContext(KnownFaces)
+  const picture = pictureOf(known, person)
   const [missing, setMissing] = useState<string>()
+  useEffect(() => {
+    if (has_contact) setMissing(undefined)
+  }, [has_contact])
 
   return (
     <span

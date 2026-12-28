@@ -183,7 +183,8 @@ const useChosen = (households: readonly HouseholdSummary[]) => {
 const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; outer: Outer }) => {
   const { copy, contact, here: present, sent } = now
   const { lists, pantries } = useMemo(() => shownIn(copy), [copy])
-  const faces = useMemo(() => facesIn(copy), [copy])
+  const has_contact = contact === 'good'
+  const faces = useMemo(() => ({ known: facesIn(copy), has_contact }), [copy, has_contact])
   const households = (copy.known?.households ?? []).map((one) => ({
     ...one,
     list_count: lists.filter(({ list }) => list.household_id === one.id).length,

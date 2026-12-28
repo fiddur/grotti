@@ -69,6 +69,7 @@ const showRight = (db: Database, account_id: string, doing: Doing): void => {
   const right = picture_from === 'letter' ? null : (pictureOf(db, account_id, picture_from)?.id ?? null)
   if (right === shown) return
 
+  if (shown !== null) db.update(picture).set({ id: newId() }).where(eq(picture.id, shown)).run()
   db.update(account).set({ picture: right }).where(eq(account.id, account_id)).run()
   tellWhereSeen(db, account_id, doing)
 }

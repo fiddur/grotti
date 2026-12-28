@@ -71,6 +71,7 @@ const privacy: readonly Section[] = [
       'privacy_kept_bought',
       'privacy_kept_invites',
       'privacy_kept_ica',
+      'privacy_kept_pictures',
       'privacy_kept_account',
       'privacy_kept_log',
     ],

@@ -6,8 +6,8 @@ export const releases: Release[] = [
     date: '2026-12-28',
     notes: [
       {
-        sv: 'Du kan ha en bild i stället för en bokstav i en cirkel. Välj en på din kontosida, på webben eller i Android-appen. Loggar du in med Google hämtas bilden därifrån nästa gång du gör det, om du inte har valt något annat. Sidan ”Dina uppgifter” säger vad som sparas och vem som ser det',
-        en: 'You can have a picture instead of a letter in a circle. Choose one on your account page, on the web or in the Android app. If you sign in with Google, the picture from there is fetched the next time you do, unless you have chosen something else. The page “Privacy” tells what is saved and who sees it',
+        sv: 'Du kan ha en bild i stället för en bokstav i en cirkel. Välj en på din kontosida, på webben eller i Androidappen. Loggar du in med Google visas bilden därifrån från och med nästa gång du gör det, om du inte har valt något annat. Sidan ”Dina uppgifter” säger vad som sparas och vem som ser det',
+        en: 'You can have a picture instead of a letter in a circle. Choose one on your account page, on the web or in the Android app. If you sign in with Google, the picture from there is shown from the next time you do, unless you have chosen something else. The page “Privacy” tells what is saved and who sees it',
       },
     ],
   },

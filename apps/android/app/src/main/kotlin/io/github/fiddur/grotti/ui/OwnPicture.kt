@@ -67,7 +67,7 @@ fun OwnPicture(now: Me, offersGoogle: Boolean, canChange: Boolean, onChange: (su
                 )
                 TextAction(
                     stringResource(R.string.remove_picture),
-                    { choose(if (now.googlePicture == null) PictureChoice.GOOGLE else PictureChoice.LETTER) },
+                    { choose(PictureChoice.LETTER) },
                     enabled = canChange && now.picture != null,
                 )
             }

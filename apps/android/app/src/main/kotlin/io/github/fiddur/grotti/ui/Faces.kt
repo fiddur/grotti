@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -70,12 +71,14 @@ fun WithFaces(account: Account, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalFaces provides faces, content = content)
 }
 
-/** Null until the picture has come, and asked for again when the connection is back. */
+/** Null until the picture has come, also when it is another than before, and asked for again when the connection is back. */
 @Composable
 fun faceIn(picture: String?): ImageBitmap? {
     val faces = LocalFaces.current
-    val face by produceState(picture?.let(faces.at), picture, faces.hasContact) {
-        value = picture?.let { faces.at(it) ?: faces.read(it) }
+    val face by key(picture) {
+        produceState(picture?.let(faces.at), faces.hasContact) {
+            value = picture?.let { faces.at(it) ?: faces.read(it) }
+        }
     }
 
     return face

@@ -1,5 +1,6 @@
 import type { ProviderDoor } from '@grotti/shared'
 
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import type { Deps } from '../deps.ts'
@@ -346,14 +347,17 @@ describe('the picture of a Google account', () => {
   })
 
   const outside = () => {
-    const held: { content: Buffer; status: number; fails: boolean; asked: string[] } = {
-      content: pngOf(256),
-      status: 200,
-      fails: false,
-      asked: [],
-    }
+    const held: { content: Buffer; status: number; fails: boolean; asked: string[]; meanwhile: () => void } =
+      {
+        content: pngOf(256),
+        status: 200,
+        fails: false,
+        asked: [],
+        meanwhile: () => {},
+      }
     const ask_outside: Deps['ask_outside'] = (url) => {
       held.asked.push(url.href)
+      held.meanwhile()
 
       return held.fails
         ? Promise.reject(new Error('No way there'))
@@ -418,6 +422,17 @@ describe('the picture of a Google account', () => {
     await signsIn()
 
     expect((await me()).picture).toBe(picture)
+  })
+
+  it('lets nobody in whose account is paused while it is fetched', async () => {
+    const { deps, go, held, me, who } = await connected()
+    const { id } = await me()
+    held.meanwhile = () =>
+      deps.db.update(account).set({ paused_at: deps.now().toISOString() }).where(eq(account.id, id)).run()
+    const { browser } = await go({ for: 'sign_in', lang: 'sv' })
+    deps.db.update(account).set({ paused_at: null }).where(eq(account.id, id)).run()
+
+    expect(await who(browser)).toBeUndefined()
   })
 
   it('goes when Google is disconnected', async () => {
