@@ -43,7 +43,7 @@ const isSorted = (names: readonly string[]): boolean =>
 const pathOf = (page: Page): string => new URL(page.url()).pathname
 
 const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
-  const loose = ['oats', 'pasta', 'quinoa']
+  const loose = ['millet', 'pasta', 'quinoa']
   for (const name of loose) await putInLarder(olle, name)
   await openPantry(page)
   await row(page, 'quinoa').waitFor()
