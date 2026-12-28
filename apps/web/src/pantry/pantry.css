@@ -91,7 +91,16 @@ a.thing > .icon {
 
 .all-in-pantry {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
+}
+
+.all-in-pantry thead th:first-child {
+  width: 32%;
+}
+
+.all-in-pantry thead th:nth-child(2) {
+  width: 20%;
 }
 
 .all-in-pantry th,
@@ -332,6 +341,46 @@ main > .kept-choice {
 }
 
 @media (max-width: 1000px) {
+  .all-in-pantry thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .all-in-pantry,
+  .all-in-pantry tbody {
+    display: block;
+  }
+
+  .all-in-pantry tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .all-in-pantry tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .all-in-pantry tbody th,
+  .all-in-pantry tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .all-in-pantry tbody td:nth-child(n + 3) {
+    grid-column: 1 / -1;
+    font-size: 14px;
+  }
+
+  .all-in-pantry tbody td:empty {
+    display: none;
+  }
+
   .with-back {
     flex-wrap: wrap;
     gap: 8px;
@@ -399,46 +448,6 @@ main > .kept-choice {
 
   .page-head .segmented {
     flex-basis: 100%;
-  }
-
-  .all-in-pantry thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .all-in-pantry,
-  .all-in-pantry tbody {
-    display: block;
-  }
-
-  .all-in-pantry tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-    padding: 12px 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .all-in-pantry tbody tr:first-child {
-    border-top: 0;
-  }
-
-  .all-in-pantry tbody th,
-  .all-in-pantry tbody td {
-    padding: 0;
-    border: 0;
-  }
-
-  .all-in-pantry tbody td:nth-child(n + 3) {
-    grid-column: 1 / -1;
-    font-size: 14px;
-  }
-
-  .all-in-pantry tbody td:empty {
-    display: none;
   }
 
   #app:has(.put-away-page) nav,

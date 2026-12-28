@@ -41,6 +41,10 @@ export const releases: Release[] = [
         sv: 'Om du byter hushåll innan du gör din första lista hamnar den i rätt hushåll',
         en: 'If you switch household before you make your first list, it is made in the right household',
       },
+      {
+        sv: 'Menyn där du väljer hushåll öppnas under sin knapp också när du har rullat ned på sidan',
+        en: 'The menu where you choose a household opens under its button also when you have scrolled down the page',
+      },
     ],
   },
   {

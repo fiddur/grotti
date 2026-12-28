@@ -71,6 +71,40 @@ const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
   if (before !== null) await page.setViewportSize(before)
 }
 
+const LONG_NAME = 'wholegrain spelt flour from the watermill, coarsely ground'
+
+const wordsHoldInTable = async (ok: Ok, page: Page) => {
+  const before = page.viewportSize()
+  await openPantry(page)
+  await page.getByRole('button', { name: /^Add/ }).first().click()
+  await addToPantry(page, LONG_NAME, '2 kg', 'Larder')
+  await page.getByRole('button', { name: 'By thing', exact: true }).click()
+  await page.getByRole('link', { name: LONG_NAME, exact: true }).waitFor()
+  for (const width of [761, 1000, 1001]) {
+    await page.setViewportSize({ width, height: 900 })
+    const broken = await page.locator('.all-in-pantry tbody :is(th, td)').evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+        const found: string[] = []
+        while (texts.nextNode() !== null) {
+          const text = texts.currentNode.textContent ?? ''
+          for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            range.setStart(texts.currentNode, index)
+            range.setEnd(texts.currentNode, index + word.length)
+            if (new Set([...range.getClientRects()].map(({ top }) => top)).size > 1) found.push(word)
+          }
+        }
+
+        return found
+      }),
+    )
+    ok(broken.length === 0, `no word is broken in the pantry at ${width} px ${broken.join(' ')}`.trim())
+  }
+  await page.getByRole('button', { name: 'By place', exact: true }).click()
+  if (before !== null) await page.setViewportSize(before)
+}
+
 const startFromEmpty = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openPantry(olle.page)
   await olle.page.getByText('Fill it as it suits you').waitFor()
@@ -330,6 +364,7 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await toAList(ok, people[0])
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
+  await wordsHoldInTable(ok, elin)
   await openList(elin, SUNDAY)
   await tick(elin, 'milk')
   await tick(elin, 'lemons')
