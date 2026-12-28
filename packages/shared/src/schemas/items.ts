@@ -64,7 +64,7 @@ export const CommentSchema = named(
 
 export const TickSchema = named(
   'Tick',
-  'Who ticked an item off, and when',
+  'Who ticked an item off or left it for next time, and when',
   z.object({ seq: SeqSchema, by: AuthorSchema, at: TimeSchema }),
 )
 
@@ -147,6 +147,12 @@ export const ItemSchema = named(
       .boolean()
       .describe('Another app needs it, but nothing has to be bought. Shown apart, and not counted as left'),
     ticks: z.array(TickSchema),
+    next_time: z
+      .array(TickSchema)
+      .optional()
+      .describe(
+        'Who left it for next time, and when. The last of them counts. It is out of the way for everyone who had started to shop before then, and is to be shown again the next time somebody starts to shop. It is still left to buy',
+      ),
     comments: z.array(CommentSchema),
     kept: KeptSchema.nullable(),
     removed: RemovalSchema.nullable(),

@@ -321,6 +321,8 @@ const itemDeed = (random: Random, id: string): ItemChange['deed'] => {
     { did: random.oneOf(plain) },
     { did: 'removed' },
     { did: 'ticked' },
+    { did: random.oneOf(['put_off', 'brought_back']) },
+    { did: 'put_off' },
   ]
 
   return random.oneOf(deeds)
@@ -498,7 +500,8 @@ const viewOf = ({ copy, seen, waiting, changes }: Phone): Item[] =>
 
 const REMOVALS = ['removed', 'cleared', 'put_away']
 
-const needsNoMore = (deed: ItemChange['deed']): boolean => deed.did === 'needs' && !deed.needs_more
+const keepsNothing = (deed: ItemChange['deed']): boolean =>
+  (deed.did === 'needs' && !deed.needs_more) || deed.did === 'put_off' || deed.did === 'brought_back'
 
 const isByNeeds = ({ change: { deed } }: Sent): boolean =>
   deed.did === 'needs' || (deed.did === 'added' && deed.part.kind === 'need')
@@ -577,7 +580,7 @@ describe('phones that are offline now and then', () => {
       )
 
       for (const item of server.filter(({ removed }) => removed !== null)) {
-        const changes = log.filter(isAboutItem(item)).filter(({ change }) => !needsNoMore(change.deed))
+        const changes = log.filter(isAboutItem(item)).filter(({ change }) => !keepsNothing(change.deed))
         const removals = changes.filter(({ change }) => REMOVALS.includes(change.deed.did))
         const wasKnown = removals.some(({ made: removal }) =>
           changes
