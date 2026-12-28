@@ -29,6 +29,10 @@ export const releases: Release[] = [
         sv: 'Visa ett rum i taget i skafferiet, och sortera efter namn eller efter var varorna finns',
         en: 'See one room at a time in the pantry, and sort by name or by where the things are',
       },
+      {
+        sv: 'Android-appen försöker en gång till när servern inte svarar, och sidan med borttagna listor har fått knappen ”Försök igen”',
+        en: 'The Android app tries once more when the server does not answer, and the page with deleted lists has got a “Try again” button',
+      },
     ],
   },
   {

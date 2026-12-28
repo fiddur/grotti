@@ -37,7 +37,7 @@ private data class TokensRefused(val error: String)
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** Asks the server at [address] for tokens. Nothing is ever asked twice by itself, since a code only works once. */
+/** Asks the server at [address] for tokens. Nothing that was sent is sent again by itself, since a code only works once. */
 class TokenDesk(client: OkHttpClient, private val address: String, private val now: () -> Instant) {
     private val client = client.newBuilder().retryOnConnectionFailure(false).followRedirects(false).build()
 
