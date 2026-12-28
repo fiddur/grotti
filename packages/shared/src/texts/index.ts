@@ -11,6 +11,7 @@ import { join } from './join.ts'
 import { legal } from './legal.ts'
 import { lists } from './lists.ts'
 import { mails } from './mails.ts'
+import { merging } from './merging.ts'
 import { navigation } from './navigation.ts'
 import { pantry } from './pantry.ts'
 import { recipes } from './recipes.ts'
@@ -31,6 +32,7 @@ const texts = {
     ...legal.sv,
     ...lists.sv,
     ...mails.sv,
+    ...merging.sv,
     ...navigation.sv,
     ...pantry.sv,
     ...recipes.sv,
@@ -50,6 +52,7 @@ const texts = {
     ...legal.en,
     ...lists.en,
     ...mails.en,
+    ...merging.en,
     ...navigation.en,
     ...pantry.en,
     ...recipes.en,

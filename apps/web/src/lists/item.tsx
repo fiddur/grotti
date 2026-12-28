@@ -7,12 +7,16 @@ import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 
 import { AmountField } from '../amount-field.tsx'
+import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Comments } from '../comments.tsx'
 import { Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
+import { MergeDialog } from '../merge.tsx'
+import { amountsOf, canRemember, mergeable } from '../merging.ts'
+import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
@@ -132,12 +136,36 @@ const Details = ({ here, shown, item, onClose }: InItem & { onClose: () => void 
   )
 }
 
+const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void }) => {
+  const { list, sections } = shown
+  const pantry = pantryOf(here, list.household_id)
+  const sectionOf = ({ section_id }: Item) => sections.find(({ id }) => id === section_id)?.name
+
+  return (
+    <MergeDialog
+      here={here}
+      one={item}
+      others={mergeable(shown, item)}
+      textOf={(other) =>
+        [amountOf(here, shown, other.to_buy), sectionOf(other)].filter((text) => text).join(', ')
+      }
+      amountWith={(other) => amountOf(here, shown, amountsOf(item, other))}
+      canRemember={(other) => canRemember(pantry, item, other)}
+      onMerge={({ id: item_id, other_id, remembers: in_pantry_too }) =>
+        call('merge_items', { list_id: list.id, item_id, other_id, in_pantry_too })
+      }
+      onClose={onClose}
+    />
+  )
+}
+
 export const findItem = ({ items }: ShownList, id: string): Item | undefined =>
   items.find((item) => hasId(item, id))
 
 export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: () => void }) => {
   const { say, live } = here
-  const [isChanging, setChanging] = useState(false)
+  const [asked, setAsked] = useState<'details' | 'merge'>()
+  const close = () => setAsked(undefined)
   const figures = figuresOf(here, shown, item)
   const adder = adderOf(item.added_by, shown.list.fed_by)
   const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
@@ -194,7 +222,10 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
         </p>
       )}
       <div class="buttons">
-        <Button onClick={() => setChanging(true)}>{say('name_and_section')}</Button>
+        <Button onClick={() => setAsked('details')}>{say('name_and_section')}</Button>
+        {mergeable(shown, item).length > 1 ? (
+          <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
+        ) : null}
       </div>
       <Parts here={here} shown={shown} item={item} />
       <section class="comments">
@@ -206,9 +237,8 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           none={say('no_comments')}
         />
       </section>
-      {isChanging ? (
-        <Details here={here} shown={shown} item={item} onClose={() => setChanging(false)} />
-      ) : null}
+      {asked === 'details' ? <Details here={here} shown={shown} item={item} onClose={close} /> : null}
+      {asked === 'merge' ? <Merge here={here} shown={shown} item={item} onClose={close} /> : null}
     </>
   )
 }
