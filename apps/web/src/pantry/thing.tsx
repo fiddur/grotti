@@ -70,6 +70,12 @@ const NamesIn = ({
   )
 }
 
+const wrongWith = (names: readonly string[]): 'too_many_names' | 'too_long_name' | undefined => {
+  if (names.length > MOST_NAMES) return 'too_many_names'
+
+  return names.some((name) => name.length > LONGEST_NAME) ? 'too_long_name' : undefined
+}
+
 const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
   const { say, live, households, lists } = here
   const [before] = useState({
@@ -97,8 +103,8 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
       return setProblem(say('weight_wrong'))
     }
     const other_names = namesAfter(thing.other_names, before.other_names, now.other_names)
-    if (other_names.length > MOST_NAMES) return setProblem(say('too_many_names'))
-    if (other_names.some((name) => name.length > LONGEST_NAME)) return setProblem(say('too_long_name'))
+    const wrong = wrongWith(other_names)
+    if (wrong !== undefined) return setProblem(say(wrong))
     const lang_names = namesChanged(before.lang_names, now.lang_names)
     const change = {
       ...(now.name.trim() === before.name ? {} : { name: now.name.trim() }),
