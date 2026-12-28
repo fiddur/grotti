@@ -74,9 +74,27 @@ const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
     pathOf(page) === '/pantry',
     'a tap just when somebody else has removed a thing above opens no other thing',
   )
+
+  const size = page.viewportSize()
+  await openPantry(olle)
+  await putInLarder(olle, 'rye flakes')
+  await row(page, 'rye flakes').waitFor()
+  await untilStill(olle)
+  await olle.getByRole('link').filter({ hasText: 'rye flakes' }).first().click()
+  const remove = olle.getByRole('button', { name: 'Remove rye flakes from the pantry' })
+  await remove.waitFor()
+  await page.setViewportSize({ width: 700, height: 900 })
   await untilStill(page)
-  await row(page, 'pasta').click()
+  const { x, y } = await spotOf(page, 'pasta')
+  await remove.click()
+  await seenAtOnce(row(page, 'rye flakes'), false)
+  await page.mouse.click(x, y)
   await page.getByRole('heading', { level: 1, name: 'pasta', exact: true }).waitFor()
+  ok(
+    x !== goal.x || y !== goal.y,
+    `a tap works after the window has got another size, also just when something else changes (${goal.y}, ${y})`,
+  )
+  if (size !== null) await page.setViewportSize(size)
 }
 
 const scrolledDialog = async (ok: Ok, { page }: Shopper, olle: Page) => {

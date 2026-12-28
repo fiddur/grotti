@@ -162,6 +162,7 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     },
     { passive: true },
   )
+  window.addEventListener('resize', lookSoon)
   const lookAfterPerson = () => {
     state.is_by_person = true
     lookSoon()
