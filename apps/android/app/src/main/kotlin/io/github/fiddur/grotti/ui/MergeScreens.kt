@@ -152,7 +152,7 @@ private fun <One> Candidates(choose: ToChoose<One>, onBack: () -> Unit, onChosen
     val scroll = rememberLazyListState()
 
     PageHeader(stringResource(R.string.merge_title, one.name), stringResource(R.string.merge_which), onBack)
-    LazyColumn(Modifier.missingWhatJustMoved(scroll, found.map { it.id }), state = scroll) {
+    LazyColumn(Modifier.missingWhatJustMoved(scroll, found.map { it.id }, search), state = scroll) {
         if (choose.all.size > MOST_WITHOUT_SEARCH + 1) {
             item(key = "search") {
                 Field(

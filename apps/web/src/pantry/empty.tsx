@@ -24,7 +24,7 @@ const WhereYouKeepFood = ({ here, pantry }: { here: Here; pantry: ShownPantry })
   const names = new Set(places.map(({ name }) => nameKey(name)))
   const offers = starters.map((key) => say(key)).filter((name) => !names.has(nameKey(name)))
   const all = useInOrder([
-    ...places.map(({ name }) => ({ id: nameKey(name), also_ids: [], name, is_there: true })),
+    ...places.map(({ id, name }) => ({ id, also_ids: [nameKey(name)], name, is_there: true })),
     ...offers.map((name) => ({ id: nameKey(name), also_ids: [], name, is_there: false })),
   ])
   const add = (name: string) =>

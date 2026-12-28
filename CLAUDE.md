@@ -149,8 +149,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
     Android app. What someone does beside the rows shows at once.
   - What was not there when the page opened goes last (`useInOrder`, `matchingAfter`, `oftenAfter`, and `SameOrder`,
     `matching` and `oftenBought` in the Android app).
-    What someone searches for, sorts or adds themself is put in order at once: give `useInOrder` and `SameOrder` another
-    `sorted_as` then. In the Android app `core/PantryOrder.kt` does it for the pantry.
+    What someone searches for or sorts is put in order at once: give `useInOrder` and `SameOrder` another `sorted_as`
+    then. So is what they add to the pantry themself, which `core/PantryOrder.kt` does in the Android app. Under "Always at
+    home", and among the places of a thing, that goes last too.
   - Messages that come while a page is open lie on top of its end: `.on-top` on the web, `told` and `OnTop` in the
     Android app. Only what is there when the page opens may push the rest down.
     What lies there never covers the last row: the page gets as much room at its end.

@@ -44,6 +44,7 @@ private const val WAIT = 10L
 @RunWith(AndroidJUnit4::class)
 class StillTest {
     private var rows by mutableStateOf(listOf("milk", "bread", "eggs"))
+    private var search by mutableStateOf("")
     private val places = mutableMapOf<String, Offset>()
     private var whenMoved: (name: String) -> Unit = {}
     private val pressed = mutableListOf<String>()
@@ -90,7 +91,12 @@ class StillTest {
     }
 
     /** The first thing that happens after [name] has been drawn somewhere else is a tap. */
-    private fun ActivityScenario<MainActivity>.tapWhenMoved(name: String, at: Offset, next: List<String>): List<String> {
+    private fun ActivityScenario<MainActivity>.tapWhenMoved(
+        name: String,
+        at: Offset,
+        next: List<String>,
+        searched: String = search,
+    ): List<String> {
         val hasTapped = CountDownLatch(1)
         pressed.clear()
         onActivity { activity ->
@@ -104,6 +110,7 @@ class StillTest {
                 }
             }
             rows = next
+            search = searched
         }
         assertTrue("$name has moved", hasTapped.await(WAIT, TimeUnit.SECONDS))
 
@@ -113,13 +120,15 @@ class StillTest {
     @Test
     fun missesARowThatHasJustMoved() = on({
         val place = rememberLazyListState()
-        LazyColumn(Modifier.missingWhatJustMoved(place, rows), place) { items(rows, { it }) { Row(it) } }
+        LazyColumn(Modifier.missingWhatJustMoved(place, rows, search), place) { items(rows, { it }) { Row(it) } }
     }) {
         val first = places.getValue("milk")
         assertEquals(listOf("milk"), tap(first))
         assertEquals(emptyList<String>(), tapWhenMoved("bread", first, listOf("bread", "eggs")))
         letGo()
         assertEquals(listOf("bread"), tap(first))
+        assertEquals(listOf("eggs"), tapWhenMoved("eggs", first, listOf("eggs"), searched = "egg"))
+        assertEquals(emptyList<String>(), tapWhenMoved("rice", first, listOf("rice", "eggs")))
     }
 
     @Test

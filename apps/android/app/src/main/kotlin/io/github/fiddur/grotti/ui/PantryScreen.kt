@@ -134,11 +134,11 @@ fun PantryTab(
 
 /** [order] is what the places of the rows in [rest] come from. */
 @Composable
-fun TopAnd(top: @Composable () -> Unit, order: Any? = null, rest: LazyListScope.() -> Unit) {
+fun TopAnd(top: @Composable () -> Unit, order: Any? = null, search: String = "", rest: LazyListScope.() -> Unit) {
     val place = rememberLazyListState()
 
     LazyColumn(
-        Modifier.fillMaxSize().missingWhatJustMoved(place, order),
+        Modifier.fillMaxSize().missingWhatJustMoved(place, order, search),
         state = place,
         contentPadding = PaddingValues(bottom = 96.dp + LocalCovered.current),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -368,7 +368,7 @@ private fun Filled(
         derivedStateOf { if (isSearching) found(shown, wanted, look) else allOf(shown, isByThing, look, room) }
     }
     val order = remember(householdId) { PantryOrder() }
-    val (things, rows) = remember(shown, seen, look.sorting) {
+    val (things, rows) = remember(shown, seen, nameKey(wanted), room, look.sorting) {
         order.of(shown, seen.things, seen.rows, listOf(nameKey(wanted), room, look.sorting))
     }
     val all = InPantry(
@@ -387,7 +387,7 @@ private fun Filled(
     val (kept, keptLater) = allKept.partition { thing -> firstKept.any(thing::hasId) }
 
     Box(Modifier.fillMaxSize()) {
-        TopAnd(top, listOf(isSearching, kept, keptLater, things, rows.map { it.key })) {
+        TopAnd(top, listOf(isSearching, kept, keptLater, things, rows.map { it.key }), wanted) {
             item(key = "search") {
                 Field(
                     wanted,
@@ -512,17 +512,17 @@ private fun EmptyPantry(
 private fun WhereYouKeepFood(account: Account, shown: ShownPantry, onAnother: () -> Unit) {
     val asking = asking<Unit>(account) {}
     val canAdd = isOn(account) && !asking.isBusy
-    val there = shown.places.map { Starter(it.name, it.room, true) }
-    val offers = starters.map { Starter(stringResource(it), "", false) }
+    val there = shown.places.map { Starter(it.id, it.name, it.room, true) }
+    val offers = starters.map { stringResource(it) }.map { Starter(nameKey(it), it, "", false) }
         .filter { offer -> there.none { nameKey(it.name) == nameKey(offer.name) } }
-    val order = remember { SameOrder<Starter> { listOf(nameKey(it.name)) } }
+    val order = remember { SameOrder<Starter> { listOf(it.id, nameKey(it.name)) } }
     val isLate = isDrawn()
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GroupName(stringResource(R.string.where_keep_food))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            order.of(there + offers).forEach { (name, room, isThere) ->
-                key(nameKey(name)) {
+            order.of(there + offers).forEach { (id, name, room, isThere) ->
+                key(id) {
                     Box(Modifier.missedWhenPushed(isLate)) {
                         if (isThere) {
                             PlaceThere(name, room)
@@ -555,7 +555,7 @@ private fun WhereYouKeepFood(account: Account, shown: ShownPantry, onAnother: ()
     }
 }
 
-private data class Starter(val name: String, val room: String, val isThere: Boolean)
+private data class Starter(val id: String, val name: String, val room: String, val isThere: Boolean)
 
 /** As large as the button that made the place, so that no other one moves when it takes its place. */
 @Composable

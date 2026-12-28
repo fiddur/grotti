@@ -79,6 +79,33 @@ const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
   await page.getByRole('heading', { level: 1, name: 'pasta', exact: true }).waitFor()
 }
 
+const scrolledDialog = async (ok: Ok, { page }: Shopper, olle: Page) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 420 })
+  await page.getByRole('button', { name: 'Merge with another' }).click()
+  const rows = page.getByRole('dialog').locator('[data-still^="merge with"]')
+  await rows.first().waitFor()
+  await untilStill(page)
+  const first = await rows.first().boundingBox()
+  await page.mouse.move((first?.x ?? 0) + 40, (first?.y ?? 0) + 20)
+  await page.mouse.wheel(0, 90)
+  await untilStill(page)
+  const scrolled = await rows.first().boundingBox()
+
+  await olle.goto(page.url())
+  await olle.getByPlaceholder('Write a comment').fill('The wide ones')
+  await olle.getByRole('button', { name: 'Send' }).click()
+  await seenAtOnce(page.getByText('The wide ones'))
+  await page.mouse.click((first?.x ?? 0) + 40, (first?.y ?? 0) + 20)
+  await page.waitForTimeout(300)
+  ok(
+    first?.y !== scrolled?.y && (await page.getByText('Which name stays?').isVisible()),
+    `a tap in a dialog that has been scrolled works, also just when something else changes (${first?.y}, ${scrolled?.y})`,
+  )
+  await page.keyboard.press('Escape')
+  if (before !== null) await page.setViewportSize(before)
+}
+
 const addedByBoth = async (ok: Ok, { page }: Shopper, olle: Page, list: string) => {
   await openPantry(page)
   await page.getByRole('button', { name: 'By thing', exact: true }).click()
@@ -103,6 +130,7 @@ export const pantryStays = async (ok: Ok, elin: Shopper, olle: Shopper, list: st
   await olle.page.setViewportSize({ width: 1280, height: 900 })
   await openPantry(olle.page)
   await rowsOfOthers(ok, elin, olle.page)
+  await scrolledDialog(ok, elin, olle.page)
   await addedByBoth(ok, elin, olle.page, list)
   if (before !== null) await olle.page.setViewportSize(before)
 }

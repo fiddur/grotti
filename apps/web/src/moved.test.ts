@@ -33,7 +33,7 @@ const looking = () => {
         scrolled,
         scrolled_itself: 0,
         cover: undefined,
-        is_typed: false,
+        is_by_person: false,
         ...more,
       }),
     wait: (ms: number) => {
@@ -109,10 +109,10 @@ describe('what has just moved', () => {
     expect(['milk', 'bread', 'comment'].map(isJustMoved)).toEqual([false, true, false])
   })
 
-  it('is not what somebody moves by typing', () => {
+  it('is not what somebody moves by typing, or by scrolling a part of the page', () => {
     const { look, isJustMoved } = looking()
     look('/lists/1', at({ flour: 100, milk: 160 }), 0, 0)
-    look('/lists/1', at({ milk: 100, cream: 160 }), 0, 0, { is_typed: true })
+    look('/lists/1', at({ milk: 100, cream: 160 }), 0, 0, { is_by_person: true })
     expect(['milk', 'cream'].map(isJustMoved)).toEqual([false, false])
   })
 

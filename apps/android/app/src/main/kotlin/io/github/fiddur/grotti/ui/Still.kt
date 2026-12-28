@@ -60,24 +60,33 @@ fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifi
     awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
 }
 
-private class Drawn(var order: Any?, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
+private class Drawn(var order: Any?, var search: String, var before: LazyListLayoutInfo? = null, var last: LazyListLayoutInfo? = null)
 
 /**
  * For a list whose rows can change places by themselves. A finger that comes down on a row that has just moved was on its
  * way to something else, so it does nothing. [order] is what the places come from, and [onTouch] is told how far down.
- * The flow tells of new places a little after they are drawn, so a finger looks for itself too.
+ * The flow tells of new places a little after they are drawn, so a finger looks for itself too. Someone who changes the
+ * [search] means what it finds, so that may be pressed at once.
  */
 @Composable
-fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y: Int) -> Unit = {}): Modifier {
+fun Modifier.missingWhatJustMoved(
+    place: LazyListState,
+    order: Any?,
+    search: String = "",
+    onTouch: (y: Int) -> Unit = {},
+): Modifier {
     val moved = remember { JustMoved(SystemClock::elapsedRealtime) }
-    val drawn = remember { Drawn(order) }
+    val drawn = remember { Drawn(order, search) }
     val far = with(LocalDensity.current) { FAR.roundToPx() }
     val tell by rememberUpdatedState(onTouch)
 
-    if (drawn.order != order) {
+    if (drawn.order != order || drawn.search != search) {
         SideEffect {
-            drawn.before = place.layoutInfo.takeIf { it.visibleItemsInfo.isNotEmpty() }
+            val isSearch = drawn.search != search
+            drawn.before = place.layoutInfo.takeIf { !isSearch && it.visibleItemsInfo.isNotEmpty() }
+            if (isSearch) drawn.last = null
             drawn.order = order
+            drawn.search = search
         }
     }
     val look = { now: LazyListLayoutInfo ->
