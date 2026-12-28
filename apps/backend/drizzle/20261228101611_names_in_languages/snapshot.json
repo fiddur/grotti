@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "f6c12130-4144-4502-a7f8-dcda0799ec5b",
+  "id": "aaab17a4-8e1c-4805-9c87-bd340aa4022d",
   "prevIds": [
-    "66ffc4a4-aa00-4c18-bc8a-f5126ed14694"
+    "03837f22-3af2-4182-95dd-33b1f449c9f0"
   ],
   "ddl": [
     {
@@ -1341,6 +1341,16 @@
       "default": null,
       "generated": null,
       "name": "used_by",
+      "entityType": "columns",
+      "table": "invite"
+    },
+    {
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "name": "for_many",
       "entityType": "columns",
       "table": "invite"
     },
