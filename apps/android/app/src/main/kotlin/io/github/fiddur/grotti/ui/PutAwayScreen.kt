@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.core.ChosenRow
 import io.github.fiddur.grotti.core.ChosenRows
 import io.github.fiddur.grotti.core.Goes
@@ -41,6 +42,7 @@ import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.atHome
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.isAtHome
+import io.github.fiddur.grotti.core.merge.hasId
 import io.github.fiddur.grotti.core.merge.isThere
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.spotIn
@@ -82,7 +84,7 @@ private fun Nothing(text: String, onBack: () -> Unit) =
 private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
-    val order = remember { SameOrder() }
+    val order = remember { SameOrder<Item> { hasId(it.id) } }
     val items = remember(shown) { order.of(shown.clearable) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
