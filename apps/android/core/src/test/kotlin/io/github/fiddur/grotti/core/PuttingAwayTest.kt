@@ -18,10 +18,19 @@ class PuttingAwayTest {
     fun aRowKeepsItsKeyWhenItsIdChanges() {
         val keys = RowKeys()
 
-        assertEquals("mine", keys.of("mine", emptyList()))
-        assertEquals("mine", keys.of("first", listOf("mine")))
-        assertEquals("mine", keys.of("first", emptyList()))
-        assertEquals("other", keys.of("other", emptyList()))
+        assertEquals(listOf("mine", "other"), keys.of(listOf(listOf("mine"), listOf("other"))))
+        assertEquals(listOf("mine", "other"), keys.of(listOf(listOf("first", "mine"), listOf("other"))))
+        assertEquals(listOf("mine", "other"), keys.of(listOf(listOf("first"), listOf("other"))))
+    }
+
+    @Test
+    fun twoRowsNeverHaveTheSameKey() {
+        val keys = RowKeys()
+
+        keys.of(listOf(listOf("rice", "mine")))
+        assertEquals(listOf("rice", "mine"), keys.of(listOf(listOf("rice"), listOf("mine"))))
+        keys.of(listOf(listOf("mine", "rice")))
+        assertEquals(2, keys.of(listOf(listOf("rice"), listOf("mine"))).toSet().size)
     }
 
     private val showing = Showing(Lang.EN, Measures.KITCHEN)

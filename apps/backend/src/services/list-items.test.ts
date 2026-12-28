@@ -659,7 +659,7 @@ describe('a late choice about a pantry thing', () => {
       doAs(elin, { did: 'removed' }, 0)
       const seen = doAs(maja, { did: 'used_up', place_id: 'a' })
 
-      return { maja, seen, choose }
+      return { elin, maja, seen, choose }
     }
 
     const one = await start()
@@ -675,6 +675,20 @@ describe('a late choice about a pantry thing', () => {
       kept: null,
       removed: { did: 'removed' },
     })
+
+    const kept_before = await start()
+    await kept_before.choose(kept_before.elin, true)
+    expect(await kept_before.choose(kept_before.maja, false, kept_before.seen)).toMatchObject({
+      kept: { removal: { did: 'removed', by: { account_id: kept_before.maja.id } } },
+    })
+
+    const removed_before = await start()
+    await removed_before.choose(removed_before.elin, false)
+    const back = await removed_before.choose(removed_before.maja, true, removed_before.seen)
+    expect(back?.stock.map(({ place_id, level }) => [place_id, level])).toEqual([
+      ['a', 'out'],
+      ['b', 'some'],
+    ])
   })
 
   it('changes nothing when it says what is so already', async () => {

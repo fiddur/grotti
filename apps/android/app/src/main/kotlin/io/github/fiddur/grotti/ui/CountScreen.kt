@@ -94,7 +94,8 @@ fun CountScreen(
     val make = making(account)
     val showing = showing(shown.household.measures)
     val now = nowFor(shown)
-    val keys = remember { RowKeys() }
+    val known = remember { RowKeys() }
+    val keys = remember(rows) { known.of(rows.map { (thing) -> listOf(thing.id) + thing.alsoIds }) }
     val count = { id: String -> counted = (counted - id) + id }
 
     FullPage(
@@ -118,7 +119,7 @@ fun CountScreen(
             )
         }
         LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
-            itemsIndexed(rows, key = { _, (thing) -> keys.of(thing.id, thing.alsoIds) }) { at, (thing, stock) ->
+            itemsIndexed(rows, key = { at, _ -> keys[at] }) { at, (thing, stock) ->
                 InCard(at == 0, at == rows.lastIndex) {
                     ToCount(thing, stock, me, now, showing, make, { onThing(thing.id) }) { count(thing.id) }
                 }

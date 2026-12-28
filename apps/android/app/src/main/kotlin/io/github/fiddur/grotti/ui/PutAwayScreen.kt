@@ -86,7 +86,8 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
     var isChecked by rememberSaveable { mutableStateOf(false) }
     val rows = remember(items, pantry, chosen, showing) { pantry.toPutAway(items, chosen, showing) }
     val kept = rows.count { it.isKept }
-    val keys = remember { RowKeys() }
+    val known = remember { RowKeys() }
+    val keys = remember(items) { known.of(items.map { listOf(it.id) + it.alsoIds }) }
     val putAll: () -> Unit = {
         val wrong = rows.indexOfFirst { it.isWrong }
         isChecked = true
@@ -126,7 +127,7 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
                     color = colors.textSoft,
                 )
             }
-            itemsIndexed(rows, key = { _, row -> keys.of(row.item.id, row.item.alsoIds) }) { at, row ->
+            itemsIndexed(rows, key = { at, _ -> keys[at] }) { at, row ->
                 InCard(at == 0, at == rows.lastIndex) {
                     ToPut(row, pantry, showing, isChecked && row.isWrong) { chosen = chosen.with(row.item, it) }
                 }

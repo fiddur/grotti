@@ -186,10 +186,10 @@ private fun OneRecipe(
         ComparedWith(household?.id, servings, compared)
     }
     val latest = asked.value?.takeIf { it.householdId == household?.id }
-    val compared = latest?.comparison
     val isUpToDate = household == null || latest?.servings == servings
     val problem = asked.problem.takeIf { on && !isUpToDate && !asked.isBusy }
     val isAwaited = !isUpToDate && problem == null
+    val compared = latest?.comparison?.takeIf { isUpToDate || (on && isAwaited) }
     val rows = recipe.rows(compared, isAwaited, picks)
     val picked = rows.filter { it.isPicked }
     val showing = showing(household?.measures)
@@ -321,7 +321,12 @@ private suspend fun Grotti.listCalled(
     val before = tried?.takeIf { it.name == name }
     val there = if (before == null) emptyList() else lists.listLists().lists
     val made = there.find { it.name == name && it.householdId == householdId && it.id !in before?.known.orEmpty() }
-    if (made != null) return made.id
+    if (made != null) {
+        val there = lists.getList(made.id)
+        account.sync.put { take(there) }
+
+        return made.id
+    }
     onTry(before ?: TriedList(name, now.lists.map { it.id }.toSet()))
     val list = lists.createList(CreateListInput(name, householdId))
     account.sync.put { take(list) }

@@ -62,11 +62,15 @@ fun ShownPantry.placesLike(wanted: String): List<Place> =
 class RowKeys {
     private val first = mutableMapOf<String, String>()
 
-    fun of(id: String, alsoIds: List<String>): String {
-        val ids = alsoIds + id
-        val key = ids.firstNotNullOfOrNull(first::get) ?: id
-        ids.forEach { first.putIfAbsent(it, key) }
+    /** For all rows at once, each with its id first. Two things that were taken for the same get a key each. */
+    fun of(rows: List<List<String>>): List<String> {
+        val taken = mutableSetOf<String>()
 
-        return key
+        return rows.map { ids ->
+            val spare = generateSequence(ids.first()) { "$it'" }
+            val key = (ids.mapNotNull(first::get).asSequence() + spare).first(taken::add)
+            ids.forEach { first[it] = key }
+            key
+        }
     }
 }

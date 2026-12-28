@@ -30,9 +30,12 @@ import io.github.fiddur.grotti.api.models.RecipeSourceAnswer
 import io.github.fiddur.grotti.api.models.RecipeSourceState
 import io.github.fiddur.grotti.api.models.RecipeSources
 import io.github.fiddur.grotti.api.models.RefusalCode
+import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.shortAddress
 import io.github.fiddur.grotti.core.webAddress
 import java.net.URI
+import java.time.Duration
+import java.time.Instant
 
 @Composable
 fun recipeSources(account: Account): Reading<RecipeSources> = reading(account) {
@@ -75,6 +78,10 @@ private fun textOf(answer: RecipeSourceAnswer): Int = when (answer) {
     else -> R.string.byggvir_answer_failed
 }
 
+/** Then it was connected the first time, though that answer was lost. */
+private fun RecipeSource.isNew(now: Instant): Boolean =
+    state == RecipeSourceState.CONNECTED && Instant.parse(connectedAt) > now - Duration.ofMinutes(15)
+
 /** The Byggvirs that someone reads recipes from. Coming back from one of them, this is where it is finished. */
 @Composable
 fun MyByggvirScreen(phone: Phone, account: Account, onBack: () -> Unit) {
@@ -82,6 +89,7 @@ fun MyByggvirScreen(phone: Phone, account: Account, onBack: () -> Unit) {
     val cameBack by phone.byggvirAnswer.collectAsStateWithLifecycle()
     var answer by rememberSaveable { mutableStateOf<RecipeSourceAnswer?>(null) }
     var untold by keeping<FinishRecipeSourceInput>()
+    var isRepeated by rememberSaveable { mutableStateOf(false) }
     val finishing = asking<RecipeSourceAnswer>(
         account,
         mapOf(RefusalCode.OTHER_SERVER_FAILED to R.string.byggvir_answer_failed),
@@ -90,11 +98,21 @@ fun MyByggvirScreen(phone: Phone, account: Account, onBack: () -> Unit) {
         untold = null
         sources.again()
     }
-    val finish = { back: FinishRecipeSourceInput -> finishing.ask { recipes.finishRecipeSource(back).answer } }
+    val finish = { back: FinishRecipeSourceInput ->
+        finishing.ask {
+            try {
+                recipes.finishRecipeSource(back).answer
+            } catch (failure: Exception) {
+                if (refusalIn(failure) != null) untold = null
+                throw failure
+            }
+        }
+    }
 
     LaunchedEffect(cameBack) {
         val back = cameBack ?: return@LaunchedEffect
         answer = null
+        isRepeated = false
         untold = back
         phone.forgetByggvirAnswer()
         finish(back)
@@ -104,9 +122,17 @@ fun MyByggvirScreen(phone: Phone, account: Account, onBack: () -> Unit) {
         if (finishing.isBusy) Hint(stringResource(R.string.byggvir_finishing))
         finishing.problem?.let {
             Problem(it)
-            untold?.let { back -> PlainButton(stringResource(R.string.try_again), { finish(back) }) }
+            untold?.let { back ->
+                val again = {
+                    isRepeated = true
+                    finish(back)
+                }
+                PlainButton(stringResource(R.string.try_again), again)
+            }
         }
-        answer?.let {
+        val isSpent = isRepeated && answer == RecipeSourceAnswer.TOO_LATE
+        val isDone = isSpent && sources.value?.sources.orEmpty().any { it.isNew(account.now()) }
+        (if (isDone) RecipeSourceAnswer.CONNECTED else answer)?.let {
             if (it == RecipeSourceAnswer.CONNECTED) {
                 Notice(Icons.check, stringResource(textOf(it)), stringResource(R.string.byggvir_find_now)) {}
             } else {
