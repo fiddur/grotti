@@ -217,7 +217,9 @@ twice. Changes are kept for 30 days.
 What to do with a change depends on its `kind`:
 
 - `item`, `thing`, `list` and `household`: save it in place of what you had. Something changed several times comes
-  once, as it is now. A removed item or thing has `removed` filled in.
+  once, as it is now. A removed item or thing has `removed` filled in. When two have been
+  [made one](MERGING.md#making-two-rows-one), the id of the one that went is among the `also_ids` of the other. Forget what
+  you had under it. It still works as an id.
 - `list_added` and `household_added`: read the whole list or pantry, also when you have it already, because something
   about it looks different to you now. What was on the list can come just before `list_added`, and reading the list
   then gives you the rest.

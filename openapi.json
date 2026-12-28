@@ -1970,6 +1970,68 @@
         }
       }
     },
+    "/api/lists/{list_id}/items/{item_id}/merge": {
+      "post": {
+        "operationId": "merge_items",
+        "tags": [
+          "items"
+        ],
+        "summary": "Make two items on a list one, such as Milk and Mjölk",
+        "description": "Make two items on a list one, such as Milk and Mjölk. The item keeps its name and gets the amounts, recipes, needs and comments of the other, whose id then works for it. It counts as ticked off only if both were. With in_pantry_too the household also remembers that they are the same: the names belong to one thing from then on, and if both were in the pantry, what there is of them is added up. It cannot be undone.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeItemsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kept": {
       "post": {
         "operationId": "resolve_kept",
@@ -2594,6 +2656,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RestoreThingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/things/{thing_id}/merge": {
+      "post": {
+        "operationId": "merge_things",
+        "tags": [
+          "pantry"
+        ],
+        "summary": "Make two things in the pantry one, such as Milk and Mjölk",
+        "description": "Make two things in the pantry one, such as Milk and Mjölk. The thing keeps its name, and gets the names, notes and comments of the other, whose id then works for it. What there is of both is added up in each place. It cannot be undone.\n\nNeeds the right pantry:write.",
+        "parameters": [
+          {
+            "name": "thing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeThingsInput"
               }
             }
           }
@@ -6108,6 +6223,68 @@
           "joined_at"
         ],
         "description": "Someone in a household"
+      },
+      "MergeItemsInput": {
+        "type": "object",
+        "properties": {
+          "other_id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,60}$",
+            "description": "The item that goes into this one"
+          },
+          "in_pantry_too": {
+            "description": "Needs the right pantry:write too, and a list in a household, for one who is not a guest there. Does nothing if neither is in the pantry",
+            "type": "boolean"
+          },
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "other_id"
+        ]
+      },
+      "MergeThingsInput": {
+        "type": "object",
+        "properties": {
+          "other_id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,60}$",
+            "description": "The thing that goes into this one"
+          },
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        },
+        "required": [
+          "other_id"
+        ]
       },
       "MoveStockInput": {
         "type": "object",

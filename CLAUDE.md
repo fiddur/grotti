@@ -111,6 +111,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   from `thingSeen`, which knows every id a thing has. `findThing` and `findThingFor` in `writes.ts` tell which thing
   something new belongs to. A pantry change that alters what is left to buy gives
   those items a new seq by itself (`to-buy.ts`).
+- `services/merging.ts` makes two rows into one, on a list or in the pantry, and `joining.ts` decides what comes out of it.
+  A new field on an item or a thing needs a rule there. In the apps it is `merge.tsx` and `merging.ts` on the web, and
+  `ui/MergeScreens.kt` and `core/Merging.kt` in the Android app.
 - Whatever changes what someone or an app sees runs inside `changingSight` or `changingPicks`. They tell each of them
   what came and went, also about their notices, and take lost lists off what was picked for an app.
   `services/following.test.ts` makes random changes and checks that everyone who follows them has the same as someone

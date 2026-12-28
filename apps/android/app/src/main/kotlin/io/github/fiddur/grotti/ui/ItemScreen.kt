@@ -60,6 +60,7 @@ fun ItemScreen(
     listId: String,
     itemId: String,
     onSection: () -> Unit,
+    onMerge: () -> Unit,
     onThing: (thingId: String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -108,6 +109,7 @@ fun ItemScreen(
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
             PlainButton(stringResource(R.string.section), onSection)
+            PlainButton(stringResource(R.string.merge), onMerge)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
         }

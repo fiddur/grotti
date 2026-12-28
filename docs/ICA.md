@@ -37,6 +37,7 @@ meanwhile is sent then.
 
 - Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
   Each list keeps its own name for it.
+- Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
 - ICA has one amount for each thing. "2 dl" and "1 paket" of the same thing become `2 dl + 1 paket`.

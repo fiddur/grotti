@@ -59,6 +59,7 @@ and `apps/android/app/src/main` finds the place.
 | Area                                                                         | What it is                                                                    |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `home`, `lists`, `pantry`, `recipes`, `household`, `join`, `account`, `apps` | The pages for these                                                           |
+| `merging`                                                                    | Making two rows into one, on a list or in the pantry                          |
 | `sections`                                                                   | The parts of a store that a list is sorted by                                 |
 | `sign_in`                                                                    | Signing in, and the first start of a server                                   |
 | `admin`                                                                      | What the superadmin sees                                                      |

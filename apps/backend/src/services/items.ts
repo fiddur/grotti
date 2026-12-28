@@ -6,7 +6,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { item, itemAlias, itemPart, itemTick, needBought } from '../db/schema.ts'
+import { bought, item, itemAlias, itemPart, itemTick, needBought, notice } from '../db/schema.ts'
 import {
   asComment,
   asTouch,
@@ -67,12 +67,12 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
     .where(inArray(itemAlias.item_id, wanted))
     .orderBy(itemAlias.id)
     .all()
-  const bought = boughtFor(db, parts)
+  const boughtOnes = boughtFor(db, parts)
   const touches = touchesOn(db, 'item_id', wanted)
   const comments = commentsOn(db, 'item_id', wanted)
   const find = authorsById(db, [
     ...rows.map(({ added_by }) => added_by),
-    ...[...parts, ...ticks, ...bought, ...touches, ...comments].map(({ by }) => by),
+    ...[...parts, ...ticks, ...boughtOnes, ...touches, ...comments].map(({ by }) => by),
   ])
   const things = new Map(
     readThings(
@@ -84,7 +84,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   const partsOf = groupBy(parts, ({ item_id }) => item_id)
   const ticksOf = groupBy(ticks, ({ item_id }) => item_id)
   const aliasesOf = groupBy(aliases, ({ item_id }) => item_id)
-  const boughtOf = groupBy(bought, needOf)
+  const boughtOf = groupBy(boughtOnes, needOf)
   const touchesOf = groupBy(touches, ({ item_id }) => item_id)
   const commentsOf = groupBy(comments, ({ item_id }) => item_id)
 
@@ -210,4 +210,12 @@ export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map
   }
   saveTouches(db, { item_id: id }, saved.touches)
   saveComments(db, { item_id: id }, saved.comments)
+}
+
+export const moveItemInto = (db: Database, from: string, item_id: string): void => {
+  db.update(itemPart).set({ item_id }).where(eq(itemPart.item_id, from)).run()
+  db.update(needBought).set({ item_id }).where(eq(needBought.item_id, from)).run()
+  db.update(bought).set({ item_id }).where(eq(bought.item_id, from)).run()
+  db.update(notice).set({ item_id }).where(eq(notice.item_id, from)).run()
+  db.delete(item).where(eq(item.id, from)).run()
 }

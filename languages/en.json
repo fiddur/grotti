@@ -356,6 +356,23 @@
     "always_add": "What is always at home?",
     "always_remove": "{name} is not always at home"
   },
+  "merging": {
+    "merge": "Merge with another",
+    "merge_title": "Merge {name}",
+    "merge_which": "Which is the same thing?",
+    "merge_search": "Search",
+    "merge_none": "Nothing else has that name.",
+    "merge_alone": "There is nothing else to merge it with.",
+    "merge_which_name": "Which name stays?",
+    "merge_becomes": "It becomes {name}, {amount}.",
+    "merge_becomes_plain": "It becomes {name}.",
+    "merge_remember": "Remember that they are the same",
+    "merge_remember_text": "They become one thing in the pantry too, with both names, so that the next {name} ends up here.",
+    "merge_no_undo": "This cannot be undone.",
+    "merge_do": "Merge",
+    "merge_back": "Choose another",
+    "merge_gone": "One of them is no longer there. Go back and try again."
+  },
   "recipes": {
     "recipes": "Recipes",
     "recipes_from": "From {addresses}, read with your account",

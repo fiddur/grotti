@@ -26,10 +26,12 @@ import { refused } from '../refusal.ts'
 import { isOutsider, listSeenOrDeleted } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING } from './changes.ts'
-import { itemIdsLike, itemIdsNamed, readItems, saveItem } from './items.ts'
+import { itemIdsLike, itemIdsNamed, moveItemInto, readItems, saveItem } from './items.ts'
+import { joinedItem, joinedThing } from './joining.ts'
 import { tellAboutKept } from './kept.ts'
 import { needAgain } from './need-again.ts'
-import { readThings, saveThing, thingIdOf, thingIdsLike, thingNamed } from './things.ts'
+import { dropNotices } from './notices.ts'
+import { moveThingInto, readThings, saveThing, thingIdOf, thingIdsLike, thingNamed } from './things.ts'
 import { changingToBuy } from './to-buy.ts'
 
 interface About {
@@ -432,4 +434,46 @@ export const changeThing = (db: Database, call: SignedInCall, id: string, deed: 
   if (deed.did === 'comment_deleted') forgetComment(db, before.comments, deed.comment_id)
 
   return writeThing(db, call, before, whatWasDone(checked), (made) => mergeThing(before, made, checked))
+}
+
+const doingBy = (call: SignedInCall, by: AuthorRow) => ({ by: by.id, at: call.now.toISOString() })
+
+export const joinItems = (
+  db: Database,
+  call: SignedInCall,
+  { id: list_id, household_id }: InList,
+  [kept, other]: [Item, Item],
+): Change => {
+  const by = authorOf(db, call)
+  const { id } = kept
+  const about: About = { kind: 'item', id, list_id, household_id }
+  const doing = doingBy(call, by)
+  const made = startChange(db, call, by, about, { did: 'details' })
+  const joined = joinedItem(kept, other, made)
+  dropNotices(db, { item_id: other.id }, doing)
+  moveItemInto(db, other.id, id)
+  saveItem(db, joined)
+  tellAboutKept(db, { list_id, item_id: id }, kept, joined, doing)
+  const [saved = null] = readItems(db, [id], call.viewer.account)
+
+  return { ...finishChange(call, made, about), item: saved }
+}
+
+export const joinThings = (db: Database, call: SignedInCall, [kept, other]: [Thing, Thing]): Change => {
+  const { id, household_id } = kept
+  const by = authorOf(db, call)
+  const about: About = { kind: 'thing', id, list_id: null, household_id }
+  const doing = doingBy(call, by)
+  const made = startChange(db, call, by, about, { did: 'details' })
+  const joined = joinedThing(kept, other, made)
+  const save = () => {
+    dropNotices(db, { thing_id: other.id }, doing)
+    moveThingInto(db, other.id, id)
+    saveThing(db, joined)
+  }
+  changingToBuy(db, doing, joined, save, other.id)
+  tellAboutKept(db, { household_id, thing_id: id }, kept, joined, doing)
+  const [saved = null] = readThings(db, [id])
+
+  return { ...finishChange(call, made, about), thing: saved }
 }

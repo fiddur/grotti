@@ -10,6 +10,10 @@ export const releases: Release[] = [
         en: 'Link a list to one of your lists in ICA, and they are kept the same: things, amounts and ticks go both ways. You link it under ICA in the list’s menu. Whoever runs the server turns it on under Settings, and the server has to be in Sweden',
       },
       {
+        sv: 'Slå ihop två rader som är samma sak, på en lista eller i skafferiet. Mängderna läggs ihop, och skafferiet kommer ihåg båda namnen',
+        en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
+      },
+      {
         sv: 'Grotti kan nu översättas till fler språk. Hur man gör står i docs/TRANSLATING.md på GitHub',
         en: 'Grotti can now be translated into more languages. docs/TRANSLATING.md on GitHub tells how',
       },

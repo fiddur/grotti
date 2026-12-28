@@ -106,6 +106,25 @@ Removing, clearing and putting away are the same here.
   went there. This is for what is put in or added. A count of a thing in that place, or that it is used up there, is
   not made, and whoever did it is told so.
 
+## Making two rows one
+
+Someone can say that two rows on a list, or two things in the pantry, are the same. Only the server does this, in
+`services/joining.ts`, so it needs a connection. It cannot be undone. One of them keeps its name and its id. The other's
+id goes in `also_ids`, so what somebody did to it without a connection still counts, on the one that is left.
+
+- **On a list** the amounts are added up, and every recipe and need comes along. If somebody had written the whole amount
+  of either, what is left to buy of both is the whole amount from then on.
+- What is at home counts for a need from another app. So a guest on the list cannot make a row with a need one with a row
+  that is something else in the pantry, or they would find out how much of that there is.
+- It is ticked if both were. The apps only offer to merge what is ticked with what is ticked, and what is left with what
+  is left.
+- **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
+  of them is in stays as it is. All names are kept, and one note comes after the other.
+- What the one that is left lacks, such as a section or a density, comes from the other. Comments are kept from both.
+- Merging on a list can **remember that they are the same**: the names then belong to one thing in the pantry. It takes
+  that at least one of them is there. Merging in the pantry leaves the rows on the lists as they are, but they
+  become the same thing, so what is at home counts for both.
+
 ## The same moment
 
 If two things were written at the same moment, the one that knew of the other wins. If neither did, their values

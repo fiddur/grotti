@@ -356,6 +356,23 @@
     "always_add": "Vad finns alltid hemma?",
     "always_remove": "{name} finns inte alltid hemma"
   },
+  "merging": {
+    "merge": "Slå ihop med en annan",
+    "merge_title": "Slå ihop {name}",
+    "merge_which": "Vilken är samma vara?",
+    "merge_search": "Sök",
+    "merge_none": "Hittar ingen annan vara som heter så.",
+    "merge_alone": "Det finns ingen annan vara att slå ihop med.",
+    "merge_which_name": "Vilket namn ska stå kvar?",
+    "merge_becomes": "Det blir {name}, {amount}.",
+    "merge_becomes_plain": "Det blir {name}.",
+    "merge_remember": "Kom ihåg att de är samma vara",
+    "merge_remember_text": "De blir en vara i skafferiet också, med båda namnen, så att nästa {name} hamnar rätt.",
+    "merge_no_undo": "Det går inte att ångra.",
+    "merge_do": "Slå ihop",
+    "merge_back": "Välj en annan",
+    "merge_gone": "En av dem finns inte längre. Gå tillbaka och försök igen."
+  },
   "recipes": {
     "recipes": "Recept",
     "recipes_from": "Från {addresses}, lästa med ditt konto",
