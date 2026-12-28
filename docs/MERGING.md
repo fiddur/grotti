@@ -199,6 +199,10 @@ server decides:
   again. What there is comes out the same, but the mark may be missing.
 - Two rows become one while somebody else adds more under the name that is gone. It becomes a row of its own, unless the
   name is remembered in the pantry. If they add it with the same id as before, it counts again.
+- Two things become one while somebody else buys one of them, and its name has been changed, or is only another name of
+  both. What is put away may then be taken for the other one, so a later count of either comes out wrong.
+- Two rows become one, with their names remembered in the pantry, while somebody else buys one of them. What is at home
+  of both then counts for the one that was bought, so more of what an app needs may stay on the list than has to.
 - Someone clears an item that another app needs while somebody else puts it away. If it is cleared first, it counts
   both as bought and as at home.
 - One person uses two apps, and one of them is offline. What they put away with both is counted once.

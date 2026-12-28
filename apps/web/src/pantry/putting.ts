@@ -3,7 +3,7 @@ import type { Item, PutAway, Quantity, Thing } from '@grotti/shared'
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Making } from '../copy/waiting.ts'
 
-import { thingFor } from '../copy/shown.ts'
+import { isMade, thingFor } from '../copy/shown.ts'
 import { amountInput } from './amounts.ts'
 import { stockHere } from './words.ts'
 
@@ -95,7 +95,7 @@ export const puttingAway = (
               things: unknown.map(({ item: { name, section_id } }) => ({
                 id: newId(),
                 name,
-                ...(section_id === null ? {} : { section_id }),
+                ...(section_id === null || !isMade(section_id) ? {} : { section_id }),
               })),
             },
           },

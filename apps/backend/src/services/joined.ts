@@ -85,6 +85,9 @@ const halvesOf = <One extends Row>(joins: readonly Joined<One>[]): Half<One>[] =
 const hasName = (row: Row, name: string): boolean =>
   [row.name, ...('other_names' in row ? namesBeside(row) : [])].some((one) => isSameName(one, name))
 
+const halfOwning = <One extends Row>(halves: readonly Half<One>[], name: string): Half<One> | undefined =>
+  halves.find(({ row }) => isSameName(row.name, name))
+
 const halfFor = <One extends Row>(
   joins: readonly Joined<One>[],
   now: One,
@@ -94,7 +97,11 @@ const halfFor = <One extends Row>(
   const own = halves.find(({ row }) => hasId(row, id))
   if (own !== undefined || name === undefined) return own
 
-  return halves.find(({ row }) => hasName(row, name)) ?? halves.find(({ row }) => row.id === now.id)
+  return (
+    halfOwning(halves, name) ??
+    halves.find(({ row }) => hasName(row, name)) ??
+    halves.find(({ row }) => row.id === now.id)
+  )
 }
 
 const withoutTexts = <One extends Row>(row: One): One => ({
@@ -464,6 +471,22 @@ export const halfSeen = (db: Database, item: Item, id: string, seen: number): It
   const half = halvesOf(itemJoinsNow(db, item, seen)).find(({ row }) => hasId(row, id))
 
   return half === undefined ? item : halfNow(item, half.row)
+}
+
+export const thingHalfOf = (
+  db: Database,
+  id: string,
+  { name, thing_id }: Pick<Item, 'name' | 'thing_id'>,
+  seen: number,
+): string => {
+  const halves = readThings(db, [id]).flatMap((now) => halvesOf(thingJoinsNow(db, now, seen)))
+  const half =
+    halfOwning(halves, name) ??
+    halves.find(({ row }) => row.id === thing_id && row.id !== id) ??
+    halves.find(({ row }) => hasName(row, name))
+  if (half !== undefined) return half.row.id
+
+  return thing_id !== null && thingIdOf(db, thing_id) === id ? thing_id : id
 }
 
 export interface Taken {

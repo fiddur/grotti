@@ -438,8 +438,9 @@ a.thing > .icon {
   text-decoration: none;
 }
 
+/* WebKit has no position on table rows, and .whole::before would then cover the whole page */
 .all-in-pantry tbody tr {
-  position: relative;
+  transform: translate(0);
 }
 
 .all-in-pantry .whole::before {

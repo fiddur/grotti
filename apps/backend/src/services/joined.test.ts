@@ -913,6 +913,42 @@ describe('putting away one of two rows that have been made one meanwhile', () =>
     expect(stockOf(await thingCalled('Mjölk'))).toEqual({ nowhere: '4 l' })
   })
 
+  it.each(
+    ['rows and things', 'things only', 'things before rows', 'rows before things'].flatMap((merged) => [
+      { merged, other_names: [] },
+      { merged, other_names: ['Milk'] },
+    ]),
+  )(
+    'puts it with the one it was, whatever that is called now, after a merge of $merged when it is also called $other_names',
+    async ({ merged, other_names }) => {
+      const home = await openList()
+      const { ask, elin, maja, list_id, ids, have, place, merge, mergeInPantry, late, thingCalled, stockOf } =
+        home
+      const place_id = await place('Skåp')
+      await have(
+        { name: 'Mjölk', stock: [{ place_id, spot: 'A', ...litres(2) }] },
+        { name: 'Milk', stock: [{ place_id, spot: 'A', ...litres(1) }] },
+      )
+      await ask(elin, 'update_thing', { thing_id: (await thingCalled('Mjölk')).id, other_names })
+      const { id: thing_id } = await thingCalled('Milk')
+      const { seen } = await ask(maja, 'get_list', { list_id })
+      if (merged === 'things only' || merged === 'things before rows') await mergeInPantry(['Mjölk', 'Milk'])
+      if (merged !== 'things only') {
+        await merge(['Mjölk', 'Milk'], { in_pantry_too: merged === 'rows and things' })
+      }
+      if (merged === 'rows before things') await mergeInPantry(['Mjölk', 'Milk'])
+
+      const items = [{ item_id: ids.Milk, place_id, spot: 'B', ...litres(5) }]
+      await ask(maja, 'put_away', { list_id, items, ...late(later(1), seen) })
+      const count = { thing_id, place_id, level: 'some' as const, ...litres(6) }
+      await ask(maja, 'set_stock', { ...count, ...late(later(2), seen) })
+
+      const thing = await thingCalled('Mjölk')
+      expect(stockOf(thing)).toEqual({ [place_id]: '8 l' })
+      expect(thing.stock.map(({ spot }) => spot)).toEqual(['A, B'])
+    },
+  )
+
   it('puts both away when both are put away', async () => {
     const { ask, maja, list_id, ids, have, merge, late, shown, things, stockOf } = await openList()
     await have({ name: 'Mjölk' }, { name: 'Milk' })
