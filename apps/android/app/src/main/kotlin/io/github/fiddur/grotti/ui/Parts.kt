@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,6 +137,20 @@ fun PageHeader(title: String, onBack: () -> Unit, beside: @Composable () -> Unit
 @Composable
 fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     IconButton(onClick = onClick, modifier.size(48.dp), enabled = enabled) { Drawing(icon, label = label, size = 24.dp) }
+
+/** What someone most likely wants to do on the page, over the rest of it. */
+@Composable
+fun MainAction(text: String, modifier: Modifier, onClick: () -> Unit) =
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier.padding(16.dp),
+        shape = RoundedCornerShape(14.dp),
+        containerColor = colors.accent,
+        contentColor = colors.onAccent,
+    ) {
+        Drawing(Icons.plus, Modifier.padding(end = 8.dp))
+        Text(text, style = Type.button)
+    }
 
 /** A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard. */
 @Composable

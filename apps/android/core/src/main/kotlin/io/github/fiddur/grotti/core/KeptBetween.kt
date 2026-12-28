@@ -5,8 +5,15 @@ import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Quantity
 
-/** One thing that was done to a kept item. */
-data class DoneTo(val by: Author, val at: String, val did: Deed, val amount: Quantity?, val text: String?)
+/** One thing that was done to a kept item or thing. */
+data class DoneTo(
+    val by: Author,
+    val at: String,
+    val did: Deed,
+    val amount: Quantity?,
+    val text: String?,
+    val placeId: String? = null,
+)
 
 /** Whoever removed it, and someone who changed it meanwhile. */
 data class KeptBetween(val remover: Between, val changer: Between)
@@ -18,11 +25,15 @@ sealed interface Between {
     data class Other(val name: String?) : Between
 }
 
+/** Somebody said that there is no more of it, rather than removing it. */
+val Kept.isUsedUp: Boolean
+    get() = removal.did == Deed.USED_UP
+
 /** In the order that it happened. */
 fun Kept.deeds(): List<DoneTo> {
-    val removed = DoneTo(removal.by, removal.at, removal.did, null, null)
+    val removed = DoneTo(removal.by, removal.at, removal.did, null, null, removal.placeId)
     val done = because.map { touch ->
-        DoneTo(touch.by, touch.at, touch.did, touch.amount?.let { Quantity(it, touch.unit) }, touch.text)
+        DoneTo(touch.by, touch.at, touch.did, touch.amount?.let { Quantity(it, touch.unit) }, touch.text, touch.placeId)
     }
 
     return (listOf(removed) + done).sortedBy { instantOf(it.at) }

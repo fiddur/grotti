@@ -49,6 +49,7 @@
                 <data android:scheme="grotti" />
                 <data android:host="connect" />
                 <data android:host="join" />
+                <data android:host="byggvir" />
             </intent-filter>
         </activity>
         <activity

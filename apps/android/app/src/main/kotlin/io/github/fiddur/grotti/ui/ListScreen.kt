@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -68,6 +67,7 @@ import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.isLeft
@@ -83,6 +83,7 @@ data class OpenList(
     val shown: ShownList?,
     val household: Household?,
     val hasRead: Boolean,
+    val hasPantry: Boolean,
     val readAt: Instant?,
     val me: Author?,
 )
@@ -91,7 +92,9 @@ fun Account.open(listId: String): OpenList {
     val shown = lists.list(listId)
     val household = copy.households().find { it.id == shown?.list?.householdId }
 
-    return OpenList(shown, household, copy.hasRead(listId), copy.readAt, me)
+    val hasPantry = household != null && copy.things(household.id) != null
+
+    return OpenList(shown, household, copy.hasRead(listId), hasPantry, copy.readAt, me)
 }
 
 enum class InMenu { MENU, CLEAR, DELETE, LEAVE }
@@ -105,6 +108,8 @@ fun ListScreen(
     onItem: (ToOpen) -> Unit,
     onSettings: () -> Unit,
     onShare: () -> Unit,
+    onPutAway: () -> Unit,
+    onRecipes: () -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -127,13 +132,13 @@ fun ListScreen(
         Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
         AboveTheList { Connection(phone, account, listId, onItem, onDeleted, Modifier.padding(bottom = 12.dp)) }
         if (open.hasRead) {
-            Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onItem)
+            Items(account, open, shown, make, onClear = { inMenu = InMenu.CLEAR }, onPutAway, onItem)
         } else {
             Said(readingText(account))
         }
     }
     if (shown != null) {
-        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, onSettings, onShare, onLeft = onBack)
+        ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, ListLeads(onSettings, onShare, onPutAway, onRecipes), onLeft = onBack)
     }
 }
 
@@ -210,6 +215,7 @@ private fun Items(
     shown: ShownList,
     make: Make,
     onClear: () -> Unit,
+    onPutAway: () -> Unit,
     onItem: (ToOpen) -> Unit,
 ) {
     val rows = remember(shown) { shown.sorted().rows() }
@@ -230,29 +236,31 @@ private fun Items(
     LazyColumn(state = place, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
-                is ListRow.Heading -> Heading(row, onClear)
+                is ListRow.Heading -> Heading(row, onClear, onPutAway.takeIf { open.hasPantry })
 
                 is ListRow.OfItem -> {
                     val item = row.item
                     val kept = item.kept
-                    val onOpen = { onItem(ToOpen(item.listId, item.id)) }
+                    val onOpen = { onItem(ToOpen.OnList(item.listId, item.id)) }
                     if (kept == null) {
                         ItemRow(row, open.me, showing, now, isUnsent = isWaiting && item.id in shown.unsent, onOpen, make)
                     } else {
                         Box(Modifier.padding(bottom = 10.dp)) {
-                            KeptCard(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
+                            KeptOnList(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
                         }
                     }
                 }
             }
         }
-        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") { NothingLeft(account, open, shown, make) }
+        if (shown.items.none { it.kept != null || it.isLeft }) item(key = "nothing left") {
+            NothingLeft(account, open, shown, make, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
+        }
     }
 }
 
 /** What people do most with an empty list is to start the next one. */
 @Composable
-private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make: Make) =
+private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make: Make, onPutAway: (() -> Unit)?) =
     Column(Modifier.padding(top = 12.dp)) {
         val isNew = shown.items.isEmpty() && shown.list.latest == null
         Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.chip, contentColor = colors.text) {
@@ -263,13 +271,21 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make
                     style = Type.heading,
                 )
                 Text(stringResource(if (isNew) R.string.list_empty_text else R.string.all_done_text))
+                if (onPutAway != null) {
+                    MainButton(
+                        stringResource(R.string.put_away),
+                        onPutAway,
+                        Modifier.fillMaxWidth().padding(top = 10.dp),
+                        icon = Icons.pantry,
+                    )
+                }
             }
         }
         OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
     }
 
 @Composable
-private fun Heading(row: ListRow.Heading, onClear: () -> Unit) =
+private fun Heading(row: ListRow.Heading, onClear: () -> Unit, onPutAway: (() -> Unit)?) =
     Row(verticalAlignment = Alignment.CenterVertically) {
         GroupName(
             when (row.group) {
@@ -281,9 +297,8 @@ private fun Heading(row: ListRow.Heading, onClear: () -> Unit) =
             Modifier.weight(1f),
         )
         if (row.group == TICKED_OFF) {
-            TextButton(onClear, Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.clear), style = Type.strong, color = colors.link)
-            }
+            if (onPutAway != null) Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.put_away), onPutAway) }
+            Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.clear), onClear) }
         }
     }
 

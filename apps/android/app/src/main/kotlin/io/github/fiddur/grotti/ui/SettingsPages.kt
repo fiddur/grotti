@@ -52,6 +52,9 @@ sealed interface SettingsPage {
     data object MyApps : SettingsPage
 
     @Serializable
+    data object MyByggvir : SettingsPage
+
+    @Serializable
     data class OneApp(val appId: String) : SettingsPage
 
     @Serializable
@@ -134,6 +137,7 @@ fun NavGraphBuilder.settingsPages(
     page<SettingsPage.You>(waysFrom) { ways, _ -> YouScreen(account, ways.back) }
     page<SettingsPage.MyWays>(waysFrom) { ways, _ -> WaysScreen(account, ways.back) }
     page<SettingsPage.MyApps>(waysFrom) { ways, _ -> AppsScreen(account, ways) }
+    page<SettingsPage.MyByggvir>(waysFrom) { ways, _ -> MyByggvirScreen(phone, account, ways.back) }
     composable<SettingsPage.OneApp> { AppScreen(account, it.toRoute<SettingsPage.OneApp>().appId, waysFrom(it).back) }
     page<SettingsPage.NewKey>(waysFrom) { ways, _ -> NewKeyScreen(account, ways.back) }
     page<SettingsPage.OtherPhone>(waysFrom) { ways, _ -> OtherPhoneScreen(account, ways.back) }

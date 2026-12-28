@@ -11,7 +11,6 @@
     <string name="no_browser">There is no browser on this phone to open the page with.</string>
     <string name="not_safe">There is no safe connection to %1$s. The server needs https, with a certificate that Android trusts.</string>
     <string name="not_an_address">That is not an address. It looks like grotti.example.org.</string>
-    <string name="not_built">This part is not built yet. It comes in a later version.</string>
     <string name="not_grotti">There is no Grotti at %1$s.</string>
     <string name="on_this_phone">On this phone</string>
     <string name="on_your_server">On your server</string>

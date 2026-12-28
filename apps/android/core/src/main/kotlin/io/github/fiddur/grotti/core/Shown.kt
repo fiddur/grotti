@@ -114,6 +114,10 @@ internal class OnTop(private val copy: LocalCopy, private val waiting: Waiting) 
 
 fun authorOf(person: Person) = Author(person.id, person.name, AuthorKind.PERSON, person.id, null)
 
+/** What can be cleared or put away. Something with a mark is not, before someone has chosen. */
+val ShownList.clearable: List<Item>
+    get() = items.filter { it.isTicked && it.kept == null }
+
 val Item.isTicked: Boolean
     get() = ticks.isNotEmpty()
 

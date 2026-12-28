@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Compared
 import io.github.fiddur.grotti.api.models.Comparison
 import io.github.fiddur.grotti.api.models.Enough
+import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Recipe
@@ -11,6 +12,7 @@ import io.github.fiddur.grotti.api.models.RecipeSummary
 import kotlinx.serialization.Serializable
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLEncoder
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -86,13 +88,21 @@ fun List<ListSummary>.firstFor(wanted: String?, householdId: String?): ListSumma
 
 private val SCHEME = Regex("^[a-z]+://", RegexOption.IGNORE_CASE)
 
-/** Null when it cannot be an address. */
+private const val IN_ADDRESSES = ":/?#[]@!$&'()*+,;=%-._~"
+
+/** The server takes a few signs that a [URI] does not. */
+fun uriOf(address: String): URI = URI(
+    address.map { if (it.isLetterOrDigit() || it in IN_ADDRESSES) "$it" else URLEncoder.encode("$it", "UTF-8").replace("+", "%20") }
+        .joinToString(""),
+)
+
+/** As people write it, or null when it cannot be an address. */
 fun webAddress(written: String): URI? {
     val address = written.trim()
-    if (address.isEmpty()) return null
+    if (address.isEmpty() || address.any { it.isWhitespace() }) return null
 
     return try {
-        URI(if (SCHEME.containsMatchIn(address)) address else "https://$address").takeIf { it.host != null }
+        uriOf(if (SCHEME.containsMatchIn(address)) address else "https://$address").takeIf { it.rawAuthority != null }
     } catch (_: URISyntaxException) {
         null
     }
@@ -112,4 +122,16 @@ fun List<Recipe>.matching(text: String): List<RecipeSummary> {
         val names = one.ingredients.map { it.name } + one.recipe.categories + one.recipe.title
         names.any { wanted in nameKey(it) }
     }.map { it.recipe }
+}
+
+/** What the browser led back to the app with, when someone had answered Byggvir. */
+data class ByggvirAnswer(val address: String, val input: FinishRecipeSourceInput)
+
+fun byggvirAnswerIn(link: String, plainHosts: Set<String> = emptySet()): ByggvirAnswer? {
+    if (!link.startsWith("grotti://byggvir?")) return null
+    val fields = runCatching { fieldsIn(link) }.getOrNull() ?: return null
+    val address = fields["address"]?.let { serverAddressIn(it, plainHosts) } ?: return null
+    val state = fields["state"] ?: return null
+
+    return ByggvirAnswer(address, FinishRecipeSourceInput(state, fields["code"], fields["iss"], fields["error"]))
 }

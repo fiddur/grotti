@@ -13,6 +13,7 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.io.Serializable
 import java.text.Collator
 import java.util.Locale
 
@@ -54,12 +55,14 @@ data class NewThingDetails(
 )
 
 /** Where something is put when it is unpacked. */
-sealed interface Goes {
+sealed interface Goes : Serializable {
     /** A place in the pantry, or none in particular. */
     data class In(val placeId: String?) : Goes
 
     /** Off the list, and not into the pantry. */
-    data object NotKept : Goes
+    data object NotKept : Goes {
+        private fun readResolve(): Any = NotKept
+    }
 }
 
 data class ToPutAway(val item: Item, val goes: Goes, val quantities: List<Quantity>)
@@ -118,6 +121,25 @@ class Pantries internal constructor(
                     addJsonObject {
                         placeId?.let { put("place_id", it) }
                         put(count)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Something that is always at home, whether the pantry has it already or not. */
+    fun addAlwaysAtHome(householdId: String, name: String) = copy.write {
+        val known = of(householdId)?.known?.named(name)
+        if (known != null) {
+            update(known.id, NewThingDetails(alwaysAtHome = true))
+        } else {
+            make("add_things") {
+                put("household_id", householdId)
+                putJsonArray("things") {
+                    addJsonObject {
+                        put("id", newId())
+                        put("name", name.trim())
+                        put("always_at_home", true)
                     }
                 }
             }

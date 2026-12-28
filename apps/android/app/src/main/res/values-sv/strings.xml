@@ -11,7 +11,6 @@
     <string name="no_browser">Det finns ingen webbläsare i telefonen att öppna sidan med.</string>
     <string name="not_safe">Det finns ingen säker anslutning till %1$s. Servern behöver https, med ett certifikat som Android litar på.</string>
     <string name="not_an_address">Det där är ingen adress. Den ser ut som grotti.example.org.</string>
-    <string name="not_built">Den här delen är inte byggd än. Den kommer i en senare version.</string>
     <string name="not_grotti">Det finns ingen Grotti på %1$s.</string>
     <string name="on_this_phone">I telefonen</string>
     <string name="on_your_server">På servern</string>

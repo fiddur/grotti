@@ -41,13 +41,15 @@ import io.github.fiddur.grotti.ToOpen
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
 import io.github.fiddur.grotti.core.Contact
-import io.github.fiddur.grotti.core.KeptItem
+import io.github.fiddur.grotti.core.KeptThing
 import io.github.fiddur.grotti.core.RefusedChanges
 import io.github.fiddur.grotti.core.Sent
 import io.github.fiddur.grotti.core.SentNow
 import io.github.fiddur.grotti.mayNotify
 import io.github.fiddur.grotti.scope
+import io.github.fiddur.grotti.textOf
 import io.github.fiddur.grotti.titleOf
+import io.github.fiddur.grotti.toOpen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -58,7 +60,7 @@ private data class ToTell(
     val waiting: Int,
     val refused: RefusedChanges?,
     val notices: List<Notice>,
-    val settled: Set<KeptItem>,
+    val settled: Set<KeptThing>,
 )
 
 /**
@@ -154,8 +156,12 @@ private fun textOf(sent: Sent, wasAway: Boolean): String {
     val said = mutableListOf<String>()
     if (wasAway && sent.count > 0) said += pluralStringResource(R.plurals.changes_sent, sent.count, sent.count)
     sent.kept.singleOrNull()?.let {
-        said += it.who?.let { who -> stringResource(R.string.kept_one, it.name, who) }
-            ?: stringResource(R.string.kept_one_by_someone, it.name)
+        val who = it.who
+        said += when {
+            it.isUsedUp -> stringResource(R.string.kept_used_up_one, it.name, who ?: stringResource(R.string.someone))
+            who == null -> stringResource(R.string.kept_one_by_someone, it.name)
+            else -> stringResource(R.string.kept_one, it.name, who)
+        }
     }
     if (sent.kept.size > 1) said += pluralStringResource(R.plurals.kept_many, sent.kept.size, sent.kept.size)
     if (sent.listsGone.isNotEmpty()) {
@@ -166,7 +172,7 @@ private fun textOf(sent: Sent, wasAway: Boolean): String {
 }
 
 @Composable
-private fun SentCard(now: SentNow, settled: Set<KeptItem>, onForget: () -> Unit, onOpen: (ToOpen) -> Unit) {
+private fun SentCard(now: SentNow, settled: Set<KeptThing>, onForget: () -> Unit, onOpen: (ToOpen) -> Unit) {
     val wasAway = now.wasAway
     val sent = now.sent.copy(kept = now.sent.kept - settled)
     val hasText = sent.isNews || (wasAway && sent.count > 0)
@@ -184,8 +190,8 @@ private fun SentCard(now: SentNow, settled: Set<KeptItem>, onForget: () -> Unit,
         colors.text,
         text = {
             Strongly(if (wasAway) stringResource(R.string.back_online) else null, textOf(sent, wasAway))
-            sent.kept.firstOrNull()?.let {
-                PlainButton(stringResource(R.string.look_at_it), { onOpen(ToOpen(it.listId, it.itemId)) })
+            sent.kept.firstOrNull()?.toOpen?.let { what ->
+                PlainButton(stringResource(R.string.look_at_it), { onOpen(what) })
             }
         },
         beside = { IconAction(Icons.cross, stringResource(R.string.close), onForget) },
@@ -239,7 +245,7 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val me by account.here { me }
     val asking = asking<Unit>(account) {}
-    val (list, item) = notice.listId to notice.itemId
+    val what = notice.toOpen
     val understood = {
         asking.ask {
             this.me.dismissNotice(notice.id)
@@ -248,13 +254,13 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
     }
 
     when (notice.kind) {
-        NoticeKind.ITEM_KEPT -> if (list != null && item != null && notice.kept != null && me != null) {
-            Notice(Icons.lists, context.titleOf(notice, me), stringResource(R.string.notice_kept_text)) {
+        NoticeKind.ITEM_KEPT, NoticeKind.THING_KEPT -> if (what != null && notice.kept != null && me != null) {
+            Notice(if (what is ToOpen.InPantry) Icons.pantry else Icons.lists, context.titleOf(notice, me), context.textOf(notice)) {
                 asking.problem?.let { Problem(it) }
                 TwoButtons(
                     stringResource(R.string.look_at_it),
                     stringResource(R.string.understood),
-                    onYes = { onOpen(ToOpen(list, item)) },
+                    onYes = { onOpen(what) },
                     onNo = understood,
                     canNo = contact == Contact.GOOD && !asking.isBusy,
                 )

@@ -16,7 +16,7 @@ import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.SeenAs
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ShownList
-import io.github.fiddur.grotti.core.isTicked
+import io.github.fiddur.grotti.core.clearable
 
 val sorts = listOf(
     ListSort.STORE to R.string.sort_store,
@@ -36,6 +36,14 @@ private fun seenBy(open: OpenList, shown: ShownList): String {
     }
 }
 
+/** Where the menu of a list leads. */
+class ListLeads(
+    val onSettings: () -> Unit,
+    val onShare: () -> Unit,
+    val onPutAway: () -> Unit,
+    val onRecipes: () -> Unit,
+)
+
 @Composable
 fun ListMenu(
     account: Account,
@@ -44,8 +52,7 @@ fun ListMenu(
     chosen: InMenu?,
     onChoose: (InMenu?) -> Unit,
     make: Make,
-    onSettings: () -> Unit,
-    onShare: () -> Unit,
+    lead: ListLeads,
     onLeft: () -> Unit,
 ) {
     val list = shown.list
@@ -64,13 +71,12 @@ fun ListMenu(
             account.sync.put { listGone(list.id) }
         }
     }
-    // Something with a mark is not cleared before someone has chosen.
-    val ticked = shown.items.filter { it.isTicked && it.kept == null }
+    val ticked = shown.clearable
 
     when (chosen) {
         null -> Unit
 
-        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, onSettings, onShare) }
+        InMenu.MENU -> Sheet(close) { Menu(account, open, shown, ticked.size, choose, lead) }
 
         InMenu.CLEAR -> Ask(
             stringResource(R.string.clear_ticked),
@@ -109,8 +115,7 @@ private fun Menu(
     shown: ShownList,
     ticked: Int,
     onChoose: (InMenu?) -> Unit,
-    onSettings: () -> Unit,
-    onShare: () -> Unit,
+    lead: ListLeads,
 ) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isOn = contact == Contact.GOOD
@@ -122,14 +127,36 @@ private fun Menu(
         Title(list.name, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
         Line(Icons.lists, stringResource(R.string.name_and_sorting), if (isOn) sort else waits, enabled = isOn) {
             onChoose(null)
-            onSettings()
+            lead.onSettings()
         }
         HorizontalDivider(color = colors.line)
         GoTo(Icons.share, stringResource(R.string.who_sees_it), seenBy(open, shown)) {
             onChoose(null)
-            onShare()
+            lead.onShare()
         }
         HorizontalDivider(color = colors.line)
+        Line(
+            Icons.recipes,
+            stringResource(R.string.add_from_recipe),
+            if (isOn) stringResource(R.string.add_from_recipe_text) else waits,
+            enabled = isOn,
+        ) {
+            onChoose(null)
+            lead.onRecipes()
+        }
+        HorizontalDivider(color = colors.line)
+        if (open.hasPantry) {
+            Line(
+                Icons.pantry,
+                stringResource(R.string.put_away),
+                stringResource(if (ticked == 0) R.string.clear_nothing else R.string.put_away_line),
+                enabled = ticked > 0,
+            ) {
+                onChoose(null)
+                lead.onPutAway()
+            }
+            HorizontalDivider(color = colors.line)
+        }
         Line(
             Icons.check,
             stringResource(R.string.clear_ticked),

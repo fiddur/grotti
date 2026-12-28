@@ -203,6 +203,7 @@ fun <Value> reading(
     account: Account,
     vararg keys: Any?,
     open: Boolean = false,
+    said: Map<RefusalCode, Int> = emptyMap(),
     read: suspend Grotti.() -> Value,
 ): Reading<Value> {
     val contact by account.live.contact.collectAsStateWithLifecycle()
@@ -216,7 +217,7 @@ fun <Value> reading(
     }
     LaunchedEffect(contact, visits, *keys) { if (visits > 0 && (open || contact == Contact.GOOD)) again() }
 
-    return Reading(held.value, held.failure?.let { textOf(it, emptyMap()) }, again, held::put)
+    return Reading(held.value, held.failure?.let { textOf(it, said) }, again, held::put)
 }
 
 /** The person sees that what they do has to wait. Not when they are signed out, since that is told by itself. */

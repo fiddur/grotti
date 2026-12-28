@@ -53,6 +53,7 @@ object Icons {
     val home = drawing("home", "M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z")
     val down = drawing("down", "M6 9l6 6 6-6")
     val plus = drawing("plus", "M12 5v14M5 12h14")
+    val minus = drawing("minus", "M5 12h14")
     val cross = drawing("cross", "M6 6l12 12M18 6L6 18")
     val leave = drawing("leave", "M14 4H5v16h9M10 12h10M16.5 8.5L20 12l-3.5 3.5")
     val share = drawing(
@@ -91,6 +92,7 @@ object Icons {
     val mail = drawing("mail", box(3f, 5f, 18f, 14f) + "M4 7l8 6.5L20 7")
     val copy = drawing("copy", box(9f, 9f, 11f, 11f) + "M5 15H4V4h11v1")
     val grip = drawing("grip", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", width = 3f)
+    val move = drawing("move", "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4")
     val up = drawing("up", "M6 15l6-6 6 6")
     val phone = drawing("phone", "M8.5 3h7a1.5 1.5 0 0 1 1.5 1.500v15a1.5 1.5 0 0 1-1.5 1.500h-7" +
         "a1.5 1.5 0 0 1-1.5-1.500v-15a1.5 1.5 0 0 1 1.5-1.500zM11 18h2")

@@ -1,6 +1,5 @@
 package io.github.fiddur.grotti.ui
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,8 +34,9 @@ import io.github.fiddur.grotti.api.models.VersionInfo
 import io.github.fiddur.grotti.api.models.WhoCanJoin
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.hostIn
+import io.github.fiddur.grotti.core.uriOf
+import io.github.fiddur.grotti.core.webAddress
 import java.net.URI
-import java.net.URISyntaxException
 
 private class Overlook(val users: Int, val settings: ServerSettings?, val version: VersionInfo)
 
@@ -265,20 +265,6 @@ fun ServerWaysScreen(account: Account, onBack: () -> Unit) {
             ),
         )
         InBrowser(account, stringResource(R.string.set_up_in_browser), stringResource(R.string.secrets_in_browser))
-    }
-}
-
-/** The server takes a few signs that a [URI] does not. */
-private fun uriOf(address: String) = URI(Uri.encode(address, ":/?#[]@!$&'()*+,;=%"))
-
-/** As people write it, or null when it cannot be an address. */
-private fun webAddress(written: String): URI? {
-    val address = written.trim()
-
-    return try {
-        uriOf(if (address.contains("://")) address else "https://$address").takeIf { it.rawAuthority != null }
-    } catch (_: URISyntaxException) {
-        null
     }
 }
 

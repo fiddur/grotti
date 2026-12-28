@@ -41,32 +41,37 @@ import java.time.Instant
 @Composable
 fun AccountScreen(phone: Phone, account: Account, ways: Ways, onThisPhone: () -> Unit) {
     val mine = reading(account) { me.getMe() }
+    val byggvirs = recipeSources(account)
     val here by account.here { me }
     val asked by phone.asked.collectAsStateWithLifecycle()
     val role = mine.value?.role
     val isAdmin = role == ServerRole.ADMIN || role == ServerRole.SUPERADMIN
+    val hasByggvir = byggvirs.value?.let { it.canConnect || it.sources.isNotEmpty() } == true
     val hasUpdate = asked?.update?.let { it != Update.None } == true
 
     ScrolledPage(mine.value?.name ?: here?.name.orEmpty(), ways.back, hostIn(account.address)) {
-        Rows(
-            listOf(
-                {
-                    GoTo(Icons.account, stringResource(R.string.you_name), stringResource(R.string.name_and_language)) {
-                        ways.open(SettingsPage.You)
-                    }
-                },
-                {
-                    GoTo(Icons.key, stringResource(R.string.ways), stringResource(R.string.ways_short)) {
-                        ways.open(SettingsPage.MyWays)
-                    }
-                },
-                {
-                    GoTo(Icons.app, stringResource(R.string.assistants_and_apps), stringResource(R.string.apps_short)) {
-                        ways.open(SettingsPage.MyApps)
-                    }
-                },
-            ),
+        val rows = listOf<@Composable () -> Unit>(
+            {
+                GoTo(Icons.account, stringResource(R.string.you_name), stringResource(R.string.name_and_language)) {
+                    ways.open(SettingsPage.You)
+                }
+            },
+            {
+                GoTo(Icons.key, stringResource(R.string.ways), stringResource(R.string.ways_short)) {
+                    ways.open(SettingsPage.MyWays)
+                }
+            },
+            {
+                GoTo(Icons.app, stringResource(R.string.assistants_and_apps), stringResource(R.string.apps_short)) {
+                    ways.open(SettingsPage.MyApps)
+                }
+            },
         )
+        val byggvir = @Composable {
+            GoTo(Icons.recipes, "Byggvir", stringResource(R.string.byggvir_short)) { ways.open(SettingsPage.MyByggvir) }
+        }
+
+        Rows(if (hasByggvir) rows + byggvir else rows)
         if (isAdmin) {
             Rows(
                 listOf {
