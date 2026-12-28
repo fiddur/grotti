@@ -274,6 +274,10 @@ const renamedMeanwhile = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   ok(true, 'one renames while another picks a section: both count')
 }
 
+const clickWithoutFocus = (element: HTMLElement | SVGElement) => {
+  if (element instanceof HTMLElement) element.click()
+}
+
 const renamedAndLeft = async (ok: Ok, { page }: Shopper) => {
   await openList(page, FOOD)
   await add(page, 'vingar')
@@ -282,20 +286,22 @@ const renamedAndLeft = async (ok: Ok, { page }: Shopper) => {
   await nameField(page).press('Enter')
   ok((await nameField(page).inputValue()) === 'vingar', 'without a name, a thing keeps the one it had')
 
-  await nameField(page).fill('vinegar')
-  await page.evaluate(() => {
-    const link = [...document.querySelectorAll<HTMLElement>('.things .open-it')].find(
-      ({ textContent }) => !textContent.includes('vingar'),
-    )
-    link?.click()
+  const sent: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') sent.push(request.url())
   })
+  await nameField(page).fill('vinegar')
+  await thing(page, 'milk').locator('.open-it').evaluate(clickWithoutFocus)
+  await page.getByRole('heading', { level: 2, name: 'milk', exact: true }).waitFor()
   await thing(page, 'vinegar').waitFor()
-  ok(true, 'a new name is saved when another thing is opened while it is written')
+  await page.waitForTimeout(500)
+  ok(sent.length === 1, 'a new name is saved once when another thing is opened while it is written')
 
   await openItem(page, 'vinegar')
   await nameField(page).fill('white vinegar')
-  await page.getByRole('button', { name: 'Remove vinegar from the list' }).click()
-  await thing(page, 'white vinegar').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Remove vinegar from the list' }).evaluate(clickWithoutFocus)
+  await page.getByRole('heading', { level: 2 }).filter({ hasText: 'vinegar' }).waitFor({ state: 'detached' })
+  await page.waitForTimeout(500)
   await openList(page, FOOD)
   ok(
     (await page.locator('.thing').filter({ hasText: 'vinegar' }).count()) === 0,

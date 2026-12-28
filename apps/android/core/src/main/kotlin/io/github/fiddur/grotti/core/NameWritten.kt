@@ -13,10 +13,11 @@ data class NameWritten(val text: String, val settled: String = text, val isSent:
     /** When they are done with it. The name to send comes with it, and is null when there is none. */
     fun done(now: String): Pair<NameWritten, String?> {
         val wanted = text.trim()
+        val isSame = wanted == settled.trim()
 
         return when {
-            text == settled && isSent -> this to null
-            text == settled || wanted.isEmpty() || wanted == now -> NameWritten(now) to null
+            isSame && isSent -> this to null
+            isSame || wanted.isEmpty() || wanted == now -> NameWritten(now) to null
             else -> NameWritten(text, isSent = true) to wanted
         }
     }

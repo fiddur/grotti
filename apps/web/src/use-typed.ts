@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Typing } from './typed.ts'
 
 import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
 
-export const useWritten = ({
+export const useTyped = ({
   now,
   send,
   onSame,
@@ -13,17 +13,22 @@ export const useWritten = ({
   send: (text: string) => boolean
   onSame?: () => void
 }) => {
-  const [typing, setTyping] = useState<Typing>()
+  const [typing, show] = useState<Typing>()
+  const latest = useRef<Typing>(typing)
+  const put = (typed: Typing) => {
+    latest.current = typed
+    show(typed)
+  }
 
-  useEffect(() => setTyping((typed) => afterChange(typed, now)), [now])
+  useEffect(() => put(afterChange(latest.current, now)), [now])
 
   const save = () => {
-    const text = toSend(typing, now)
+    const text = toSend(latest.current, now)
     if (text === undefined) {
       onSame?.()
-      if (typing?.is_sent !== true) setTyping(undefined)
+      if (latest.current?.is_sent !== true) put(undefined)
     } else if (send(text)) {
-      setTyping(asSent(text, now))
+      put(asSent(text, now))
     }
   }
 
@@ -38,8 +43,8 @@ export const useWritten = ({
 
   return {
     value: textIn(typing, now),
-    write: (text: string) => setTyping((typed) => typedInto(typed, text, now)),
-    drop: () => setTyping(undefined),
+    write: (text: string) => put(typedInto(latest.current, text, now)),
+    drop: () => put(undefined),
     save,
   }
 }

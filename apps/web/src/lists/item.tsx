@@ -1,6 +1,7 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
 import { adderOf, doerOf, hasId } from '@grotti/shared'
+import { useRef } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -103,9 +104,15 @@ export const findItem = ({ items }: ShownList, id: string): Item | undefined =>
 
 export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: () => void }) => {
   const { say, live } = here
+  const removed = useRef(false)
   const figures = figuresOf(here, shown, item)
   const adder = adderOf(item.added_by, shown.list.fed_by)
   const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
+
+  const leaveRemoved = () => {
+    removed.current = true
+    onLeave()
+  }
 
   return (
     <>
@@ -130,7 +137,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
               operation: 'remove_item',
               input: { list_id: item.list_id, item_id: item.id },
             })
-            onLeave()
+            leaveRemoved()
           }}
         >
           <Icon name="trash" />
@@ -143,10 +150,10 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           on={{ item_id: item.id }}
           tell={(deed) => deedOf(here, shown, deed, item.name)}
           who_sees={say('kept_everyone')}
-          onRemoved={onLeave}
+          onRemoved={leaveRemoved}
         />
       )}
-      <NameField here={here} item={item} />
+      <NameField here={here} item={item} removed={removed} />
       <Amount here={here} shown={shown} item={item} />
       {figures === undefined ? null : (
         <p class="soft">

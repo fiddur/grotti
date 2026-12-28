@@ -6,7 +6,7 @@ import { useId, useState } from 'preact/hooks'
 import type { Here } from './here.ts'
 
 import { Problem, TextField } from './form.tsx'
-import { useWritten } from './use-written.ts'
+import { useTyped } from './use-typed.ts'
 
 export const AmountField = ({
   here: { say },
@@ -23,7 +23,7 @@ export const AmountField = ({
 }) => {
   const [isWrong, setWrong] = useState(false)
   const problem = useId()
-  const { value, write, save } = useWritten({
+  const { value, write, save } = useTyped({
     now,
     send: (text) => {
       const quantity = text === '' ? null : readQuantity(text)

@@ -20,6 +20,14 @@ class NameWrittenTest {
     }
 
     @Test
+    fun `a space after the name does not undo what others change`() {
+        assertEquals(NameWritten("Green tea") to null, NameWritten("Tea").write("Tea ").follow("Green tea").done("Green tea"))
+
+        val sent = NameWritten("Tea").write("Black tea ").done("Tea").first
+        assertNull(sent.write("Black tea").done("Tea").second)
+    }
+
+    @Test
     fun `nothing is sent without a name, or when it is the same`() {
         assertEquals(NameWritten("Tea") to null, NameWritten("Tea").write(" ").done("Tea"))
         assertEquals(NameWritten("Tea") to null, NameWritten("Tea").write("Tea ").done("Tea"))
