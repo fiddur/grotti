@@ -4,6 +4,7 @@ import io.github.fiddur.grotti.api.models.IcaLink
 import io.github.fiddur.grotti.api.models.IcaLinkState
 import io.github.fiddur.grotti.api.models.IcaList
 import io.github.fiddur.grotti.api.models.IcaStatus
+import io.github.fiddur.grotti.api.models.IcaUnknown
 import io.github.fiddur.grotti.api.models.LinkIcaListInput
 import io.github.fiddur.grotti.api.models.Notice
 import io.github.fiddur.grotti.api.models.NoticeKind
@@ -46,6 +47,16 @@ class IcaTest {
         assertTrue(nothing.copy(available = true).of("elin").hasAnything)
         assertTrue(nothing.copy(signedIn = true).of("elin").hasAnything)
         assertTrue(nothing.copy(links = listOf(link("week", elinHere))).of("elin").hasAnything)
+    }
+
+    @Test
+    fun `what ICA got another name for came from the pantry, also for someone who does not see it`() {
+        val rice = IcaUnknown("rice", "Porridge rice", "Grötris", "thing")
+
+        assertTrue(rice.isFromPantry(seesPantry = true))
+        assertTrue(rice.copy(thingId = null).isFromPantry(seesPantry = false))
+        assertFalse(rice.copy(thingId = null).isFromPantry(seesPantry = true))
+        assertFalse(rice.copy(thingId = null, nameThere = "Porridge rice").isFromPantry(seesPantry = false))
     }
 
     @Test

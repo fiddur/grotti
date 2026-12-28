@@ -20,7 +20,7 @@ export const IcaUnknownSchema = named(
       .string()
       .nullable()
       .describe(
-        'The thing in the pantry whose Swedish name ICA gets. Null when the name on the list is what to change',
+        'The thing in the pantry that ICA gets the name of. Null when the name on the list is what to change, and for those who may not see the pantry. If name_there then differs from name, it came from the pantry',
       ),
   }),
 )

@@ -4,6 +4,7 @@ import io.github.fiddur.grotti.api.models.IcaLink
 import io.github.fiddur.grotti.api.models.IcaLinkState
 import io.github.fiddur.grotti.api.models.IcaList
 import io.github.fiddur.grotti.api.models.IcaStatus
+import io.github.fiddur.grotti.api.models.IcaUnknown
 import io.github.fiddur.grotti.api.models.LinkIcaListInput
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Notice
@@ -40,6 +41,9 @@ fun ListSummary.icaWaitsFor(personId: String?): IcaWaitsFor? = when {
     icaThrough != null && icaThrough?.id == personId -> IcaWaitsFor.You
     else -> IcaWaitsFor.Other(icaThrough?.name)
 }
+
+/** Whether ICA got the name from the pantry. The server does not say which thing it is to those who do not see the pantry. */
+fun IcaUnknown.isFromPantry(seesPantry: Boolean): Boolean = thingId != null || (!seesPantry && nameThere != name)
 
 /** That ICA wants a new sign-in. Without a list it is about all of them. */
 val Notice.isAboutIcaSignIn: Boolean

@@ -124,7 +124,7 @@ fun IcaScreen(account: Account, listId: String, ways: Ways) {
                     if (!it.available) Problem(stringResource(R.string.ica_off))
                     if (link != null) {
                         Linked(account, list, link, about.personId, it, status.put, status.again, onStopped = onBack) {
-                            NotKnown(link.notPlaced.orEmpty(), { one -> one.placeToChange(listId, about.seesPantry) }, ways.openItem)
+                            NotKnown(link.notPlaced.orEmpty(), listId, about.seesPantry, ways.openItem)
                         }
                     } else if (it.available) {
                         Intro(stringResource(R.string.ica_link_text))
@@ -294,9 +294,9 @@ private fun Mark(state: IcaLinkState) {
 }
 
 private fun IcaUnknown.placeToChange(listId: String, seesPantry: Boolean): ToOpen? {
-    val thing = thingId ?: return ToOpen.OnList(listId, itemId)
+    if (!isFromPantry(seesPantry)) return ToOpen.OnList(listId, itemId)
 
-    return if (seesPantry) ToOpen.InPantry(thing) else null
+    return thingId?.takeIf { seesPantry }?.let { ToOpen.InPantry(it) }
 }
 
 /**
@@ -304,9 +304,10 @@ private fun IcaUnknown.placeToChange(listId: String, seesPantry: Boolean): ToOpe
  * ICA got that from the pantry, and is changed there by those who see it.
  */
 @Composable
-private fun NotKnown(items: List<IcaUnknown>, placeOf: (IcaUnknown) -> ToOpen?, onOpen: (ToOpen) -> Unit) {
+private fun NotKnown(items: List<IcaUnknown>, listId: String, seesPantry: Boolean, onOpen: (ToOpen) -> Unit) {
     if (items.isEmpty()) return
-    val (onList, inPantry) = items.partition { it.thingId == null }
+    val (inPantry, onList) = items.partition { it.isFromPantry(seesPantry) }
+    val placeOf = { one: IcaUnknown -> one.placeToChange(listId, seesPantry) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.ica_not_known), Modifier.semantics { heading() }, style = Type.heading)
