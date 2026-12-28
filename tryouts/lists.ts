@@ -6,11 +6,13 @@ import {
   add,
   backToList,
   chooseInMenu,
+  chooseToMerge,
   comment,
   connect,
   cut,
   inGroup,
   makeList,
+  merge,
   openedList,
   openItem,
   openList,
@@ -164,7 +166,7 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   ok(true, 'whoever made the list brings it back, with what was on it')
 }
 
-const changed = async (ok: Ok, { page }: Shopper) => {
+const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openList(page, FOOD)
   await openItem(page, 'coffee')
   await page.getByRole('button', { name: 'Name and section' }).click()
@@ -173,6 +175,19 @@ const changed = async (ok: Ok, { page }: Shopper) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await inGroup(page, 'Drinks', 'dark coffee').waitFor()
   ok(true, 'a thing gets another name and section')
+
+  await backToList(page)
+  await add(page, '1 packet coffee')
+  await openItem(page, 'coffee')
+  await chooseToMerge(page, 'dark coffee')
+  await page.getByRole('dialog').getByRole('radio', { name: 'dark coffee' }).check()
+  await page.getByText('It becomes dark coffee, 4 packets.').waitFor()
+  await shoot(page, 'merge')
+  await merge(page)
+  await backToList(page)
+  await inGroup(page, 'Drinks', 'dark coffee').getByText('4 packets').waitFor()
+  await thing(page, 'coffee').waitFor({ state: 'detached' })
+  ok(true, 'two rows that are the same thing are made one, with the amounts added up')
 
   await chooseInMenu(page, 'Add from a recipe')
   await page.getByRole('heading', { level: 1, name: 'Recipes' }).waitFor()
@@ -293,6 +308,6 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await inTwoTabs(ok, people[0])
   await withoutAPlaceToKeep(ok, people[0])
   await twoDialogs(ok, ...people)
-  await changed(ok, people[0])
+  await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
 }
