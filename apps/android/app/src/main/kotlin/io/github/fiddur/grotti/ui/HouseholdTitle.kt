@@ -40,10 +40,10 @@ import kotlinx.coroutines.launch
 
 /** The household whose lists are shown. With more than one it opens a sheet to choose from. */
 @Composable
-fun HouseholdTitle(account: Account, overview: Overview?) {
+fun HouseholdTitle(account: Account, overview: Overview?, without: String) {
     val context = LocalContext.current
     val chosen = overview?.household
-    val name = chosen?.name ?: stringResource(R.string.lists)
+    val name = chosen?.name ?: without
     var isChoosing by rememberSaveable { mutableStateOf(false) }
 
     if (overview == null || overview.households.size < 2) {

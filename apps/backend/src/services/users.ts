@@ -1,6 +1,6 @@
 import type { ServerRole, User } from '@grotti/shared'
 
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull, ne } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { Viewer } from '../gateway/viewer.ts'
@@ -100,7 +100,11 @@ const inCareOf = (db: Database, viewer: Viewer, account_id: string): AccountRow 
 }
 
 const takeServerRight = (db: Database, account_id: string): void => {
-  const theirs = db.select().from(connection).where(eq(connection.account_id, account_id)).all()
+  const theirs = db
+    .select()
+    .from(connection)
+    .where(and(eq(connection.account_id, account_id), ne(connection.kind, 'phone')))
+    .all()
   for (const { id, rights } of theirs) {
     db.update(connection)
       .set({ rights: rights.filter((right) => right !== 'server:write') })

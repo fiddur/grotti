@@ -50,6 +50,20 @@ describe('the settings of the server', () => {
     })
   })
 
+  it('list each Byggvir once, by the name of its server', async () => {
+    const { set, answer } = openServer()
+    const written = [
+      'https://byggvir.example/',
+      'https://Byggvir.example/recept|a',
+      'https://byggvir.example:8443',
+    ]
+
+    expect(await set({ byggvir_addresses: written })).toMatchObject({
+      byggvir_addresses: ['https://byggvir.example', 'https://byggvir.example:8443'],
+    })
+    expect(await answer({ byggvir_addresses: ['mailto:byggvir@example.org'] })).toBe('bad_request')
+  })
+
   it('turn on only what has all it needs', async () => {
     const { set, answer, keepSecret } = openServer()
     expect(await answer({ google_on: true, google_client_id: 'grotti' })).toBe('conflict')

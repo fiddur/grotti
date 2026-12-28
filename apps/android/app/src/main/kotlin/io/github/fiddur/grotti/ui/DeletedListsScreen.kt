@@ -23,13 +23,8 @@ import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.Contact
-import io.github.fiddur.grotti.core.instantOf
-import java.time.LocalDate
-import java.time.ZoneId
 
 private const val KEPT_DAYS = 30L
-
-private fun dayOf(at: String): LocalDate = instantOf(at).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /** Only the server has these, so they are read each time. */
 @Composable
@@ -37,7 +32,7 @@ fun DeletedListsScreen(account: Account, onRestored: (listId: String) -> Unit, o
     val contact by account.live.contact.collectAsStateWithLifecycle()
     var found by remember { mutableStateOf<List<ListSummary>?>(null) }
     val reading = asking<List<ListSummary>>(account) { lists -> found = lists.sortedByDescending { it.deletedAt } }
-    val restoring = asking(account, onRestored)
+    val restoring = asking(account, onDone = onRestored)
     val gone = found
 
     LaunchedEffect(contact) {

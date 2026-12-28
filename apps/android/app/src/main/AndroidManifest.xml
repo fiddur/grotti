@@ -46,7 +46,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="grotti" android:host="connect" />
+                <data android:scheme="grotti" />
+                <data android:host="connect" />
+                <data android:host="join" />
             </intent-filter>
         </activity>
         <activity

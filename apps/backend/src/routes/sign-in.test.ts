@@ -58,6 +58,7 @@ describe('the first start', () => {
       needs_setup: true,
       signed_in: false,
       address: null,
+      android_app_id: 'io.github.fiddur.grotti',
     })
 
     const { status, authenticator } = await browser.register(door)

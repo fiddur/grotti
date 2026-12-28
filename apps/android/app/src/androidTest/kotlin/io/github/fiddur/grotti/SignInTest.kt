@@ -87,7 +87,8 @@ class SignInTest {
         val again = requireNotNull(phone.account.value).startSignIn().toUri().getQueryParameter("state")
         comeBack("code=code&state=$again&iss=${madeUp.address}")
         rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
-        rule.onNodeWithContentDescription(say(R.string.this_phone)).performClick()
+        rule.onNodeWithContentDescription(say(R.string.your_account)).performClick()
+        press(R.string.this_phone)
         waitFor(R.string.signed_in_as, "Elin", madeUp.address.removePrefix("http://"))
     }
 

@@ -58,6 +58,12 @@ the address, or scan the code on `/app`.
 The app is the client `grotti-android` of the server's [sign-in for apps](API.md), and never sees a passkey. It saves a
 new refresh token before it uses the access token that came with it, since the old one stops working.
 
+An invitation is `<the server>/join#<token>`. Its page has "Open in the app", which is the link
+`grotti://join?address=<the server>&token=<token>`, and people can also scan or paste the invitation in the app. The
+server says which app to open: `APK_ID` is the id of the app that it carries. Someone who is signed in joins in the app.
+Someone new goes to the invitation's page in the browser and makes an account, and that page then goes on to sign in the
+phone too. The phone keeps the invitation until it is used or turned down.
+
 When the server ends the sign-in, the lists stay on the phone until the same person signs in again. Someone else gets a
 phone without them.
 
@@ -82,6 +88,20 @@ phone without them.
   fails at five times, while others get through, counts as refused.
 - What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.
+
+## What it does not do
+
+The app is to have the same functions as the web. `equal-functions.test.ts` in the backend compares which operations each of
+them uses, and which addresses only the web asks. Every difference needs a reason there. The pantry and recipes are not
+in the app yet, and come next. These are the differences that will stay:
+
+- The first start, signing in, adding a way to sign in and saying yes to another app happen in the browser.
+- The secrets of Google, a sign-in service and a mail server are only given in the browser. The app can turn them on and
+  off once they are set up.
+
+What is not a list needs a connection: sharing, the household, the account and the server. Those pages are read again
+when someone comes back to them, also from the browser. What is shown once, such as a new API key, is never written to
+the phone.
 
 ## How it updates
 

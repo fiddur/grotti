@@ -276,6 +276,12 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         forgetUnread(Kind.HOUSEHOLD, household.id)
     }
 
+    /** What was answered to a change may be older than what has been read since, so it is shown now and read again. */
+    fun show(household: Household) = write {
+        saveHousehold(household)
+        mark(Kind.HOUSEHOLD, household.id, done = 0)
+    }
+
     fun take(changes: List<Change>) = write { changes.forEach(::takeOne) }
 
     /** Only when all of it is here, since what is done from now on says that it was known. */

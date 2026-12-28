@@ -276,6 +276,24 @@ private fun NoticeCard(account: Account, notice: Notice, onOpen: (ToOpen) -> Uni
             )
         }
 
+        NoticeKind.SIGN_IN_LINK_MADE -> {
+            val who = notice.by?.name ?: stringResource(R.string.someone)
+
+            Notice(
+                Icons.key,
+                stringResource(R.string.notice_link, who),
+                stringResource(R.string.notice_link_text, dayText(dayOf(notice.at)), who),
+            ) {
+                asking.problem?.let { Problem(it) }
+                PlainButton(
+                    stringResource(R.string.understood),
+                    understood,
+                    Modifier.fillMaxWidth(),
+                    enabled = contact == Contact.GOOD && !asking.isBusy,
+                )
+            }
+        }
+
         else -> Unit
     }
 }

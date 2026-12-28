@@ -19,5 +19,5 @@ it('refuses a port that is not one', () => {
 })
 
 it('takes an empty setting as one that is not made', () => {
-  expect(readConfig({ PORT: '', SOURCE_URL: '' })).toEqual(readConfig({}))
+  expect(readConfig({ PORT: '', SOURCE_URL: '', APK_ID: '' })).toEqual(readConfig({}))
 })

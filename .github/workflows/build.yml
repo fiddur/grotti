@@ -228,6 +228,7 @@ jobs:
           build-args: |
             BUILD_SHA=${{ github.sha }}
             GROTTI_VERSION=${{ needs.android.outputs.version }}
+            APK_ID=io.github.fiddur.grotti${{ github.ref != 'refs/heads/main' && '.develop' || '' }}
           tags: ${{ env.TRIED }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

@@ -16,6 +16,7 @@ import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.PhoneLink
 import io.github.fiddur.grotti.core.ServerClock
+import io.github.fiddur.grotti.core.ServerState
 import io.github.fiddur.grotti.core.SignInAnswer
 import io.github.fiddur.grotti.core.SignInStarted
 import io.github.fiddur.grotti.core.Sql
@@ -26,6 +27,7 @@ import io.github.fiddur.grotti.core.TokenKeeper
 import io.github.fiddur.grotti.core.TokenShelf
 import io.github.fiddur.grotti.core.Tokens
 import io.github.fiddur.grotti.core.Waiting
+import io.github.fiddur.grotti.core.askState
 import io.github.fiddur.grotti.core.authorOf
 import io.github.fiddur.grotti.core.chosen
 import io.github.fiddur.grotti.core.inOrder
@@ -88,7 +90,7 @@ private class SavedTokens(private val saved: SharedPreferences, private val addr
 }
 
 class Account(
-    private val address: String,
+    val address: String,
     private val saved: SharedPreferences,
     sql: Sql,
     client: OkHttpClient,
@@ -121,6 +123,9 @@ class Account(
 
     /** Changes are saved one after the other, in the order that they were made. */
     private val desk = Dispatchers.IO.limitedParallelism(1)
+
+    /** By the server's clock. */
+    fun now(): Instant = clock.now()
 
     /** As the author of what is done here. */
     val me: Author?
@@ -184,6 +189,8 @@ class Account(
             }
         }
     }
+
+    suspend fun askState(): ServerState = askState(own, address)
 
     suspend fun signInWith(link: PhoneLink): SigningIn = take(tokenDesk.withPhoneLink(link.code, phoneName))
 

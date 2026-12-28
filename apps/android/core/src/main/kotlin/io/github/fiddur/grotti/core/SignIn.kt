@@ -40,7 +40,7 @@ fun signInPage(started: SignInStarted, back: String, phone: String): String =
         .build()
         .toString()
 
-private fun fieldsIn(address: String): Map<String, String> =
+internal fun fieldsIn(address: String): Map<String, String> =
     (runCatching { URI(address).rawQuery }.getOrNull() ?: "")
         .split("&")
         .filter { "=" in it }

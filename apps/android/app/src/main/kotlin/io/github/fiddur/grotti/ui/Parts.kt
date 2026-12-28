@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.R
@@ -190,6 +191,8 @@ fun Field(
     longest: Int = 200,
     isWrong: Boolean = false,
     enterKey: ImeAction = ImeAction.Done,
+    kind: KeyboardType = KeyboardType.Text,
+    below: String? = null,
     onEnter: () -> Unit,
 ) = OutlinedTextField(
     value = value,
@@ -198,17 +201,29 @@ fun Field(
     textStyle = Type.body,
     label = label?.let { { Text(it) } },
     placeholder = placeholder?.let { { Text(it) } },
+    supportingText = below?.let { { Text(it, style = Type.small) } },
     isError = isWrong,
     singleLine = true,
     shape = RoundedCornerShape(10.dp),
-    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = enterKey),
+    keyboardOptions = KeyboardOptions(
+        capitalization = if (kind == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+        autoCorrectEnabled = kind == KeyboardType.Text,
+        keyboardType = kind,
+        imeAction = enterKey,
+    ),
     keyboardActions = KeyboardActions(onAny = { onEnter() }),
     colors = fieldColors(),
 )
 
 /** One of a few, all of them in sight. */
 @Composable
-fun <One> Choice(label: String, options: List<Pair<One, String>>, chosen: One, onChoose: (One) -> Unit) =
+fun <One> Choice(
+    label: String,
+    options: List<Pair<One, String>>,
+    chosen: One,
+    enabled: Boolean = true,
+    onChoose: (One) -> Unit,
+) =
     Column(Modifier.fillMaxWidth()) {
         GroupName(label)
         Surface(shape = RoundedCornerShape(14.dp), color = colors.surface, contentColor = colors.text) {
@@ -218,7 +233,7 @@ fun <One> Choice(label: String, options: List<Pair<One, String>>, chosen: One, o
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
-                            .selectable(one == chosen, role = Role.RadioButton, onClick = { onChoose(one) })
+                            .selectable(one == chosen, enabled, role = Role.RadioButton, onClick = { onChoose(one) })
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -271,6 +286,7 @@ fun Line(
     text: String? = null,
     enabled: Boolean = true,
     isWarning: Boolean = false,
+    beside: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)?,
 ) = Row(
     Modifier
@@ -291,6 +307,7 @@ fun Line(
         Text(title, style = Type.strong, color = color)
         if (text != null) Text(text, style = Type.small, color = colors.textSoft)
     }
+    beside?.invoke()
 }
 
 @Composable

@@ -154,6 +154,16 @@ describe('someone who is no longer trusted', () => {
     expect(await answerTo(app, 'list_users', {})).toBe('not_allowed')
     expect(await answerTo(olle, 'list_users', {})).toBe('yes')
   })
+
+  it('has it back on their own phone when they become admin again', async () => {
+    const { deps, ask, answerTo, sten, olle } = openServer()
+    const phone = makeApp(deps, olle, { kind: 'phone', rights: ['server:write', 'account:write'] })
+    await ask(sten, 'set_user_role', { account_id: olle.id, role: 'user' })
+    expect(await answerTo(phone, 'list_users', {})).toBe('not_allowed')
+
+    await ask(sten, 'set_user_role', { account_id: olle.id, role: 'admin' })
+    expect(await answerTo(phone, 'list_users', {})).toBe('yes')
+  })
 })
 
 describe('the list of people', () => {
