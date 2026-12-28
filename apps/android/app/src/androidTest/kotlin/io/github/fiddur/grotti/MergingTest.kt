@@ -51,7 +51,7 @@ class MergingTest {
             val list = elin.lists.createList(CreateListInput(LIST, homeId)).list
             elin.items.addItems(
                 list.id,
-                AddItemsInput(listOf(NewItem(SYRUP, amount = 1.0, unit = "l"), NewItem(CORDIAL, amount = 2.0, unit = "l"))),
+                AddItemsInput(listOf(NewItem(SYRUP, amount = 1.0, unit = "l"), NewItem(CORDIAL, amount = 5.0, unit = "l"))),
             )
             list.id
         }
@@ -98,6 +98,7 @@ class MergingTest {
         signIn(phoneLink())
         press(LIST)
         press(CORDIAL)
+        write(R.string.amount, "2 l")
         press(R.string.merge)
         waitFor(R.string.merge_which)
         press(SYRUP)
