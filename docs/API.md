@@ -271,6 +271,8 @@ the person connects it again.
 
 ## Keeping a list up to date
 
+![A list that Sage Burner keeps up to date, with what is needed, what is at home and what is left to buy](images/needs.png)
+
 An app that plans, such as a meal planner for a camp, can keep what it needs on a list with `replace_needs`. It sends
 everything, every time something changes:
 

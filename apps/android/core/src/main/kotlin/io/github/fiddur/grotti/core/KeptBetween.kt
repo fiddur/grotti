@@ -22,7 +22,7 @@ sealed interface Between {
     data object Me : Between
 
     /** Without a name when it is not known. */
-    data class Other(val name: String?) : Between
+    data class Other(val name: String?, val through: String? = null) : Between
 }
 
 /** Somebody said that there is no more of it, rather than removing it. */
@@ -46,7 +46,7 @@ fun Kept.between(me: Author?): KeptBetween {
     val changer = others.find { it.isMe() } ?: others.firstOrNull()
 
     return KeptBetween(
-        if (removal.by.isMe()) Between.Me else Between.Other(removal.by.name),
-        if (changer?.isMe() == true) Between.Me else Between.Other(changer?.name),
+        if (removal.by.isMe()) Between.Me else Between.Other(removal.by.name, removal.by.actingThrough),
+        if (changer?.isMe() == true) Between.Me else Between.Other(changer?.name, changer?.actingThrough),
     )
 }

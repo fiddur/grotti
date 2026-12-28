@@ -42,7 +42,7 @@ private fun OneComment(comment: Comment, isMine: Boolean, now: Instant, onDelete
         Avatar(comment.by, 34.dp)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(comment.by.name, Modifier.weight(1f, fill = false), style = Type.strong)
+                Text(nameOf(comment.by), Modifier.weight(1f, fill = false), style = Type.strong)
                 Text(momentText(comment.at, now), style = Type.small, color = colors.textSoft)
             }
             Text(comment.text)

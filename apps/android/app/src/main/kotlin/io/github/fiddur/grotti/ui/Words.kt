@@ -8,13 +8,17 @@ import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
+import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Between
 import io.github.fiddur.grotti.core.DoneTo
+import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.HowOften
+import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.KeptBetween
 import io.github.fiddur.grotti.core.LastChanged
 import io.github.fiddur.grotti.core.Showing
+import io.github.fiddur.grotti.core.actingThrough
 import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
 import io.github.fiddur.grotti.core.lastChanged
@@ -110,7 +114,48 @@ fun textOf(howOften: HowOften): String = when (howOften) {
 }
 
 @Composable
-private fun nameOf(one: Between): String = (one as? Between.Other)?.name ?: stringResource(R.string.someone)
+private fun nameOf(one: Between): String {
+    val name = (one as? Between.Other)?.name ?: return stringResource(R.string.someone)
+
+    return throughApp(name, one.through)
+}
+
+@Composable
+fun throughApp(name: String, app: String?): String =
+    if (app == null) name else stringResource(R.string.through_app, name, app)
+
+@Composable
+fun nameOf(by: Author): String = throughApp(by.name, by.actingThrough)
+
+@Composable
+fun textOf(figures: Figures, reasons: List<String>, showing: Showing): String {
+    val (needed, home, bought) = figures
+    val neededText = when {
+        needed.isNotEmpty() -> stringResource(R.string.needed_amount, showQuantities(needed, showing))
+        reasons.isNotEmpty() -> reasons.joinToString()
+        else -> stringResource(R.string.needed_plain)
+    }
+    val boughtText = when {
+        bought == null -> null
+        bought.isEmpty() -> stringResource(R.string.bought_plain)
+        else -> stringResource(R.string.bought_amount, showQuantities(bought, showing))
+    }
+
+    return listOfNotNull(neededText, home?.let { textOf(it, showing) }, boughtText).joinToString()
+}
+
+@Composable
+private fun textOf(home: InPantry, showing: Showing): String = when (home) {
+    InPantry.Missing -> stringResource(R.string.missing_at_home)
+
+    is InPantry.There -> when {
+        home.atHome.hasAmount -> stringResource(R.string.at_home, textOf(home.atHome, showing))
+        home.isNotCounted -> stringResource(R.string.not_counted_at_home)
+        home.atHome.level == StockLevel.PLENTY -> stringResource(R.string.plenty_at_home)
+        home.atHome.level == StockLevel.OUT -> stringResource(R.string.not_at_home)
+        else -> stringResource(R.string.some_at_home)
+    }
+}
 
 @Composable
 fun textOf(kept: KeptBetween): String = when {
@@ -123,7 +168,7 @@ fun textOf(kept: KeptBetween): String = when {
 
 @Composable
 fun whoIs(by: Author, me: Author?): String =
-    if (me != null && by.isSamePersonAs(me)) stringResource(R.string.you_name) else by.name
+    if (me != null && by.isSamePersonAs(me)) stringResource(R.string.you_name) else nameOf(by)
 
 @Composable
 fun textOf(done: DoneTo, name: String, me: Author?, showing: Showing): String {

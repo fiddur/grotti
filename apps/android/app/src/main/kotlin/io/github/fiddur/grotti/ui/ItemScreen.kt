@@ -38,17 +38,27 @@ import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPart
 import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Quantity
+import io.github.fiddur.grotti.core.Figures
+import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NewDetails
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
-import io.github.fiddur.grotti.core.isSamePersonAs
+import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.readQuantity
+import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.showQuantities
 import java.time.Instant
 
 @Composable
-fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -> Unit, onBack: () -> Unit) {
+fun ItemScreen(
+    account: Account,
+    listId: String,
+    itemId: String,
+    onDetails: () -> Unit,
+    onThing: (thingId: String) -> Unit,
+    onBack: () -> Unit,
+) {
     val found by account.here(listId) { open(listId) }
     val open = found ?: return
     val shown = open.shown
@@ -91,6 +101,7 @@ fun ItemScreen(account: Account, listId: String, itemId: String, onDetails: () -
                 }
             }
             Amount(item, showing, make)
+            item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
             PlainButton(stringResource(R.string.name_and_section), onDetails)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
@@ -105,7 +116,7 @@ private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
     return if (item.addedBy.isMe(me)) {
         stringResource(R.string.item_where_you, section)
     } else {
-        stringResource(R.string.item_where, section, item.addedBy.name)
+        stringResource(R.string.item_where, section, nameOf(item.addedBy))
     }
 }
 
@@ -118,6 +129,16 @@ private fun Amount(item: Item, showing: Showing, make: Make) {
 
     AmountField(held, stringResource(R.string.amount))
 }
+
+@Composable
+private fun WhatIsNeeded(figures: Figures, reasons: List<String>, showing: Showing, onThing: (thingId: String) -> Unit) =
+    Column {
+        val home = figures.home
+        Text(textOf(figures, reasons, showing), color = colors.textSoft)
+        if (home is InPantry.There && home.isNotCounted) {
+            TextAction(stringResource(R.string.count_first), { onThing(home.thingId) })
+        }
+    }
 
 @Composable
 private fun Parts(item: Item, me: Author?, showing: Showing) {
@@ -137,7 +158,7 @@ private fun Part(part: ItemPart, me: Author?, showing: Showing) {
     val name = part.label ?: when {
         part.kind != ItemPartKind.TOTAL -> whoIs(part.by, me)
         part.by.isMe(me) -> stringResource(R.string.written_by_you)
-        else -> stringResource(R.string.written_by, part.by.name)
+        else -> stringResource(R.string.written_by, nameOf(part.by))
     }
     val amount = part.amount?.let { showQuantities(listOf(Quantity(it, part.unit)), showing) }
 
@@ -150,7 +171,11 @@ private fun Part(part: ItemPart, me: Author?, showing: Showing) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (part.label == null) Avatar(part.by, 28.dp) else Drawing(Icons.recipes)
+        when {
+            part.label == null -> Avatar(part.by, 28.dp)
+            part.kind == ItemPartKind.NEED -> Drawing(Icons.link)
+            else -> Drawing(Icons.recipes)
+        }
         Column(Modifier.weight(1f)) {
             Text(name, color = if (url == null) colors.text else colors.link)
             if (pages.isMissing) Problem(stringResource(R.string.no_browser))

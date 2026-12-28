@@ -180,7 +180,17 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
         />
       )}
       <Amount here={here} shown={shown} item={item} />
-      {figures === undefined ? null : <p class="soft">{figuresIn(here, figures)}</p>}
+      {figures === undefined ? null : (
+        <p class="soft">
+          {figuresIn(here, figures)}
+          {figures.home?.is === 'not_counted' ? (
+            <>
+              {'. '}
+              <a href={`/pantry/things/${figures.home.thing_id}`}>{say('count_first')}</a>
+            </>
+          ) : null}
+        </p>
+      )}
       <div class="buttons">
         <Button onClick={() => setChanging(true)}>{say('name_and_section')}</Button>
       </div>

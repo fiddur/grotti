@@ -108,7 +108,7 @@ fun aboutThing(
         isCutOff && thing.id in shown.unsent -> stringResource(R.string.not_sent_yet)
         others.isNotEmpty() -> alsoIn(shown, others)
         onLists.isNotEmpty() -> onListsText(onLists)
-        comment != null -> "${comment.by.name}: ${comment.text}"
+        comment != null -> "${nameOf(comment.by)}: ${comment.text}"
         else -> null
     }
 }
@@ -122,8 +122,8 @@ fun keptText(thing: Thing, me: Author?): String? = thing.kept?.let { kept ->
 private fun usedUpText(kept: KeptBetween, me: Author?): String {
     val someone = stringResource(R.string.someone)
     val (remover, changer) = kept
-    val who = if (remover is Between.Other) remover.name ?: someone else stringResource(R.string.you_name)
-    val other = if (changer is Between.Other) changer.name else me?.name
+    val who = if (remover is Between.Other) throughApp(remover.name ?: someone, remover.through) else stringResource(R.string.you_name)
+    val other = if (changer is Between.Other) changer.name?.let { throughApp(it, changer.through) } else me?.name
 
     return stringResource(R.string.used_up_by_changed_by, who, other ?: someone)
 }
@@ -152,7 +152,7 @@ fun whoDid(stock: Stock, me: Author?, now: Instant): String {
         HowLast.USED_UP -> R.string.used_up_by_you to R.string.used_up_by
     }
 
-    return if (last.by.isMe(me)) stringResource(byYou, time) else stringResource(by, last.by.name, time)
+    return if (last.by.isMe(me)) stringResource(byYou, time) else stringResource(by, nameOf(last.by), time)
 }
 
 @Composable

@@ -125,6 +125,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   them uses, and each needs a reason there.
 - In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what
   only the server has, `asking` changes it, and `keeping` holds what must not be written to the phone, such as a new key.
+- What a row says about what an app needs is worked out in `lists/figures.ts` on the web and in `core/Figures.kt` in the
+  Android app. Name people with `nameOf`, which also tells the app that someone without an account acted through.
 - `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
   what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
   are tested without a phone.
