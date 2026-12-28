@@ -23,7 +23,7 @@ import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.UpdateListInput
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.language
-import io.github.fiddur.grotti.core.languages
+import io.github.fiddur.grotti.core.namesIn
 
 @Composable
 fun ListSettingsScreen(account: Account, listId: String, onBack: () -> Unit) {
@@ -79,7 +79,7 @@ private fun Settings(account: Account, list: ListSummary, onDone: () -> Unit) {
         )
         Select(
             stringResource(R.string.names_lang),
-            listOf(ListLang.AS_WRITTEN.value to stringResource(R.string.names_as_written)) + languageOptions(languages),
+            listOf(ListLang.AS_WRITTEN.value to stringResource(R.string.names_as_written)) + languageOptions(namesIn),
             lang,
             Modifier.fillMaxWidth(),
         ) { lang = it }

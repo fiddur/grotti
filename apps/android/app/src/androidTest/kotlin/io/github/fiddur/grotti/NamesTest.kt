@@ -64,7 +64,7 @@ class NamesTest {
     private fun leave() = runBlocking { rule.activity.phone.leaveServer() }
 
     private fun english(): Pair<String, String> {
-        val name = Locale.ENGLISH.getDisplayLanguage(Locale.forLanguageTag(hands.say(R.string.date_language)))
+        val name = Locale.ENGLISH.getDisplayLanguage(Locale.forLanguageTag(hands.say(R.string.language_tag)))
 
         return name to name.replaceFirstChar { it.uppercase() }
     }

@@ -32,7 +32,7 @@ import io.github.fiddur.grotti.core.OnList
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownPantry
 import io.github.fiddur.grotti.core.WrittenItem
-import io.github.fiddur.grotti.core.languages
+import io.github.fiddur.grotti.core.namesIn
 import io.github.fiddur.grotti.core.nameKey
 import io.github.fiddur.grotti.core.namesAfter
 import io.github.fiddur.grotti.core.namesBeside
@@ -253,7 +253,7 @@ private fun writing(first: String): Written {
 @Composable
 private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, onSave: (NewThingDetails?) -> Unit) {
     val name = writing(thing.name)
-    val namesIn = languages.map { lang ->
+    val inEach = namesIn.map { lang ->
         lang to writing(thing.langNames.orEmpty().find { it.lang == lang }?.name.orEmpty())
     }
     var asksIn by rememberSaveable { mutableStateOf(thing.namesToAskFor(lists).map { it.lang.value }) }
@@ -276,7 +276,7 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
         if (problem == null && name.now.isNotBlank()) {
             val change = NewThingDetails(
                 name = name.now.trim().takeIf { name.isNew },
-                langNames = namesIn.filter { (_, written) -> written.isNew }
+                langNames = inEach.filter { (_, written) -> written.isNew }
                     .map { (lang, written) -> LangName(lang, written.now.trim()) }
                     .ifEmpty { null },
                 otherNames = names.takeIf { otherNames.isNew },
@@ -290,7 +290,7 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
     }
 
     Field(name.now, { name.now = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.name), onEnter = save)
-    namesIn.filter { (lang) -> lang.value in asksIn }.forEach { (lang, written) ->
+    inEach.filter { (lang) -> lang.value in asksIn }.forEach { (lang, written) ->
         Field(
             written.now,
             { written.now = it },
@@ -300,10 +300,10 @@ private fun Details(shown: ShownPantry, thing: Thing, lists: List<ListSummary>, 
             onEnter = save,
         )
     }
-    if (languages.any { it.value !in asksIn }) {
+    if (namesIn.any { it.value !in asksIn }) {
         Select(
             stringResource(R.string.add_name_in),
-            listOf("" to stringResource(R.string.which_lang)) + languageOptions(languages.filter { it.value !in asksIn }),
+            listOf("" to stringResource(R.string.which_lang)) + languageOptions(namesIn.filter { it.value !in asksIn }),
             "",
             Modifier.fillMaxWidth(),
         ) { if (it.isNotEmpty()) asksIn = asksIn + it }

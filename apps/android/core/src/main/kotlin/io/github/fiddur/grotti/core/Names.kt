@@ -7,13 +7,14 @@ import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.core.merge.hasId
 
-val languages: List<Lang> = Lang.entries - Lang.UNKNOWN_DEFAULT_OPEN_API
+/** The languages that a thing can have a name in. */
+val namesIn: List<Lang> = Lang.entries - Lang.UNKNOWN_DEFAULT_OPEN_API
 
 private val icaSpeaks = Lang.SV
 
 /** Null when the list shows what someone wrote, and for a language that only newer versions know. */
 val ListSummary.language: Lang?
-    get() = languages.find { it.value == lang?.value }
+    get() = namesIn.find { it.value == lang?.value }
 
 fun namesBeside(otherNames: List<String>, langNames: List<LangName>): List<String> =
     (otherNames + langNames.map { it.name }).filter { it.isNotEmpty() }.associateBy(::nameKey).values.toList()
@@ -46,7 +47,7 @@ fun Thing.namesToAskFor(lists: List<ListSummary>): List<LangName> {
     val needed = lists.filter { it.householdId == householdId }
         .flatMap { list -> listOfNotNull(list.language, icaSpeaks.takeIf { list.icaName != null }) }
 
-    return languages.mapNotNull { lang ->
+    return namesIn.mapNotNull { lang ->
         langNames.orEmpty().find { it.lang == lang } ?: LangName(lang, "").takeIf { lang in needed }
     }
 }

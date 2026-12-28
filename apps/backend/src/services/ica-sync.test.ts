@@ -130,8 +130,8 @@ describe('the first time', () => {
     expect(there.shown()).toEqual(['Smör', 'Vetemjöl', 'mjölk 2 l'])
     expect(
       items()
-        .map(({ name, name_here }) => [name, name_here])
-        .toSorted(),
+        .toSorted((one, other) => one.name.localeCompare(other.name))
+        .map(({ name, name_here }) => [name, name_here]),
     ).toEqual([
       ['Flour', undefined],
       ['Milk', undefined],

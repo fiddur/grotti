@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.core.AboutList
