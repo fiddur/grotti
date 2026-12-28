@@ -1,9 +1,11 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.ItemPart
 import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Tick
+import io.github.fiddur.grotti.api.models.Touch
 import kotlinx.serialization.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -101,6 +103,31 @@ class SpotsTest {
     }
 
     @Test
+    fun `an empty spot that is looked for is told about too`() {
+        val spots = shown.spotsLike("boxes k")
+
+        assertEquals(listOf("# Cellar", "boxes: 0", "K: ", "+ K."), told(shown.byPlace(spots) { it?.id in spots }))
+        assertEquals(
+            listOf("# Cellar", "boxes: 0", "K: ."),
+            told(shown.byPlace(spots, { _, _ -> false }) { it?.id in spots }),
+        )
+        assertFalse(shown.byPlace(spots) { it?.id in spots }.any { it is PantryRow.OfPlace && it.isLast })
+    }
+
+    @Test
+    fun `a spot is only written when counting if the thing was not known to be there`() {
+        fun written(name: String, seenIn: String) =
+            shown.spotToWrite(shown.things.single { it.name == name }, "boxes", seenIn)
+
+        assertNull(written("Rice", "a"))
+        assertNull(written("Rice", "B"))
+        assertEquals("J2", written("Rice", "J2"))
+        assertEquals("a", written("Salt", "a"))
+        assertNull(written("Barley", ""))
+        assertEquals("B", shown.spotToWrite(null, "boxes", "B"))
+    }
+
+    @Test
     fun `sorts by place and then by spot, within the room that is chosen`() {
         val there = shown.things.filterNot { it.name == "Tea" }
         val inCellar = there.filter { shown.isInRoom(it, "Cellar") }
@@ -141,11 +168,16 @@ class SpotsTest {
     @Test
     fun `what was just added can be taken back while nothing more has been done with it`() {
         val part = ItemPart("part", 1, ItemPartKind.ADDED, elin, NOON, null, null, null, null)
-        val added = item("milk", name = "Milk").copy(parts = listOf(part))
+        val adding = Touch(1, elin, NOON, Deed.ADDED, null, null, null, null)
+        val added = item("milk", name = "Milk").copy(parts = listOf(part), touches = listOf(adding))
 
         assertTrue(added.isJustAdded(listOf("milk")))
         assertFalse(added.isJustAdded(emptyList()))
         assertFalse(added.copy(ticks = listOf(Tick(2, elin, NOON))).isJustAdded(listOf("milk")))
         assertFalse(added.copy(parts = listOf(part, part)).isJustAdded(listOf("milk")))
+        for (did in listOf(Deed.AMOUNT, Deed.DETAILS)) {
+            val touched = added.copy(touches = listOf(adding, adding.copy(seq = 2, by = elin.copy(id = "olle", accountId = "olle"), did = did)))
+            assertFalse(touched.isJustAdded(listOf("milk")), "$did")
+        }
     }
 }

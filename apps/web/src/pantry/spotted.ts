@@ -43,7 +43,21 @@ export const bySpot = (
   ].filter((group) => group.held.length > 0)
 }
 
+export const onlyThese = (groups: readonly Spotted[], spots: readonly string[]): Spotted[] =>
+  spots.map((spot) => groups.find((group) => group.spot === spot) ?? { spot, held: [] })
+
 export const isSameSpot = (one: string, other: string): boolean => nameKey(one) === nameKey(other)
+
+export const spotToWrite = (
+  things: readonly Thing[],
+  place_id: string | null,
+  written: string,
+  seen_in: string,
+): { spot?: string } => {
+  const holding = spotsHolding(written, spotsIn(things, place_id))
+
+  return seen_in === '' || holding.some((one) => isSameSpot(one, seen_in)) ? {} : { spot: seen_in }
+}
 
 export const spotsNamed = (
   { things, places }: Pick<ShownPantry, 'things' | 'places'>,

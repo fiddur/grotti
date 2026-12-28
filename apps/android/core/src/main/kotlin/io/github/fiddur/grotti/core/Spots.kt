@@ -64,6 +64,13 @@ fun Thing.spotIn(placeId: String?): String = stockAt(placeId)?.spot.orEmpty()
 
 fun isSameSpot(one: String, other: String): Boolean = nameKey(one) == nameKey(other)
 
+/** The spot to write when something was seen in [seenIn], or null when it is known to be there, perhaps among others. */
+fun ShownPantry.spotToWrite(thing: Thing?, placeId: String?, seenIn: String): String? {
+    val holding = spotsHolding(thing?.spotIn(placeId).orEmpty(), spotsIn(placeId))
+
+    return seenIn.takeIf { it.isNotEmpty() && holding.none { one -> isSameSpot(one, it) } }
+}
+
 /** The spots that are called something like that, alone or after the name of their place. */
 fun ShownPantry.spotsLike(wanted: String): Map<String, List<String>> =
     places.associate { place ->

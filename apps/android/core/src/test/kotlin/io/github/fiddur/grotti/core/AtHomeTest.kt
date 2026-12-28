@@ -60,6 +60,7 @@ class AtHomeTest {
         val usedUp = counted.copy(usedUp = Removal(1, 1, olle, after, Deed.USED_UP, "larder"))
         assertEquals(LastDone(olle, after, HowLast.USED_UP), usedUp.lastDone())
         assertNull(emptyStock(null).lastDone())
+        assertNull(counted.copy(countedLevel = StockLevel.NOT_COUNTED).lastDone())
     }
 
     @Test

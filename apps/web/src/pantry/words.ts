@@ -131,23 +131,25 @@ const lastTexts = {
   used_up: { you: 'used_up_by_you', other: 'used_up_by' },
 } as const
 
-export const lastDoneTo = ({
+export const lastCountOf = ({
+  counted_level,
   counted_by,
   counted_at,
-  added,
-  used_up,
-}: Pick<Stock, 'counted_by' | 'counted_at' | 'added' | 'used_up'>):
-  | (Pick<Touch, 'by' | 'at'> & { how: HowLast })
-  | undefined => {
+}: Pick<Stock, 'counted_level' | 'counted_by' | 'counted_at'>): Pick<Touch, 'by' | 'at'> | undefined =>
+  counted_level === 'not_counted' || counted_by === null || counted_at === null
+    ? undefined
+    : { by: counted_by, at: counted_at }
+
+export const lastDoneTo = (stock: Stock): (Pick<Touch, 'by' | 'at'> & { how: HowLast }) | undefined => {
+  const { added, used_up } = stock
   if (used_up !== null) return { by: used_up.by, at: used_up.at, how: 'used_up' }
   const last = added.findLast(({ amount }) => amount === null || amount > 0)
-  if (last !== undefined && (counted_at === null || Date.parse(last.at) >= Date.parse(counted_at))) {
+  const count = lastCountOf(stock)
+  if (last !== undefined && (count === undefined || Date.parse(last.at) >= Date.parse(count.at))) {
     return { by: last.by, at: last.at, how: 'put_away' }
   }
 
-  return counted_by === null || counted_at === null
-    ? undefined
-    : { by: counted_by, at: counted_at, how: 'counted' }
+  return count === undefined ? undefined : { ...count, how: 'counted' }
 }
 
 export const whoDid = (here: Here, stock: Stock): string => {

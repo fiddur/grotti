@@ -40,11 +40,11 @@ import io.github.fiddur.grotti.core.countAgain
 import io.github.fiddur.grotti.core.countIn
 import io.github.fiddur.grotti.core.countOf
 import io.github.fiddur.grotti.core.isSameSpot
+import io.github.fiddur.grotti.core.lastCount
 import io.github.fiddur.grotti.core.merge.hasId
 import io.github.fiddur.grotti.core.merge.isThere
 import io.github.fiddur.grotti.core.read
-import io.github.fiddur.grotti.core.spotsHolding
-import io.github.fiddur.grotti.core.spotsIn
+import io.github.fiddur.grotti.core.spotToWrite
 import io.github.fiddur.grotti.core.spotsToCount
 import io.github.fiddur.grotti.core.stockAt
 import io.github.fiddur.grotti.core.toCount
@@ -194,16 +194,16 @@ private fun ToCount(
     onCount: () -> Unit,
 ) = Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val held = holdingStock(thing.id, stock, showing, make, onCount)
-    val (by, at) = stock.countedBy to stock.countedAt
+    val last = stock.lastCount()
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen)) {
             Text(thing.name, style = Type.strong)
             Text(
-                if (by == null || at == null) {
+                if (last == null) {
                     stringResource(R.string.not_counted_yet)
                 } else {
-                    stringResource(R.string.counted_when, whoIs(by, me), sinceText(at, now, isInside = true))
+                    stringResource(R.string.counted_when, whoIs(last.by, me), sinceText(last.at, now, isInside = true))
                 },
                 style = Type.small,
                 color = colors.textSoft,
@@ -234,8 +234,7 @@ private fun MoreThings(
         val known = written.known
         val stock = known?.stockAt(placeId)?.takeIf { it.isThere && written.quantity == null }
         val again = if (stock?.level == StockLevel.PLENTY) null else stock?.countAgain()
-        val isHere = spot.isEmpty() || spotsHolding(stock?.spot.orEmpty(), shown.spotsIn(placeId)).any { isSameSpot(it, spot) }
-        val newSpot = spot.takeIf { !isHere }
+        val newSpot = shown.spotToWrite(known, placeId, spot)
 
         when {
             written.name.isEmpty() -> Unit

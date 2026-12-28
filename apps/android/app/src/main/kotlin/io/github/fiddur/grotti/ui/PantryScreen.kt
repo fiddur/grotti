@@ -238,7 +238,7 @@ private fun SpotRow(row: PantryRow.OfSpot, onFold: () -> Unit) = Row(
         val hidden = Modifier.alpha(0f).clearAndSetSemantics {}
 
         Text(row.names.joinToString(" · "), if (row.isOpen) hidden else Modifier)
-        if (row.isOpen) Text(thingCount(row.names.size), style = Type.small, color = colors.textSoft)
+        if (row.isOpen || row.names.isEmpty()) Text(thingCount(row.names.size), style = Type.small, color = colors.textSoft)
     }
     Drawing(if (row.isOpen) Icons.up else Icons.down)
 }
@@ -255,7 +255,7 @@ private fun MoreInSpot(spot: String, onCount: () -> Unit, onPutIn: () -> Unit) =
 private fun ByPlaceRow(all: InPantry, row: PantryRow) = when (row) {
     is PantryRow.OfRoom -> GroupName(row.room.ifEmpty { stringResource(R.string.no_room) }, wide)
 
-    is PantryRow.OfPlace -> InCard(isFirst = true, isLast = row.count == 0, wide.padding(top = 10.dp)) {
+    is PantryRow.OfPlace -> InCard(isFirst = true, row.isLast, wide.padding(top = 10.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

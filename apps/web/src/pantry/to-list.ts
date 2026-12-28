@@ -26,8 +26,15 @@ export const listFor = (lists: readonly List[], household_id: string): List | un
   return lists.find(({ id }) => id === kept) ?? lists[0]
 }
 
-export const isJustAdded = (added: ReadonlySet<string>, { id, parts, comments, ticks }: Item): boolean =>
-  added.has(id) && parts.length === 1 && comments.length === 0 && ticks.length === 0
+export const isJustAdded = (
+  added: ReadonlySet<string>,
+  { id, parts, comments, ticks, touches }: Item,
+): boolean =>
+  added.has(id) &&
+  parts.length === 1 &&
+  comments.length === 0 &&
+  ticks.length === 0 &&
+  touches.every(({ did }) => did === 'added')
 
 export const useToList = (here: Here, household_id: string) => {
   const { live } = here

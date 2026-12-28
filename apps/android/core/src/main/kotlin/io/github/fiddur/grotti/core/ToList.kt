@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListSummary
 
@@ -12,4 +13,5 @@ fun List<ListSummary>.listFor(chosenId: String?): ListSummary? = find { it.id ==
 
 /** It can be taken back while nobody has done anything more with it. */
 fun Item.isJustAdded(added: Collection<String>): Boolean =
-    id in added && parts.size == 1 && comments.isEmpty() && ticks.isEmpty()
+    id in added && parts.size == 1 && comments.isEmpty() && ticks.isEmpty() &&
+        touches.all { it.did == Deed.ADDED }

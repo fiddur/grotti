@@ -20,9 +20,9 @@ import { countInput, thingNamed } from './amounts.ts'
 import { countAgain } from './counting.ts'
 import { PantryNotHere } from './not-here.tsx'
 import { Spot } from './spots.tsx'
-import { isSameSpot } from './spotted.ts'
+import { isSameSpot, spotToWrite } from './spotted.ts'
 import { StockAmount, StockLevel, useCounting } from './stock.tsx'
-import { findIn, howMany, pantryOf, placeName } from './words.ts'
+import { findIn, howMany, lastCountOf, pantryOf, placeName } from './words.ts'
 
 const NOWHERE = 'none'
 
@@ -46,13 +46,6 @@ const orderedAt = ({ things }: ShownPantry, place_id: string | null): string[] =
   )
 }
 
-const isHeldIn = (
-  things: readonly Thing[],
-  place_id: string | null,
-  written: string,
-  spot: string,
-): boolean => spotsHolding(written, spotsIn(things, place_id)).some((one) => isSameSpot(one, spot))
-
 const Row = ({
   here,
   pantry,
@@ -61,7 +54,7 @@ const Row = ({
   onCounted,
 }: InCount & { thing: Thing; stock: Stock; onCounted: () => void }) => {
   const { say, lang } = here
-  const { counted_by, counted_at } = stock
+  const last = lastCountOf(stock)
   const counting = useCounting({ here, thing, stock })
 
   return (
@@ -69,11 +62,11 @@ const Row = ({
       <div class="grow">
         <a href={`/pantry/things/${thing.id}`}>{thing.name}</a>
         <small>
-          {counted_by === null || counted_at === null
+          {last === undefined
             ? say('not_counted_yet')
             : say('counted_when', {
-                who: whoIs(here, counted_by),
-                when: sinceOf(counted_at, { lang, say }, 'inside'),
+                who: whoIs(here, last.by),
+                when: sinceOf(last.at, { lang, say }, 'inside'),
               })}
         </small>
       </div>
@@ -107,11 +100,13 @@ const More = ({
   }
   const seenAgain = ({ id, name }: Thing, there: Stock) => {
     const counted = there.level === 'plenty' ? undefined : countAgain(there)
-    const is_elsewhere = spot !== '' && !isHeldIn(things, place_id, there.spot, spot)
-    if (counted === undefined && !is_elsewhere) return finish(undefined, say('listed_already', { name }))
+    const elsewhere = spotToWrite(things, place_id, there.spot, spot)
+    if (counted === undefined && elsewhere.spot === undefined) {
+      return finish(undefined, say('listed_already', { name }))
+    }
     void live.make({
       operation: 'set_stock',
-      input: { thing_id: id, place_id, ...(is_elsewhere ? { spot } : {}), ...counted },
+      input: { thing_id: id, place_id, ...elsewhere, ...counted },
     })
 
     return counted === undefined
@@ -123,12 +118,13 @@ const More = ({
     const { name, amount, unit } =
       known === undefined ? readItem(text) : { name: known.name, amount: null, unit: null }
     if (name === '') return undefined
-    const there = known === undefined ? undefined : stockAt(known, place_id)
+    const counted = known ?? thingNamed(things, name)
+    const there = counted === undefined ? undefined : stockAt(counted, place_id)
     if (known !== undefined && there !== undefined && isThere(there)) return seenAgain(known, there)
     const id = newId()
     const stock = {
       ...(place_id === null ? {} : { place_id }),
-      ...(spot === '' ? {} : { spot }),
+      ...spotToWrite(things, place_id, there?.spot ?? '', spot),
       ...countInput(amount === null ? null : { amount, unit }),
     }
     void live.make({
@@ -136,7 +132,7 @@ const More = ({
       input: { household_id, things: [{ id, name, stock: [stock] }] },
     })
 
-    return finish(known?.id ?? thingNamed(things, name)?.id ?? id, say('counted_now', { name }))
+    return finish(counted?.id ?? id, say('counted_now', { name }))
   }
 
   return (

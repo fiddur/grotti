@@ -1,3 +1,4 @@
+import { isThere } from '@grotti/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { newId } from '../copy/new-id.ts'
@@ -5,7 +6,7 @@ import { shownIn } from '../copy/shown.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { NOWHERE, puttingAway } from './putting.ts'
 import { byWhere, isInRoom, roomsOf } from './sorting.ts'
-import { bySpot, heldIn, spotsNamed } from './spotted.ts'
+import { bySpot, heldIn, onlyThese, spotsNamed, spotToWrite } from './spotted.ts'
 import { isJustAdded, keepListFor, listFor, listsFor } from './to-list.ts'
 import { inTotal, stockHere } from './words.ts'
 
@@ -152,6 +153,57 @@ describe('where in a place things are', () => {
     expect(there()).toMatchObject({ level: 'some', spot: 'Längst in' })
   })
 
+  it('is only written when counting if the thing was not known to be there', async () => {
+    const { house, elin, pantry, thing, boxes } = await open()
+    house.pass(1)
+    const writtenIn = (name: string, seen_in: string) =>
+      spotToWrite(pantry().things, boxes, thing(name).stock[0]?.spot ?? '', seen_in)
+
+    expect(writtenIn('Ris', 'A')).toEqual({})
+    expect(writtenIn('Ris', 'b')).toEqual({})
+    expect(writtenIn('Ris', 'J2')).toEqual({ spot: 'J2' })
+    expect(writtenIn('Salt', 'A')).toEqual({ spot: 'A' })
+    expect(writtenIn('Bovete', '')).toEqual({})
+
+    await elin.make({
+      operation: 'add_things',
+      input: {
+        household_id: pantry().household_id,
+        things: [
+          {
+            id: newId(),
+            name: 'Ris',
+            stock: [{ place_id: boxes, amount: 2, unit: 'kg', ...writtenIn('Ris', 'A') }],
+          },
+        ],
+      },
+    })
+    const rice = { spot: 'A, B', amounts: [{ amount: 2, unit: 'kg' }] }
+
+    expect(thing('Ris').stock).toMatchObject([rice])
+
+    await elin.catchUp()
+
+    expect(thing('Ris').stock).toMatchObject([rice])
+  })
+
+  it('is told about when it is looked for, although nothing is there', async () => {
+    const { elin, pantry, thing, boxes } = await open()
+    await elin.make({
+      operation: 'set_stock',
+      input: { thing_id: thing('Dinkel').id, place_id: boxes, level: 'out' },
+    })
+    const { things } = pantry()
+    const [found] = spotsNamed(pantry(), 'lådorna j10')
+    const groups = bySpot(things, boxes, heldIn(things, boxes, isThere))
+
+    expect(found).toEqual({ place_id: boxes, spots: ['J10'] })
+    expect(onlyThese(groups, ['J2', 'J10'])).toMatchObject([
+      { spot: 'J2', held: [{ thing: { name: 'Havre' } }] },
+      { spot: 'J10', held: [] },
+    ])
+  })
+
   it('is there without being counted when only the spot is known', async () => {
     const { elin, pantry, thing, shelf } = await open()
     await elin.make({
@@ -256,5 +308,50 @@ describe('the list that things are added to from the pantry', () => {
     await elin.make({ operation: 'add_comment', input: { item_id: id, id: newId(), text: 'Det grova' } })
 
     expect(isJustAdded(added, now())).toBe(false)
+  })
+
+  it('cannot be taken back when somebody else has written something about it', async () => {
+    const { house, elin, thing } = await open()
+    const { list_id } = house
+    const add = async () => {
+      const id = newId()
+      const { id: thing_id, name } = thing('Bovete')
+      await elin.make({ operation: 'add_items', input: { list_id, items: [{ id, name, thing_id }] } })
+      await elin.catchUp()
+
+      return id
+    }
+    const canUndo = async (id: string) => {
+      await elin.catchUp()
+      const item = elin.shown(list_id)?.items.find((one) => one.id === id)
+      if (item === undefined) throw new Error('No item')
+
+      return isJustAdded(new Set([id]), item)
+    }
+    const undo = async (item_id: string) => {
+      await elin.make({ operation: 'remove_item', input: { list_id, item_id } })
+      await elin.catchUp()
+    }
+
+    const first = await add()
+
+    expect(await canUndo(first)).toBe(true)
+
+    await house.ask(house.maja, 'set_item_amount', { list_id, item_id: first, amount: 6, unit: 'l' })
+
+    expect(await canUndo(first)).toBe(false)
+
+    await undo(first)
+    const second = await add()
+    await house.ask(house.maja, 'update_item', { list_id, item_id: second, name: 'Bovetemjöl' })
+
+    expect(await canUndo(second)).toBe(false)
+
+    await undo(second)
+    const third = await add()
+    const section_id = elin.shown(list_id)?.sections[0]?.id ?? ''
+    await house.ask(house.maja, 'update_item', { list_id, item_id: third, section_id })
+
+    expect(await canUndo(third)).toBe(false)
   })
 })

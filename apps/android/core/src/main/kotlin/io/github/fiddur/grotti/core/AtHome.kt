@@ -43,14 +43,21 @@ enum class HowLast { COUNTED, PUT_AWAY, USED_UP }
 
 data class LastDone(val by: Author, val at: String, val how: HowLast)
 
+/** Something that was only put in a spot or moved there has not been counted. */
+fun Stock.lastCount(): LastDone? {
+    val (by, at) = countedBy to countedAt
+
+    return if (countedLevel == StockLevel.NOT_COUNTED || by == null || at == null) null else LastDone(by, at, HowLast.COUNTED)
+}
+
 /** What was moved from there is not told, since the place it went to tells it. */
 fun Stock.lastDone(): LastDone? {
     usedUp?.let { return LastDone(it.by, it.at, HowLast.USED_UP) }
-    val (by, at) = countedBy to countedAt
+    val count = lastCount()
     val put = added.lastOrNull { it.amount.let { amount -> amount == null || amount > 0 } }
-    if (put != null && (at == null || compareTimes(put.at, at) >= 0)) return LastDone(put.by, put.at, HowLast.PUT_AWAY)
+    if (put != null && (count == null || compareTimes(put.at, count.at) >= 0)) return LastDone(put.by, put.at, HowLast.PUT_AWAY)
 
-    return if (by == null || at == null) null else LastDone(by, at, HowLast.COUNTED)
+    return count
 }
 
 /** Nothing is out, and no amount only says that there is some. */

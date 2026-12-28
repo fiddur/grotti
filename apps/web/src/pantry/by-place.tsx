@@ -14,7 +14,7 @@ import { isCutOff, keptBetween, nameOf } from '../lists/words.ts'
 import { usePhone } from '../use-phone.ts'
 import { roomsOf } from './sorting.ts'
 import { Spot } from './spots.tsx'
-import { bySpot, heldIn } from './spotted.ts'
+import { bySpot, heldIn, onlyThese } from './spotted.ts'
 import { alsoIn, howMany, howMuch, placeName, stockHere } from './words.ts'
 
 export interface InPantry {
@@ -118,14 +118,14 @@ const Folded = ({
           <Spot big>{spot}</Spot>
           <span class="grow stays">
             <span aria-hidden={isOpen}>{names}</span>
-            {isOpen ? <small>{howMany(held.length, say)}</small> : null}
+            {isOpen || held.length === 0 ? <small>{howMany(held.length, say)}</small> : null}
           </span>
           <Icon name="down" />
         </button>
       </h4>
       {isOpen ? (
         <div class="inner">
-          <Rows {...all} held={held} />
+          {held.length === 0 ? null : <Rows {...all} held={held} />}
           <div class="buttons">
             <a class="button quiet" href={`/pantry/count/${place_id}?spot=${encodeURIComponent(spot)}`}>
               <Icon name="tick" />
@@ -149,7 +149,7 @@ const InSpot = ({ group: { spot, held }, ...all }: InPantry & { group: Spotted }
       </h4>
       <small>{howMany(held.length, all.here.say)}</small>
     </header>
-    <Rows {...all} held={held} />
+    {held.length === 0 ? null : <Rows {...all} held={held} />}
   </section>
 )
 
@@ -165,7 +165,8 @@ export const PlaceCard = ({
   const is_phone = usePhone()
   const [open, setOpen] = useKeptHere(`grotti_${only === undefined ? 'open' : 'folded'}_in_${place_id ?? ''}`)
   const held = heldIn(pantry.things, place_id, isThere)
-  const groups = bySpot(pantry.things, place_id, held).filter(({ spot }) => only?.includes(spot) ?? true)
+  const all_groups = bySpot(pantry.things, place_id, held)
+  const groups = only === undefined ? all_groups : onlyThese(all_groups, only)
   const loose = groups.find(({ spot }) => spot === '')
   const spotted = groups.filter(({ spot }) => spot !== '')
   const count = only === undefined ? held.length : new Set(groups.flatMap((group) => group.held)).size

@@ -15,7 +15,7 @@ sealed interface PantryRow {
     }
 
     /** Null is what has no place. */
-    data class OfPlace(val place: Place?, val count: Int) : PantryRow {
+    data class OfPlace(val place: Place?, val count: Int, val isLast: Boolean) : PantryRow {
         override val key = "place ${place?.id}"
     }
 
@@ -76,19 +76,20 @@ private class PlaceRows(private val pantry: ShownPantry, private val isOpen: (pl
     /** With [only] some spots, nothing else in the place is told about. */
     fun of(place: Place?, there: List<Pair<Thing, Stock>>, only: List<String>?): List<PantryRow> {
         val spots = place?.let { pantry.spotsIn(it.id) }.orEmpty()
-        val groups = bySpot(there, spots) { (_, stock) -> stock.spot }.filter { (spot) -> only == null || spot in only }
+        val all = bySpot(there, spots) { (_, stock) -> stock.spot }
+        val groups = only?.map { spot -> spot to all.toMap()[spot].orEmpty() } ?: all
         val rows = groups.flatMap { (spot, held) ->
             if (place == null || spot.isEmpty()) held.map { (thing, stock) -> rowOf(thing, stock) } else rowsIn(place.id, spot, held)
         }
         val count = groups.flatMap { it.second }.distinctBy { (thing) -> thing.id }.size
 
-        return listOf(PantryRow.OfPlace(place, count)) + rows.mapIndexed { at, row -> row(at == rows.lastIndex) }
+        return listOf(PantryRow.OfPlace(place, count, rows.isEmpty())) + rows.mapIndexed { at, row -> row(at == rows.lastIndex) }
     }
 }
 
 /**
  * A place that is there but empty is shown too, so that people know of it. What has no place comes last. Of the places in
- * [onlySpots] only those spots are shown.
+ * [onlySpots] only those spots are shown, also the empty ones.
  */
 fun ShownPantry.byPlace(
     onlySpots: Map<String, List<String>> = emptyMap(),
