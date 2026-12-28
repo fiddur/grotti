@@ -148,7 +148,11 @@ export const removalOf = (made: Made, did: Deed, place_id: string | null = null)
   place_id,
 })
 
-export const touchOf = (made: Made, did: Deed, more: Partial<Touch> = {}): Touch => ({
+export const touchOf = (
+  made: Pick<Made, 'seq' | 'by' | 'at'>,
+  did: Deed,
+  more: Partial<Touch> = {},
+): Touch => ({
   seq: made.seq,
   by: made.by,
   at: made.at,
@@ -177,6 +181,9 @@ const marked = <One extends Held>(held: One): One => {
     kept: removal === null ? null : { removal, because: lastOfEach(clashing(held.touches, removal)) },
   }
 }
+
+export const withRemovals = <One extends Held>(held: One, removals: readonly Removal[]): One =>
+  marked({ ...held, removals: removals.toSorted(compareDone) })
 
 const isSettledBy = (held: Removed, made: Made & { did: Deed }, removal: Removal): boolean => {
   if (!knows(made, removal)) return false

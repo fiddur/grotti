@@ -219,6 +219,127 @@ describe('a change to one of two rows that have been made one meanwhile', () => 
     expect((await itemCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
   })
 
+  const markOn = async ({ itemCalled }: Pick<OpenList, 'itemCalled'>) =>
+    (await itemCalled('Mjölk')).kept?.removal.by.name
+
+  const clearing = async ({ ask, on, late }: OpenList, who: Someone, name: 'Mjölk' | 'Milk') => {
+    const { list_id, item_id } = on(name)
+    await ask(who, 'tick_item', { ...on(name), ...late(later(1)) })
+    await ask(who, 'clear_ticked', { list_id, item_ids: [item_id], ...late(later(2)) })
+  }
+
+  it.each<[string, string, string, (list: OpenList) => Promise<unknown>]>([
+    [
+      'an amount is written of the one that was removed, and the other was bought',
+      'Mjölk 8 l',
+      'Elin Ek',
+      async (list) => {
+        const { ask, elin, maja, on, late } = list
+        await ask(elin, 'remove_item', { ...on('Mjölk'), ...late() })
+        await clearing(list, maja, 'Milk')
+        await ask(maja, 'set_item_amount', { ...on('Mjölk'), ...litres(8), ...late(later(3)) })
+      },
+    ],
+    [
+      'the one that was removed gets a comment, and the other was bought',
+      'Mjölk 1 l',
+      'Maja Ek',
+      async (list) => {
+        const { ask, elin, maja, on, late } = list
+        await ask(maja, 'remove_item', { ...on('Milk'), ...late() })
+        await clearing(list, elin, 'Mjölk')
+        await ask(elin, 'add_comment', { item_id: on('Milk').item_id, text: 'x', ...late(later(3)) })
+      },
+    ],
+    [
+      'one person did away with both, and another writes how much of one',
+      'Mjölk 3 l',
+      'Elin Ek',
+      async (list) => {
+        const { ask, elin, maja, on, late } = list
+        await ask(elin, 'remove_item', { ...on('Milk'), ...late() })
+        await clearing(list, elin, 'Mjölk')
+        await ask(maja, 'set_item_amount', { ...on('Milk'), ...litres(3), ...late(later(3)) })
+      },
+    ],
+  ])('brings back only that one, with a mark, when both were gone and %s', async (_, left, by, change) => {
+    const list = await openList()
+    await list.merge(['Mjölk', 'Milk'])
+    await change(list)
+
+    expect(await list.shown()).toEqual([left])
+    expect(await markOn(list)).toBe(by)
+  })
+
+  it.each<[string, (list: OpenList, who: Someone, name: 'Mjölk' | 'Milk') => Promise<unknown>]>([
+    ['cleared', clearing],
+    [
+      'put away',
+      async ({ ask, ids, list_id, late }, who, name) => {
+        await ask(who, 'tick_item', { list_id, item_id: ids[name], ...late(later(1)) })
+        await ask(who, 'put_away', { list_id, items: [{ item_id: ids[name] }], ...late(later(2)) })
+      },
+    ],
+  ])('is gone without a mark when two people have each %s one of them', async (_, takeOff) => {
+    const list = await openList()
+    await list.merge(['Mjölk', 'Milk'])
+    await takeOff(list, list.maja, 'Mjölk')
+    await takeOff(list, list.elin, 'Milk')
+
+    expect(await list.items()).toEqual([])
+  })
+
+  it('keeps the mark of one of them while somebody changes the other, until that one is gone too', async () => {
+    const list = await openList()
+    const { ask, elin, maja, on, late, merge, shown } = list
+    await ask(elin, 'set_item_amount', { ...on('Milk'), ...litres(2) })
+    await merge(['Mjölk', 'Milk'])
+    await ask(maja, 'remove_item', { ...on('Milk'), ...late(later(1)) })
+    await ask(maja, 'add_comment', { item_id: on('Mjölk').item_id, text: 'x', ...late(later(2)) })
+    expect(await shown()).toEqual(['Mjölk 7 l'])
+    expect(await markOn(list)).toBe('Maja Ek')
+
+    await ask(elin, 'remove_item', { ...on('Milk'), ...late(later(3)) })
+    expect(await shown()).toEqual(['Mjölk 5 l'])
+    expect(await markOn(list)).toBeUndefined()
+  })
+
+  it.each(['removed', 'bought'])(
+    'keeps the row with a mark when an app needs more than there was of the one that was %s',
+    async (how) => {
+      const { ask, deps, elin, maja, list_id, add, merge, shown, itemCalled } = openHome()
+      const rights: Right[] = ['lists:write', 'pantry:write']
+      const app = makeApp(deps, elin, { rights, lists: 'every', households: 'every' })
+      const need = async (mjolk: number, milk: number) =>
+        ask(app, 'replace_needs', {
+          list_id,
+          needs: [
+            { key: 'a', name: 'Mjölk', ...litres(mjolk) },
+            { key: 'b', name: 'Milk', ...litres(milk) },
+          ],
+        })
+      await add({ name: 'Mjölk', ...litres(5) }, { name: 'Milk', ...litres(1) })
+      await need(2, 3)
+      const { id: item_id } = await itemCalled('Milk')
+      const { seen } = await ask(maja, 'get_list', { list_id })
+      const late = (minutes: number) => ({
+        change: { id: crypto.randomUUID(), made_at: later(minutes), seen },
+      })
+      await merge(['Mjölk', 'Milk'])
+      await need(2, 10)
+      const before = await shown()
+
+      if (how === 'removed') await ask(maja, 'remove_item', { list_id, item_id, ...late(1) })
+      else {
+        await ask(maja, 'tick_item', { list_id, item_id, ...late(1) })
+        await ask(maja, 'clear_ticked', { list_id, item_ids: [item_id], ...late(2) })
+      }
+
+      expect(await shown()).toEqual(before)
+      expect((await itemCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
+    },
+  )
+
   it('keeps the links of recipes, and shows a private one only to whoever added it', async () => {
     const { ask, elin, maja, list_id, merge, on, late, itemCalled } = await openList()
     const from = (recipe: string) => ({
@@ -468,6 +589,35 @@ describe('a change to one of two things that have been made one meanwhile', () =
     expect((await thingCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
   })
 
+  it('counts only what was put in after it was used up, by somebody who did not know of that', async () => {
+    const { ask, add, maja, elin, list_id, ids, late, left, mergeBoth, itemCalled } = await openPantry(
+      [litres(4)],
+      undefined,
+    )
+    await add({ name: 'Mjölk' })
+    const { id: item_id } = await itemCalled('Mjölk')
+    await ask(elin, 'use_up', { thing_id: ids.Mjölk, ...nowhere })
+    await ask(maja, 'put_away', { list_id, items: [{ item_id, ...litres(2) }], ...late(later(1)) })
+    expect(await left()).toEqual({ nowhere: '2 l' })
+
+    await mergeBoth()
+    expect(await left()).toEqual({ nowhere: '2 l' })
+  })
+
+  it('brings back only the one that is counted when both were removed', async () => {
+    const { ask, maja, elin, ids, late, left, mergeBoth, thingCalled } = await openPantry(
+      [litres(5)],
+      [litres(1)],
+    )
+    await mergeBoth()
+    await ask(elin, 'remove_thing', { thing_id: ids.Mjölk, ...late() })
+    await ask(maja, 'remove_thing', { thing_id: ids.Milk, ...late(later(1)) })
+    await ask(elin, 'set_stock', { thing_id: ids.Milk, ...nowhere, level: 'plenty', ...late(later(2)) })
+
+    expect(await left()).toEqual({ nowhere: 'plenty' })
+    expect((await thingCalled('Mjölk')).kept?.removal.by.name).toBe('Maja Ek')
+  })
+
   it('does not take away the names of the other when somebody writes other names', async () => {
     const { ask, maja, ids, late, mergeBoth, thingCalled } = await openPantry([], [])
     await mergeBoth()
@@ -511,6 +661,20 @@ describe('putting away one of two rows that have been made one meanwhile', () =>
     expect(stockOf(await thingCalled('Mjölk'))).toEqual({})
   })
 
+  it('puts it with what is left at home after the same person had removed what there was of it', async () => {
+    const { ask, maja, list_id, ids, have, merge, late, thingCalled, stockOf } = await openList()
+    await have({ name: 'Mjölk', stock: [litres(3)] }, { name: 'Milk', stock: [litres(9)] })
+    const { id: thing_id } = await thingCalled('Milk')
+    const before = late(later(1), (await ask(maja, 'get_list', { list_id })).seen)
+    await merge(['Mjölk', 'Milk'], { in_pantry_too: true })
+    expect(stockOf(await thingCalled('Mjölk'))).toEqual({ nowhere: '12 l' })
+
+    await ask(maja, 'remove_thing', { thing_id, ...before })
+    const change = { ...before.change, id: crypto.randomUUID(), made_at: later(2) }
+    await ask(maja, 'put_away', { list_id, items: [{ item_id: ids.Milk, ...litres(1) }], change })
+    expect(stockOf(await thingCalled('Mjölk'))).toEqual({ nowhere: '4 l' })
+  })
+
   it('puts both away when both are put away', async () => {
     const { ask, maja, list_id, ids, have, merge, late, shown, things, stockOf } = await openList()
     await have({ name: 'Mjölk' }, { name: 'Milk' })
@@ -543,27 +707,33 @@ type Change = (
 ) => Promise<unknown>
 
 const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): Change => {
-  const [kind, name, amount] = [random(9), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
+  const [kind, name, amount] = [random(13), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
+  const isElin = random(2) === 0
   const change = { id: crypto.randomUUID(), made_at: later(minutes) }
 
-  return async ({ ask, maja, list_id }, seen, ids) => {
+  return async ({ ask, elin, maja, list_id }, seen, ids) => {
+    const who = isElin ? elin : maja
     const [item_id = '', thing_id = ''] = [ids[name], ids[`${name} at home`]]
     const [on, there] = [
       { list_id, item_id, change: { ...change, seen } },
       { thing_id, change: { ...change, seen } },
     ]
-    if (kind === 0) return ask(maja, 'set_item_amount', { ...on, ...litres(amount) })
-    if (kind === 1) return ask(maja, 'set_item_amount', { ...on, amount: null, unit: null })
-    if (kind === 2) return ask(maja, 'tick_item', on)
-    if (kind === 3) return ask(maja, 'untick_item', on)
+    if (kind === 0) return ask(who, 'set_item_amount', { ...on, ...litres(amount) })
+    if (kind === 1) return ask(who, 'set_item_amount', { ...on, amount: null, unit: null })
+    if (kind === 2) return ask(who, 'tick_item', on)
+    if (kind === 3) return ask(who, 'untick_item', on)
     if (kind === 4) {
-      return ask(maja, 'add_items', { ...on, items: [{ id: item_id, name, ...litres(amount) }] })
+      return ask(who, 'add_items', { ...on, items: [{ id: item_id, name, ...litres(amount) }] })
     }
-    if (kind === 5) return ask(maja, 'use_up', { ...there, ...nowhere })
-    if (kind === 6) return ask(maja, 'set_stock', { ...there, ...nowhere, level: 'plenty' })
-    if (kind === 7) return ask(maja, 'remove_thing', there)
+    if (kind === 5) return ask(who, 'use_up', { ...there, ...nowhere })
+    if (kind === 6) return ask(who, 'set_stock', { ...there, ...nowhere, level: 'plenty' })
+    if (kind === 7) return ask(who, 'remove_thing', there)
+    if (kind === 8) return ask(who, 'add_comment', { item_id, text: 'x', change: on.change })
+    if (kind === 9) return ask(who, 'remove_item', on)
+    if (kind === 10) return ask(who, 'clear_ticked', { ...on, item_ids: [item_id] })
+    if (kind === 11) return ask(who, 'put_away', { ...on, items: [{ item_id, ...litres(amount) }] })
 
-    return ask(maja, 'set_stock', { ...there, ...nowhere, level: 'some', ...litres(amount) })
+    return ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...litres(amount) })
   }
 }
 
@@ -575,7 +745,8 @@ it('gives the same as when they are made one after all of it', async () => {
 
     const after = async (order: 'merged first' | 'merged last') => {
       const home = openHome()
-      const { ask, elin, maja, list_id, add, have, itemCalled, thingCalled, shown, things, stockOf } = home
+      const { ask, elin, maja, list_id, add, have, items, things, itemCalled, thingCalled, shown, stockOf } =
+        home
       await have({ name: 'Mjölk', stock: [litres(mjolk)] }, { name: 'Milk', stock: [litres(milk)] })
       await add({ name: 'Mjölk', ...litres(mjolk) }, { name: 'Milk', ...litres(milk) })
       const ids = Object.fromEntries(
@@ -590,21 +761,23 @@ it('gives the same as when they are made one after all of it', async () => {
       const run = async () => {
         for (const change of changes) await change(home, seen, ids)
       }
-      const areThere = new Set<string>()
-      if (order === 'merged last') {
-        await run()
-        for (const { id } of await things()) areThere.add(id)
+      if (order === 'merged last') await run()
+      const marked = (await items()).some(({ kept }) => kept !== null)
+      const [item, other_item] = await items()
+      if (item !== undefined && other_item !== undefined) {
+        await ask(elin, 'merge_items', { list_id, item_id: item.id, other_id: other_item.id })
       }
-      await ask(elin, 'merge_items', { list_id, item_id: ids['Mjölk'], other_id: ids['Milk'] })
-      if (order === 'merged first' || areThere.size === 2) {
-        await ask(elin, 'merge_things', {
-          thing_id: ids['Mjölk at home'],
-          other_id: ids['Milk at home'],
-        })
+      const [thing, other_thing] = await things()
+      if (thing !== undefined && other_thing !== undefined) {
+        await ask(elin, 'merge_things', { thing_id: thing.id, other_id: other_thing.id })
       }
       if (order === 'merged first') await run()
 
-      return { items: await shown(), stock: (await things()).map((one) => stockOf(one)) }
+      return {
+        amounts: (await shown()).map((one) => one.replace('Milk', 'Mjölk')),
+        is_marked: marked || (await items()).some(({ kept }) => kept !== null),
+        stock: (await things()).map((one) => stockOf(one)),
+      }
     }
 
     expect({ seed, ...(await after('merged first')) }).toEqual({ seed, ...(await after('merged last')) })
