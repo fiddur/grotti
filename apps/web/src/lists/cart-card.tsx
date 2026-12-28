@@ -13,6 +13,7 @@ import { isForNextTime } from './later.ts'
 
 export const useCartCard = (
   began_at: string | undefined,
+  hasCart: boolean,
   isWorthIt: (when: 'opened' | 'done') => boolean,
 ): { isShown: boolean; close: () => void } => {
   const decided = useRef<{ began_at: string | undefined; is: boolean }>()
@@ -21,6 +22,7 @@ export const useCartCard = (
     const when = decided.current === undefined ? 'opened' : 'done'
     decided.current = { began_at, is: began_at === undefined && isWorthIt(when) }
   }
+  if (!hasCart) decided.current = { began_at, is: false }
 
   return {
     isShown: decided.current.is,

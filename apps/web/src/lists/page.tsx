@@ -193,16 +193,15 @@ const useTop = (began_at: string | undefined) => {
 }
 
 const useCards = (here: Here, shown: ShownList, began_at: string | undefined) => {
-  const card = useCartCard(
+  const { isShown: hasCard, close: closeCard } = useCartCard(
     began_at,
-    (when) =>
-      clearable(shown.items).length > 0 && (when === 'done' || othersShopping(here, shown).length === 0),
+    clearable(shown.items).length > 0,
+    (when) => when === 'done' || othersShopping(here, shown).length === 0,
   )
-  const hasCard = card.isShown && clearable(shown.items).length > 0
 
   return {
     hasCard,
-    closeCard: card.close,
+    closeCard,
     isShopMain: began_at === undefined ? !hasCard : countedWhile(shown, began_at).left === 0,
   }
 }

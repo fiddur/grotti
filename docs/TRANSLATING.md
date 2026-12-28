@@ -111,6 +111,8 @@ Use the same word for the same thing everywhere. Choose the everyday word, the o
 | section                     | avdelning                  | A part of a store, such as dairy                                                                          |
 | store                       | butik                      | Where people shop                                                                                         |
 | tick off                    | bocka av                   | Mark that something is in the basket                                                                      |
+| shop                        | handla                     | Be in the store with the list. A list that somebody shops from is shown by section                        |
+| next time                   | nästa gång                 | The next time that somebody shops. What is left for next time stays on the list                           |
 | put in the pantry           | lägga i skafferiet         | Move what was bought from the list to its place in the pantry. The button says where things go            |
 | runs the household          | ansvarig                   | May invite and remove people, and change places. Not who does the housework                               |
 | server                      | server                     | The Grotti that people have connected to                                                                  |

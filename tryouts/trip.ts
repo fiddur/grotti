@@ -160,6 +160,10 @@ const shopsLater = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper
   await group(page, 'In the cart').waitFor({ state: 'detached' })
   await olle.page.getByText('2 things are in the cart').waitFor({ state: 'detached' })
   ok(true, 'who is done is asked what to do with what is in the cart')
+  await untilStill(olle.page)
+  await tick(olle.page, 'peas')
+  await group(olle.page, 'In the cart').waitFor()
+  ok((await olle.page.locator('.cart-card').count()) === 0, 'and is not asked again for what comes later')
 }
 
 export const shopsTogether = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {

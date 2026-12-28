@@ -67,6 +67,7 @@ const privacy: readonly Section[] = [
     title: 'privacy_kept',
     texts: [
       'privacy_kept_written',
+      'privacy_kept_shopping',
       'privacy_kept_pantry',
       'privacy_kept_bought',
       'privacy_kept_invites',

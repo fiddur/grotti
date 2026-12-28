@@ -137,6 +137,10 @@ that it is signed in to.
 - What is in one spot of a place, such as a box, is a row that folds out below itself (`core/PantryRows.kt`). It is as high
   when it is open, and the button that puts a thing on a list takes as much room as the one that undoes it, so that
   nothing moves under the finger.
+- That someone is shopping, and what is left for next time, is saved on the phone and sent like any other change. Each
+  phone decides itself which things are out of the way, by when the shopping began on it (`core/Trips.kt`, `core/Later.kt`).
+  The shopping goes on when the app is closed and opened again, until someone presses Done or has not touched the list for 3
+  hours.
 - A recipe that has been opened can be read again. Comparing it with the pantry and adding from it asks the server.
 - What only the server can do needs a connection: making, renaming, deleting and leaving a list, and bringing one back.
 - Changes are ordered by the server's clock. The app sees in each answer how much the phone's clock differs.

@@ -223,7 +223,10 @@ describe('who is shopping', () => {
     const { ask, elin, list_id, maja } = openHouse()
     const { seen } = await ask(maja, 'get_list', { list_id })
     await ask(elin, 'delete_list', { list_id })
-    const { changes } = await ask(maja, 'start_shopping', { list_id, ...stamped(seen, new Date().toISOString()) })
+    const { changes } = await ask(maja, 'start_shopping', {
+      list_id,
+      ...stamped(seen, new Date().toISOString()),
+    })
 
     expect(changes).toMatchObject([{ kind: 'list_gone', id: list_id }])
     expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
