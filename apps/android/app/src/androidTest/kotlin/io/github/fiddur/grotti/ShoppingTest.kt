@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.AddCommentInput
 import io.github.fiddur.grotti.api.models.AddItemsInput
+import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.NewItem
 import io.github.fiddur.grotti.api.models.SectionInput
@@ -312,6 +313,36 @@ class ShoppingTest {
 
         runBlocking { elin.lists.deleteList(listId) }
         waitFor(R.string.list_gone_or_hidden)
+    }
+
+    private fun topOf(name: String): Float =
+        rule.onNode(hasContentDescription(say(R.string.tick_off, name))).fetchSemanticsNode().boundsInRoot.top
+
+    @Test
+    fun keepsRowsWhereTheyAre() {
+        val names = listOf("bröd", "mjölk", "ost", "te")
+        val home = runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id }
+        val listId = runBlocking { elin.lists.createList(CreateListInput("Stilla", home)) }.list.id
+        onServer { items.addItems(listId, AddItemsInput(names.map { NewItem(it) })) }
+        fun idOf(name: String) = requireNotNull(itemOnServer(listId, name)).id
+        fun tick(name: String) = hasContentDescription(say(R.string.tick_off, name))
+        signIn(phoneLink())
+        press("Stilla")
+        names.forEach { waitFor(tick(it)) }
+        rule.waitForIdle()
+        val before = topOf("ost")
+
+        onServer { items.tickItem(listId, idOf("bröd")) }
+        waitFor(tick("bröd") and isOn())
+        assertEquals(before, topOf("ost"))
+        onServer { items.removeItem(listId, idOf("mjölk")) }
+        waitFor(R.string.item_gone)
+        assertEquals(before, topOf("ost"))
+        picture("list-still")
+        waitFor(R.string.in_the_cart)
+        rule.waitUntilDoesNotExist(hasText("mjölk"), WAIT)
+
+        runBlocking { elin.lists.deleteList(listId) }
     }
 
     @Test

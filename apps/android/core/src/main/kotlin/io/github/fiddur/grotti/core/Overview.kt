@@ -64,6 +64,13 @@ fun overview(lists: List<ListSummary>, households: List<Household>, chosen: Hous
     return groups.filter { it.lists.isNotEmpty() }
 }
 
+/** The lists stay where they were on a page that is open, though the one that was changed last comes first. */
+fun List<ListGroup>.inTheOrderOf(before: List<ListGroup>): List<ListGroup> {
+    val places = before.flatMap { it.lists }.withIndex().associate { (at, list) -> list.id to at }
+
+    return map { (whose, lists) -> ListGroup(whose, lists.sortedBy { places[it.id] ?: places.size }) }
+}
+
 /** As the server sorts, where å, ä and ö come last. */
 private val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("sv")).let { alphabet ->
     Comparator { one, other -> alphabet.compare(one, other) }
@@ -181,6 +188,7 @@ sealed interface ListRow {
         val item: Item,
         val isFirst: Boolean,
         val isLast: Boolean,
+        val isGone: Boolean = false,
     ) : ListRow {
         override val key = item.id
     }
@@ -207,16 +215,4 @@ fun SortedItems.rows(): List<ListRow> {
 
     return rowsOf(JUST_ADDED, landed) + rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) +
         rowsOf(TICKED_OFF, ticked)
-}
-
-/**
- * The row to show at the top when the one that was there has gone to another group, so that the list does not follow
- * it. Null when it is still in its place, also when others have come or gone above it.
- */
-fun rowInItsPlace(before: List<ListRow>, after: List<ListRow>, top: Int): Int? {
-    val places = after.withIndex().associate { (at, row) -> row.key to row.group to at }
-    val rest = before.drop(top)
-    if (after.isEmpty() || rest.isEmpty() || rest.first().let { it.key to it.group } in places) return null
-
-    return rest.firstNotNullOfOrNull { places[it.key to it.group] } ?: minOf(top, after.lastIndex)
 }

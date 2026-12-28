@@ -8,6 +8,7 @@ import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.ListSort
+import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Section
@@ -140,31 +141,19 @@ class OverviewTest {
     }
 
     @Test
-    fun `stays in place when the row at the top is ticked, by anyone`() {
-        val before = rows(apples, milk, yoghurt)
-        fun topAfter(key: String, vararg after: Item): String? {
-            val rows = rows(*after)
-            return rowInItsPlace(before, rows, before.keys().indexOf(key))?.let { rows[it].key }
-        }
+    fun `keeps the lists where they were while the page is open`() {
+        val food = changedAt("food", NOON)
+        val tools = changedAt("tools", "2026-12-26T12:00:00.000Z")
+        val latest = tools.copy(latest = food.latest?.copy(at = "2026-12-27T13:00:00.000Z"))
+        val home = household()
+        fun lists(vararg all: ListSummary) = overview(all.toList(), listOf(home), home)
+        fun List<ListGroup>.ids() = flatMap { it.lists }.map { it.id }
+        val before = lists(food, tools)
+        val after = lists(food, latest, changedAt("new", "2026-12-27T14:00:00.000Z"))
 
-        assertEquals("yoghurt", topAfter("milk", apples, milk.ticked(), yoghurt))
-        assertEquals("yoghurt", topAfter("milk", apples, yoghurt))
-        assertEquals("heading section dairy", topAfter("apples", apples.ticked(), milk, yoghurt))
-        assertEquals("heading section dairy", topAfter("heading section fruit", apples.ticked(), milk, yoghurt))
-        assertEquals("heading ticked", topAfter("yoghurt", apples, milk, yoghurt.ticked()))
-        assertEquals(null, topAfter("yoghurt"))
-    }
-
-    @Test
-    fun `follows the row at the top when something changes elsewhere`() {
-        val before = rows(apples, milk, yoghurt)
-        val pears = item("pears").copy(sectionId = "fruit")
-        fun hasToMove(vararg after: Item) = rowInItsPlace(before, rows(*after), before.keys().indexOf("milk")) != null
-
-        assertEquals(false, hasToMove(apples, pears, milk, yoghurt))
-        assertEquals(false, hasToMove(apples.ticked(), milk, yoghurt))
-        assertEquals(false, hasToMove(apples, milk.copy(seq = 99), yoghurt))
-        assertEquals(false, hasToMove(apples, milk, yoghurt.ticked()))
+        assertEquals(listOf("food", "tools"), before.ids())
+        assertEquals(listOf("new", "tools", "food"), after.ids())
+        assertEquals(listOf("food", "tools", "new"), after.inTheOrderOf(before).ids())
     }
 
     @Test
