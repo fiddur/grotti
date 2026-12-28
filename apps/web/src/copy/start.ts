@@ -6,6 +6,7 @@ import { inOneTab } from './alone.ts'
 import { clockAfter } from './clock.ts'
 import { listenTo } from './events.ts'
 import { createLive } from './live.ts'
+import { notesIn, withNoted } from './made.ts'
 import { newId } from './new-id.ts'
 import { databaseShelf } from './shelf.ts'
 import { createStore } from './store.ts'
@@ -30,7 +31,12 @@ const isSeen = (): boolean => document.visibilityState === 'visible'
 
 export const startLive = async (version: string, onHello: () => void): Promise<Live> => {
   const shelf = databaseShelf(version, newId)
-  const first = await shelf.change((copy) => copy)
+  globalThis.addEventListener('pagehide', shelf.rest)
+  globalThis.addEventListener('pageshow', shelf.wake)
+  const notes = notesIn(() => localStorage)
+  const noted = notes.read()
+  const first = await shelf.change((copy) => withNoted(copy, noted, version))
+  notes.forget(noted.map(({ waiting }) => waiting.id))
   const store = createStore(shelf, first, neighbours())
   const sync = createSync({
     store,
@@ -47,6 +53,7 @@ export const startLive = async (version: string, onHello: () => void): Promise<L
     stamp: () => ({ id: newId(), at: Date.now(), version }),
     isSeen,
     onHello,
+    notes,
   })
 
   document.addEventListener('visibilitychange', live.lookAgain)

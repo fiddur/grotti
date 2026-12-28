@@ -54,7 +54,6 @@ export const lists = area({
     leave_list: 'Lämna listan',
     leave_list_text: 'Du ser den inte längre',
     leave_list_ask: 'Du ser inte {name} längre. Du kan bara komma tillbaka med en ny inbjudan.',
-    people_in: '{name}, {count} personer',
     needs_connection: 'Går när anslutningen är tillbaka',
 
     share_list: 'Dela {name}',
@@ -256,7 +255,6 @@ export const lists = area({
     leave_list: 'Leave the list',
     leave_list_text: 'You no longer see it',
     leave_list_ask: 'You no longer see {name}. You can only come back with a new invitation.',
-    people_in: '{name}, {count} people',
     needs_connection: 'Works when the connection is back',
 
     share_list: 'Share {name}',

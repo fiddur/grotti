@@ -22,6 +22,11 @@ export const memoryShelf = (first: Copy): Shelf => {
   }
 }
 
+export interface DatabaseShelf extends Shelf {
+  rest: () => void
+  wake: () => void
+}
+
 const HELD = 'held'
 const WRITTEN = 'written'
 const ORDER = 'order'
@@ -48,6 +53,14 @@ const inTime = <Result>(work: Promise<Result>): Promise<Result | typeof LATE> =>
     }),
   ])
 
+const stop = (doing: IDBTransaction): void => {
+  try {
+    doing.abort()
+  } catch {
+    return
+  }
+}
+
 type Records = ReadonlyMap<string, unknown>
 
 const recordsOf = ({ lists, pantries, ...rest }: Copy): Records =>
@@ -67,23 +80,27 @@ const write = (held: IDBObjectStore, before: Records, after: Records): boolean =
   return changed.length > 0 || gone.length > 0
 }
 
-export const databaseShelf = (version: string, newId: () => string): Shelf => {
+export const databaseShelf = (version: string, newId: () => string): DatabaseShelf => {
   const now: {
     database?: IDBDatabase | undefined
     copy: Copy
     written?: unknown
     keeps: boolean
     answers: boolean
+    doing: Set<IDBTransaction>
+    rest?: { over: Promise<void>; end: () => void } | undefined
   } = {
     copy: opened({}, version),
     keeps: true,
     answers: false,
+    doing: new Set(),
   }
 
   const changeIn = (database: IDBDatabase, work: Work): Promise<Copy> =>
     new Promise((resolve, reject) => {
       const doing = database.transaction(HELD, 'readwrite')
       const held = doing.objectStore(HELD)
+      now.doing.add(doing)
       const done = { copy: now.copy, written: now.written }
 
       const run = (before: Copy, saved: Records) => {
@@ -123,16 +140,25 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
         else readAll()
       })
       doing.addEventListener('complete', () => {
+        now.doing.delete(doing)
         if (now.keeps) Object.assign(now, done, { answers: true })
         resolve(done.copy)
       })
-      doing.addEventListener('abort', () => reject(doing.error))
+      doing.addEventListener('abort', () => {
+        now.doing.delete(doing)
+        reject(doing.error)
+      })
     })
 
   const attempt = async (work: Work): Promise<Copy> => {
-    now.database ??= await openDatabase()
+    const database = now.database ?? (await openDatabase())
+    if (now.rest !== undefined) {
+      database.close()
+      throw new Error('The page is being left')
+    }
+    now.database = database
 
-    return changeIn(now.database, work)
+    return changeIn(database, work)
   }
 
   const inMemory = (work: Work): Copy => {
@@ -142,22 +168,39 @@ export const databaseShelf = (version: string, newId: () => string): Shelf => {
     return now.copy
   }
 
-  return {
-    change: async (work) => {
-      if (!now.keeps) return inMemory(work)
-      for (const _ of ['once', 'again']) {
-        try {
-          const copy = await (now.answers ? attempt(work) : inTime(attempt(work)))
-          if (copy === LATE) break
+  const change = async (work: Work): Promise<Copy> => {
+    if (now.rest !== undefined) await now.rest.over
+    if (!now.keeps) return inMemory(work)
+    for (const _ of ['once', 'again']) {
+      try {
+        const copy = await (now.answers ? attempt(work) : inTime(attempt(work)))
+        if (copy === LATE) break
 
-          return copy
-        } catch {
-          now.database = undefined
-        }
+        return copy
+      } catch {
+        now.database = undefined
+        if (now.rest !== undefined) return change(work)
       }
+    }
 
-      return inMemory(work)
-    },
+    return inMemory(work)
+  }
+
+  return {
+    change,
     keeps: () => now.keeps,
+    rest: () => {
+      if (now.rest !== undefined) return
+      const waiting: (() => void)[] = []
+      const over = new Promise<void>((resolve) => waiting.push(resolve))
+      now.rest = { over, end: () => waiting.forEach((goOn) => goOn()) }
+      for (const doing of now.doing) stop(doing)
+      now.database?.close()
+      now.database = undefined
+    },
+    wake: () => {
+      now.rest?.end()
+      now.rest = undefined
+    },
   }
 }

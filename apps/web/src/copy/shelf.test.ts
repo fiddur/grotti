@@ -27,6 +27,25 @@ it('keeps what is done in memory when the database never answers', async () => {
   expect(open).toHaveBeenCalledTimes(1)
 })
 
+it('opens no database while the page is being left, and goes on when the page is back', async () => {
+  const open = vi.fn(() => {
+    throw new Error('Not allowed')
+  })
+  vi.stubGlobal('indexedDB', { open })
+  const shelf = databaseShelf('0.1.0', () => 'id')
+  shelf.rest()
+  const made = vi.fn()
+  const change = shelf.change((copy) => ({ ...copy, seen: 1 })).then(made)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(open).not.toHaveBeenCalled()
+  expect(made).not.toHaveBeenCalled()
+
+  shelf.wake()
+  await change
+  expect(open).toHaveBeenCalled()
+  expect(made).toHaveBeenCalledWith({ ...emptyCopy, seen: 1 })
+})
+
 it('does the same when the database may not be opened', async () => {
   const open = vi.fn(() => {
     throw new Error('Not allowed')

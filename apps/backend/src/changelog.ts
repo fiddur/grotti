@@ -25,6 +25,14 @@ export const releases: Release[] = [
         sv: 'Skafferiet och recepten från Byggvir finns nu också i Androidappen, med samma funktioner som på webben',
         en: 'The pantry and the recipes from Byggvir are now in the Android app too, with the same functions as on the web',
       },
+      {
+        sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
+        en: 'An amount that you are writing is saved also when you close the page or load it again',
+      },
+      {
+        sv: 'Det som läggs till från ett recept står i receptets ordning',
+        en: 'What is added from a recipe is in the order of the recipe',
+      },
     ],
   },
   {

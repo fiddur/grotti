@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 
 import type { Events } from './live.ts'
+import type { Noted } from './made.ts'
 import type { Contact, Outcome, Sent } from './sync.ts'
 
 import { emptyCopy } from './copy.ts'
@@ -17,6 +18,8 @@ const startLive = () => {
     runs: 0,
     is_seen: true,
     timers: new Set<{ act: () => void; wait: number }>(),
+    noted: [] as Noted[],
+    forgotten: [] as string[],
     lines: [] as { open: string | null; events: Events; is_up: boolean }[],
   }
   const store = createStore(memoryShelf(emptyCopy), emptyCopy)
@@ -49,6 +52,7 @@ const startLive = () => {
     stamp: () => ({ id: 'a'.repeat(16), at: 0, version: '0.1.0' }),
     isSeen: () => state.is_seen,
     onHello: () => {},
+    notes: { write: (all) => state.noted.push(...all), forget: (ids) => state.forgotten.push(...ids) },
   })
   const waits = () => [...state.timers].map(({ wait }) => wait)
   const up = () => state.lines.filter(({ is_up }) => is_up)
@@ -72,6 +76,22 @@ it('sends what waits and stops listening before signing out, and goes on when th
   await expect(live.leave(async () => Promise.reject(new Error('no answer')))).rejects.toThrow('no answer')
   await live.catchUp()
   expect(up()).toHaveLength(1)
+})
+
+it('notes what is made at once, for a page that is closed before it is saved, and forgets it then', async () => {
+  const { live, state, store } = startLive()
+  const tick = { operation: 'tick_item' as const, input: { list_id: 'list', item_id: 'item' } }
+  await live.make(tick)
+  expect(state.noted).toEqual([])
+
+  await store.change((copy) => ({ ...copy, person: { id: 'elin', name: 'Elin Ek' }, waiting: [] }))
+  const making = live.make(tick)
+  expect(state.noted).toMatchObject([{ person_id: 'elin', waiting: { ...tick, id: 'a'.repeat(16) } }])
+  expect(store.now().waiting).toEqual([])
+  state.forgotten = []
+  await making
+  expect(store.now().waiting).toHaveLength(1)
+  expect(state.forgotten).toEqual(['a'.repeat(16)])
 })
 
 it('listens when it has reached the server, with the list that is open', async () => {

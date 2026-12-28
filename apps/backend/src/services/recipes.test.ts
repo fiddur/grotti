@@ -248,6 +248,15 @@ describe('adding a recipe to a list', () => {
     ])
   })
 
+  it('puts things on the list in the order of the recipe', async () => {
+    const { ask, elin, list_id, byggvir, source_id } = await open()
+    const names = ['vetemjöl', 'jäst', 'socker', 'ägg', 'kardemumma', 'saffran', 'russin', 'pärlsocker']
+    const buns = byggvir.add({ title: 'Lussebullar', ingredients: names.map((food) => ({ food })) })
+    await ask(elin, 'add_recipe_to_list', { list_id, source_id, recipe_id: buns.id })
+
+    expect((await ask(elin, 'get_list', { list_id })).items.map(({ name }) => name)).toEqual(names)
+  })
+
   it('keeps the address of a private recipe from everyone else', async () => {
     const opened = await open()
     const { ask, elin, maja, nils, list_id, partsOn, byggvir, source_id } = opened

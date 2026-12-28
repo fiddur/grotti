@@ -98,7 +98,17 @@ export const households = area({
       'Set the sections of the store, in the order you walk through it. Send all of them: one that is left out is removed. For those who run the household.',
     needs: { all: ['households:write'] },
     reads: false,
-    input: z.object({ household_id: IdSchema, sections: z.array(SectionInputSchema).max(100) }),
+    input: z.object({
+      household_id: IdSchema,
+      sections: z.array(SectionInputSchema).max(100),
+      before: z
+        .array(SectionInputSchema)
+        .max(100)
+        .optional()
+        .describe(
+          'The sections as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed',
+        ),
+    }),
     output: HouseholdSchema,
   },
 })

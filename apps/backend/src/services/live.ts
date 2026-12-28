@@ -1,4 +1,5 @@
 export interface Watcher {
+  id: string | null
   account_id: string
   list_id: string | null
   look: () => void
@@ -36,11 +37,15 @@ export const createLive = () => {
   const openOn = (list_id: string): string[] =>
     [...watchers].filter((one) => one.list_id === list_id).map(({ account_id }) => account_id)
 
-  const close = (): void => {
-    for (const { end } of watchers) end()
+  const end = (account_id: string, id: string): void => {
+    for (const one of watchers) if (one.account_id === account_id && one.id === id) one.end()
   }
 
-  return { wake, join, openOn, close }
+  const close = (): void => {
+    for (const one of watchers) one.end()
+  }
+
+  return { wake, join, openOn, end, close }
 }
 
 export type Live = ReturnType<typeof createLive>

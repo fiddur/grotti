@@ -87,9 +87,12 @@ export const createStream = ({
     if (call === null) return
     noteHere(call.deps.db, call.viewer.account.id, call.now)
     look()
+  }
+
+  const pulse = (): void => {
     const seen = told.seen ?? 0
     send('seen', { seen }, seen)
   }
 
-  return { start, look, beat }
+  return { start, look, beat, pulse }
 }

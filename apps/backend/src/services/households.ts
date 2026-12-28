@@ -287,14 +287,24 @@ const logItems = (db: Database, section_id: string, { by, at }: Doing): void => 
   }
 }
 
+type Sections = ReadInputOf<'set_store_order'>['sections']
+
+const isSameOrder = (one: Sections, other: Sections): boolean =>
+  one.length === other.length &&
+  one.every(({ id, name }, at) => id === other[at]?.id && name === other[at]?.name)
+
 export const setStoreOrder = (
   db: Database,
   viewer: Viewer,
-  { household_id, sections }: ReadInputOf<'set_store_order'>,
+  { household_id, sections, before }: ReadInputOf<'set_store_order'>,
   doing: Doing,
 ): Household => {
   householdRun(db, viewer, household_id)
-  const known = sectionsOf(db, household_id).map(({ id }) => id)
+  const now = sectionsOf(db, household_id)
+  if (before !== undefined && !isSameOrder(now, before)) {
+    throw refused('conflict', 'Someone has changed the sections since you read them')
+  }
+  const known = now.map(({ id }) => id)
   const kept = sections.flatMap(({ id }) => (id === undefined ? [] : [id]))
   if (kept.some((id) => !known.includes(id))) throw refused('bad_request', 'There is no section with that id')
   if (new Set(kept).size < kept.length) throw refused('bad_request', 'A section can only be there once')

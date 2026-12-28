@@ -1,7 +1,7 @@
 import type { Item, Say, WrittenItem } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
-import { addUp, nameKey, readItem } from '@grotti/shared'
+import { addUp, hasId, nameKey, readItem } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -167,19 +167,21 @@ export const Add = ({
 }) => {
   const { say, live } = here
   const [text, setText] = useState('')
-  const [added, setAdded] = useState('')
+  const [added, setAdded] = useState<{ id: string; name: string }>()
   const written = readItem(text)
   const isWritten = written.name !== ''
+  const isOnList = added !== undefined && shown.items.some((item) => hasId(item, added.id))
 
   const add = ({ name, amount, unit }: WrittenItem, thing_id?: string | null) => {
     if (name === '') return
+    const id = newId()
     void live.make({
       operation: 'add_items',
       input: {
         list_id: shown.list.id,
         items: [
           {
-            id: newId(),
+            id,
             name,
             ...(amount === null ? {} : { amount }),
             ...(amount === null || unit === null ? {} : { unit }),
@@ -189,7 +191,7 @@ export const Add = ({
       },
     })
     setText('')
-    setAdded(name)
+    setAdded({ id, name })
     field.current?.focus()
   }
 
@@ -214,7 +216,7 @@ export const Add = ({
             onFocus={onStart}
             onInput={({ currentTarget }) => {
               setText(currentTarget.value)
-              setAdded('')
+              setAdded(undefined)
             }}
           />
           <Button look="main" type="submit" icon="plus">
@@ -223,7 +225,7 @@ export const Add = ({
         </div>
       </form>
       <p class="hint" aria-live="polite">
-        {added === '' ? (isWritten ? null : say('add_hint')) : say('added_now', { name: added })}
+        {isOnList ? say('added_now', { name: added.name }) : isWritten ? null : say('add_hint')}
       </p>
       {isWritten ? <Offers here={here} shown={shown} written={written} onAdd={add} /> : null}
       {!isWritten && (isAdding || shown.list.left === 0) ? (

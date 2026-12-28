@@ -1,6 +1,7 @@
 import type { ListPresence, StreamHere } from '@grotti/shared'
 
 import type { Copy } from './copy.ts'
+import type { Notes } from './made.ts'
 import type { Store } from './store.ts'
 import type { Contact, Outcome, Sent, Sync } from './sync.ts'
 import type { Making } from './waiting.ts'
@@ -38,6 +39,7 @@ export const createLive = ({
   stamp,
   isSeen,
   onHello,
+  notes,
 }: {
   store: Store
   sync: Pick<Sync, 'catchUp' | 'clear' | 'doubt'>
@@ -46,6 +48,7 @@ export const createLive = ({
   stamp: () => { id: string; at: number; version: string }
   isSeen: () => boolean
   onHello: () => void
+  notes: Pick<Notes, 'write' | 'forget'>
 }) => {
   const state: {
     now: LiveNow
@@ -154,9 +157,17 @@ export const createLive = ({
 
   const make = async (...all: Making[]): Promise<void> => {
     const stamps = all.map((made) => ({ made, stamped: stamp() }))
-    await store.change((copy) =>
-      stamps.reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy),
-    )
+    const ids = stamps.map(({ stamped }) => stamped.id)
+    const withAll = (copy: Copy) =>
+      stamps.reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+    const { person, waiting } = withAll(store.now())
+    if (person !== null) {
+      notes.write(
+        waiting.filter(({ id }) => ids.includes(id)).map((one) => ({ person_id: person.id, waiting: one })),
+      )
+    }
+    await store.change((copy) => withAll(withoutWaiting(copy, ids)))
+    notes.forget(ids)
     void catchUp()
   }
 
