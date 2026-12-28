@@ -350,8 +350,8 @@ private fun AddByggvir(setting: Setting) {
     }
 
     LaunchedEffect(addresses) {
-        val added = webAddress(written)?.toString()?.trimEnd('/')
-        if (addresses.any { it.equals(added, ignoreCase = true) }) written = ""
+        val added = webAddress(written)?.rawAuthority
+        if (addresses.any { webAddress(it)?.rawAuthority.equals(added, ignoreCase = true) }) written = ""
     }
     Card {
         Field(

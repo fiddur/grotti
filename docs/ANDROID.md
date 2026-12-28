@@ -91,9 +91,9 @@ phone without them.
 
 ## What it does not do
 
-The app has the same functions as the web. `equal-functions.test.ts` in the backend compares which operations each of
-them uses, and which addresses only the web asks. Every difference needs a reason there. These are the ones that will
-stay:
+The app is to have the same functions as the web. `equal-functions.test.ts` in the backend compares which operations each of
+them uses, and which addresses only the web asks. Every difference needs a reason there. The pantry and recipes are not
+in the app yet, and come next. These are the differences that will stay:
 
 - The first start, signing in, adding a way to sign in and saying yes to another app happen in the browser.
 - The secrets of Google, a sign-in service and a mail server are only given in the browser. The app can turn them on and

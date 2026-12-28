@@ -262,7 +262,7 @@ fun NameField(label: String, before: String, canSave: Boolean, below: String? = 
     LaunchedEffect(before) { if (written?.trim() == before) written = null }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Field(name, { written = it }, Modifier.fillMaxWidth(), label = label, below = below, onEnter = save)
+        Field(name, { text -> written = text.takeIf { it != before } }, Modifier.fillMaxWidth(), label = label, below = below, onEnter = save)
         if (isNew) MainButton(stringResource(R.string.save), save, Modifier.fillMaxWidth(), enabled = canSave)
     }
 }

@@ -49,8 +49,10 @@ sealed interface Connecting {
     data object Connected : Connecting
 }
 
-/** [isInBrowser] when the person went on in the browser, and has perhaps used it there. */
-/** [times] is how often the invitation has been opened, so that it shows again when someone opens it once more. */
+/**
+ * [isInBrowser] when the person went on in the browser, and has perhaps used it there. [times] is how often it has been
+ * opened, so that it shows again when someone opens it once more.
+ */
 data class Invited(val by: Invitation, val isInBrowser: Boolean = false, val times: Int = 0)
 
 /** What the server said when it was last asked, and what that means for this app. */
@@ -163,9 +165,10 @@ class Phone(
         } catch (_: Exception) {
             false
         }
-        if (isGone) forgetInvitation()
+        if (!isGone || lastInvited.value?.by != invited.by) return false
+        forgetInvitation()
 
-        return isGone
+        return true
     }
 
     fun open(what: ToOpen) {

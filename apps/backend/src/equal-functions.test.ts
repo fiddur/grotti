@@ -58,21 +58,29 @@ const root = new URL('../../', import.meta.url).pathname
 
 const read = (files: string): string =>
   globSync(files, { cwd: root })
-    .filter((file) => !/\.test\.|\/testing\//.test(file))
+    .filter((file) => !/\.test\.|\/testing\/|\/Sending\.kt$/.test(file))
     .map((file) => readFileSync(`${root}${file}`, 'utf8'))
     .join('\n')
 
 const web = read('web/src/**/*.{ts,tsx}')
+const screens = read('android/app/src/main/**/*.kt')
 const android = read('android/{app,core}/src/main/**/*.kt')
 
 const called = [...web.matchAll(/(?:\bcall\(|\boperation: )([^,{}]*)/g)].map(([, names]) => names).join()
 const areaOf = (name: string) => Object.entries(areas).find(([, operations]) => name in operations)?.[0]
 const camelCase = (name: string) => name.replaceAll(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
 const isOnWeb = (name: string) => called.includes(`'${name}'`)
+const kept = new Map(
+  [...android.matchAll(/fun (\w+)\([^\n]*make\("(\w+)"\)/g)].map(([, does = '', name = '']) => [name, does]),
+)
+const isOffered = (name: string) =>
+  kept.has(name) && new RegExp(`(?<![.\\w]|fun )${kept.get(name)}\\(`).test(screens)
 const isOnAndroid = (name: string) =>
-  new RegExp(`\\b${areaOf(name)}\\s*\\.${camelCase(name)}\\(`).test(android)
+  isOffered(name) || new RegExp(`\\b${areaOf(name)}\\s*\\.${camelCase(name)}\\(`).test(android)
 
 it('finds what the apps use', () => {
+  expect(isOnAndroid('tick_item')).toBe(true)
+  expect(kept.size).toBeGreaterThan(9)
   expect(isOnWeb('create_list')).toBe(true)
   expect(isOnAndroid('create_household')).toBe(true)
   expect(isOnWeb('use_what_nobody_made')).toBe(false)

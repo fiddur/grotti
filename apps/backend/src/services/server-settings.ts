@@ -84,6 +84,8 @@ export const originIn = (address: string): string => {
 
 const emptied = <Value>(value: Value | ''): Value | null | undefined => (value === '' ? null : value)
 
+const byggvirIn = (address: string): string => originIn(new URL(address).origin)
+
 const changedFrom = ({
   address,
   google_client_id,
@@ -92,10 +94,12 @@ const changedFrom = ({
   email_server,
   email_user,
   email_sender,
+  byggvir_addresses,
   ...others
 }: ReadInputOf<'update_server_settings'>): Partial<Settings> => ({
   ...others,
   address: address === undefined ? undefined : originIn(address),
+  byggvir_addresses: byggvir_addresses && [...new Set(byggvir_addresses.map(byggvirIn))],
   google_client_id: emptied(google_client_id),
   oidc_name: emptied(oidc_name),
   oidc_client_id: emptied(oidc_client_id),

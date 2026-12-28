@@ -218,6 +218,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
             JoinScreen(
                 phone,
                 account,
+                onUpdate = dropUnlessResumed { navigation.navigate(UpdateApp) },
                 onJoined = { listId ->
                     navigation.from(it) { if (listId == null) popBackStack<Home>(inclusive = false) else openList(listId) }
                 },

@@ -37,6 +37,7 @@ import io.github.fiddur.grotti.api.models.InviteTarget
 import io.github.fiddur.grotti.api.models.Joined
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.core.Invitation
+import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
 import kotlinx.coroutines.CancellationException
 
@@ -133,12 +134,18 @@ private suspend fun Grotti.fetch(account: Account, joined: Joined) = try {
 }
 
 @Composable
-fun JoinScreen(phone: Phone, account: Account, onJoined: (listId: String?) -> Unit, onBack: () -> Unit) {
+fun JoinScreen(
+    phone: Phone,
+    account: Account,
+    onUpdate: () -> Unit,
+    onJoined: (listId: String?) -> Unit,
+    onBack: () -> Unit,
+) {
     val invited by phone.invited.collectAsStateWithLifecycle()
 
     when (val by = invited?.by) {
         null -> LaunchedEffect(Unit) { onBack() }
-        else -> key(by) { Joining(phone, account, by, onJoined, onBack) }
+        else -> key(by) { Joining(phone, account, by, onUpdate, onJoined, onBack) }
     }
 }
 
@@ -147,6 +154,7 @@ private fun Joining(
     phone: Phone,
     account: Account,
     by: Invitation,
+    onUpdate: () -> Unit,
     onJoined: (listId: String?) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -157,16 +165,22 @@ private fun Joining(
             onJoined(it.listId)
         }
     }
+    val asked by phone.asked.collectAsStateWithLifecycle()
+    val update = asked?.update
     val leave = {
         if (!joining.isBusy) {
-            phone.forgetInvitation()
+            if (update !is Update.Needed) phone.forgetInvitation()
             onBack()
         }
     }
 
     BackHandler(onBack = leave)
     ScrolledPage(stringResource(R.string.invitation), leave, hostIn(by.address)) {
-        Loaded(account, offered) { (offer) -> Offer(account, by, offer, joining, leave) }
+        if (update is Update.Needed) {
+            UpdateNotice(update, notNow = null, onUpdate, onNotNow = {})
+        } else {
+            Loaded(account, offered) { (offer) -> Offer(account, by, offer, joining, leave) }
+        }
     }
 }
 
