@@ -8,6 +8,7 @@ import type { Doing } from './sight.ts'
 
 import { item, itemPart, list, thing } from '../db/schema.ts'
 import { logChange } from './changes.ts'
+import { namesAtIca } from './ica-names.ts'
 import { linkToThing, readItems } from './items.ts'
 import { thingNamed } from './things.ts'
 
@@ -42,19 +43,20 @@ const itemsWithout = (db: Database, named: Thing) => {
 
 type OnList = ReturnType<typeof itemsOf>[number]
 
-const shownOf = ({ total, bought, to_buy, enough, name_here }: Item): string =>
-  JSON.stringify([total, bought, to_buy, enough, name_here])
+const shownOf = ({ total, bought, to_buy, enough, name_here }: Item, name_at_ica?: string): string =>
+  JSON.stringify([total, bought, to_buy, enough, name_here, name_at_ica])
 
-const allShownOf = (db: Database, items: readonly OnList[]): Map<string, string> =>
-  items.length === 0
-    ? new Map()
-    : new Map(
-        readItems(
-          db,
-          items.map(({ id }) => id),
-          null,
-        ).map((one) => [one.id, shownOf(one)]),
-      )
+const allShownOf = (db: Database, items: readonly OnList[]): Map<string, string> => {
+  if (items.length === 0) return new Map()
+  const read = readItems(
+    db,
+    items.map(({ id }) => id),
+    null,
+  )
+  const at_ica = namesAtIca(db, read)
+
+  return new Map(read.map((one) => [one.id, shownOf(one, at_ica.get(one.id))]))
+}
 
 const newThingsFor = (db: Database, saved: Thing, known: readonly OnList[]) =>
   saved.removed === null

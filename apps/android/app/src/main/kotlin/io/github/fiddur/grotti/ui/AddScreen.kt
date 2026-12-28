@@ -60,12 +60,7 @@ import io.github.fiddur.grotti.core.oftenBought
 import io.github.fiddur.grotti.core.readItem
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.toldApart
-import kotlinx.coroutines.delay
 import java.util.UUID
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.milliseconds
-
-private val BETWEEN_LETTERS = 150.milliseconds
 
 /** As many as the longest hint takes on a phone, so that what is below stays in its place. */
 private const val HINT_LINES = 2
@@ -73,24 +68,12 @@ private const val HINT_LINES = 2
 /** On a phone on its side, the keyboard leaves no room for the heading. */
 private val LOW = 260.dp
 
-/** Nothing is told when it fails, since the phone has suggestions of its own. */
+/** The phone has suggestions of its own for when it cannot ask. */
 @Composable
-private fun suggested(account: Account, listId: String, wanted: String, onList: Int = 0): State<Suggested?> {
-    val contact by account.live.contact.collectAsStateWithLifecycle()
-    val key = nameKey(wanted)
-
-    return produceState(null, account, listId, key, onList, contact) {
-        if (contact != Contact.GOOD) return@produceState
-        if (key.isNotEmpty()) delay(BETWEEN_LETTERS)
-        try {
-            value = Suggested(key, account.grotti.items.suggestThings(listId, key.ifEmpty { null }).suggestions)
-        } catch (stopped: CancellationException) {
-            throw stopped
-        } catch (_: Exception) {
-            return@produceState
-        }
+private fun suggested(account: Account, listId: String, wanted: String, onList: Int = 0): State<Suggested?> =
+    askingAbout(account, nameKey(wanted), listId, onList) { key ->
+        Suggested(key, account.grotti.items.suggestThings(listId, key.ifEmpty { null }).suggestions)
     }
-}
 
 @Composable
 private fun aboutOften(known: Suggestion, showing: Showing): String {
@@ -113,7 +96,9 @@ private fun List<Suggestion>.aboutOne(known: Suggestion, showing: Showing): Stri
 @Composable
 private fun aboutMatch(shown: ShownList, known: Suggestion, written: WrittenItem, showing: Showing): String {
     val item = shown.itemOf(known)
-        ?: return aboutOften(known, showing).ifEmpty { stringResource(R.string.bought_before) }
+        ?: return aboutOften(known, showing).ifEmpty {
+            stringResource(if (known.isFromIca == true) R.string.ica_goods else R.string.bought_before)
+        }
     val has = showQuantities(item.total, showing)
     val more = written.amount
 

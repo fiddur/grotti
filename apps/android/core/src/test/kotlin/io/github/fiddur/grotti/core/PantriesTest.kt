@@ -24,7 +24,9 @@ import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PantriesTest {
     private val sql = TestSql()
@@ -254,6 +256,20 @@ class PantriesTest {
             listOf("sv" to "", "en" to "milk"),
             asked(milk.copy(langNames = listOf(LangName(Lang.EN, "milk"))), withIca),
         )
+    }
+
+    @Test
+    fun `ICA's names are offered where ICA gets the name`() {
+        val linked = list("week").copy(icaName = "Veckan", lang = ListLang.SV)
+        assertTrue(linked.isNamedAsIca)
+        assertTrue(linked.copy(lang = ListLang.AS_WRITTEN).isNamedAsIca)
+        assertFalse(linked.copy(lang = ListLang.EN).isNamedAsIca)
+        assertFalse(linked.copy(icaName = null).isNamedAsIca)
+
+        assertTrue(milk.isIcaName(Lang.SV, listOf(linked.copy(lang = ListLang.EN))))
+        assertFalse(milk.isIcaName(Lang.EN, listOf(linked)))
+        assertFalse(milk.isIcaName(Lang.SV, listOf(linked.copy(householdId = "cottage"))))
+        assertFalse(milk.isIcaName(Lang.SV, listOf(linked.copy(icaName = null))))
     }
 
     @Test

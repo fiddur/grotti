@@ -197,6 +197,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
     val waysFrom = { page: NavBackStackEntry ->
         Ways(
             open = { next -> navigation.from(page) { navigate(next) { launchSingleTop = true } } },
+            openItem = { what -> navigation.from(page) { openItem(what) } },
             back = { navigation.from(page) { popBackStack() } },
         )
     }

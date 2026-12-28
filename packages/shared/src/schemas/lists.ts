@@ -116,6 +116,10 @@ export const SuggestionSchema = named(
     bought_every_days: z.number().nullable().describe('How often the household buys it'),
     level: StockLevelSchema.nullable().describe('How it is at home. Empty for guests'),
     at_home: z.array(QuantitySchema).describe('What is at home. Empty for guests'),
+    is_from_ica: z
+      .boolean()
+      .optional()
+      .describe('A name from ICA’s goods, for a list that is linked to ICA. Nobody here has used it'),
   }),
 )
 

@@ -262,6 +262,17 @@ fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modi
     }
 }
 
+/** For half a second after there is something new here, a finger that comes down was on its way to what was here before. */
+@Composable
+fun Modifier.missedWhenNew(what: Any?): Modifier {
+    val since = remember(what) { SystemClock.elapsedRealtime() }
+
+    return watchingTouches(since) { event ->
+        val isNew = SystemClock.elapsedRealtime() - since < JUST_NOW
+        if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
 /** Neither seen nor pressed, but what is around it stays where it is. */
 fun Modifier.onlyRoom(): Modifier = layout { measurable, constraints ->
     val room = measurable.measure(constraints)

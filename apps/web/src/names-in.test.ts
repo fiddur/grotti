@@ -6,7 +6,7 @@ import type { Making } from './copy/waiting.ts'
 
 import { newId } from './copy/new-id.ts'
 import { boughtBefore } from './copy/shown.ts'
-import { canBeNamed, langOptions, namesChanged, namesToAskFor } from './names-in.ts'
+import { canBeNamed, isIcaName, isNamedAsIca, langOptions, namesChanged, namesToAskFor } from './names-in.ts'
 import { openBrowser, openTimedHouse } from './testing/browsers.ts'
 
 const startTwo = async (lang: ListLang) => {
@@ -184,4 +184,17 @@ it('names the languages in the language of the reader', () => {
     { value: 'sv', label: 'Svenska' },
     { value: 'en', label: 'Engelska' },
   ])
+})
+
+it('offers ICA’s names where ICA gets the name', () => {
+  const linked = { household_id: 'home', lang: 'sv' as const, ica_name: 'Handla' }
+  expect(isNamedAsIca(linked)).toBe(true)
+  expect(isNamedAsIca({ ...linked, lang: 'as_written' })).toBe(true)
+  expect(isNamedAsIca({ ...linked, lang: 'en' })).toBe(false)
+  expect(isNamedAsIca({ ...linked, ica_name: null })).toBe(false)
+
+  expect(isIcaName({ household_id: 'home' }, 'sv', [{ ...linked, lang: 'en' }])).toBe(true)
+  expect(isIcaName({ household_id: 'home' }, 'en', [linked])).toBe(false)
+  expect(isIcaName({ household_id: 'cottage' }, 'sv', [linked])).toBe(false)
+  expect(isIcaName({ household_id: 'home' }, 'sv', [{ ...linked, ica_name: null }])).toBe(false)
 })

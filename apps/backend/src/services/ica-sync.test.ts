@@ -340,6 +340,19 @@ describe('later', () => {
     expect(there.idOf('Mjölk')).not.toBe(before)
   })
 
+  it('puts a new row at ICA when a thing gets another name, since ICA only sorts new rows by name', async () => {
+    const { ask, maja, on, there, sync, shown } = await linked()
+    const [bread, milk] = [there.idOf('Bröd'), there.idOf('Mjölk')]
+    await ask(maja, 'update_item', { ...on('Bröd'), name: 'Bananer' })
+    await ask(maja, 'update_item', { ...on('Mjölk'), name: 'mjölk' })
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bananer', 'mjölk 2 l'])
+    expect(shown()).toEqual(there.shown())
+    expect(there.idOf('Bananer')).not.toBe(bread)
+    expect(there.idOf('mjölk')).toBe(milk)
+  })
+
   it('takes over that an amount is taken off at ICA', async () => {
     const { there, sync, shown } = await linked()
     there.change(there.idOf('Mjölk'), { amount: null, unit: null })

@@ -45,7 +45,9 @@ const aboutOften = (here: Here, shown: ShownList, known: Known): string =>
 const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }: WrittenItem): string => {
   const { say } = here
   const item = itemOf(shown.items, known)
-  if (item === undefined) return aboutOften(here, shown, known) || say('bought_before')
+  if (item === undefined) {
+    return aboutOften(here, shown, known) || say(known.is_from_ica === true ? 'ica_goods' : 'bought_before')
+  }
   const has = amountOf(here, shown, item.total)
   if (has === '') return say('on_list_already')
   if (amount === null) return say('on_list_with', { amount: has })

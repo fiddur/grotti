@@ -1,3 +1,7 @@
+import type { Lang } from './lang.ts'
+
+import { langs } from './lang.ts'
+
 const MOST_KEPT = 20_000
 
 const kept = new Map<string, string>()
@@ -89,3 +93,8 @@ export const nameHere = ({
   name: string
   name_here?: string | undefined
 }): string => name_here
+
+export const ICA_SPEAKS: Lang = 'sv'
+
+export const isInWordsOfIca = (lang: string | null | undefined): boolean =>
+  lang === ICA_SPEAKS || !langs.some((one) => one === lang)

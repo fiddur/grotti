@@ -1,11 +1,15 @@
-import type { IcaLink, IcaStatus, ListSummary } from '@grotti/shared'
+import type { IcaLink, IcaStatus, IcaUnknown, ListSummary } from '@grotti/shared'
+
+import { Fragment } from 'preact'
 
 import type { Here } from '../here.ts'
 
 import { call } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Problem } from '../form.tsx'
+import { Icon } from '../icons.tsx'
 import { Loaded } from '../page.tsx'
+import { pantryOf } from '../pantry/words.ts'
 import { useAnswer, useDoing } from '../use.ts'
 import { IcaPick, WhatGoesWhere } from './pick.tsx'
 import { IcaSignIn } from './sign-in.tsx'
@@ -67,6 +71,59 @@ const SyncNow = ({ here: { say, live, contact }, list, load }: Loading) => {
   )
 }
 
+const Unknown = ({
+  here,
+  list,
+  one: { item_id, name, name_there, thing_id },
+  onClose,
+}: About & { one: IcaUnknown }) => {
+  const seesPantry = pantryOf(here, list.household_id) !== undefined
+  const about = (
+    <span class="grow">
+      <strong>{name}</strong>
+      {name_there === name ? null : <small>{here.say('ica_got_name', { name: name_there })}</small>}
+    </span>
+  )
+  if (thing_id !== null && !seesPantry) return <span class="row">{about}</span>
+
+  return (
+    <a
+      class="row"
+      href={thing_id === null ? `/lists/${list.id}/${item_id}` : `/pantry/things/${thing_id}`}
+      onClick={onClose}
+    >
+      {about}
+      <Icon name="next" />
+    </a>
+  )
+}
+
+const NotKnown = ({ link: { not_placed = [] }, ...about }: About & { link: IcaLink }) => {
+  const { say } = about.here
+  const groups = [
+    { text: say('ica_not_known_text'), all: not_placed.filter(({ thing_id }) => thing_id === null) },
+    { text: say('ica_not_known_pantry_text'), all: not_placed.filter(({ thing_id }) => thing_id !== null) },
+  ].filter(({ all }) => all.length > 0)
+
+  return groups.length === 0 ? null : (
+    <section class="stack">
+      <h3>{say('ica_not_known')}</h3>
+      {groups.map(({ text, all }) => (
+        <Fragment key={text}>
+          <p class="soft">{text}</p>
+          <ul class="rows">
+            {all.map((one) => (
+              <li key={one.item_id} data-still={`not known ${one.item_id}`}>
+                <Unknown {...about} one={one} />
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+    </section>
+  )
+}
+
 const Linked = ({ link, ...all }: Loading & { link: IcaLink }) => {
   const {
     here,
@@ -106,6 +163,7 @@ const Linked = ({ link, ...all }: Loading & { link: IcaLink }) => {
         />
       ) : (
         <>
+          <NotKnown here={here} list={all.list} link={link} onClose={onClose} />
           <WhatGoesWhere here={here} />
           <p class="hint">{say('ica_when_put_away')}</p>
         </>

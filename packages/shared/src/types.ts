@@ -32,6 +32,7 @@ export type IcaLink = Of<'IcaLinkSchema'>
 export type IcaLinkState = Of<'IcaLinkStateSchema'>
 export type IcaList = Of<'IcaListSchema'>
 export type IcaStatus = Of<'IcaStatusSchema'>
+export type IcaUnknown = Of<'IcaUnknownSchema'>
 export type Ingredient = Of<'IngredientSchema'>
 export type Invite = Of<'InviteSchema'>
 export type InviteOffer = Of<'InviteOfferSchema'>
