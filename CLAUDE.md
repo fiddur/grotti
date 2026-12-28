@@ -13,6 +13,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `packages/shared/src/{units,amounts,written,shown}.ts`: units, adding up, what is left to buy, reading what
   someone wrote and showing amounts. `amount-cases/` has their cases as JSON, which the Kotlin versions have to
   pass too. A new rule gets a case there.
+- `packages/shared/src/names.ts`: which names are the same, and what a thing is called on a list in a language (`nameIn`,
+  with cases in `merge-cases/names.json`). Whatever looks for a thing by name goes through `namesBeside`, never
+  `other_names` alone. The server says in `name_here` what an item is called on its list, and the apps put it in `name` in one
+  place each (`copy/shown.ts`, `core/Shown.kt`), so no screen has to think of it.
 - `packages/shared/src/merge`: how changes to items and things are merged, for the server and the apps.
   `docs/MERGING.md` has the rules and `merge-cases/` the cases, which the Kotlin version has to pass too.
 - `apps/backend`: Fastify server. `services/<area>.ts` does the work, `handlers/<area>.ts` ties it to an

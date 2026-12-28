@@ -14,6 +14,10 @@ export const releases: Release[] = [
         en: 'Merge two rows that are the same thing, on a list or in the pantry. The amounts are added up, and the pantry remembers both names',
       },
       {
+        sv: 'En sak i skafferiet kan ha ett namn på varje språk, och en lista kan visas på svenska eller engelska. Samma skafferi kan då ha en lista på varje språk, och ICA får det svenska namnet. Språket väljer du under Namn, sortering och språk i listans meny',
+        en: 'A thing in the pantry can have a name in each language, and a list can be shown in Swedish or English. The same pantry can then have a list in each, and ICA gets the Swedish name. You choose the language under Name, sorting and language in the list’s menu',
+      },
+      {
         sv: 'Androidappen vet vilken server den hämtades från. Öppna den och tryck på ”Logga in”, så behöver du varken skanna en kod eller skriva en adress. Det går fortfarande att välja en annan server',
         en: 'The Android app knows which server it was downloaded from. Open it and press “Sign in”, and there is no code to scan or address to write. You can still choose another server',
       },

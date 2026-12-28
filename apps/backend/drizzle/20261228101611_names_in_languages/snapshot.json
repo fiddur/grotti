@@ -2,9 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "aaab17a4-8e1c-4805-9c87-bd340aa4022d",
-  "prevIds": [
-    "03837f22-3af2-4182-95dd-33b1f449c9f0"
-  ],
+  "prevIds": ["03837f22-3af2-4182-95dd-33b1f449c9f0"],
   "ddl": [
     {
       "name": "account",
@@ -3195,13 +3193,9 @@
       "table": "touch"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3210,13 +3204,9 @@
       "table": "author"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3225,13 +3215,9 @@
       "table": "bought"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3240,13 +3226,9 @@
       "table": "bought"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3255,13 +3237,9 @@
       "table": "bought"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3270,13 +3248,9 @@
       "table": "bought"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3285,13 +3259,9 @@
       "table": "bought"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3300,13 +3270,9 @@
       "table": "challenge"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3315,13 +3281,9 @@
       "table": "change"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3330,13 +3292,9 @@
       "table": "change"
     },
     {
-      "columns": [
-        "connection_id"
-      ],
+      "columns": ["connection_id"],
       "tableTo": "connection",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3345,13 +3303,9 @@
       "table": "change"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3360,13 +3314,9 @@
       "table": "comment"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3375,13 +3325,9 @@
       "table": "comment"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3390,13 +3336,9 @@
       "table": "comment"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3405,13 +3347,9 @@
       "table": "connection"
     },
     {
-      "columns": [
-        "connection_id"
-      ],
+      "columns": ["connection_id"],
       "tableTo": "connection",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3420,15 +3358,9 @@
       "table": "connection_household"
     },
     {
-      "columns": [
-        "household_id",
-        "account_id"
-      ],
+      "columns": ["household_id", "account_id"],
       "tableTo": "member",
-      "columnsTo": [
-        "household_id",
-        "account_id"
-      ],
+      "columnsTo": ["household_id", "account_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3437,13 +3369,9 @@
       "table": "connection_household"
     },
     {
-      "columns": [
-        "connection_id"
-      ],
+      "columns": ["connection_id"],
       "tableTo": "connection",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3452,13 +3380,9 @@
       "table": "connection_list"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3467,13 +3391,9 @@
       "table": "connection_list"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3482,13 +3402,9 @@
       "table": "device_link"
     },
     {
-      "columns": [
-        "made_by"
-      ],
+      "columns": ["made_by"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3497,13 +3413,9 @@
       "table": "device_link"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3512,13 +3424,9 @@
       "table": "ica_connection"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3527,13 +3435,9 @@
       "table": "ica_link"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "ica_connection",
-      "columnsTo": [
-        "account_id"
-      ],
+      "columnsTo": ["account_id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3542,13 +3446,9 @@
       "table": "ica_link"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3557,13 +3457,9 @@
       "table": "identity"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3572,13 +3468,9 @@
       "table": "invite"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3587,13 +3479,9 @@
       "table": "invite"
     },
     {
-      "columns": [
-        "made_by"
-      ],
+      "columns": ["made_by"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3602,13 +3490,9 @@
       "table": "invite"
     },
     {
-      "columns": [
-        "used_by"
-      ],
+      "columns": ["used_by"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3617,13 +3501,9 @@
       "table": "invite"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3632,13 +3512,9 @@
       "table": "item"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3647,13 +3523,9 @@
       "table": "item"
     },
     {
-      "columns": [
-        "section_id"
-      ],
+      "columns": ["section_id"],
       "tableTo": "section",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3662,13 +3534,9 @@
       "table": "item"
     },
     {
-      "columns": [
-        "added_by"
-      ],
+      "columns": ["added_by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3677,13 +3545,9 @@
       "table": "item"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3692,13 +3556,9 @@
       "table": "item_alias"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3707,13 +3567,9 @@
       "table": "item_part"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3722,13 +3578,9 @@
       "table": "item_part"
     },
     {
-      "columns": [
-        "need_set_id"
-      ],
+      "columns": ["need_set_id"],
       "tableTo": "need_set",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3737,13 +3589,9 @@
       "table": "item_part"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3752,13 +3600,9 @@
       "table": "item_tick"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3767,13 +3611,9 @@
       "table": "item_tick"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3782,13 +3622,9 @@
       "table": "list"
     },
     {
-      "columns": [
-        "made_by"
-      ],
+      "columns": ["made_by"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3797,13 +3633,9 @@
       "table": "list"
     },
     {
-      "columns": [
-        "deleted_by"
-      ],
+      "columns": ["deleted_by"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3812,13 +3644,9 @@
       "table": "list"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3827,13 +3655,9 @@
       "table": "list_guest"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3842,13 +3666,9 @@
       "table": "list_guest"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3857,13 +3677,9 @@
       "table": "member"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3872,13 +3688,9 @@
       "table": "member"
     },
     {
-      "columns": [
-        "need_set_id"
-      ],
+      "columns": ["need_set_id"],
       "tableTo": "need_set",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3887,13 +3699,9 @@
       "table": "need"
     },
     {
-      "columns": [
-        "need_set_id"
-      ],
+      "columns": ["need_set_id"],
       "tableTo": "need_set",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3902,13 +3710,9 @@
       "table": "need_bought"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -3917,13 +3721,9 @@
       "table": "need_bought"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3932,13 +3732,9 @@
       "table": "need_bought"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3947,13 +3743,9 @@
       "table": "need_set"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3962,13 +3754,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -3977,13 +3765,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "list",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -3992,13 +3776,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4007,13 +3787,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4022,13 +3798,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4037,13 +3809,9 @@
       "table": "notice"
     },
     {
-      "columns": [
-        "connection_id"
-      ],
+      "columns": ["connection_id"],
       "tableTo": "connection",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4052,13 +3820,9 @@
       "table": "oauth_code"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4067,13 +3831,9 @@
       "table": "passkey"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4082,13 +3842,9 @@
       "table": "place"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4097,13 +3853,9 @@
       "table": "recipe_source"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4112,13 +3864,9 @@
       "table": "section"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "tableTo": "account",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4127,13 +3875,9 @@
       "table": "session"
     },
     {
-      "columns": [
-        "connection_id"
-      ],
+      "columns": ["connection_id"],
       "tableTo": "connection",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4142,13 +3886,9 @@
       "table": "spent_refresh"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4157,13 +3897,9 @@
       "table": "stock"
     },
     {
-      "columns": [
-        "place_id"
-      ],
+      "columns": ["place_id"],
       "tableTo": "place",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -4172,13 +3908,9 @@
       "table": "stock"
     },
     {
-      "columns": [
-        "counted_by"
-      ],
+      "columns": ["counted_by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -4187,13 +3919,9 @@
       "table": "stock"
     },
     {
-      "columns": [
-        "stock_id"
-      ],
+      "columns": ["stock_id"],
       "tableTo": "stock",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4202,13 +3930,9 @@
       "table": "stock_added"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -4217,13 +3941,9 @@
       "table": "stock_added"
     },
     {
-      "columns": [
-        "household_id"
-      ],
+      "columns": ["household_id"],
       "tableTo": "household",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4232,13 +3952,9 @@
       "table": "thing"
     },
     {
-      "columns": [
-        "section_id"
-      ],
+      "columns": ["section_id"],
       "tableTo": "section",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -4247,13 +3963,9 @@
       "table": "thing"
     },
     {
-      "columns": [
-        "usual_place_id"
-      ],
+      "columns": ["usual_place_id"],
       "tableTo": "place",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
       "nameExplicit": false,
@@ -4262,13 +3974,9 @@
       "table": "thing"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4277,13 +3985,9 @@
       "table": "thing_alias"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4292,13 +3996,9 @@
       "table": "thing_name"
     },
     {
-      "columns": [
-        "item_id"
-      ],
+      "columns": ["item_id"],
       "tableTo": "item",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4307,13 +4007,9 @@
       "table": "touch"
     },
     {
-      "columns": [
-        "thing_id"
-      ],
+      "columns": ["thing_id"],
       "tableTo": "thing",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -4322,13 +4018,9 @@
       "table": "touch"
     },
     {
-      "columns": [
-        "by"
-      ],
+      "columns": ["by"],
       "tableTo": "author",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "nameExplicit": false,
@@ -4337,388 +4029,294 @@
       "table": "touch"
     },
     {
-      "columns": [
-        "connection_id",
-        "household_id"
-      ],
+      "columns": ["connection_id", "household_id"],
       "nameExplicit": false,
       "name": "connection_household_pk",
       "entityType": "pks",
       "table": "connection_household"
     },
     {
-      "columns": [
-        "connection_id",
-        "list_id"
-      ],
+      "columns": ["connection_id", "list_id"],
       "nameExplicit": false,
       "name": "connection_list_pk",
       "entityType": "pks",
       "table": "connection_list"
     },
     {
-      "columns": [
-        "account_id",
-        "kind"
-      ],
+      "columns": ["account_id", "kind"],
       "nameExplicit": false,
       "name": "device_link_pk",
       "entityType": "pks",
       "table": "device_link"
     },
     {
-      "columns": [
-        "provider",
-        "subject"
-      ],
+      "columns": ["provider", "subject"],
       "nameExplicit": false,
       "name": "identity_pk",
       "entityType": "pks",
       "table": "identity"
     },
     {
-      "columns": [
-        "item_id",
-        "by"
-      ],
+      "columns": ["item_id", "by"],
       "nameExplicit": false,
       "name": "item_tick_pk",
       "entityType": "pks",
       "table": "item_tick"
     },
     {
-      "columns": [
-        "list_id",
-        "account_id"
-      ],
+      "columns": ["list_id", "account_id"],
       "nameExplicit": false,
       "name": "list_guest_pk",
       "entityType": "pks",
       "table": "list_guest"
     },
     {
-      "columns": [
-        "household_id",
-        "account_id"
-      ],
+      "columns": ["household_id", "account_id"],
       "nameExplicit": false,
       "name": "member_pk",
       "entityType": "pks",
       "table": "member"
     },
     {
-      "columns": [
-        "need_set_id",
-        "key"
-      ],
+      "columns": ["need_set_id", "key"],
       "nameExplicit": false,
       "name": "need_pk",
       "entityType": "pks",
       "table": "need"
     },
     {
-      "columns": [
-        "sender",
-        "id"
-      ],
+      "columns": ["sender", "id"],
       "nameExplicit": false,
       "name": "sent_change_pk",
       "entityType": "pks",
       "table": "sent_change"
     },
     {
-      "columns": [
-        "thing_id",
-        "name_key"
-      ],
+      "columns": ["thing_id", "name_key"],
       "nameExplicit": false,
       "name": "thing_name_pk",
       "entityType": "pks",
       "table": "thing_name"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "account_pk",
       "table": "account",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "author_pk",
       "table": "author",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "bought_pk",
       "table": "bought",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "challenge"
-      ],
+      "columns": ["challenge"],
       "nameExplicit": false,
       "name": "challenge_pk",
       "table": "challenge",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "seq"
-      ],
+      "columns": ["seq"],
       "nameExplicit": false,
       "name": "change_pk",
       "table": "change",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "comment_pk",
       "table": "comment",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "connection_pk",
       "table": "connection",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "household_pk",
       "table": "household",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "account_id"
-      ],
+      "columns": ["account_id"],
       "nameExplicit": false,
       "name": "ica_connection_pk",
       "table": "ica_connection",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "nameExplicit": false,
       "name": "ica_link_pk",
       "table": "ica_link",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "invite_pk",
       "table": "invite",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "item_pk",
       "table": "item",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "item_alias_pk",
       "table": "item_alias",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "item_part_pk",
       "table": "item_part",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "list_pk",
       "table": "list",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "need_bought_pk",
       "table": "need_bought",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "need_set_pk",
       "table": "need_set",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "notice_pk",
       "table": "notice",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "oauth_client_pk",
       "table": "oauth_client",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "code_hash"
-      ],
+      "columns": ["code_hash"],
       "nameExplicit": false,
       "name": "oauth_code_pk",
       "table": "oauth_code",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "passkey_pk",
       "table": "passkey",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "place_pk",
       "table": "place",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "recipe_source_pk",
       "table": "recipe_source",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "section_pk",
       "table": "section",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "token_hash"
-      ],
+      "columns": ["token_hash"],
       "nameExplicit": false,
       "name": "session_pk",
       "table": "session",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "key"
-      ],
+      "columns": ["key"],
       "nameExplicit": false,
       "name": "setting_pk",
       "table": "setting",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "token_hash"
-      ],
+      "columns": ["token_hash"],
       "nameExplicit": false,
       "name": "spent_refresh_pk",
       "table": "spent_refresh",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "stock_pk",
       "table": "stock",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "stock_added_pk",
       "table": "stock_added",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "thing_pk",
       "table": "thing",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "thing_alias_pk",
       "table": "thing_alias",
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "touch_pk",
       "table": "touch",
@@ -5403,45 +5001,35 @@
       "table": "touch"
     },
     {
-      "columns": [
-        "access_hash"
-      ],
+      "columns": ["access_hash"],
       "nameExplicit": false,
       "name": "connection_access_hash_unique",
       "entityType": "uniques",
       "table": "connection"
     },
     {
-      "columns": [
-        "refresh_hash"
-      ],
+      "columns": ["refresh_hash"],
       "nameExplicit": false,
       "name": "connection_refresh_hash_unique",
       "entityType": "uniques",
       "table": "connection"
     },
     {
-      "columns": [
-        "token_hash"
-      ],
+      "columns": ["token_hash"],
       "nameExplicit": false,
       "name": "device_link_token_hash_unique",
       "entityType": "uniques",
       "table": "device_link"
     },
     {
-      "columns": [
-        "token_hash"
-      ],
+      "columns": ["token_hash"],
       "nameExplicit": false,
       "name": "invite_token_hash_unique",
       "entityType": "uniques",
       "table": "invite"
     },
     {
-      "columns": [
-        "credential_id"
-      ],
+      "columns": ["credential_id"],
       "nameExplicit": false,
       "name": "passkey_credential_id_unique",
       "entityType": "uniques",

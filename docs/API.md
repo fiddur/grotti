@@ -264,6 +264,28 @@ thing, nothing is added. One call takes at most 3000 amounts in all, and
 makes at most 200 new places. A place given without its room is the one without a room, when several have the name. A note, a section or a density that a thing has
 already is kept: change it with `update_thing`.
 
+## Names in several languages
+
+A thing in the pantry has one `name`, and can have one more for each language in `lang_names`:
+
+```json
+{
+  "thing_id": "…",
+  "lang_names": [
+    { "lang": "sv", "name": "Vetemjöl" },
+    { "lang": "en", "name": "flour" }
+  ]
+}
+```
+
+`update_thing` and `add_things` take them. Languages that are left out stay as they are, and an empty name takes one away.
+Lists, recipes and `add_things` find the thing by any of its names.
+
+A list has a `lang`, which anyone who sees the list can change with `update_list`. With `as_written` each thing on it is
+called what someone wrote. With a language, things that the pantry knows are shown by their name in it, so the same pantry
+can have a list in English and another in Swedish. An item then has a `name_here` besides its `name`. Show `name_here`
+when it is there. `replace_needs` and `add_items` take a name in any language that the thing has one in.
+
 ## Recipes
 
 A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on their account page. An app with
