@@ -9,7 +9,9 @@ import {
   chooseToMerge,
   connect,
   cut,
+  group,
   inGroup,
+  inSection,
   makeList,
   merge,
   nameField,
@@ -159,10 +161,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await cut(elin)
   await inGroup(page, 'In the cart', 'dish soap').waitFor()
   await untilStill(page)
-  await page
-    .getByRole('region', { name: 'In the cart' })
-    .getByRole('link', { name: 'Put in the pantry', exact: true })
-    .click()
+  await group(page, 'In the cart').getByRole('link', { name: 'Put in the pantry', exact: true }).click()
   await page.getByRole('heading', { level: 1, name: 'Put in the pantry', exact: true }).waitFor()
   ok(
     (await page.getByLabel('Where porridge rice goes').locator('option:checked').textContent()) === 'Larder',
@@ -189,7 +188,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   ok(true, 'a tap works just when the address bar of the phone has gone')
   if (size !== null) await page.setViewportSize(size)
-  await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await group(page, 'In the cart').waitFor({ state: 'detached' })
   await thing(page, 'lemons').waitFor()
   ok(true, 'the shopping is put away without a connection')
 
@@ -215,7 +214,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
   await olle.page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
-  await olle.page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await group(olle.page, 'In the cart').waitFor({ state: 'detached' })
 
   await connect(elin)
   for (const one of [page, olle.page]) {
@@ -258,7 +257,7 @@ const lastTimesPlace = async (ok: Ok, { page }: Shopper) => {
   ok(milk === 'Fridge' && soap === 'Not in the pantry', 'the next time, each thing goes where it went last')
   await page.getByRole('button', { name: 'Just clear them' }).click()
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
-  await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await group(page, 'In the cart').waitFor({ state: 'detached' })
   await openPantry(page)
   await inPlace(page, 'Fridge', 'milk').getByText('2 l').waitFor()
   ok(true, 'just clearing leaves the pantry as it is')
@@ -407,11 +406,11 @@ const inTwoLanguages = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await add(page, '1 kg porridge rice')
   await openItem(page, 'porridge rice')
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Frozen' })
-  await inGroup(page, 'Frozen', 'porridge rice').waitFor()
+  await inSection(page, 'Frozen', 'porridge rice').waitFor({ state: 'attached' })
   await backToList(page)
   await chooseLanguage(page, 'Swedish')
-  await inGroup(page, 'Fryst', 'porridge rice').waitFor()
-  await inGroup(olle.page, 'Fryst', 'porridge rice').waitFor()
+  await inSection(page, 'Fryst', 'porridge rice').waitFor({ state: 'attached' })
+  await inSection(olle.page, 'Fryst', 'porridge rice').waitFor({ state: 'attached' })
   ok(true, 'the usual sections of a list are in its language')
   await openThing(page, 'milk')
   await page.getByRole('button', { name: 'Name and more' }).click()

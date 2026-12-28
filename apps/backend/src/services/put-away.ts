@@ -165,5 +165,5 @@ export const putAway = (
     return lastOfEach(byItem(db, call, list.id, items).flatMap((one) => putAwayItem(db, call, list, one)))
   }
 
-  return changingList(call, list_id, putAll, putAll)
+  return changingList(call, list_id, putAll, { whenDeleted: putAll })
 }

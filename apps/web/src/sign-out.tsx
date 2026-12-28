@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks'
 import type { Live } from './copy/live.ts'
 
 import { ask } from './api.ts'
-import { unsentIn } from './copy/copy.ts'
+import { unsentChangesIn } from './copy/copy.ts'
 import { Confirm } from './dialog.tsx'
 
 export const useSignOut = ({ live, say, onOut }: { live: Live; say: Say; onOut: () => void }) => {
@@ -17,9 +17,9 @@ export const useSignOut = ({ live, say, onOut }: { live: Live; say: Say; onOut: 
   }
   const signOut = async () => {
     await live.takeNoted()
-    if (unsentIn(live.now().copy).length > 0) {
+    if (unsentChangesIn(live.now().copy).length > 0) {
       await live.catchUp()
-      if (unsentIn(live.now().copy).length > 0) return setAsking(true)
+      if (unsentChangesIn(live.now().copy).length > 0) return setAsking(true)
     }
 
     return leave()

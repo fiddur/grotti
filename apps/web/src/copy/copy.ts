@@ -17,7 +17,7 @@ import type {
 
 import type { InputStep, Making, Waiting } from './waiting.ts'
 
-import { asWrittenNow } from './waiting.ts'
+import { asWrittenNow, changesSomething } from './waiting.ts'
 
 export const SHAPE = 1
 
@@ -84,6 +84,8 @@ export const isUnsent = ({ refused }: Waiting): boolean => refused === null
 
 export const unsentIn = ({ waiting }: Copy): Waiting[] => waiting.filter(isUnsent)
 
+export const unsentChangesIn = (copy: Copy): Waiting[] => unsentIn(copy).filter(changesSomething)
+
 export const refusedIn = ({ waiting }: Copy): Waiting[] => waiting.filter((one) => !isUnsent(one))
 
 export const withKnown = (copy: Copy, known: Known): Copy => {
@@ -116,8 +118,11 @@ const A_LITTLE = 10 * 1000
 
 const afterWhatIsShown = ({ lists, pantries, waiting }: Copy, { input }: Making, at: number): number => {
   const list_id = 'list_id' in input ? input.list_id : undefined
-  const items = lists.flatMap((held) => (list_id === undefined || held.list.id === list_id ? held.items : []))
+  const about = lists.filter(({ list }) => list_id === undefined || list.id === list_id)
+  const items = about.flatMap((held) => held.items)
   const shown = [
+    ...about.flatMap(({ list: { shopped_at } }) => (shopped_at === undefined ? [] : [shopped_at])),
+    ...items.flatMap(({ next_time = [] }) => next_time.map((one) => one.at)),
     ...[...items, ...pantries.flatMap(({ things }) => things)].flatMap(({ touches }) =>
       touches.map((one) => one.at),
     ),

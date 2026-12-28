@@ -216,7 +216,7 @@ describe('a deleted list', () => {
       call,
       list_id,
       () => [],
-      () => [{ ...other, kind: 'thing' }],
+      { whenDeleted: () => [{ ...other, kind: 'thing' }] },
     )
 
     expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'list_gone'])

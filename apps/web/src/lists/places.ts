@@ -50,5 +50,10 @@ export const isMoved = (before: readonly PlacedGroup[], after: readonly PlacedGr
 export const isSame = (before: readonly PlacedGroup[], after: readonly PlacedGroup[]): boolean =>
   orderOf(before).join() === orderOf(after).join()
 
+export const isBeside = ({ kind }: Pick<PlacedGroup, 'kind'>): boolean => kind === 'later' || kind === 'cart'
+
+export const isOutOfTheWay = (group: Pick<PlacedGroup, 'kind'>): boolean =>
+  group.kind === 'enough' || isBeside(group)
+
 export const hasAnyLeft = (groups: readonly PlacedGroup[]): boolean =>
-  groups.some(({ kind, rows }) => kind !== 'enough' && kind !== 'cart' && rows.length > 0)
+  groups.some((group) => !isOutOfTheWay(group) && group.rows.length > 0)

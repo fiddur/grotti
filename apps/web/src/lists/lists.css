@@ -224,9 +224,66 @@ nav a[aria-current] .count {
   flex: none;
 }
 
+.shop-button {
+  min-width: 112px;
+  min-height: 46px;
+  font: 700 17px/1.25 var(--heading-font);
+}
+
+.is-green {
+  min-height: 104px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: var(--bar);
+  color: var(--bar-text);
+}
+
+.is-green h1 {
+  font-size: 34px;
+}
+
+.is-green .grow {
+  gap: 4px;
+}
+
+.is-green .who {
+  gap: 8px;
+  color: var(--bar-text-soft);
+}
+
+.is-green .who > .soft {
+  color: inherit;
+}
+
+.is-green .who > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.is-green .dial .track {
+  stroke: var(--bar-line);
+}
+
+.is-green .shop-button {
+  border-color: var(--bar-text-soft);
+  background: none;
+  color: var(--bar-text);
+}
+
+.is-green .shop-button:hover:not([aria-disabled='true']) {
+  background: var(--bar-raised);
+}
+
+.is-green :focus-visible {
+  outline-color: var(--accent);
+}
+
 .to-lists,
 .to-list,
-.adding-head {
+.adding-head,
+.add .beside > .shop-button,
+.add .beside > .icon {
   display: none;
 }
 
@@ -235,6 +292,19 @@ nav a[aria-current] .count {
   grid-template-columns: minmax(0, 1fr) minmax(0, 385px);
   align-items: start;
   gap: 28px;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.side:has(> .beside-rows) .panel {
+  position: static;
+  max-height: none;
 }
 
 .list-body > .list-main:only-child {
@@ -408,6 +478,237 @@ nav a[aria-current] .count {
   background: none;
 }
 
+.away:not(.later *) strong {
+  color: var(--text-soft);
+}
+
+.away:not(.later *) .tick-off > span {
+  border-color: var(--line);
+}
+
+.is-shopping .thing {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.is-shopping .tick-off::before {
+  inset: 0;
+  width: auto;
+}
+
+.is-shopping .open-it {
+  position: relative;
+  align-self: stretch;
+  width: 46px;
+  margin-inline-start: -14px;
+}
+
+.is-shopping .open-it::before {
+  inset: 0;
+}
+
+.next-time {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  gap: 7px;
+  width: 124px;
+  margin-block: -9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: 600 15px/1.3 var(--body-font);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.next-time {
+  cursor: pointer;
+}
+
+button.next-time:hover {
+  color: var(--text);
+}
+
+.next-time.takes-back {
+  font-weight: 700;
+}
+
+.for-next-time {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.for-next-time .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+
+.in-section {
+  display: none;
+  flex: none;
+  width: 170px;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.later > div {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.later ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.later .thing:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 16px;
+  border: 0;
+  background: none;
+  color: var(--text-soft);
+  font: 400 14px/1.4 var(--body-font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: var(--hover);
+}
+
+.fold strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.fold > .icon:first-child {
+  margin: 0 3px;
+  color: var(--link);
+}
+
+.fold > .icon:last-child {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.fold[aria-expanded='true'] > .icon:last-child {
+  transform: rotate(180deg);
+}
+
+.fold:focus-visible {
+  outline-offset: -3px;
+}
+
+.is-shopping .reason {
+  display: none;
+}
+
+.beside-rows .open-it {
+  width: 0;
+  margin: 0 0 0 -14px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.beside-rows .open-it:focus-visible {
+  opacity: 1;
+}
+
+.beside-rows .cart .thing {
+  min-height: 56px;
+  padding-right: 16px;
+}
+
+.beside-rows .cart .sub,
+.beside-rows .cart .next-time {
+  display: none;
+}
+
+.beside-rows .cart .thing > .grow {
+  padding-block: 0;
+}
+
+.cart-card,
+.shopping-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--highlight);
+}
+
+.cart-card {
+  flex-wrap: wrap;
+}
+
+.cart-card .grow {
+  flex: 1 1 200px;
+  gap: 3px;
+}
+
+.cart-card .buttons {
+  flex: 1 0 100%;
+  flex-wrap: nowrap;
+  order: 1;
+}
+
+.cart-card h2 {
+  font-size: 20px;
+}
+
+.cart-card .round,
+.shopping-hint .round {
+  margin-block: -6px;
+  margin-inline-end: -10px;
+  color: var(--text);
+}
+
+.cart-card .round:hover,
+.shopping-hint .round:hover {
+  background: none;
+}
+
+.shopping-hint {
+  padding-block: 10px;
+  text-wrap: pretty;
+}
+
+.choosing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choosing .button {
+  flex: 1 0 auto;
+  min-height: 48px;
+}
+
 .kept > ul,
 .kept .thing:hover {
   background: var(--highlight);
@@ -559,6 +860,18 @@ nav a[aria-current] .count {
 }
 
 @container (min-width: 640px) {
+  .in-section:not(:has(~ .with-columns)) {
+    display: block;
+  }
+
+  .in-section ~ .how-much {
+    min-width: 70px;
+  }
+
+  .is-shopping .reason {
+    display: inline;
+  }
+
   .without-columns {
     display: none;
   }
@@ -579,6 +892,12 @@ nav a[aria-current] .count {
 
   .figure-heads .how-much {
     font: 600 14px/1.4 var(--body-font);
+  }
+}
+
+@container (min-width: 860px) {
+  .in-section:has(~ .with-columns) {
+    display: block;
   }
 }
 
@@ -860,18 +1179,94 @@ nav a[aria-current] .count {
   }
 
   .tick-off::before {
-    inset: 0 52px 0 0;
-    width: auto;
+    width: 56px;
   }
 
   .open-it {
-    width: 44px;
-    height: 44px;
+    width: 32px;
   }
 
-  .open-it::before {
-    inset: 0 0 0 auto;
-    width: 52px;
+  .how-much {
+    color: var(--text-soft);
+    font-weight: 600;
+  }
+
+  .how-much:empty {
+    display: none;
+  }
+
+  .for-next-time {
+    font-size: 13px;
+  }
+
+  .is-shopping .thing {
+    padding-right: 0;
+  }
+
+  .is-shopping .open-it {
+    position: static;
+    width: 0;
+    margin: 0 0 0 -14px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .is-shopping .open-it:focus-visible {
+    opacity: 1;
+  }
+
+  .next-time {
+    width: 62px;
+    margin-inline-start: -10px;
+    font-size: 14px;
+  }
+
+  .later .next-time {
+    width: 100px;
+  }
+
+  .is-green {
+    min-height: 0;
+    margin: calc(-10px - env(safe-area-inset-top)) calc(-12px - env(safe-area-inset-right)) 0
+      calc(-12px - env(safe-area-inset-left));
+    padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 10px
+      calc(12px + env(safe-area-inset-left));
+    border-radius: 0;
+  }
+
+  .is-green .to-lists {
+    color: inherit;
+  }
+
+  .is-green .to-lists:hover {
+    background: var(--bar-raised);
+  }
+
+  .is-green .who {
+    height: auto;
+    min-height: 21px;
+  }
+
+  .is-green .who > .soft {
+    -webkit-line-clamp: 1;
+  }
+
+  .is-green .who > .icon {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+  }
+
+  .cart-card {
+    padding: 14px 16px 16px;
+  }
+
+  .cart-card .button {
+    min-height: 48px;
+  }
+
+  .cart-card .button.main {
+    flex: 1;
   }
 
   .thing .reason {
@@ -880,7 +1275,7 @@ nav a[aria-current] .count {
 
   .add label,
   .list-page:not(.is-adding) .add > .hint,
-  .list-page:not(.is-adding) .add .button {
+  .list-page:not(.is-adding) .add .button[type='submit'] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -907,7 +1302,32 @@ nav a[aria-current] .count {
   }
 
   .add input {
-    min-height: 50px;
+    min-height: 54px;
+  }
+
+  .list-page:not(.is-adding) .add .beside {
+    position: relative;
+  }
+
+  .list-page:not(.is-adding) .add .beside > .icon {
+    position: absolute;
+    display: block;
+    top: 17px;
+    left: 14px;
+    color: var(--placeholder);
+    pointer-events: none;
+  }
+
+  .list-page:not(.is-adding) .add .beside > input {
+    padding-left: 44px;
+  }
+
+  .list-page:not(.is-adding) .add .beside > .shop-button {
+    display: inline-flex;
+    flex: none;
+    min-width: 136px;
+    min-height: 54px;
+    font-size: 19px;
   }
 
   .content:has(.is-adding) {

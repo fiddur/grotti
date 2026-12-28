@@ -3,6 +3,7 @@ import type { Change, Written } from '@grotti/shared'
 import { and, eq, lte } from 'drizzle-orm'
 
 import type { SignedInCall } from '../gateway/handler.ts'
+import type { SeenList } from './access.ts'
 
 import { list, shopping } from '../db/schema.ts'
 import { listSeen } from './access.ts'
@@ -17,8 +18,8 @@ const changingShopping = (
   call: SignedInCall,
   list_id: string,
   change: (at: string, shopped_at: string | null) => void,
-): Written =>
-  changingList(call, list_id, ({ list: found }): Change[] => {
+): Written => {
+  const run = ({ list: found }: SeenList): Change[] => {
     const { deps, viewer, now } = call
     const { db } = deps
     const by = authorOf(db, call)
@@ -42,7 +43,10 @@ const changingShopping = (
         list: summary,
       },
     ]
-  })
+  }
+
+  return changingList(call, list_id, run, { isWorthTelling: false })
+}
 
 export const startShopping = (call: SignedInCall, { list_id }: { list_id: string }): Written =>
   changingShopping(call, list_id, (began_at, shopped_at) => {

@@ -154,7 +154,7 @@ describe('two rows that become one', () => {
 describe('who is shopping', () => {
   it('is told to everyone on the list until they are done', async () => {
     const house = openedAt('2026-12-28T14:00:00.000Z')
-    const { ask, at, elin, list_id, maja, nils } = house
+    const { ask, at, elin, list_id, maja, nils, wait } = house
     expect(await listFor(house, nils)).toMatchObject({ shopping: [] })
     expect(await listFor(house, nils)).not.toHaveProperty('shopped_at')
 
@@ -162,6 +162,7 @@ describe('who is shopping', () => {
     expect(changes).toMatchObject([
       { kind: 'list', id: list_id, list: { shopping: [{ name: 'Elin Ek' }], shopped_at: at() } },
     ])
+    wait(1)
     await ask(maja, 'start_shopping', { list_id })
     expect(await shoppersFor(house, nils)).toEqual(['Elin Ek', 'Maja Ek'])
 
@@ -216,6 +217,16 @@ describe('who is shopping', () => {
     await ask(elin, 'stop_shopping', { list_id })
 
     expect((await listFor(house, maja)).latest).toEqual(latest)
+  })
+
+  it('tells nobody that somebody shopped from a list they had deleted', async () => {
+    const { ask, elin, list_id, maja } = openHouse()
+    const { seen } = await ask(maja, 'get_list', { list_id })
+    await ask(elin, 'delete_list', { list_id })
+    const { changes } = await ask(maja, 'start_shopping', { list_id, ...stamped(seen, new Date().toISOString()) })
+
+    expect(changes).toMatchObject([{ kind: 'list_gone', id: list_id }])
+    expect((await ask(elin, 'list_notices', {})).notices).toEqual([])
   })
 
   it('is nothing for an app that may only add', async () => {

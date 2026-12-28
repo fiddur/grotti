@@ -30,6 +30,7 @@ import {
   withRefused,
 } from './copy.ts'
 import { authorOf } from './shown.ts'
+import { changesSomething } from './waiting.ts'
 
 export type Contact = 'good' | 'no_connection' | 'trouble' | 'signed_out'
 
@@ -157,16 +158,25 @@ export const createSync = ({
     return known.me !== null
   }
 
-  const refuse = (id: string, failure: unknown) =>
-    store.change((copy) => withRefused(copy, id, codeOf(failure) ?? 'failed'))
+  const refuse = (waiting: Waiting, failure: unknown) =>
+    store.change((copy) =>
+      changesSomething(waiting)
+        ? withRefused(copy, waiting.id, codeOf(failure) ?? 'failed')
+        : withoutWaiting(copy, [waiting.id]),
+    )
+
+  const note = (sent: Sent, waiting: Waiting, changes: readonly Change[]): void => {
+    if (!changesSomething(waiting)) return
+    const gone = changes.filter(({ kind }) => kind === 'list_gone')
+    sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
+    sent.kept.push(...keptIn(store.now(), waiting, changes))
+    sent.count += 1
+  }
 
   const sendOne = async (next: Waiting, sent: Sent): Promise<unknown> => {
     try {
       const { changes } = await send(next)
-      const gone = changes.filter(({ kind }) => kind === 'list_gone')
-      sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
-      sent.kept.push(...keptIn(store.now(), next, changes))
-      sent.count += 1
+      note(sent, next, changes)
       await store.change((copy) => withoutWaiting(changes.reduce(withChange, copy), [next.id]))
 
       return undefined
@@ -193,7 +203,7 @@ export const createSync = ({
       if (failure === undefined) continue
       if (!isAboutIt(failure)) return contactAfter(failure)
       if (codeOf(failure) !== 'failed') {
-        await refuse(first.id, failure)
+        await refuse(first, failure)
         continue
       }
       const times = (failures.get(first.id) ?? 0) + 1
@@ -202,7 +212,7 @@ export const createSync = ({
       const again = await sendOne(first, sent)
       if (again === undefined) continue
       if (!isAboutIt(again)) return contactAfter(again)
-      await refuse(first.id, again)
+      await refuse(first, again)
     }
   }
 

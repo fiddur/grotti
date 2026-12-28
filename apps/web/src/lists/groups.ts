@@ -1,14 +1,15 @@
-import type { Item, Lang, ListSort } from '@grotti/shared'
+import type { Item, Lang } from '@grotti/shared'
 
 import { hasId, sectionsOn } from '@grotti/shared'
 
 import type { ShownList } from '../copy/shown.ts'
 
 import { isTicked } from '../copy/shown.ts'
+import { isPutOff } from './later.ts'
 
 export interface Group {
   id: string
-  kind: 'landed' | 'kept' | 'section' | 'other' | 'all' | 'enough' | 'cart'
+  kind: 'landed' | 'kept' | 'section' | 'other' | 'all' | 'enough' | 'later' | 'cart'
   name: string
   items: Item[]
 }
@@ -22,14 +23,15 @@ const byName =
   (one: Item, other: Item): number =>
     one.name.localeCompare(other.name, lang)
 
-const leftIn = ({ sections, list }: ShownList, items: Item[], sort: ListSort, lang: Lang): Group[] => {
-  if (sort !== 'store') {
-    return [
-      { id: 'all', kind: 'all', name: '', items: sort === 'name' ? items.toSorted(byName(lang)) : items },
-    ]
-  }
+const inOneCard = ({ list: { sort } }: ShownList, items: Item[], lang: Lang): Group[] => [
+  { id: 'all', kind: 'all', name: '', items: sort === 'added' ? items : items.toSorted(byName(lang)) },
+]
+
+const bySection = (shown: ShownList, items: Item[], lang: Lang): Group[] => {
+  const { sections, list } = shown
   const known = new Set(sections.map(({ id }) => id))
-  const others = items.filter(({ section_id }) => section_id === null || !known.has(section_id))
+  const isElsewhere = ({ section_id }: Item) => section_id === null || !known.has(section_id)
+  const hasSections = !shown.items.every(isElsewhere)
 
   return [
     ...sectionsOn(list, sections, lang).map(({ id, name }) => ({
@@ -38,28 +40,39 @@ const leftIn = ({ sections, list }: ShownList, items: Item[], sort: ListSort, la
       name,
       items: items.filter(({ section_id }) => section_id === id),
     })),
-    { id: list.id, kind: others.length === items.length ? 'all' : 'other', name: '', items: others },
+    { id: list.id, kind: hasSections ? 'other' : 'all', name: '', items: items.filter(isElsewhere) },
   ]
 }
 
-const landedIn = ({ items }: ShownList, ids: readonly string[]): Item[] => [
+const landedIn = (items: readonly Item[], ids: readonly string[]): Item[] => [
   ...new Set(
     ids.flatMap((id) => items.filter((item) => hasId(item, id) && item.kept === null && !isTicked(item))),
   ),
 ]
 
-export const groupsOf = (shown: ShownList, lang: Lang, landed_ids: readonly string[] = []): Group[] => {
+export const groupsOf = (
+  shown: ShownList,
+  lang: Lang,
+  landed_ids: readonly string[] = [],
+  began_at?: string,
+): Group[] => {
+  const isAway = (item: Item) => began_at !== undefined && isPutOff(item, began_at)
   const kept = shown.items.filter((item) => item.kept !== null)
-  const landed = landedIn(shown, landed_ids)
+  const landed = landedIn(
+    shown.items.filter((item) => !isAway(item)),
+    landed_ids,
+  )
   const others = shown.items.filter((item) => item.kept === null && !landed.includes(item))
   const cart = others.filter(isTicked)
   const enough = others.filter((item) => !isTicked(item) && item.enough)
   const left = others.filter((item) => !isTicked(item) && !item.enough)
+  const wanted = left.filter((item) => !isAway(item))
   const groups: Group[] = [
     { id: 'landed', kind: 'landed', name: '', items: landed },
     { id: 'kept', kind: 'kept', name: '', items: kept },
-    ...leftIn(shown, left, shown.list.sort, lang),
+    ...(began_at === undefined ? inOneCard : bySection)(shown, wanted, lang),
     { id: 'enough', kind: 'enough', name: '', items: enough },
+    { id: 'later', kind: 'later', name: '', items: left.filter(isAway) },
     {
       id: 'cart',
       kind: 'cart',
