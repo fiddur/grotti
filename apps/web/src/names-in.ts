@@ -1,6 +1,6 @@
-import type { Lang, LangName, ListSummary, Thing } from '@grotti/shared'
+import type { Item, Lang, LangName, ListSummary, Thing } from '@grotti/shared'
 
-import { isSameName, langs, namesBeside } from '@grotti/shared'
+import { hasId, isSameName, langs, namesBeside } from '@grotti/shared'
 
 const ICA_SPEAKS: Lang = 'sv'
 
@@ -36,5 +36,26 @@ export const namesChanged = (before: readonly LangName[], now: readonly LangName
     .map(({ lang, name }) => ({ lang, name: name.trim() }))
     .filter(({ lang, name }) => name !== (before.find((one) => one.lang === lang)?.name ?? ''))
 
-export const isCalled = (thing: Thing, name: string): boolean =>
+const isCalled = (thing: Thing, name: string): boolean =>
   [thing.name, ...namesBeside(thing)].some((one) => isSameName(one, name))
+
+interface Naming {
+  thing: Thing
+  lang: Lang
+  is_first: boolean
+}
+
+export const canBeNamed = (
+  things: readonly Thing[],
+  list: Pick<ListSummary, 'lang'>,
+  { thing_id }: Pick<Item, 'thing_id'>,
+  name: string,
+): Naming | undefined => {
+  const lang = langs.find((one) => one === list.lang)
+  const thing = thing_id === null ? undefined : things.find((one) => hasId(one, thing_id))
+  if (lang === undefined || thing === undefined || name.trim() === '' || isCalled(thing, name)) {
+    return undefined
+  }
+
+  return { thing, lang, is_first: !(thing.lang_names ?? []).some((one) => one.lang === lang) }
+}

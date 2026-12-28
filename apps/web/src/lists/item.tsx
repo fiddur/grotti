@@ -1,6 +1,6 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
-import { adderOf, doerOf, hasId, langs } from '@grotti/shared'
+import { adderOf, doerOf, hasId } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -16,7 +16,7 @@ import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { MergeDialog } from '../merge.tsx'
 import { amountsOf, canRemember, mergeable } from '../merging.ts'
-import { isCalled, langName } from '../names-in.ts'
+import { canBeNamed, langName } from '../names-in.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
@@ -96,14 +96,16 @@ const Details = ({ here, shown, item, onClose }: InItem & { onClose: () => void 
     ...(name.trim() === before.name ? {} : { name: name.trim() }),
     ...(section_id === before.section_id ? {} : { section_id }),
   }
-  const [remembers, setRemembers] = useState(true)
-  const thing = pantryOf(here, shown.list.household_id)?.things.find(({ id }) => id === item.thing_id)
-  const named = langs.find((lang) => lang === shown.list.lang)
-  const isNewName = change.name !== undefined && thing !== undefined && !isCalled(thing, change.name)
+  const naming = canBeNamed(pantryOf(here, shown.list.household_id)?.things ?? [], shown.list, item, name)
+  const [remembers, setRemembers] = useState<boolean>()
+  const isRemembered = remembers ?? naming?.is_first ?? false
   const save = () => {
-    if (isNewName && named !== undefined && remembers) {
-      const lang_names = [{ lang: named, name: name.trim() }]
-      void live.make({ operation: 'update_thing', input: { thing_id: thing.id, lang_names } })
+    if (naming !== undefined && isRemembered) {
+      const { thing, lang } = naming
+      void live.make({
+        operation: 'update_thing',
+        input: { thing_id: thing.id, lang_names: [{ lang, name: name.trim() }] },
+      })
     }
     if (Object.keys(change).length > 0) {
       void live.make({
@@ -125,14 +127,14 @@ const Details = ({ here, shown, item, onClose }: InItem & { onClose: () => void 
           pattern=".*\S.*"
           autocomplete="off"
         />
-        {isNewName && named !== undefined && change.name !== '' ? (
+        {naming === undefined ? null : (
           <Switch
-            label={say('remember_name_in', { lang: langName(named, spoken) })}
-            hint={say('remember_name_in_text', { name: thing.name })}
-            on={remembers}
+            label={say('remember_name_in', { lang: langName(naming.lang, spoken) })}
+            hint={say('remember_name_in_text', { name: naming.thing.name })}
+            on={isRemembered}
             onChange={setRemembers}
           />
-        ) : null}
+        )}
         <Choice
           label={say('section')}
           value={section_id}

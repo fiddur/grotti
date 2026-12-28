@@ -11,7 +11,7 @@ import type {
   Written,
 } from '@grotti/shared'
 
-import { doerOf, isSamePerson } from '@grotti/shared'
+import { doerOf, isSamePerson, nameHere } from '@grotti/shared'
 
 import type { Copy, Known, ReadHousehold } from './copy.ts'
 import type { Store } from './store.ts'
@@ -90,7 +90,8 @@ const isGone = (failure: unknown): boolean => ['not_found', 'deleted'].includes(
 const removing: readonly Sendable[] = ['remove_item', 'clear_ticked', 'put_away', 'remove_thing', 'use_up']
 
 const placeOf = ({ item, thing }: Change): { path: string; name: string; kept: Kept | null }[] => {
-  if (item !== null) return [{ path: `/lists/${item.list_id}/${item.id}`, name: item.name, kept: item.kept }]
+  if (item !== null)
+    return [{ path: `/lists/${item.list_id}/${item.id}`, name: nameHere(item), kept: item.kept }]
 
   return thing === null ? [] : [{ path: `/pantry/things/${thing.id}`, name: thing.name, kept: thing.kept }]
 }
