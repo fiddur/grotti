@@ -222,6 +222,10 @@ class SettingsTest {
         write(R.string.contact_email, "")
         press(R.string.save)
         waitOnServer("No email for questions") { server.getServerSettings().contactEmail == "" }
+        rule.waitUntilDoesNotExist(hasText(say(R.string.save)), WAIT)
+        write(R.string.run_by, "")
+        press(R.string.save)
+        waitOnServer("Nobody who runs the server") { server.getServerSettings().runBy == "" }
         goBack()
 
         press(R.string.assistants_and_apps)
