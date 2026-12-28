@@ -74,8 +74,8 @@ As far as we have seen, ICA sorts a row into a department by its name alone, and
 - When something gets another name here, it gets a new row in ICA. What someone has done to the old row meanwhile in ICA's
   app without a connection is then lost, such as a tick in the store.
 - The page about the link tells what ICA has no department for, so that you can give it a name that ICA knows. When ICA got
-  another name than the list shows, or the list is in English, it leads to the thing in the pantry, where the Swedish name
-  is. Nothing is told when ICA has given no row a department.
+  the name from the pantry, as from a list in English, the page leads to the thing there, where its Swedish name is. Nothing
+  is told when ICA has given no row a department.
 
 The server reads ICA's goods when the first list is linked, and then once a week. When that fails the lists still follow
 each other, and it tries again the next day.

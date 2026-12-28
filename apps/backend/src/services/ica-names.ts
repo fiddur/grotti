@@ -1,6 +1,6 @@
 import type { Item, ListLang, Thing } from '@grotti/shared'
 
-import { ICA_SPEAKS, isInWordsOfIca, nameHere, wasMainName } from '@grotti/shared'
+import { ICA_SPEAKS, isInWordsOfIca, isSameName, nameHere, wasMainName } from '@grotti/shared'
 import { eq, inArray } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -18,6 +18,9 @@ const nameAtIca = (lang: ListLang | undefined, written: string, thing: Thing | u
       : thing,
   )
 
+const isNamedInPantry = ({ name, lang_names = [], removed }: Thing, name_there: string): boolean =>
+  removed === null && [name, ...lang_names.map((one) => one.name)].some((one) => isSameName(one, name_there))
+
 export const namedForIca = (db: Database, list_id: string, items: readonly Item[]) => {
   const lang = db.select({ lang: list.lang }).from(list).where(eq(list.id, list_id)).get()?.lang
   const things = new Map(
@@ -32,7 +35,9 @@ export const namedForIca = (db: Database, list_id: string, items: readonly Item[
     const name_there = nameAtIca(lang, one.name, thing)
     const isNamedOnList = isInWordsOfIca(lang) && name_there === nameHere(one)
 
-    return { one, name_there, thing_id: thing?.removed === null && !isNamedOnList ? thing.id : null }
+    const isFromPantry = thing !== undefined && !isNamedOnList && isNamedInPantry(thing, name_there)
+
+    return { one, name_there, thing_id: isFromPantry ? thing.id : null }
   })
 }
 

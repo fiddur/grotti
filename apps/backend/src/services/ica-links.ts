@@ -52,6 +52,8 @@ const AgreedSchema = z.object({
   gone_since: z.string().nullable(),
 })
 
+const agreedOf = ({ agreed }: Pick<Row, 'agreed'>): Agreed => AgreedSchema.parse(agreed)
+
 const GONE_FOR = 60 * 60 * 1000
 
 export const linkOf = (db: Database, list_id: string): Row | undefined =>
@@ -60,11 +62,10 @@ export const linkOf = (db: Database, list_id: string): Row | undefined =>
 const asLink = (db: Database, row: Row): IcaLink[] => {
   const { list_id, ica_name, account_id, state, last_sent_at, last_fetched_at } = row
   const items = readItems(db, row.not_placed, null).filter(({ removed }) => removed === null)
-  const not_placed = namedForIca(db, list_id, items).map(({ one, ...rest }) => ({
-    item_id: one.id,
-    name: nameHere(one),
-    ...rest,
-  }))
+  const names = new Map(agreedOf(row).pairs.map(({ item_id, ours }) => [item_id, ours.name]))
+  const not_placed = namedForIca(db, list_id, items)
+    .filter(({ one, name_there }) => names.get(one.id) === name_there)
+    .map(({ one, ...rest }) => ({ item_id: one.id, name: nameHere(one), ...rest }))
   const through = personById(db, account_id)
 
   return through === null
@@ -188,7 +189,7 @@ export const syncLink = async (
   const agreed = (): Agreed | undefined => {
     const now = db.select().from(icaLink).where(isThis).get()
 
-    return now === undefined ? undefined : AgreedSchema.parse(now.agreed)
+    return now === undefined ? undefined : agreedOf(now)
   }
 
   const stop = (at: string, is_gone: boolean): void =>

@@ -206,6 +206,7 @@ describe('what ICA does not know', () => {
         thing_id: thing?.id ?? '',
         lang_names: [{ lang: 'sv', name: 'Grötris' }],
       })
+      expect(await unknown()).toEqual([])
       await later(1000)
       await later(5000)
       expect(await unknown()).toEqual([])
@@ -214,6 +215,30 @@ describe('what ICA does not know', () => {
       )
     },
   )
+
+  it('is changed on the list when it is written there with another name of the thing', async () => {
+    const { ask, elin, household_id, list_id, link, later } = openServer()
+    await ask(elin, 'add_things', {
+      household_id,
+      things: [{ name: 'Ris till gröt', other_names: ['Porridge rice', 'Grötris'] }],
+    })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Porridge rice' }, { name: 'Mjölk' }] })
+    await link()
+    const unknown = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.not_placed
+    const item = async () =>
+      (await ask(elin, 'get_list', { list_id })).items.find((one) => one.thing_id !== null)
+    const before = await item()
+
+    expect(await unknown()).toEqual([
+      { item_id: before?.id, name: 'Porridge rice', name_there: 'Porridge rice', thing_id: null },
+    ])
+    await ask(elin, 'update_item', { list_id, item_id: before?.id ?? '', name: 'Grötris' })
+    await later(1000)
+    await later(5000)
+    expect(await unknown()).toEqual([])
+    expect(await item()).toMatchObject({ id: before?.id, thing_id: before?.thing_id, name: 'Grötris' })
+  })
 
   it('is changed on the list when the list and ICA have the same name', async () => {
     const { ask, elin, household_id, list_id, link } = openServer()
