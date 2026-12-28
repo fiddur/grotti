@@ -21,7 +21,7 @@ is called. The one who linked it and those who may manage the list can take the 
 ## What is saved
 
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
-server's own key before it is saved. Someone can try to sign in five times in fifteen minutes.
+server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.

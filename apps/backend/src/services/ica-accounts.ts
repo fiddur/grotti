@@ -123,6 +123,7 @@ export const connectIca = async (
   if (personal_number === undefined) throw refused('bad_request', 'That is not a personal number')
   if (attempts.add(purposeOf(account_id), SIGN_IN_MINUTES) > MOST_SIGN_INS) throw refused('too_many')
   const keys = await signInToIca(deps, { personal_number, password })
+  attempts.takeBack(purposeOf(account_id))
 
   return () => {
     const before = keysOf(deps, account_id)

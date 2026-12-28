@@ -3,6 +3,7 @@ import { isIPv6 } from 'node:net'
 export interface Attempts {
   count: (key: string) => number
   add: (key: string, minutes: number) => number
+  takeBack: (key: string) => void
 }
 
 const MOST_KEYS = 10_000
@@ -33,6 +34,10 @@ export const createAttempts = (now: () => Date): Attempts => {
       held.set(key, { times, until })
 
       return times
+    },
+    takeBack: (key) => {
+      const found = held.get(key)
+      if (found !== undefined) held.set(key, { ...found, times: Math.max(0, found.times - 1) })
     },
   }
 }
