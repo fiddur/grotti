@@ -6,7 +6,12 @@ import { createAuthenticator } from './authenticator.ts'
 export const openBrowser = (app: FastifyInstance, origin = 'http://localhost:3000') => {
   const cookies = new Map<string, string>()
 
-  const ask = async (method: 'DELETE' | 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, body?: object, headers = {}) => {
+  const ask = async (
+    method: 'DELETE' | 'GET' | 'POST' | 'PUT' | 'PATCH',
+    url: string,
+    body?: object,
+    headers = {},
+  ) => {
     const asked: InjectOptions = {
       method,
       url,
