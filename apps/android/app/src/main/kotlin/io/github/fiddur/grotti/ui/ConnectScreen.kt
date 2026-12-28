@@ -1,9 +1,17 @@
 package io.github.fiddur.grotti.ui
 
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,10 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -106,6 +117,7 @@ fun ConnectScreen(phone: Phone) {
     LaunchedEffect(wanted) {
         wanted?.let {
             address = it
+            phone.lookElsewhere(it != phone.cameFrom)
             attempt.connectFromPage(it)
             phone.forgetWanted()
         }
@@ -117,6 +129,27 @@ fun ConnectScreen(phone: Phone) {
     val canScan = LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     val prompt = stringResource(R.string.scan_prompt)
 
+    val cameFrom = phone.cameFrom
+    val isLookingElsewhere by phone.isLookingElsewhere.collectAsStateWithLifecycle()
+    val lookElsewhere = { isWanted: Boolean ->
+        if (!attempt.looking) {
+            attempt.forget()
+            phone.lookElsewhere(isWanted)
+        }
+    }
+    if (cameFrom != null && !isLookingElsewhere) {
+        KnownServer(
+            cameFrom,
+            problem,
+            isConnecting = attempt.looking,
+            onSignIn = { attempt.connectTo(cameFrom) },
+            onScan = { scan.launch(scanOptions(prompt)) }.takeIf { canScan },
+            onOther = { lookElsewhere(true) },
+        )
+        return
+    }
+
+    BackHandler(cameFrom != null) { lookElsewhere(false) }
     OutsidePage(stringResource(R.string.connect_headline)) {
         if (canScan) {
             MainButton(
@@ -129,25 +162,76 @@ fun ConnectScreen(phone: Phone) {
             Text(stringResource(R.string.scan_text), color = colors.textSoft)
             HorizontalDivider(Modifier.padding(top = 4.dp), color = colors.line)
         }
-        AddressField(
-            stringResource(if (canScan) R.string.server_address else R.string.server_address_alone),
-            address,
-            onChange = {
-                address = it
-                attempt.forget()
-            },
-            onGo = connect,
-            readOnly = attempt.looking,
-            isWrong = problem != null,
-        )
-        if (problem != null) Problem(problem)
+        AboveKeyboard(problem) {
+            AddressField(
+                stringResource(if (canScan) R.string.server_address else R.string.server_address_alone),
+                address,
+                onChange = {
+                    address = it
+                    attempt.forget()
+                },
+                onGo = connect,
+                readOnly = attempt.looking,
+                isWrong = problem != null,
+            )
+            if (problem != null) Problem(problem)
+        }
         PlainButton(
             stringResource(if (attempt.looking) R.string.connecting else R.string.sign_in),
             onClick = connect,
             modifier = Modifier.fillMaxWidth(),
             enabled = !attempt.looking && address.isNotBlank(),
         )
+        if (cameFrom != null) {
+            TextAction(stringResource(R.string.back_to_server, hostIn(cameFrom)), { lookElsewhere(false) }, !attempt.looking)
+        }
     }
+}
+
+@Composable
+private fun KnownServer(
+    address: String,
+    problem: String?,
+    isConnecting: Boolean,
+    onSignIn: () -> Unit,
+    onScan: (() -> Unit)?,
+    onOther: () -> Unit,
+) = OutsidePage(stringResource(R.string.connect_headline)) {
+    MainButton(
+        stringResource(if (isConnecting) R.string.connecting else R.string.sign_in),
+        onSignIn,
+        Modifier.fillMaxWidth(),
+        enabled = !isConnecting,
+    )
+    if (problem != null) Problem(problem)
+    Text(stringResource(R.string.sign_in_text, hostIn(address)), color = colors.textSoft)
+    HorizontalDivider(Modifier.padding(top = 4.dp), color = colors.line)
+    if (onScan != null) {
+        PlainButton(
+            stringResource(R.string.scan),
+            onScan,
+            Modifier.fillMaxWidth(),
+            enabled = !isConnecting,
+            icon = Icons.scan,
+        )
+    }
+    PlainButton(stringResource(R.string.other_server), onOther, Modifier.fillMaxWidth(), enabled = !isConnecting)
+}
+
+/** The keyboard would otherwise cover what went wrong, since only the field itself is scrolled to. */
+@Composable
+private fun AboveKeyboard(problem: String?, content: @Composable ColumnScope.() -> Unit) {
+    val into = remember { BringIntoViewRequester() }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+
+    LaunchedEffect(problem, keyboard) {
+        if (problem != null) {
+            // The page has to become shorter first.
+            withFrameNanos {}
+            into.bringIntoView()
+        }
+    }
+    Column(Modifier.bringIntoViewRequester(into), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
 }
 
 fun scanOptions(prompt: String) = ScanOptions()
