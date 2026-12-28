@@ -1,6 +1,6 @@
 import type { Item, Say, Stock, TextKey, Thing, Touch } from '@grotti/shared'
 
-import { addUp, hasId } from '@grotti/shared'
+import { addUp, hasId, isThere } from '@grotti/shared'
 
 import type { ShownList, ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -22,7 +22,7 @@ const levels = {
   plenty: 'level_plenty',
   some: 'level_some',
   out: 'level_out',
-  not_counted: 'not_counted_yet',
+  not_counted: 'level_not_counted',
 } as const
 
 export const levelName = (level: Stock['level'], say: Say): string => say(levels[level])
@@ -41,7 +41,7 @@ export const stockHere = ({ stock }: Thing, { places }: ShownPantry): Stock[] =>
     return at === -1 ? places.length : at
   }
 
-  return stock.filter(isAtHome).toSorted((one, other) => order(one) - order(other))
+  return stock.filter(isThere).toSorted((one, other) => order(one) - order(other))
 }
 
 export const inTotal = ({
@@ -50,7 +50,9 @@ export const inTotal = ({
 }: Pick<Thing, 'stock' | 'grams_per_dl'>): Pick<Stock, 'level' | 'amounts'> => {
   if (stock.some(({ level }) => level === 'plenty')) return { level: 'plenty', amounts: [] }
   const there = stock.filter(isAtHome)
-  if (there.length === 0) return { level: stock.length === 0 ? 'not_counted' : 'out', amounts: [] }
+  if (there.length === 0) {
+    return { level: stock.length === 0 || stock.some(isThere) ? 'not_counted' : 'out', amounts: [] }
+  }
 
   return {
     level: 'some',
@@ -61,19 +63,37 @@ export const inTotal = ({
   }
 }
 
-export const whereAll = (here: Here, pantry: ShownPantry, thing: Thing): string => {
-  const there = stockHere(thing, pantry)
-
-  return there
-    .map((stock) => {
-      const name = placeName(pantry, stock.place_id, here.say)
-      if (there.length === 1 || (stock.level === 'some' && stock.amounts.length === 0)) return name
-      const how_much = howMuch(here, pantry.household_id, stock)
-
-      return `${name} ${stock.level === 'plenty' ? how_much.toLowerCase() : how_much}`
-    })
-    .join(', ')
+export interface Whereabouts {
+  place_id: string | null
+  name: string
+  spot: string
+  how_much: string
 }
+
+export const whereabouts = (here: Here, pantry: ShownPantry, thing: Thing): Whereabouts[] => {
+  const there = stockHere(thing, pantry)
+  const isSaidByAll = (stock: Stock): boolean =>
+    there.every(({ level, amounts }) => level === stock.level && amounts.length === 0)
+  const isPlain = (stock: Stock): boolean =>
+    there.length === 1 || (stock.level === 'some' && stock.amounts.length === 0) || isSaidByAll(stock)
+
+  return there.map((stock) => {
+    const { place_id, spot, amounts } = stock
+    const how_much = isPlain(stock) ? '' : howMuch(here, pantry.household_id, stock)
+
+    return {
+      place_id,
+      name: placeName(pantry, place_id, here.say),
+      spot,
+      how_much: amounts.length === 0 ? how_much.toLowerCase() : how_much,
+    }
+  })
+}
+
+export const whereAll = (here: Here, pantry: ShownPantry, thing: Thing): string =>
+  whereabouts(here, pantry, thing)
+    .map(({ name, spot, how_much }) => [name, spot, how_much].filter((one) => one !== '').join(' '))
+    .join(', ')
 
 export interface OnList {
   list: ShownList['list']

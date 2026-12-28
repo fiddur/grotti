@@ -1,5 +1,6 @@
 import type { Stock, Thing } from '@grotti/shared'
 
+import { spotIn, spotsIn } from '@grotti/shared'
 import { useMemo, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -14,6 +15,7 @@ import { Segmented } from '../segmented.tsx'
 import { placeOptions } from './add.tsx'
 import { amountInput, readAmount } from './amounts.ts'
 import { createCounting } from './counting.ts'
+import { SpotButton, SpotField } from './spots.tsx'
 import { placeName, whoDid } from './words.ts'
 
 export interface InPlace {
@@ -85,6 +87,7 @@ export const StockAmount = ({
 export const PlaceDialog = ({
   here,
   pantry,
+  thing,
   title,
   text,
   label,
@@ -97,6 +100,7 @@ export const PlaceDialog = ({
 }: {
   here: Here
   pantry: ShownPantry
+  thing: Thing
   title: string
   text?: string
   label: string
@@ -104,7 +108,7 @@ export const PlaceDialog = ({
   not_in: readonly (string | null)[]
   needs_some?: boolean
   action: string
-  onChosen: (place_id: string | null, amount: ReturnType<typeof readAmount>) => void
+  onChosen: (where: { place_id: string | null; spot?: string }, amount: ReturnType<typeof readAmount>) => void
   onClose: () => void
 }) => {
   const { say } = here
@@ -112,6 +116,9 @@ export const PlaceDialog = ({
     ({ value }) => !not_in.includes(value === '' ? null : value),
   )
   const [place, setPlace] = useState(options[0]?.value ?? '')
+  const [chosen, setChosen] = useState<string>()
+  const place_id = place === '' ? null : place
+  const spots = place_id === null ? [] : spotsIn(pantry.things, place_id)
   const [amount, setAmount] = useState('')
   const [problem, setProblem] = useState<string>()
 
@@ -124,12 +131,30 @@ export const PlaceDialog = ({
           const quantity = readAmount(amount)
           if (quantity === undefined) return setProblem(say('amount_wrong'))
           if (needs_some && quantity?.amount === 0) return setProblem(say('move_nothing'))
-          onChosen(place === '' ? null : place, quantity)
+          onChosen({ place_id, ...(chosen === undefined ? {} : { spot: chosen }) }, quantity)
 
           return onClose()
         }}
       >
-        <Choice label={label} value={place} options={options} onValue={setPlace} />
+        <Choice
+          label={label}
+          value={place}
+          options={options}
+          onValue={(one) => {
+            setPlace(one)
+            setChosen(undefined)
+          }}
+        />
+        {spots.length === 0 ? null : (
+          <SpotField
+            here={here}
+            name={thing.name}
+            place={placeName(pantry, place_id, say)}
+            spots={spots}
+            spot={chosen ?? spotIn(thing, place_id)}
+            onChosen={setChosen}
+          />
+        )}
         <TextField
           label={say('amount_if_known')}
           value={amount}
@@ -157,17 +182,29 @@ export const StockCard = (all: InPlace) => {
   const has_elsewhere = place_id !== null || pantry.places.length > 0
   const counting = useCounting(all)
   const place = placeName(pantry, place_id, say)
-  const where = [pantry.places.find(({ id }) => id === place_id)?.room ?? '', stock.spot]
-    .filter((one) => one !== '')
-    .join(', ')
+  const room = pantry.places.find(({ id }) => id === place_id)?.room ?? ''
 
   return (
     <section class="card stock">
       <header>
         <div>
           <h2>{place}</h2>
-          {where === '' ? null : <small>{where}</small>}
+          {room === '' ? null : <small>{room}</small>}
         </div>
+        {place_id === null ? null : (
+          <SpotButton
+            here={here}
+            name={thing.name}
+            place={place}
+            spots={spotsIn(pantry.things, place_id)}
+            spot={stock.spot}
+            text={say('amount_stays', { name: thing.name })}
+            look="badge"
+            onChosen={(spot) =>
+              void live.make({ operation: 'set_stock', input: { thing_id: thing.id, place_id, spot } })
+            }
+          />
+        )}
       </header>
       <StockLevel
         here={here}
@@ -198,20 +235,26 @@ export const StockCard = (all: InPlace) => {
         <PlaceDialog
           here={here}
           pantry={pantry}
+          thing={thing}
           title={say('move_thing', { name: thing.name })}
-          text={place_id === null ? say('move_from_nowhere') : say('move_from', { place })}
+          text={
+            place_id === null
+              ? say('move_from_nowhere')
+              : say('move_from', { place: [place, stock.spot].filter((one) => one !== '').join(' ') })
+          }
           label={say('move_to')}
           hint={say('move_all_hint')}
           not_in={[place_id]}
           needs_some
           action={say('move_it')}
-          onChosen={(to_place_id, amount) =>
+          onChosen={({ place_id: to_place_id, spot }, amount) =>
             void live.make({
               operation: 'move_stock',
               input: {
                 thing_id: thing.id,
                 from_place_id: place_id,
                 to_place_id,
+                ...(spot === undefined ? {} : { spot }),
                 ...amountInput(amount ?? null),
               },
             })

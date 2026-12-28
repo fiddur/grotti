@@ -62,12 +62,16 @@ export const whereItGoes = (pantry: ShownPantry) => {
 export interface Row {
   item: Item
   place: string
+  spot?: string | undefined
   quantities: readonly Quantity[]
 }
 
-const wantedFor = ({ item: { id: item_id }, place, quantities }: Row): PutAway[] => {
+const wantedFor = ({ item: { id: item_id }, place, spot, quantities }: Row): PutAway[] => {
   if (place === NOT_KEPT) return [{ item_id, skip_pantry: true }]
-  const at = { item_id, ...(place === NOWHERE ? {} : { place_id: place }) }
+  const at = {
+    item_id,
+    ...(place === NOWHERE ? {} : { place_id: place, ...(spot === undefined ? {} : { spot }) }),
+  }
 
   return quantities.length === 0 ? [at] : quantities.map((quantity) => ({ ...at, ...amountInput(quantity) }))
 }

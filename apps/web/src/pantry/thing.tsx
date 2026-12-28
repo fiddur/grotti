@@ -19,7 +19,8 @@ import { Card, Page, useTitle } from '../page.tsx'
 import { amountInput, countInput, readAmount } from './amounts.ts'
 import { namesAfter } from './names.ts'
 import { PlaceDialog, StockCard } from './stock.tsx'
-import { deedOfThing, findIn, howMuch, inTotal, onListsOf, placeName, stockHere, whereAll } from './words.ts'
+import { keepListFor, listFor, listsFor } from './to-list.ts'
+import { deedOfThing, findIn, howMuch, inTotal, onListsOf, stockHere, whereAll } from './words.ts'
 
 interface InThing {
   here: Here
@@ -135,18 +136,17 @@ const Details = ({ here, pantry, thing, onClose }: InThing & { onClose: () => vo
 }
 
 const ToList = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void }) => {
-  const { say, live, lists } = here
-  const own = lists
-    .filter(({ list }) => list.household_id === pantry.household_id)
-    .map(({ list }) => ({ value: list.id, label: list.name }))
-    .toSorted((one, other) => one.label.localeCompare(other.label))
-  const [list_id, setList] = useState(own[0]?.value ?? '')
+  const { say, live } = here
+  const { household_id } = pantry
+  const own = listsFor(here, household_id)
+  const [list_id, setList] = useState(() => listFor(own, household_id)?.id ?? '')
   const [amount, setAmount] = useState('')
   const [problem, setProblem] = useState<string>()
 
   const save = () => {
     const quantity = readAmount(amount)
     if (quantity === undefined) return setProblem(say('amount_wrong'))
+    keepListFor(household_id, list_id)
     void live.make({
       operation: 'add_items',
       input: {
@@ -161,7 +161,12 @@ const ToList = ({ here, pantry, thing, onClose }: InThing & { onClose: () => voi
   return (
     <Dialog title={say('add_to_a_list')} say={say} onClose={onClose}>
       <Form doing={{ problem }} onSubmit={save}>
-        <Choice label={say('which_list')} value={list_id} options={own} onValue={setList} />
+        <Choice
+          label={say('which_list')}
+          value={list_id}
+          options={own.map(({ id, name }) => ({ value: id, label: name }))}
+          onValue={setList}
+        />
         <TextField
           label={say('amount')}
           value={amount}
@@ -211,12 +216,18 @@ const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
   const there = stockHere(thing, pantry)
   const [first] = there
   if (first === undefined) return say(thing.stock.length === 0 ? 'never_there' : 'not_there')
-  const amount = howMuch(here, pantry.household_id, inTotal(thing))
+  const total = inTotal(thing)
+  if (total.level === 'not_counted') {
+    return there.length === 1 && first.place_id === null
+      ? `${say('not_counted_yet')}.`
+      : say('not_counted_there', { places: whereAll(here, pantry, thing) })
+  }
+  const amount = howMuch(here, pantry.household_id, total)
 
   if (there.length === 1 && first.place_id === null) return say('at_home_nowhere', { amount })
 
   return there.length === 1
-    ? say('at_home_in_one', { amount, place: placeName(pantry, first.place_id, say) })
+    ? say('at_home_in_one', { amount, place: whereAll(here, pantry, thing) })
     : say('at_home_in_many', { amount, count: there.length })
 }
 
@@ -287,14 +298,15 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
         <PlaceDialog
           here={here}
           pantry={pantry}
+          thing={thing}
           title={say(isAlone ? 'put_somewhere' : 'put_elsewhere')}
           label={say('place')}
           not_in={taken}
           action={say('add')}
-          onChosen={(place_id, amount) =>
+          onChosen={(where, amount) =>
             void live.make({
               operation: 'set_stock',
-              input: { thing_id: thing.id, place_id, ...countInput(amount ?? null) },
+              input: { thing_id: thing.id, ...where, ...countInput(amount ?? null) },
             })
           }
           onClose={() => setPutting(false)}

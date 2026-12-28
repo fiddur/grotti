@@ -1,6 +1,7 @@
 import type { Say, Stock, Thing } from '@grotti/shared'
 
-import { hasId, readItem } from '@grotti/shared'
+import { hasId, isThere, nameKey, readItem, spotsHolding, spotsIn } from '@grotti/shared'
+import { useLocation } from 'preact-iso'
 import { useEffect, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
@@ -18,8 +19,10 @@ import { Page, useTitle } from '../page.tsx'
 import { countInput, thingNamed } from './amounts.ts'
 import { countAgain } from './counting.ts'
 import { PantryNotHere } from './not-here.tsx'
+import { Spot } from './spots.tsx'
+import { isSameSpot } from './spotted.ts'
 import { StockAmount, StockLevel, useCounting } from './stock.tsx'
-import { findIn, howMany, isAtHome, pantryOf, placeName } from './words.ts'
+import { findIn, howMany, pantryOf, placeName } from './words.ts'
 
 const NOWHERE = 'none'
 
@@ -38,11 +41,17 @@ const orderedAt = ({ things }: ShownPantry, place_id: string | null): string[] =
     return stock === undefined ? [] : [{ id: thing.id, stock }]
   })
 
-  return [
-    ...held.filter(({ stock }) => isAtHome(stock)),
-    ...held.filter(({ stock }) => !isAtHome(stock)),
-  ].map(({ id }) => id)
+  return [...held.filter(({ stock }) => isThere(stock)), ...held.filter(({ stock }) => !isThere(stock))].map(
+    ({ id }) => id,
+  )
 }
+
+const isHeldIn = (
+  things: readonly Thing[],
+  place_id: string | null,
+  written: string,
+  spot: string,
+): boolean => spotsHolding(written, spotsIn(things, place_id)).some((one) => isSameSpot(one, spot))
 
 const Row = ({
   here,
@@ -86,8 +95,9 @@ const More = ({
   here: { say, live },
   pantry: { household_id, things },
   place_id,
+  spot,
   onAdded,
-}: InCount & { place_id: string | null; onAdded: (id: string) => void }) => {
+}: InCount & { place_id: string | null; spot: string; onAdded: (id: string) => void }) => {
   const [text, setText] = useState('')
   const [told, setTold] = useState('')
   const finish = (id: string | undefined, outcome: string) => {
@@ -96,13 +106,17 @@ const More = ({
     setTold(outcome)
   }
   const seenAgain = ({ id, name }: Thing, there: Stock) => {
-    const counted = countAgain(there)
-    if (there.level === 'plenty' || counted === undefined) {
-      return finish(undefined, say('listed_already', { name }))
-    }
-    void live.make({ operation: 'set_stock', input: { thing_id: id, place_id, ...counted } })
+    const counted = there.level === 'plenty' ? undefined : countAgain(there)
+    const is_elsewhere = spot !== '' && !isHeldIn(things, place_id, there.spot, spot)
+    if (counted === undefined && !is_elsewhere) return finish(undefined, say('listed_already', { name }))
+    void live.make({
+      operation: 'set_stock',
+      input: { thing_id: id, place_id, ...(is_elsewhere ? { spot } : {}), ...counted },
+    })
 
-    return finish(id, say('counted_now', { name }))
+    return counted === undefined
+      ? finish(undefined, say('is_there_now', { name, spot }))
+      : finish(id, say('counted_now', { name }))
   }
   const add = () => {
     const known = thingNamed(things, text)
@@ -110,10 +124,11 @@ const More = ({
       known === undefined ? readItem(text) : { name: known.name, amount: null, unit: null }
     if (name === '') return undefined
     const there = known === undefined ? undefined : stockAt(known, place_id)
-    if (known !== undefined && there !== undefined && isAtHome(there)) return seenAgain(known, there)
+    if (known !== undefined && there !== undefined && isThere(there)) return seenAgain(known, there)
     const id = newId()
     const stock = {
       ...(place_id === null ? {} : { place_id }),
+      ...(spot === '' ? {} : { spot }),
       ...countInput(amount === null ? null : { amount, unit }),
     }
     void live.make({
@@ -132,7 +147,7 @@ const More = ({
           add()
         }}
       >
-        <label for="more-things">{say('more_things')}</label>
+        <label for="more-things">{spot === '' ? say('more_things') : say('more_in', { spot })}</label>
         <div class="beside">
           <input
             id="more-things"
@@ -164,12 +179,35 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
   const [first] = useState(() => orderedAt(pantry, place_id))
   const [counted, setCounted] = useState<readonly string[]>([])
   const keyOf = useKeys()
+  const { query, route } = useLocation()
   const now = orderedAt(pantry, place_id)
   const rows = [...new Set([...first, ...now].flatMap((id) => findIn(pantry, id) ?? []))].flatMap((thing) => {
     const stock = stockAt(thing, place_id)
 
     return stock === undefined ? [] : [{ thing, stock }]
   })
+  const isCounted = (thing: Thing): boolean => counted.some((id) => hasId(thing, id))
+  const spots = spotsIn(pantry.things, place_id)
+  const rowsIn = (one: string) =>
+    rows.filter(({ stock }) => {
+      const holding = spotsHolding(stock.spot, spots)
+
+      return one === '' ? holding.length === 0 : holding.includes(one)
+    })
+  const groups = (spots.length === 0 ? [] : ['', ...spots])
+    .map((one) => ({ spot: one, rows: rowsIn(one) }))
+    .filter((group) => group.rows.length > 0)
+  const asked = query['spot']
+  const at = Math.max(
+    groups.findIndex(({ spot }) => asked !== undefined && isSameSpot(spot, asked)),
+    0,
+  )
+  const shown = groups[at] ?? { spot: '', rows }
+  const next = groups[at + 1]
+  const goTo = (spot: string) => {
+    route(`/pantry/count/${place_id ?? NOWHERE}?spot=${encodeURIComponent(spot)}`, true)
+    scrollTo(0, 0)
+  }
   const count = (id: string) => setCounted((before) => [...before.filter((one) => one !== id), id])
   const place = placeName(pantry, place_id, say)
   useTitle(place)
@@ -186,15 +224,31 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
         </div>
         <span class="chip" role="status">
           {say('counted_of', {
-            count: rows.filter(({ thing }) => counted.some((id) => hasId(thing, id))).length,
-            total: rows.length,
+            count: shown.rows.filter(({ thing }) => isCounted(thing)).length,
+            total: shown.rows.length,
           })}
         </span>
       </header>
-      {rows.length === 0 ? null : (
+      {groups.length === 0 ? null : (
+        <SpotsToCount
+          here={here}
+          groups={groups.map((group) => ({
+            spot: group.spot,
+            is_counted: group.rows.every(({ thing }) => isCounted(thing)),
+          }))}
+          spot={shown.spot}
+          onSpot={goTo}
+        />
+      )}
+      {shown.spot === '' ? null : (
+        <h2 class="counting-in">
+          <Spot big>{shown.spot}</Spot> {howMany(shown.rows.length, say)}
+        </h2>
+      )}
+      {shown.rows.length === 0 ? null : (
         <section class="card">
           <ul class="rows">
-            {rows.map(({ thing, stock }) => (
+            {shown.rows.map(({ thing, stock }) => (
               <Row
                 key={keyOf(thing)}
                 here={here}
@@ -207,21 +261,65 @@ const Counting = ({ here, pantry, place_id }: InCount & { place_id: string | nul
           </ul>
         </section>
       )}
-      <More here={here} pantry={pantry} place_id={place_id} onAdded={count} />
+      <More
+        key={shown.spot}
+        here={here}
+        pantry={pantry}
+        place_id={place_id}
+        spot={shown.spot}
+        onAdded={count}
+      />
       <div class="buttons at-end">
-        <a class="button main" href="/pantry">
+        <a class={next === undefined ? 'button main' : 'button plain'} href="/pantry">
           {say('done')}
         </a>
+        {next === undefined ? null : (
+          <Button look="main" onClick={() => goTo(next.spot)}>
+            {say('next_to_count', { spot: next.spot })}
+            <Icon name="next" />
+          </Button>
+        )}
       </div>
     </div>
   )
 }
 
+const SpotsToCount = ({
+  here: { say },
+  groups,
+  spot,
+  onSpot,
+}: {
+  here: Here
+  groups: readonly { spot: string; is_counted: boolean }[]
+  spot: string
+  onSpot: (spot: string) => void
+}) => (
+  <div class="choose-chips" role="group" aria-label={say('where')}>
+    {groups.map(({ spot: one, is_counted }) => {
+      const name = one === '' ? say('the_rest') : one
+
+      return (
+        <button
+          key={nameKey(one)}
+          type="button"
+          aria-pressed={isSameSpot(one, spot)}
+          aria-label={is_counted ? say('is_counted_through', { spot: name }) : undefined}
+          onClick={() => onSpot(one)}
+        >
+          {name}
+          {is_counted ? <Icon name="tick" /> : null}
+        </button>
+      )
+    })}
+  </div>
+)
+
 const WhichPlace = ({ here, pantry }: InCount) => {
   const { say } = here
   const { places, things } = pantry
   const howManyIn = (place_id: string | null): number =>
-    things.filter(({ stock }) => stock.some((one) => one.place_id === place_id && isAtHome(one))).length
+    things.filter(({ stock }) => stock.some((one) => one.place_id === place_id && isThere(one))).length
   const all = [
     ...places.map(({ id, name, room }) => ({ path: id, name, room, count: howManyIn(id) })),
     { path: NOWHERE, name: say('without_place'), room: '', count: howManyIn(null) },

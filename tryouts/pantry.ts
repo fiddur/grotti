@@ -212,7 +212,14 @@ const sameForBoth = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   for (const { page } of [elin, olle]) {
     await openPantry(page)
     await page.getByRole('button', { name: 'By thing', exact: true }).click()
-    const rows = await page.locator('.all-in-pantry tbody tr').allInnerTexts()
+    const rows = await page.locator('.all-in-pantry tbody tr').evaluateAll((all) =>
+      all.map((row) =>
+        [...row.querySelectorAll('th, td:not(:last-child), .which > *')]
+          .map(({ textContent }) => textContent)
+          .toSorted()
+          .join(' '),
+      ),
+    )
     seen.push(rows.map((row) => row.split(/\s+/).join(' ').trim()).join('; '))
     await page.getByRole('button', { name: 'By place', exact: true }).click()
   }
@@ -358,6 +365,104 @@ const toAList = async (ok: Ok, { page }: Shopper) => {
   ok(true, 'a thing is put on a list from the pantry')
 }
 
+const putInSpot = async (page: Page, name: string, place: string, spot: string) => {
+  await stockCard(page, place)
+    .getByRole('button', { name: `Where in ${place} ${name} is` })
+    .click()
+  await page.getByRole('dialog').getByLabel(`Somewhere else in ${place}`).fill(spot)
+  await page.getByRole('dialog').getByRole('button', { name: 'Put there', exact: true }).click()
+  await stockCard(page, place)
+    .getByRole('button', { name: `Where in ${place} ${name} is: ${spot}` })
+    .waitFor()
+}
+
+const inSpots = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  await openThing(page, 'crushed tomatoes')
+  await putInSpot(page, 'crushed tomatoes', 'Larder', 'B')
+  await has(page, 'Larder', '5 cans')
+  await openThing(page, 'porridge rice')
+  await cut(elin)
+  await putInSpot(page, 'porridge rice', 'Larder', 'A')
+  await connect(elin)
+  const before = olle.page.viewportSize()
+  await olle.page.setViewportSize({ width: 1280, height: 800 })
+  await openPantry(olle.page)
+  const spotOf = (spot: string) =>
+    placeCard(olle.page, 'Larder')
+      .locator('.in-spot')
+      .filter({ has: olle.page.getByRole('heading', { name: spot, exact: true }) })
+  await spotOf('B').getByText('crushed tomatoes', { exact: true }).waitFor()
+  await spotOf('A').getByText('porridge rice', { exact: true }).waitFor()
+  ok(true, 'where in a place a thing is can be said without a connection, and the other sees it')
+
+  await olle.page.setViewportSize({ width: 390, height: 844 })
+  const folded = placeCard(olle.page, 'Larder').getByRole('button', { name: /^A/ })
+  const there = await folded.boundingBox()
+  await folded.click()
+  const link = olle.page.getByRole('link', { name: 'Count A', exact: true })
+  await link.waitFor()
+  const opened = await folded.boundingBox()
+  ok(there !== null && there.y === opened?.y && there.height === opened.height, 'a spot opens where it is')
+  await shoot(olle.page, 'pantry-spots')
+  await link.click()
+  await olle.page.getByText('0 of 1').waitFor()
+  await olle.page.getByRole('button', { name: 'Next, B' }).click()
+  await olle.page.getByLabel('Amount of crushed tomatoes').waitFor()
+  ok(
+    (await olle.page.getByLabel('Amount of porridge rice').count()) === 0,
+    'one spot is counted at a time, and leads to the next',
+  )
+  await olle.page.setViewportSize({ width: 1280, height: 800 })
+  await openPantry(olle.page)
+  await olle.page.getByLabel('Where is it?').fill('larder b')
+  await spotOf('B').waitFor()
+  ok((await spotOf('A').count()) === 0, 'a search finds a spot in a place')
+  if (before !== null) await olle.page.setViewportSize(before)
+}
+
+const withOneTap = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  const viewport = page.viewportSize()
+  await openPantry(page)
+  await page.getByRole('button', { name: 'By thing', exact: true }).click()
+  const list = page.getByLabel('Add to', { exact: true }).filter({ visible: true })
+  await list.selectOption({ label: SUNDAY })
+  const row = page.getByRole('row').filter({ hasText: 'porridge rice' })
+  const places = async () =>
+    JSON.stringify(
+      await page.locator('.all-in-pantry tbody tr').evaluateAll((rows) =>
+        rows.map((one) => {
+          const { top, height } = one.getBoundingClientRect()
+
+          return [top, height]
+        }),
+      ),
+    )
+  for (const width of [1280, 1090, 800, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const before = await places()
+    await row.getByRole('button', { name: `Add porridge rice to ${SUNDAY}` }).click()
+    await row.getByRole('button', { name: /^Undo/ }).waitFor()
+    ok(before === (await places()), `no row moves when a thing is put on a list at ${width} px`)
+    if (width === 1280) {
+      await shoot(page, 'pantry-added')
+      await openList(olle.page, SUNDAY)
+      await thing(olle.page, 'porridge rice').waitFor()
+    }
+    await row.getByRole('button', { name: /^Undo/ }).click()
+    await row.getByRole('button', { name: `Add porridge rice to ${SUNDAY}` }).waitFor()
+  }
+  await thing(olle.page, 'porridge rice').waitFor({ state: 'detached' })
+  if (viewport !== null) await page.setViewportSize(viewport)
+  await openPantry(page)
+  ok(
+    (await list.locator('option:checked').textContent()) === SUNDAY,
+    'a thing is put on a list with one tap and taken off again, and the list is remembered',
+  )
+  await page.getByRole('button', { name: 'By place', exact: true }).click()
+}
+
 const alwaysAtHome = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await elin.page.goto('/household')
   const card = elin.page.locator('.card', {
@@ -394,6 +499,8 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await toAList(ok, people[0])
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
+  await inSpots(ok, shoot, ...people)
+  await withOneTap(ok, shoot, ...people)
   await wordsHoldInTable(ok, elin)
   await openList(elin, SUNDAY)
   await tick(elin, 'milk')
