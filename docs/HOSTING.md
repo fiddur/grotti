@@ -147,7 +147,9 @@ Choose one with `GROTTI_TAG` in `.env`. Going back to an older image does not un
 take a backup first.
 
 To go from `develop` to the releases, wait for a release that is newer than the image you run. Then remove `GROTTI_TAG`
-from `.env` and update as above. An older one may not understand what `develop` has done to the database.
+from `.env` and update as above. An older one may not understand what `develop` has done to the database. Compare when
+they were [published](https://github.com/fiddur/grotti/pkgs/container/grotti) and not their numbers, since the release
+`0.2.0` is newer than the build `0.2.57` that led up to it.
 
 ## Backup
 

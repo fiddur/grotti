@@ -3,7 +3,7 @@ import type { Release } from '@grotti/shared'
 export const releases: Release[] = [
   {
     version: '0.2.0',
-    date: '2026-12-27',
+    date: '2026-12-28',
     notes: [
       {
         sv: 'Skafferiet på webben. Se vad som finns hemma efter plats eller efter sak, sök efter var något är, räkna en plats i taget och flytta saker mellan platser',
@@ -22,8 +22,8 @@ export const releases: Release[] = [
         en: 'The household page shows how much there is in each place, and what is always at home',
       },
       {
-        sv: 'Skafferiet och recepten från Byggvir finns nu också i Androidappen, med samma funktioner som på webben',
-        en: 'The pantry and the recipes from Byggvir are now in the Android app too, with the same functions as on the web',
+        sv: 'Grotti finns nu också som app för Android, med samma funktioner som på webben och listor och skafferi också utan anslutning. Öppna /app på din server i telefonen för att hämta den',
+        en: 'Grotti is now an app for Android too, with the same functions as on the web, and lists and pantry also without a connection. Open /app on your server on the phone to get it',
       },
       {
         sv: 'En mängd du håller på att skriva sparas också om du stänger sidan eller laddar om den',
