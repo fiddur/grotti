@@ -1,9 +1,9 @@
 import type { HouseholdSummary, Lang, Me } from '@grotti/shared'
-import type { JSX } from 'preact'
+import type { ComponentChildren, JSX } from 'preact'
 
 import { localPath, sayIn } from '@grotti/shared'
 import { Route, Router, useLocation } from 'preact-iso'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { Copy, Known } from './copy/copy.ts'
 import type { Live, LiveNow } from './copy/live.ts'
@@ -35,6 +35,7 @@ import { PantryPage } from './pantry/page.tsx'
 import { PutAwayPage } from './pantry/put-away.tsx'
 import { ThingPage } from './pantry/thing.tsx'
 import { RecipesPage } from './recipes/page.tsx'
+import { pageOf } from './same-page.ts'
 import { SettingsPage } from './server/settings.tsx'
 import { UsersPage } from './server/users.tsx'
 import { Join } from './sign-in/join.tsx'
@@ -90,6 +91,29 @@ const About = ({ here: { say } }: { here: Here }) => {
   )
 }
 
+const OnTop = ({ children }: { children: ComponentChildren }) => {
+  const page = pageOf(useLocation().path)
+  const room = useRef<HTMLDivElement>(null)
+  const lying = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const most = { height: 0 }
+    const watch = new ResizeObserver(() => {
+      most.height = Math.max(most.height, lying.current?.offsetHeight ?? 0)
+      if (room.current !== null) room.current.style.height = `${most.height}px`
+    })
+    if (lying.current !== null) watch.observe(lying.current)
+
+    return () => watch.disconnect()
+  }, [page])
+
+  return (
+    <div class="on-top" ref={room}>
+      <div ref={lying}>{children}</div>
+    </div>
+  )
+}
+
 const Inside = ({ here }: { here: Here }) => {
   const { first, later } = useNotices(here)
 
@@ -119,12 +143,10 @@ const Inside = ({ here }: { here: Here }) => {
           </Router>
         </main>
         <About here={here} />
-        <div class="on-top">
-          <div>
-            <Notices here={here} notices={later} />
-            <Connection here={here} />
-          </div>
-        </div>
+        <OnTop>
+          <Notices here={here} notices={later} />
+          <Connection here={here} />
+        </OnTop>
       </div>
     </>
   )

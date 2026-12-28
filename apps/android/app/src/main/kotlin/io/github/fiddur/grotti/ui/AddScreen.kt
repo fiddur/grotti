@@ -195,14 +195,13 @@ private fun Offers(
             onAdd(written.copy(name = known.name), known.thingId)
         }
     }
-    val isThere = matching.first.any { nameKey(it.name) == nameKey(written.name) }
     val asWritten = matching.same?.let(::offer) ?: {
         Offer(stringResource(R.string.quoted, written.name), stringResource(R.string.add_as_written), amount) {
             onAdd(written, null)
         }
     }
 
-    Rows(matching.first.map(::offer) + (if (isThere) emptyList() else listOf(asWritten)) + matching.later.map(::offer))
+    Rows(listOf(asWritten) + matching.others.map(::offer))
 }
 
 /** Stays open after each thing, since there is often one more. */

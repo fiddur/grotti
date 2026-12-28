@@ -137,4 +137,16 @@ class StillTest {
         clock += 500
         assertEquals(emptyList(), just())
     }
+
+    @Test
+    fun `knows what a row that gets higher has pushed, but not what was only scrolled`() {
+        val moved = JustMoved { clock }
+        val before = listOf(Spot("milk", 0, 64), Spot("eggs", 64, 64), Spot("rice", 128, 64))
+        fun just() = listOf("milk", "eggs", "rice", "oats").filter { it in moved }
+
+        moved.lookAtHeights(before, listOf(Spot("eggs", 14, 64), Spot("rice", 78, 64), Spot("oats", 142, 64)), far = 8)
+        assertEquals(emptyList(), just())
+        moved.lookAtHeights(before, listOf(Spot("milk", 0, 64), Spot("eggs", 64, 81), Spot("rice", 145, 64)), far = 8)
+        assertEquals(listOf("rice"), just())
+    }
 }

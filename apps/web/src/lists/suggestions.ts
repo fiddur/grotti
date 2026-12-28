@@ -55,25 +55,21 @@ export const together = (here: readonly Known[], server: readonly Known[]): Know
 
 export interface Matching {
   q: string
-  first: Known[]
-  later: Known[]
   same: Known | undefined
+  others: Known[]
 }
 
 export const matchingAfter = (before: Matching | undefined, q: string, known: readonly Known[]): Matching => {
-  if (before?.q !== q) return { q, first: known.slice(0, MOST), later: [], same: undefined }
-  const asKnownNow = (one: Known) => known.find(({ name }) => nameKey(name) === nameKey(one.name)) ?? one
-  const [first, later] = [before.first.map(asKnownNow), before.later.map(asKnownNow)]
-  const names = new Set([q, ...[...first, ...later].map(({ name }) => nameKey(name))])
-  const more = known.filter(({ name }) => !names.has(nameKey(name)))
+  const same = known.find(({ name }) => nameKey(name) === q)
+  const now = new Map(known.filter((one) => one !== same).map((one) => [nameKey(one.name), one]))
+  const there = before?.q === q ? before.others : []
+  const names = new Set(there.map(({ name }) => nameKey(name)))
+  const more = [...now].filter(([name]) => !names.has(name)).map(([, one]) => one)
 
   return {
     q,
-    first,
-    later: [...later, ...more].slice(0, MOST - first.length),
-    same: first.some(({ name }) => nameKey(name) === q)
-      ? undefined
-      : known.find(({ name }) => nameKey(name) === q),
+    same,
+    others: [...there.map((one) => now.get(nameKey(one.name)) ?? one), ...more].slice(0, MOST),
   }
 }
 

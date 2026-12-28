@@ -79,5 +79,15 @@ class JustMoved(private val now: () -> Long) {
         after.filter { spot -> were[spot.key]?.let { abs(it - spot.top) > far } ?: true }.forEach { moved[it.key] = now() }
     }
 
+    /** The same things in the same order, that may have been scrolled. What is under one that grew or shrank has moved. */
+    fun lookAtHeights(before: List<Spot>, after: List<Spot>, far: Int) {
+        val were = before.associate { it.key to it.height }
+        var pushed = 0
+        after.forEach { spot ->
+            if (abs(pushed) > far) moved[spot.key] = now()
+            pushed += spot.height - (were[spot.key] ?: spot.height)
+        }
+    }
+
     operator fun contains(key: String): Boolean = moved[key]?.let { it > now() - JUST_NOW } ?: false
 }

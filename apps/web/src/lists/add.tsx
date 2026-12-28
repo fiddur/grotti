@@ -65,6 +65,7 @@ const Offer = ({
   about,
   amount,
   isAdded = false,
+  hasRoom = false,
   onAdd,
 }: {
   name: string
@@ -72,9 +73,10 @@ const Offer = ({
   about: string
   amount: string
   isAdded?: boolean
+  hasRoom?: boolean
   onAdd: () => void
 }) => (
-  <li data-still={`offer ${still}`}>
+  <li data-still={`offer ${still}`} data-room={hasRoom ? '' : undefined}>
     <button
       type="button"
       class="row"
@@ -104,10 +106,9 @@ const Offers = ({
   written: WrittenItem
   onAdd: (item: WrittenItem, thing_id?: string | null) => void
 }) => {
-  const { first, later, same } = useMatching(here, shown, written)
+  const { same, others } = useMatching(here, shown, written)
   const amount =
     written.amount === null ? '' : amountOf(here, shown, [{ amount: written.amount, unit: written.unit }])
-  const isThere = first.some(({ name }) => nameKey(name) === nameKey(written.name))
   const offer = (known: Known) => ({
     name: known.name,
     about: aboutMatch(here, shown, known, written),
@@ -123,14 +124,13 @@ const Offers = ({
           onAdd: () => onAdd(written),
         }
       : offer(same)
-  const offers = (all: readonly Known[]) =>
-    all.map((known) => <Offer key={nameKey(known.name)} {...offer(known)} />)
 
   return (
     <ul class="rows offers" aria-label={here.say('suggestions')}>
-      {offers(first)}
-      {isThere ? null : <Offer key="as written" still="as written" {...as_written} />}
-      {offers(later)}
+      <Offer key="as written" still="as written" hasRoom {...as_written} />
+      {others.map((known) => (
+        <Offer key={nameKey(known.name)} hasRoom {...offer(known)} />
+      ))}
     </ul>
   )
 }

@@ -12,6 +12,7 @@ import { dayOf } from './dates.ts'
 import { Button, Problem } from './form.tsx'
 import { Icon } from './icons.tsx'
 import { isMe, nameOf } from './lists/words.ts'
+import { pageOf } from './same-page.ts'
 import { useDoing } from './use.ts'
 
 interface Told {
@@ -141,15 +142,16 @@ const Shown = ({
 }
 
 interface AtOpening {
-  path: string
+  page: string
   ids: ReadonlySet<string>
 }
 
 export const useNotices = ({ copy }: Here): { first: Notice[]; later: Notice[] } => {
   const { path } = useLocation()
   const at_opening = useRef<AtOpening>()
-  if (at_opening.current?.path !== path || copy.read_by === null) {
-    at_opening.current = { path, ids: new Set(copy.notices.map(({ id }) => id)) }
+  const page = pageOf(path)
+  if (at_opening.current?.page !== page || copy.read_by === null) {
+    at_opening.current = { page, ids: new Set(copy.notices.map(({ id }) => id)) }
   }
   const { ids } = at_opening.current
   const isListOpen = (id: string) => `${path}/`.startsWith(`/lists/${id}/`)

@@ -324,6 +324,10 @@ nav a[aria-current] .count {
   border-top: 1px solid var(--line);
 }
 
+.thing > .grow:not(:has(.sub)) {
+  padding-block: 10.8px;
+}
+
 .thing:first-child {
   border-top: 0;
 }
@@ -869,6 +873,14 @@ nav a[aria-current] .count {
 
   .cut-off .grow {
     flex-basis: 200px;
+  }
+
+  .cut-off.short .grow {
+    flex-basis: 130px;
+  }
+
+  .cut-off.short .why {
+    display: none;
   }
 
   .panel {

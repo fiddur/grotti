@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -17,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -90,6 +94,10 @@ fun messages(
     }
     val (waiting, refused, notices, settled) = told ?: return null
     val scope = LocalContext.current.scope
+    val cutOffAt = remember(contact.isCutOff) {
+        val at = account.cutOffAt ?: SystemClock.elapsedRealtime()
+        at.also { account.cutOffAt = if (contact.isCutOff) at else null }
+    }
     val forgetSent: () -> Unit = { scope.launch { account.live.forgetSent() } }
     fun late(key: String, show: @Composable () -> Unit) = Message(key, isLate = true, show)
     val connection = when {
@@ -98,6 +106,7 @@ fun messages(
                 stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
                 stringResource(R.string.saved_on_phone),
                 waiting,
+                shrinksAt = cutOffAt + A_MOMENT.inWholeMilliseconds,
             )
         }
 
@@ -157,12 +166,32 @@ private fun Strongly(first: String?, rest: String) = Text(
     },
 )
 
+/** From [shrinksAt] only the most important is left, so that it does not cover the page all the time. */
 @Composable
-private fun CutOff(title: String, text: String, waiting: Int) =
-    Telling(Icons.noSignal, colors.bar, colors.barText, text = {
-        Strongly(title, text)
+private fun CutOff(title: String, text: String, waiting: Int, shrinksAt: Long? = null) {
+    fun left() = shrinksAt?.let { it - SystemClock.elapsedRealtime() }
+    var isShort by remember { mutableStateOf(left()?.let { it <= 0 } ?: false) }
+    LaunchedEffect(shrinksAt) {
+        left()?.let {
+            delay(it)
+            isShort = true
+        }
+    }
+    val howMany: @Composable () -> Unit = {
         if (waiting > 0) Text(pluralStringResource(R.plurals.changes_waiting, waiting, waiting), style = Type.strong)
-    })
+    }
+
+    Telling(
+        Icons.noSignal,
+        colors.bar,
+        colors.barText,
+        text = {
+            Strongly(title, if (isShort) "" else text)
+            if (!isShort) howMany()
+        },
+        beside = { if (isShort) howMany() },
+    )
+}
 
 @Composable
 private fun textOf(sent: Sent, wasAway: Boolean): String {

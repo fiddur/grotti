@@ -147,6 +147,8 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await inGroup(olle.page, 'In the cart', 'dish soap').waitFor()
 
   await cut(elin)
+  await inGroup(page, 'In the cart', 'dish soap').waitFor()
+  await untilStill(page)
   await page
     .getByRole('region', { name: 'In the cart' })
     .getByRole('link', { name: 'Put away', exact: true })

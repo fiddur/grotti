@@ -447,7 +447,7 @@ nav .brand:hover {
   position: sticky;
   z-index: 1;
   bottom: 24px;
-  height: 72px;
+  min-height: 72px;
   margin-top: auto;
   pointer-events: none;
 }

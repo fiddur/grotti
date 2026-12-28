@@ -142,11 +142,17 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
     `matching` and `oftenBought` in the Android app).
   - Messages that come while a page is open lie on top of its end: `.on-top` on the web, `told` and `OnTop` in the
     Android app. Only what is there when the page opens may push the rest down.
-  - Text that changes by itself, such as who is there now, has its room from the start and never gets another line.
+    What lies there never covers the last row: the page gets as much room at its end.
+  - Text that changes by itself, such as who is there now, has its room from the start and never gets another line. A row
+    has room for "Ticked off by" before it is ticked, and never gets lower while it is there (`Line` in `rows.tsx`,
+    `neverLower` in `ListScreen.kt`).
   - Where something can still move, a tap within half a second does nothing. On the web, give each row, card or offer
     that can be pressed a `data-still` with a name that is unique on the page (`moved.ts`). In the Android app, give the
-    list `missingWhatJustMoved`, and a part that moves as a whole `missedWhenItMoves` (`ui/Still.kt`). A tryout or test
-    that presses such a thing waits first, with `untilStill`.
+    list `missingWhatJustMoved`, a part that moves as a whole `missedWhenItMoves`, and what stands under something that
+    comes and goes `missedWhenPushed` (`ui/Still.kt`). A tryout or test that presses such a thing waits first, with
+    `untilStill`.
+  - The same goes for a button that somebody else can turn into its opposite, such as a tick (`lists/turns.ts` and
+    `core/Turns.kt`).
 - Nothing is fetched from other sites. The server's content security policy stops it.
 - Which language someone meets is decided by `services/languages.ts` on the server, `language.ts` on the web and
   `core/Language.kt` in the Android app: their own choice, then the server's default, then the browser or the phone.

@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,15 +116,16 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
         },
     )
     val covered = remember(tab) { Covered() }
+    val lying = remember { Lying() }
     val notices: @Composable () -> Unit = {
         if (told.first.isNotEmpty()) Box(Modifier.padding(bottom = 12.dp)) { Messages(told.first) }
     }
     val lists: @Composable () -> Unit = {
         notices()
         if (isComplete && overview?.households.isNullOrEmpty()) {
-            Box(Modifier.padding(bottom = 12.dp)) { StartOrJoin(lead) }
+            Box(Modifier.missedWhenPushed().padding(bottom = 12.dp)) { StartOrJoin(lead) }
         }
-        overview?.let { ListsOverview(account, it, lead.openList, lead.onDeleted, Modifier.padding(bottom = 96.dp)) }
+        overview?.let { ListsOverview(account, it, lead.openList, lead.onDeleted, Modifier.missedWhenPushed().padding(bottom = 96.dp)) }
     }
     val household: @Composable () -> Unit = {
         when {
@@ -148,43 +150,46 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
             else -> false
         }
 
-        Box(modifier) {
-            when (tab) {
-                Tab.LISTS -> {
-                    Scrolled(header, inside, covered.height, lists)
-                    if (hasAction) {
-                        MainAction(
-                            stringResource(R.string.new_list),
-                            Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
-                            lead.onNew,
-                        )
+        Box(modifier.missedWhereItLay(lying)) {
+            CompositionLocalProvider(LocalCovered provides covered.height) {
+                when (tab) {
+                    Tab.LISTS -> {
+                        Scrolled(header, inside, covered.height, lists)
+                        if (hasAction) {
+                            MainAction(
+                                stringResource(R.string.new_list),
+                                Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+                                lead.onNew,
+                            )
+                        }
                     }
-                }
 
-                Tab.PANTRY -> if (chosen == null) {
-                    Scrolled(header, inside, covered.height) {
-                        notices()
-                        if (isComplete) NoPantry(lead) else Text(readingText(account), color = colors.textSoft)
+                    Tab.PANTRY -> if (chosen == null) {
+                        Scrolled(header, inside, covered.height) {
+                            notices()
+                            if (isComplete) NoPantry(lead) else Text(readingText(account), color = colors.textSoft)
+                        }
+                    } else {
+                        val from = FromPantry(lead.openPantry, lead.openSettings, openLists = { tab = Tab.LISTS })
+
+                        PantryTab(phone, account, chosen, from, inside, top)
                     }
-                } else {
-                    val from = FromPantry(lead.openPantry, lead.openSettings, openLists = { tab = Tab.LISTS })
 
-                    PantryTab(phone, account, chosen, from, inside, top)
+                    Tab.RECIPES -> FindRecipes(
+                        account,
+                        onOpen = { lead.openPantry(PantryPage.OneRecipe(it.sourceId, it.id)) },
+                        onByggvir = { lead.openSettings(SettingsPage.MyByggvir) },
+                        inside,
+                        top,
+                    )
+
+                    Tab.HOUSEHOLD -> Scrolled(header, inside, covered.height, household)
                 }
-
-                Tab.RECIPES -> FindRecipes(
-                    account,
-                    onOpen = { lead.openPantry(PantryPage.OneRecipe(it.sourceId, it.id)) },
-                    onByggvir = { lead.openSettings(SettingsPage.MyByggvir) },
-                    inside,
-                    top,
-                )
-
-                Tab.HOUSEHOLD -> Scrolled(header, inside, covered.height, household)
             }
             OnTop(
                 told.later,
                 covered,
+                lying,
                 Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
                     .padding(bottom = if (hasAction) ABOVE_ACTION else 0.dp),
