@@ -232,6 +232,12 @@ describe('what a handler is told', () => {
     expect((await heard({}))[1]).toMatchObject({ when: { at: now.toISOString(), seen: 'everything' } })
   })
 
+  it('is that everything was seen, when a change does not say what', async () => {
+    const change = { id, made_at: now.toISOString() }
+
+    expect((await heard({ change }))[1]).toMatchObject({ when: { at: change.made_at, seen: 'everything' } })
+  })
+
   it('is which person without an account did it, from an app that may say so', async () => {
     const acting_for = { id: '17', name: 'Frida' }
 

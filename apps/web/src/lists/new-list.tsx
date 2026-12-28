@@ -3,11 +3,13 @@ import type { TextKey } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
+import type { PickedWhoSees } from './who-sees.ts'
 
 import { call } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Choice, Form, TextField } from '../form.tsx'
 import { useDoing } from '../use.ts'
+import { whoSees } from './who-sees.ts'
 
 const ONLY_ME = 'only_me'
 
@@ -24,16 +26,14 @@ export const NewList = ({
 }) => {
   const { say, household, households, live, contact } = here
   const [name, setName] = useState('')
-  const [whose, setWhose] = useState(household?.id ?? ONLY_ME)
+  const [picked, setPicked] = useState<PickedWhoSees | null>(null)
+  const household_id = whoSees(picked, household?.id, households)
   const doing = useDoing(say)
   const isOff = contact !== 'good'
   const make = (wanted: string) => {
     if (isOff || doing.busy) return
     void doing.run(async () => {
-      const { list } = await call('create_list', {
-        name: wanted,
-        household_id: whose === ONLY_ME ? null : whose,
-      })
+      const { list } = await call('create_list', { name: wanted, household_id })
       await live.catchUp()
       onMade(list.id)
     })
@@ -52,12 +52,14 @@ export const NewList = ({
       {households.length === 0 ? null : (
         <Choice
           label={say('who_sees_it')}
-          value={whose}
+          value={household_id ?? ONLY_ME}
           options={[
             ...households.map((one) => ({ value: one.id, label: say('everyone_in', { name: one.name }) })),
             { value: ONLY_ME, label: say('only_me') },
           ]}
-          onValue={setWhose}
+          onValue={(value) =>
+            setPicked({ household_id: value === ONLY_ME ? null : value, shown: household?.id })
+          }
         />
       )}
       <div class="buttons">

@@ -128,7 +128,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
             when (tab) {
                 Tab.LISTS -> {
                     Scrolled(header, inside, lists)
-                    if (isComplete) {
+                    if (isComplete && overview?.groups.orEmpty().isNotEmpty()) {
                         MainAction(
                             stringResource(R.string.new_list),
                             Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
@@ -163,16 +163,16 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
 
     overview?.households?.find { it.id == leaving }?.let { LeaveHousehold(account, it) { leaving = null } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= WIDE) {
-            Row(Modifier.fillMaxSize()) {
-                SideTabs(tab, onPick = { tab = it })
-                content(WindowInsetsSides.Vertical + WindowInsetsSides.End, Modifier.weight(1f))
+        val isWide = maxWidth >= WIDE
+        val beside = if (isWide) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+
+        // One call for both widths, or what is written is lost when the phone is turned.
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f)) {
+                if (isWide) SideTabs(tab, onPick = { tab = it })
+                content(beside, Modifier.weight(1f))
             }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                content(WindowInsetsSides.Top + WindowInsetsSides.Horizontal, Modifier.weight(1f))
-                BottomTabs(tab, onPick = { tab = it })
-            }
+            if (!isWide) BottomTabs(tab, onPick = { tab = it })
         }
     }
 }
