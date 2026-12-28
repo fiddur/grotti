@@ -114,6 +114,10 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `here.contact` is `good`. Lists, households and notices are read from `here.lists` and `here.copy`.
 - `seen` only comes from `get_changes`, never from the answer to a change.
 - Raise `SHAPE` in `copy.ts` when what is kept changes form. The copy is then read again, and the queue stays.
+- What one app can do, the other can too. `apps/backend/src/equal-functions.test.ts` finds operations that only one of
+  them uses, and each needs a reason there.
+- In the Android app, `ui/SettingsPages.kt` has every page about people, the account and the server. `reading` reads what
+  only the server has, `asking` changes it, and `keeping` holds what must not be written to the phone, such as a new key.
 - Links to `/app/grotti.apk` need `download="grotti.apk"`, or the router takes them for a page of the web app.
 - `core/merge`, `Units.kt`, `Amounts.kt`, `Reading.kt` and `Showing.kt` in the Android app have the same rules as
   `merge`, `units.ts`, `amounts.ts`, `written.ts` and `shown.ts` in `packages/shared`. Change both, with a case in
