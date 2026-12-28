@@ -1,3 +1,4 @@
+import io.github.fiddur.grotti.languages.AndroidTexts
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -75,8 +76,17 @@ android {
     }
 }
 
+val androidTexts = tasks.register<AndroidTexts>("androidTexts") {
+    val repository = rootDir.resolve("../..")
+    languages = repository.resolve("languages")
+    api = repository.resolve("openapi.json")
+    arguments = rootDir.resolve("arguments.json")
+    sources = file("src/main")
+}
+
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { it.enable = false }
+    onVariants { it.sources.res?.addGeneratedSourceDirectory(androidTexts, AndroidTexts::folder) }
 }
 
 kotlin {

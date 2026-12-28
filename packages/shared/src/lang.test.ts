@@ -4,7 +4,7 @@ import { pickLang } from './lang.ts'
 
 describe('pickLang', () => {
   it('takes the first language that Grotti speaks', () => {
-    expect(pickLang(['de-DE', 'sv-SE', 'en'])).toBe('sv')
+    expect(pickLang(['tlh-US', 'sv-SE', 'en'])).toBe('sv')
     expect(pickLang(['en-GB', 'sv'])).toBe('en')
   })
 
@@ -13,7 +13,7 @@ describe('pickLang', () => {
   })
 
   it('falls back to English', () => {
-    expect(pickLang(['de'])).toBe('en')
+    expect(pickLang(['tlh'])).toBe('en')
     expect(pickLang([])).toBe('en')
   })
 })

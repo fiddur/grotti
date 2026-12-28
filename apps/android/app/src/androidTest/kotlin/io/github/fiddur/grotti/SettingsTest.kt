@@ -217,7 +217,7 @@ class SettingsTest {
         waitFor(R.string.language_text)
         picture("language")
 
-        val (name, language) = if (say(R.string.date_language) == "sv") "English" to "en" else "Svenska" to "sv"
+        val (name, language) = if (say(R.string.language_tag) == "sv") "English" to "en" else "Svenska" to "sv"
         press(name)
         waitFor(sayIn(language, R.string.language_text))
         waitOnServer("The language is") { me.getMe().run { lang.value == language && langFrom == LangFrom.PERSON } }

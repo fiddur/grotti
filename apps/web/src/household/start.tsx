@@ -64,7 +64,7 @@ export const UseInvitation = ({ here: { say } }: { here: Here }) => {
       />
       {isWrong ? <Problem>{say('not_an_invitation')}</Problem> : null}
       <div class="buttons">
-        <Button type="submit">{say('continue')}</Button>
+        <Button type="submit">{say('go_on')}</Button>
       </div>
     </Form>
   )

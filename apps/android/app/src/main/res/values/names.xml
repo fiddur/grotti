@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="add_name_in">Name in another language</string>
-    <string name="add_name_in_text">Lists in that language show that name, and ICA gets the Swedish one.</string>
-    <string name="name_in">Name in %1$s</string>
-    <string name="names_as_written">As someone wrote it</string>
-    <string name="names_lang">Language of what is on the list</string>
-    <string name="names_lang_text">What has a name in that language in the pantry is shown by it.</string>
-    <string name="remember_name_in">Remember it as the name in %1$s</string>
-    <string name="remember_name_in_text">It is then still the same as %1$s in the pantry.</string>
-    <string name="which_lang">Choose a language</string>
+    <string name="app_name" translatable="false">Grotti</string>
+    <string name="server_address_example" translatable="false">https://grotti.example.org</string>
 </resources>

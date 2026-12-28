@@ -7,14 +7,16 @@ private val GLYPHS = glyphs.keys.joinToString("")
 private val NUMBER =
     "[0-9]+/[0-9]+|(?:[0-9]{1,3}(?: [0-9]{3})+|[0-9]+)(?:[.,][0-9]+)?(?: ?[$GLYPHS]| [0-9]+/[0-9]+)?|[$GLYPHS]"
 
+private fun eitherOf(what: String): String = writtenFor(what).joinToString("|", transform = Regex::escape)
+
 private val start = Regex(
-    "^(?:(?:ca\\.?|cirka|about) )?($NUMBER)(?: ?(-|–|—|to|till) ?($NUMBER))?( ?)",
+    "^(?:(?:${eitherOf("about")}) )?($NUMBER)(?: ?(-|–|—|${eitherOf("to")}) ?($NUMBER))?( ?)",
     RegexOption.IGNORE_CASE,
 )
 private val number = Regex("^(?:$NUMBER)$")
 private val whole = Regex("^([0-9 ]*[0-9](?:[.,][0-9]+)?)?(?: ?([$GLYPHS])| ([0-9]+/[0-9]+))?$")
 private val firstWords = listOf(Regex("^([^ ]+ [^ ]+)(?: (.*))?$"), Regex("^([^ ]+)(?: (.*))?$"))
-private val of = Regex("^of (?=.)", RegexOption.IGNORE_CASE)
+private val of = Regex("^(?:${eitherOf("of")}) (?=.)")
 private val times = Regex("^[x×] (.+)$", RegexOption.IGNORE_CASE)
 private val startsName = Regex("^[\\p{L}\"'(]")
 private val ownUnit = Regex("^\\p{L}[^0-9+$GLYPHS]*$")

@@ -137,7 +137,7 @@ fun ThisPhoneScreen(phone: Phone, account: Account, address: String, onUpdate: (
                 )
                 found?.let(::sourcePageOf)?.let { page ->
                     PlainButton(
-                        stringResource(R.string.source_code),
+                        stringResource(R.string.source),
                         onClick = { pages.open(page) },
                         modifier = Modifier.fillMaxWidth(),
                     )

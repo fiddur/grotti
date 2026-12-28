@@ -19,10 +19,10 @@ const howOften = (days: number, say: Say): string => {
   const weeks = Math.round(days / 7)
   if (days < 1.5) return say('every_day')
   if (days < 2.5) return say('every_other_day')
-  if (days < 5) return say('every_days', { days: Math.round(days) })
+  if (days < 5) return say('every_days', { count: Math.round(days) })
   if (weeks < 2) return say('every_week')
 
-  return weeks === 2 ? say('every_other_week') : say('every_weeks', { weeks })
+  return weeks === 2 ? say('every_other_week') : say('every_weeks', { count: weeks })
 }
 
 const howAtHome = (
@@ -112,7 +112,7 @@ const Offers = ({
       {isThere ? null : (
         <Offer
           key="as written"
-          name={`“${written.name}”`}
+          name={here.say('quoted', { text: written.name })}
           about={here.say('add_as_written')}
           amount={amount}
           onAdd={() => onAdd(written)}
