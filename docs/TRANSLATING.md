@@ -56,17 +56,18 @@ MessageFormat, so it may not be used.
 The texts are grouped by where they are shown. The name of a text often says more, and searching for it in `apps/web/src`
 and `apps/android/app/src/main` finds the place.
 
-| Area                                                                         | What it is                                                                    |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `home`, `lists`, `pantry`, `recipes`, `household`, `join`, `account`, `apps` | The pages for these                                                           |
-| `sections`                                                                   | The parts of a store that a list is sorted by                                 |
-| `sign_in`                                                                    | Signing in, and the first start of a server                                   |
-| `admin`                                                                      | What the superadmin sees                                                      |
-| `navigation`, `forms`, `versions`                                            | The menu, buttons and errors that are the same everywhere, and new versions   |
-| `mails`                                                                      | Emails. An empty line starts a new paragraph                                  |
-| `legal`                                                                      | [Privacy and terms](#privacy-and-terms)                                       |
-| `android`                                                                    | What only the Android app says, also in Android's own menus and notifications |
-| `units`, `written`                                                           | [Units](#units)                                                               |
+| Area                                                                         | What it is                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `home`, `lists`, `pantry`, `recipes`, `household`, `join`, `account`, `apps` | The pages for these                                                                        |
+| `ica`                                                                        | Linking a list to one in ICA, the Swedish grocery chain. Only servers in Sweden can use it |
+| `sections`                                                                   | The parts of a store that a list is sorted by                                              |
+| `sign_in`                                                                    | Signing in, and the first start of a server                                                |
+| `admin`                                                                      | What the superadmin sees                                                                   |
+| `navigation`, `forms`, `versions`                                            | The menu, buttons and errors that are the same everywhere, and new versions                |
+| `mails`                                                                      | Emails. An empty line starts a new paragraph                                               |
+| `legal`                                                                      | [Privacy and terms](#privacy-and-terms)                                                    |
+| `android`                                                                    | What only the Android app says, also in Android's own menus and notifications              |
+| `units`, `written`                                                           | [Units](#units)                                                                            |
 
 ### Units
 
@@ -95,25 +96,38 @@ put more beautifully. Whoever runs a server answers for them.
 
 Use the same word for the same thing everywhere. Choose the everyday word, the one people would use in their own kitchen.
 
-| English                     | What it means                                                                                             |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| household                   | Those who live together, or shop together. It has a pantry and lists                                      |
-| pantry                      | Everything that the household keeps at home, also in the fridge and the freezer. Not a piece of furniture |
-| thing                       | Something on a list or in the pantry: food, but also soap and light bulbs                                 |
-| place                       | Where things are kept, such as the fridge or a shelf                                                      |
-| section                     | A part of a store, such as dairy                                                                          |
-| tick off                    | Mark that something is in the basket                                                                      |
-| put away                    | Move what was bought from the list to its place in the pantry                                             |
-| runs the household          | May invite and remove people, and change places. Not who does the housework                               |
-| server                      | The Grotti that people have connected to                                                                  |
-| runs the server, superadmin | Whoever has installed Grotti and decides how it is set up                                                 |
-| app                         | Another program that is connected to Grotti, or Grotti on the phone                                       |
+| English                     | Swedish                    | What it means                                                                                             |
+| --------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| household                   | hushåll                    | Those who live together, or shop together. It has a pantry and lists                                      |
+| pantry                      | skafferi                   | Everything that the household keeps at home, also in the fridge and the freezer. Not a piece of furniture |
+| thing                       | vara                       | Something on a list or in the pantry: food, but also soap and light bulbs                                 |
+| place                       | plats                      | Where things are kept, such as the fridge or a shelf                                                      |
+| section                     | avdelning                  | A part of a store, such as dairy                                                                          |
+| store                       | butik                      | Where people shop                                                                                         |
+| tick off                    | bocka av                   | Mark that something is in the basket                                                                      |
+| put away                    | packa upp                  | Move what was bought from the list to its place in the pantry                                             |
+| runs the household          | ansvarig                   | May invite and remove people, and change places. Not who does the housework                               |
+| server                      | server                     | The Grotti that people have connected to                                                                  |
+| runs the server, superadmin | driver servern, superadmin | Whoever has installed Grotti and decides how it is set up                                                 |
+| looks after the server      | administrera servern       | What admins, and apps that they let in, do with its users and settings                                    |
+| app                         | app                        | Another program that is connected to Grotti, or Grotti on the phone                                       |
 
 Byggvir, Grotti and ICA are names. Keep them, but bend them as your language does. For passkey, use the word that phones
-use in your language.
+use in your language. Phones in Swedish have not agreed on one, so there it is passkey.
 
 Speak to people as a friend would. Use the informal word for "you" if your language has one. Say what happens and what to
 do, in short, whole sentences. Buttons say what they do.
+
+### In Swedish
+
+- Things are "varor", so that "den" is always right: "Den är slut".
+- Say "du" to one person, and "ni" about what the household does together.
+- "Skapa" a list, a link or a key, "ansluta" an app or a Byggvir, but "koppla" a list to one in ICA. "Logga in på" the
+  phone and "spara på" it. What goes both ways is "synkat".
+- Names that people have chosen do not bend. Put a place in brackets, "400 g hemma (Kylskåpet)", since nobody knows
+  whether it is "i" or "på", and write "Plats för {name}" rather than "{name}s plats".
+- "Androidappen" and "Androidtelefon" are one word. "E-post" is the way, "ett mejl" is what is sent.
+- A space before the dots in "Hämtar …", and ”these” quotation marks.
 
 ## Look at it
 
