@@ -32,7 +32,10 @@ The person can switch off either right, so look at `scope` in the answer with th
 `GET /api/me`.
 
 Call Grotti from your server. A page in the browser cannot, since only the addresses for connecting answer other
-sites. People type the address of their Grotti, so make sure that your server only asks public addresses.
+sites. People type the address of their Grotti, so make sure that your server only asks public addresses and follows no
+redirects.
+
+Connecting again makes a new connection. Revoke the old one when the new one works.
 
 ## Choose a list
 
@@ -45,8 +48,8 @@ curl -H "Authorization: Bearer …" https://grotti.example.org/api/lists
 
 ## See what is at home
 
-A list with a `household_id` can be compared with that household's pantry. Send the whole recipe at once, already for the
-servings that are wanted:
+A list with a `household_id` can be compared with that household's pantry. Send the whole recipe in one call,
+since rows of the same thing share what is at home. At most 300 rows, already for the servings that are wanted:
 
 ```sh
 curl -H "Authorization: Bearer …" -H "Content-Type: application/json" \
@@ -63,6 +66,8 @@ curl -H "Authorization: Bearer …" -H "Content-Type: application/json" \
 Only `name` is needed. Leave out a field that you have nothing for, since `null` is an error. Write the amount and the unit
 in their own fields, never in the name. `note` helps Grotti recognize the thing, and `grams_per_dl` is used when the
 household has not said what it weighs.
+
+The answer has a row for each one. This is the first:
 
 ```json
 {
@@ -84,19 +89,20 @@ household has not said what it weighs.
 
 `id` is the number of the row that you sent, from 1.
 
-| `state`   | What it means                         | Chosen from the start | What to add |
-| --------- | ------------------------------------- | --------------------- | ----------- |
-| `missing` | Not at home                           | Yes                   | `to_buy`    |
-| `short`   | Some of it is missing                 | Yes                   | `to_buy`    |
-| `some`    | At home, but nobody has said how much | No                    | `needed`    |
-| `enough`  | Nothing has to be bought              | No                    | `needed`    |
-| `always`  | The household always has it           | No                    | `needed`    |
+| `state`   | What it means                          | Chosen from the start | What to add |
+| --------- | -------------------------------------- | --------------------- | ----------- |
+| `missing` | Not at home                            | Yes                   | `to_buy`    |
+| `short`   | Some of it is missing                  | Yes                   | `to_buy`    |
+| `some`    | At home, but not known if it is enough | No                    | `needed`    |
+| `enough`  | Nothing has to be bought               | No                    | `needed`    |
+| `always`  | The household always has it            | No                    | `needed`    |
 
-`to_buy` and `needed` are `null` when the recipe has no amount. Then add only the name.
+With `some`, `at_home` may still have an amount, in a unit that cannot be compared. Show it when it is there. `needed` is
+`null` when the recipe has no amount, and then `to_buy` is too. Then add only the name.
 
 Without `pantry:read`, or for a list without a `household_id`, there is nothing to compare with. The same goes when the
-answer is 404, since the household was not picked for the app. Choose every ingredient from the start instead, with its
-whole amount.
+answer is 403, since the app lacks the right, or 404, since the household was not picked for it. Go on without comparing:
+choose every ingredient from the start, with its whole amount, or the highest one of a range.
 
 ## Add what is missing
 
@@ -114,14 +120,16 @@ curl -H "Authorization: Bearer …" -H "Content-Type: application/json" \
         "recipe_private": false
       }
     ],
-    "change": { "id": "a new UUID", "made_at": "2026-12-28T12:00:00Z", "seen": 0 }
+    "change": { "id": "a new UUID", "made_at": "2026-12-28T12:00:00Z" }
   }'
 ```
 
 - Give `thing_id` when the comparison had one, so that it becomes the same thing as in the pantry.
+- Leave out `unit` and `thing_id` when they are `null` in the comparison. A count, such as 6 eggs, has no unit.
 - `recipe_name` is shown on each thing. With `recipe_private`, others on the list see the name but not the address.
-- With `change`, the same thing can be sent again if the answer is lost. It is done once for each `id`. An app that only
-  adds has not seen what is on the list, so `seen` is 0.
+- With `change`, the same thing can be sent again if the answer is lost. It is done once for each `id`, and the first
+  answer comes again. So make a new `id` as soon as anything is different: other things, other amounts or another list.
+- `made_at` is in UTC and ends in `Z`. Leave out `seen`, since the app has not read the list.
 - One call takes at most 200 things. Send more in several calls, each with its own `id`.
 
 What is on the list already gets the amounts added up. Grotti shows the person's name, and that it was done through your
@@ -129,10 +137,10 @@ app. Link to `https://grotti.example.org/lists/{list_id}` when it is done.
 
 ## When something goes wrong
 
-| Answer                            | What to do                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------- |
-| 401 `not_signed_in`               | [Renew](API.md#asking-a-person) once and try again. If that fails, ask them to connect |
-| 403 `not_allowed`                 | The person has taken back a right. Ask them to connect again                           |
-| 404 when adding, or 410 `deleted` | The list is gone, or no longer picked for the app. Read the lists again                |
-| 200 with a change of `list_gone`  | The list had been deleted, and nothing was added. Read the lists again                 |
-| 429, 5xx or no answer             | Keep what they chose, and send the same thing with the same `id` when they try again   |
+| Answer                                  | What to do                                                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 401 `not_signed_in`                     | [Renew](API.md#asking-a-person) once and try again. If renewing answers `invalid_grant` or `invalid_client`, ask them to connect again |
+| 403 `not_allowed` or 404 when comparing | Go on without comparing                                                                                                                |
+| 403 `not_allowed` otherwise             | The app may not add to lists. Ask them to connect again                                                                                |
+| 404 or 410 `deleted` when adding        | The list is gone, or no longer picked for the app. Read the lists again and let them choose another                                    |
+| 429, 5xx or no answer                   | Keep what they chose, and send the same thing with the same `id` when they try again                                                   |

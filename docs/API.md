@@ -177,8 +177,12 @@ If an answer is lost, send the same thing with the same `id`. It is done once, a
 `made_at` is when the person did it, and `seen` the change number they had seen by then, so that a change kept
 while there was no connection does not undo what someone else did meanwhile. Take `seen` from reading: from a list,
 from `/api/changes` or from `/api/events`. The answer to a change also has a `seen`, but that is only the number of
-that change, and somebody else may have done something before it. An app that sends changes at once can leave `change`
-out.
+that change, and somebody else may have done something before it.
+
+An app that sends changes at once can leave out `seen`, or the whole `change`. The change then counts as made by someone
+who has seen everything. Never make up a number for `seen`: with 0, what the app adds counts as added by someone who did not
+know what others had bought or taken off, and those things come back. The `id` is for one change only. With another
+list, other things or other amounts, make a new one.
 
 ## Following what happens
 
@@ -269,7 +273,7 @@ A person connects their own [Byggvir](https://github.com/fiddur/byggvir) on thei
 - `add_recipe_to_list` puts what is short on a list, with the recipe's name on each thing. Others on the list see the
   name of a private recipe but not its address. With `ingredient_ids` you choose what is added.
 
-[Adding from another app](ADD-FROM-ANOTHER-APP.md) shows how a recipe site does this, step by step.
+[A “put it on my list” button](ADD-FROM-ANOTHER-APP.md) shows how any recipe site puts what is missing on a list, step by step.
 
 Nothing is taken out of the pantry when somebody cooks. If Byggvir no longer lets Grotti in, the answer is `conflict` until
 the person connects it again.
