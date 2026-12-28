@@ -429,7 +429,7 @@ const lookAtList = async (
   await page
     .getByRole('dialog')
     .getByRole('button')
-    .filter({ hasText: isSwedish ? 'Namn och sortering' : 'Name and sorting' })
+    .filter({ hasText: isSwedish ? 'Namn, sortering och språk' : 'Name, sorting and language' })
     .click()
   await shoot('list-settings')
   await page.keyboard.press('Escape')
