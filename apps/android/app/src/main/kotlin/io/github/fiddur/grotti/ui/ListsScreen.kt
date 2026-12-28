@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.SignIn
-import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.Overview
@@ -87,7 +86,7 @@ fun ListsOverview(
             }
 
             else -> {
-                if (found.groups.isEmpty()) NoLists(account, found.household, onOpen)
+                if (found.groups.isEmpty()) NoLists(account, found, onOpen)
                 TextButton(onDeleted, Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.deleted_lists), style = Type.strong, color = colors.link)
                 }
@@ -98,24 +97,17 @@ fun ListsOverview(
 
 /** The names are only a start, so they are in the language of the phone and can be changed. */
 @Composable
-private fun NoLists(account: Account, household: Household?, onMade: (listId: String) -> Unit) {
-    val making = newList(account, onMade)
+private fun NoLists(account: Account, found: Overview, onMade: (listId: String) -> Unit) {
     val starters = listOf(R.string.weekly_shopping, R.string.building_supplies, R.string.pharmacy).map { stringResource(it) }
 
     Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.no_lists), Modifier.semantics { heading() }, style = Type.display)
         Text(
-            household?.let { stringResource(R.string.first_list_text, it.name) } ?: stringResource(R.string.first_list_alone),
+            found.household?.let { stringResource(R.string.first_list_text, it.name) } ?: stringResource(R.string.first_list_alone),
+            Modifier.padding(bottom = 4.dp),
             color = colors.textSoft,
         )
-        Text(stringResource(R.string.start_with), Modifier.padding(top = 8.dp), style = Type.group, color = colors.textSoft)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            starters.forEach { name ->
-                PlainButton(name, { making.make(name, household?.id) }, enabled = making.canMake, icon = Icons.plus)
-            }
-        }
-        making.problem?.let { Problem(it) }
-        if (making.isCutOff) Text(stringResource(R.string.needs_connection), style = Type.small, color = colors.textSoft)
+        NewListForm(account, found, onMade, starters = starters)
     }
 }
 
