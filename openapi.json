@@ -4927,7 +4927,7 @@
             "pattern": "^[\\w-]{1,60}$"
           },
           "for_many": {
-            "description": "Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It stops working when someone leaves or is removed from the household",
+            "description": "Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It also stops working when someone who is in the household, or a guest on one of its lists, is removed or paused, or leaves the household",
             "type": "boolean"
           },
           "email": {
@@ -5413,7 +5413,7 @@
             ]
           },
           "for_many": {
-            "description": "Everyone with the link can join, until it expires or someone leaves the household",
+            "description": "Everyone with the link can join, until it expires or someone in the household leaves, is removed or is paused",
             "type": "boolean"
           }
         },
@@ -5456,6 +5456,10 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "is_in": {
+            "description": "The one who asks is signed in, and in already",
+            "type": "boolean"
           }
         },
         "required": [

@@ -21,7 +21,7 @@ export const join = area({
     open_in_app: 'Öppna i appen',
     invite_gone: 'Inbjudan fungerar inte längre',
     invite_gone_text:
-      'En inbjudan gäller i högst sju dagar, och oftast bara för en person. Be om en ny av den som bjöd in dig.',
+      'En inbjudan gäller i högst sju dagar, och ibland bara för en person. Be om en ny av den som bjöd in dig.',
     use_invitation: 'Använd en inbjudan',
     invitation_link: 'Länken du har fått',
     not_an_invitation: 'Det är inte en inbjudan till den här servern.',
@@ -34,7 +34,7 @@ export const join = area({
     invite_by_email: 'Skicka med e-post',
     invite_link_text: 'Länken fungerar för en person, till {date}. Den visas bara nu.',
     invite_link_many_text:
-      'Alla som får länken kan gå med, till {date}. Den slutar fungera om någon lämnar hushållet. Den visas bara nu.',
+      'Alla som får länken kan gå med, till {date}. Den slutar fungera om någon lämnar hushållet eller tas bort. Den visas bara nu.',
     invite_for_many: 'Flera kan använda länken',
     invite_for_many_text: 'Till exempel för en familjechatt. Alla som får länken kan gå med.',
     invite_scan: 'Eller låt personen skanna den här',
@@ -69,7 +69,7 @@ export const join = area({
     open_in_app: 'Open in the app',
     invite_gone: 'The invitation does not work any more',
     invite_gone_text:
-      'An invitation works for at most seven days, and often for only one person. Ask the one who invited you for a new one.',
+      'An invitation works for at most seven days, and sometimes for only one person. Ask the one who invited you for a new one.',
     use_invitation: 'Use an invitation',
     invitation_link: 'The link you got',
     not_an_invitation: 'That is not an invitation to this server.',
@@ -82,7 +82,7 @@ export const join = area({
     invite_by_email: 'Send by email',
     invite_link_text: 'The link works for one person, until {date}. It is only shown now.',
     invite_link_many_text:
-      'Everyone who gets the link can join, until {date}. It stops working if someone leaves the household. It is only shown now.',
+      'Everyone who gets the link can join, until {date}. It stops working if someone leaves the household or is removed. It is only shown now.',
     invite_for_many: 'Several people can use the link',
     invite_for_many_text: 'For a family chat, for example. Everyone who gets the link can join.',
     invite_scan: 'Or let them scan this',

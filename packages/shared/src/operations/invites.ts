@@ -29,7 +29,7 @@ export const invites = area({
         .boolean()
         .optional()
         .describe(
-          'Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It stops working when someone leaves or is removed from the household',
+          'Let everyone who has the link join, such as a family chat. Only for a household, and not together with email. It also stops working when someone who is in the household, or a guest on one of its lists, is removed or paused, or leaves the household',
         ),
       email: z.email().max(200).optional(),
       lang: LangSchema.optional().describe('The language of the email'),

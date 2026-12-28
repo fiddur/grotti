@@ -94,7 +94,9 @@ export const InviteSchema = named(
     for_many: z
       .boolean()
       .optional()
-      .describe('Everyone with the link can join, until it expires or someone leaves the household'),
+      .describe(
+        'Everyone with the link can join, until it expires or someone in the household leaves, is removed or is paused',
+      ),
   }),
 )
 
@@ -119,6 +121,7 @@ export const InviteOfferSchema = named(
     made_by: PersonSchema.nullable(),
     item_count: z.int().nullable().describe('How many things are on the list, for an invitation to a list'),
     expires_at: TimeSchema,
+    is_in: z.boolean().optional().describe('The one who asks is signed in, and in already'),
   }),
 )
 

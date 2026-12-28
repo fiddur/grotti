@@ -190,6 +190,23 @@ export const stopLinksForMany = (db: Database, household_id: string): void => {
     .run()
 }
 
+export const stopLinksForManyTo = (db: Database, account_id: string): void => {
+  const member_of = db
+    .select({ id: member.household_id })
+    .from(member)
+    .where(eq(member.account_id, account_id))
+    .all()
+  const guest_of = db
+    .select({ id: list.household_id })
+    .from(listGuest)
+    .innerJoin(list, eq(list.id, listGuest.list_id))
+    .where(eq(listGuest.account_id, account_id))
+    .all()
+  for (const { id } of [...member_of, ...guest_of]) {
+    if (id !== null) stopLinksForMany(db, id)
+  }
+}
+
 const takeOut = (db: Database, household_id: string, account_id: string, doing: Doing): void => {
   const its_lists = db.select({ id: list.id }).from(list).where(eq(list.household_id, household_id))
   changingSight(db, [account_id], doing, () => {
