@@ -26,8 +26,9 @@ const openServer = () => {
 
   const wait = async (milliseconds: number) => {
     const until = clock.at + milliseconds
+    const step = milliseconds > MINUTE ? 5000 : 1000
     while (clock.at < until) {
-      clock.at = Math.min(until, clock.at + 1000)
+      clock.at = Math.min(until, clock.at + step)
       await rounds.tick()
     }
   }
@@ -300,8 +301,8 @@ describe('keeping in step', () => {
     await wait(60 * MINUTE)
 
     expect(before).toBe(0)
-    expect(renewals()).toBeGreaterThan(2)
-    expect(renewals()).toBeLessThan(7)
+    expect(renewals()).toBeGreaterThan(7)
+    expect(renewals()).toBeLessThan(13)
     expect(await state()).toBe('in_step')
     expect(
       deps.db
@@ -584,13 +585,13 @@ describe('keeping in step', () => {
 })
 
 describe('signing out of ICA', () => {
-  it('stops the links, gives the key back and leaves both lists as they are', async () => {
+  it('stops the links, forgets the key and leaves both lists as they are', async () => {
     const { db, ask, elin, list_id, link, wait, names, ica } = openServer()
     await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }] })
     const there = await link()
     await wait(5000)
     await ask(elin, 'disconnect_ica', {})
-    await expect.poll(() => ica.refresh.size).toBe(0)
+    const asked = ica.seen.length
     await ask(elin, 'add_items', { list_id, items: [{ name: 'Bröd' }] })
     await wait(10 * MINUTE)
 
@@ -598,27 +599,29 @@ describe('signing out of ICA', () => {
     expect(db.select().from(icaConnection).all()).toEqual([])
     expect(await names()).toEqual(['Bröd', 'Mjölk'])
     expect(there.rows.map(nameOf)).toEqual(['Mjölk'])
+    expect(ica.seen).toHaveLength(asked)
   })
 
-  it('gives the old key back when the person signs in once more', async () => {
-    const { ica, signIn } = openServer()
-    await signIn()
+  it('goes on with the new key when the person signs in once more', async () => {
+    const { ica, link, signIn, state, wait } = openServer()
+    await link()
     const [old = ''] = ica.refresh.keys()
     await signIn()
+    ica.refresh.delete(old)
+    await wait(30 * MINUTE)
 
-    await expect.poll(() => ica.refresh.has(old)).toBe(false)
-    expect(ica.refresh.size).toBe(1)
+    expect(await state()).toBe('in_step')
   })
 })
 
 describe('removing somebody who has signed in to ICA', () => {
-  it('gives their key back', async () => {
-    const { ask, sten, elin, ica, signIn } = openServer()
+  it('forgets their key', async () => {
+    const { db, ask, sten, elin, signIn } = openServer()
     await signIn()
-    expect(ica.refresh.size).toBe(1)
+    expect(db.select().from(icaConnection).all()).toHaveLength(1)
     await ask(sten, 'remove_user', { account_id: elin.id })
 
-    await expect.poll(() => ica.refresh.size).toBe(0)
+    expect(db.select().from(icaConnection).all()).toEqual([])
   })
 })
 

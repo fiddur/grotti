@@ -23,6 +23,9 @@ is called. The one who linked it and those who may manage the list can take the 
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
 server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
+The key is renewed every few minutes, and ICA takes each one only once. ICA has no way to take a key back, so signing out
+of ICA deletes it here and nothing more.
+
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.
 

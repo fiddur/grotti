@@ -50,7 +50,8 @@ const LOGIN_FORM = `<form method="post" action="/authn/authenticate/IcaCustomers
 interface Held {
   is_in_sweden: boolean
   is_down: boolean
-  access_seconds: number
+  first_key_seconds: number
+  renewed_key_seconds: number
   makes_lists: boolean
   first_id: number
   leaves_out: string | null
@@ -62,7 +63,8 @@ export const makeIca = (now = () => new Date()) => {
   const held: Held = {
     is_in_sweden: true,
     is_down: false,
-    access_seconds: 900,
+    first_key_seconds: 900,
+    renewed_key_seconds: 308,
     makes_lists: true,
     first_id: 40_000_000,
     leaves_out: null,
@@ -109,9 +111,9 @@ export const makeIca = (now = () => new Date()) => {
     return list
   }
 
-  const giveTokens = (client_id: string) => {
+  const giveTokens = (client_id: string, seconds: number) => {
     const [access_token, refresh_token] = [`_0XB${randomUUID()}`, `_1XB${randomUUID()}`]
-    access.set(access_token, now().getTime() + held.access_seconds * 1000)
+    access.set(access_token, now().getTime() + seconds * 1000)
     refresh.set(refresh_token, client_id)
 
     return Response.json({
@@ -119,7 +121,7 @@ export const makeIca = (now = () => new Date()) => {
       refresh_token,
       token_type: 'bearer',
       scope: 'openid',
-      expires_in: held.access_seconds,
+      expires_in: seconds,
     })
   }
 
@@ -144,7 +146,9 @@ export const makeIca = (now = () => new Date()) => {
         const is_right =
           code?.challenge === proof && clients.get(code.client_id) === form.get('client_secret')
 
-        return is_right && code !== undefined ? giveTokens(code.client_id) : refusedWith(400, 'invalid_grant')
+        return is_right && code !== undefined
+          ? giveTokens(code.client_id, held.first_key_seconds)
+          : refusedWith(400, 'invalid_grant')
       }
       default: {
         const given = form.get('refresh_token') ?? ''
@@ -154,7 +158,7 @@ export const makeIca = (now = () => new Date()) => {
         }
         refresh.delete(given)
 
-        return giveTokens(client_id)
+        return giveTokens(client_id, held.renewed_key_seconds)
       }
     }
   }
@@ -195,8 +199,6 @@ export const makeIca = (now = () => new Date()) => {
     const form = new URLSearchParams(body)
     const [cookie, authorization] = [headers.get('cookie') ?? '', headers.get('authorization') ?? '']
     switch (url.pathname) {
-      case '/oauth/v2/oauth-anonymous/.well-known/openid-configuration':
-        return Response.json({ revocation_endpoint: `${ADDRESS}/oauth/v2/oauth-revoke` })
       case '/register': {
         const [client_id, client_secret] = [randomUUID(), randomUUID()]
         clients.set(client_id, client_secret)
@@ -205,10 +207,6 @@ export const makeIca = (now = () => new Date()) => {
       }
       case '/oauth/v2/token':
         return token(form, authorization)
-      case '/oauth/v2/oauth-revoke':
-        refresh.delete(form.get('token') ?? '')
-
-        return new Response(null)
       case '/oauth/v2/authorize':
         return authorize(url, method, form, cookie)
       case '/authn/authenticate/IcaCustomers':
@@ -255,7 +253,7 @@ export const makeIca = (now = () => new Date()) => {
       throw new TypeError('fetch failed')
     }
 
-    return Response.json(list)
+    return Response.json(answered(list))
   }
 
   const remove = (list: MadeList, id: string) => {
@@ -275,7 +273,7 @@ export const makeIca = (now = () => new Date()) => {
     const list = add(String(body['title']))
     list.offlineId = String(body['offlineId'])
 
-    return Response.json(list, { status: 201 })
+    return Response.json(answered(list), { status: 201 })
   }
 
   const service = (url: URL, method: string, body: string, authorization: string) => {
@@ -295,10 +293,10 @@ export const makeIca = (now = () => new Date()) => {
     if (method === 'DELETE') {
       lists.splice(lists.indexOf(list), 1)
 
-      return new Response(null, { status: 204 })
+      return new Response(null)
     }
 
-    return Response.json(list)
+    return Response.json(answered(list))
   }
 
   const ask = async (address: string, { method = 'GET', headers, body }: RequestInit): Promise<Response> => {
