@@ -51,13 +51,8 @@ fun Thing.namesToAskFor(lists: List<ListSummary>): List<LangName> {
     }
 }
 
-/** An empty name takes away the one that was there. */
-fun namesChanged(before: List<LangName>, now: List<LangName>): List<LangName> =
-    now.map { it.copy(name = it.name.trim()) }
-        .filter { (lang, name) -> name != before.find { it.lang == lang }?.name.orEmpty() }
-
 /** A thing that got a new name on a list. [isFirst] when it had none in the language of the list. */
-data class Naming(val thing: Thing, val lang: Lang, val isFirst: Boolean)
+data class Naming(val thing: Thing, val lang: Lang, val name: String, val isFirst: Boolean)
 
 /** What a new name on a list can be remembered as. */
 fun Things.naming(list: ListSummary, item: Item, name: String): Naming? {
@@ -65,5 +60,5 @@ fun Things.naming(list: ListSummary, item: Item, name: String): Naming? {
     val thing = item.thingId?.let { id -> all.find { it.removed == null && it.hasId(id) } } ?: return null
     if (name.isBlank() || thing.isCalled(name)) return null
 
-    return Naming(thing, lang, thing.langNames.orEmpty().none { it.lang == lang })
+    return Naming(thing, lang, name.trim(), thing.langNames.orEmpty().none { it.lang == lang })
 }

@@ -38,6 +38,17 @@ fun showing(measures: Measures?): Showing =
 @Composable
 private fun locale(): Locale = Locale.forLanguageTag(stringResource(R.string.date_language))
 
+/** What [lang] is called, in the language of the app. */
+@Composable
+fun languageName(lang: Lang): String = Locale.forLanguageTag(lang.value).getDisplayLanguage(locale())
+
+@Composable
+fun languageOptions(langs: List<Lang>): List<Pair<String, String>> {
+    val locale = locale()
+
+    return langs.map { lang -> lang.value to languageName(lang).replaceFirstChar { it.titlecase(locale) } }
+}
+
 @Composable
 private fun inWords(day: LocalDate, format: DateTimeFormatter): String = day.format(format.withLocale(locale()))
 

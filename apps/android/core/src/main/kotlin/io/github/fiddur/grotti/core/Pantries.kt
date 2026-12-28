@@ -187,6 +187,9 @@ class Pantries internal constructor(
         details.alwaysAtHome?.let { put("always_at_home", it) }
     }
 
+    fun remember(naming: Naming) =
+        update(naming.thing.id, NewThingDetails(langNames = listOf(LangName(naming.lang, naming.name))))
+
     fun remove(thingId: String) = make("remove_thing") { put("thing_id", thingId) }
 
     fun bringBack(thingId: String) = make("restore_thing") { put("thing_id", thingId) }

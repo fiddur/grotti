@@ -41,12 +41,14 @@ import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.core.Figures
 import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.Lists
+import io.github.fiddur.grotti.core.Naming
 import io.github.fiddur.grotti.core.NewDetails
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.addedByDoer
 import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
+import io.github.fiddur.grotti.core.naming
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.showQuantities
@@ -209,8 +211,11 @@ fun DetailsScreen(account: Account, listId: String, itemId: String, onBack: () -
         if (shown == null || item == null) {
             Said(stringResource(if (shown == null) R.string.list_gone else R.string.item_gone))
         } else {
-            Details(shown, item) { change ->
-                if (change != null) make { update(listId, item.id, change) }
+            Details(shown, item, { name -> open.things?.naming(shown.list, item, name) }) { change, remembered ->
+                make {
+                    remembered?.let(pantry::remember)
+                    change?.let { update(listId, item.id, it) }
+                }
                 onBack()
             }
         }
@@ -221,15 +226,28 @@ private const val NO_SECTION = ""
 
 /** Only what was changed here is sent, so that it does not undo what others change meanwhile. */
 @Composable
-private fun Details(shown: ShownList, item: Item, onSave: (NewDetails?) -> Unit) {
+private fun Details(
+    shown: ShownList,
+    item: Item,
+    namingOf: (name: String) -> Naming?,
+    onSave: (NewDetails?, remembered: Naming?) -> Unit,
+) {
     val nameBefore = rememberSaveable { item.name }
     val sectionBefore = rememberSaveable { item.sectionId ?: NO_SECTION }
     var name by rememberSaveable { mutableStateOf(nameBefore) }
     var section by rememberSaveable { mutableStateOf(sectionBefore) }
+    var remembers by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val naming = namingOf(name)
+    val isRemembered = remembers ?: naming?.isFirst ?: false
     val save = {
         val newName = name.trim().takeIf { it != nameBefore }
         val newSection = section.takeIf { it != sectionBefore }
-        if (name.isNotBlank()) onSave(if (newName == null && newSection == null) null else NewDetails(newName, newSection))
+        if (name.isNotBlank()) {
+            onSave(
+                if (newName == null && newSection == null) null else NewDetails(newName, newSection),
+                naming.takeIf { isRemembered },
+            )
+        }
     }
     val sections = remember(shown.sections) { shown.sections.map { it.id to it.name } }
 
@@ -238,6 +256,17 @@ private fun Details(shown: ShownList, item: Item, onSave: (NewDetails?) -> Unit)
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Field(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.name), onEnter = save)
+        if (naming != null) {
+            Rows(
+                listOf {
+                    Toggle(
+                        stringResource(R.string.remember_name_in, languageName(naming.lang)),
+                        stringResource(R.string.remember_name_in_text, naming.thing.name),
+                        isRemembered,
+                    ) { remembers = it }
+                },
+            )
+        }
         Choice(
             stringResource(R.string.section),
             listOf(NO_SECTION to stringResource(R.string.no_section)) + sections,
