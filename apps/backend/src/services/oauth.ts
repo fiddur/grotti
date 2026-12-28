@@ -261,24 +261,23 @@ export const readRequest = async (
   }
 }
 
-const forgetUnfinished = (db: Database, now: Date): void => {
+export const forgetUnfinished = (db: Database, now: Date): void => {
   const outdated = new Date(now.getTime() - REFRESH_LASTS).toISOString()
   db.delete(oauthCode).where(lt(oauthCode.expires_at, now.toISOString())).run()
   db.delete(spentRefresh).where(lt(spentRefresh.spent_at, outdated)).run()
-  db.delete(connection)
-    .where(
-      and(
-        ne(connection.kind, 'key'),
-        or(
-          lt(connection.refresh_expires_at, now.toISOString()),
-          and(
-            isNull(connection.refresh_hash),
-            lt(connection.created_at, new Date(now.getTime() - UNFINISHED_LASTS).toISOString()),
-          ),
-        ),
-      ),
-    )
-    .run()
+  const isOver = or(
+    lt(connection.refresh_expires_at, now.toISOString()),
+    and(
+      isNull(connection.refresh_hash),
+      lt(connection.created_at, new Date(now.getTime() - UNFINISHED_LASTS).toISOString()),
+    ),
+  )
+  changingFeeders(db, { by: null, at: now.toISOString() }, () =>
+    db
+      .delete(connection)
+      .where(and(ne(connection.kind, 'key'), isOver))
+      .run(),
+  )
 }
 
 const EVERYTHING = { every_list: true, list_ids: [], every_household: true, household_ids: [] }
@@ -311,7 +310,7 @@ export const decide = async (
 
   db.transaction(
     () => {
-      changingFeeders(db, { by: null, at: now.toISOString() }, () => forgetUnfinished(db, now))
+      forgetUnfinished(db, now)
       db.insert(connection)
         .values({
           id,

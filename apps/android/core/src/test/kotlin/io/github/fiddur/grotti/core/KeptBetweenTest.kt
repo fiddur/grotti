@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.FeedingApp
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.Removal
@@ -47,5 +48,16 @@ class KeptBetweenTest {
         assertEquals(KeptBetween(app, Between.Me), gone.between(elin))
         assertEquals(KeptBetween(Between.Me, app), cleared.between(elin))
         assertEquals(listOf("Elin" to false, "Sage Burner" to true), gone.deeds().map { it.by.name to it.isRemoval })
+    }
+
+    @Test
+    fun `an app that keeps the list up to date has added what is on it`() {
+        val burner = elin.copy(id = "elin-burner", through = "Sage Burner")
+        val rice = item("rice").copy(addedBy = burner)
+        val fed = list("week").copy(fedBy = listOf(FeedingApp("Sage Burner", null, "2026-12-27T14:37:00.000Z")))
+
+        assertEquals("Sage Burner", rice.adderOn(fed).name)
+        assertEquals(burner, rice.adderOn(list("week")))
+        assertEquals(elin, item("milk").adderOn(fed))
     }
 }

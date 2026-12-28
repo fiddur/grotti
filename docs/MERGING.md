@@ -50,8 +50,11 @@ The server decides where each need goes when an app sends them:
   something else by it now, it goes to another item, and what was bought for it is forgotten.
 - A new need goes to the item on the list that is the same thing. If that has been bought and cleared but is still
   needed, by this app or another, it comes back with both.
-- A need that has been bought and cleared stays away for as long as there is nothing left to buy, counting what was
-  bought and what is at home. It may go down and up, be left out and sent again, or change its unit.
+- A need that has been bought and cleared stays away until the app needs more of it than what was bought and what is at
+  home. It may go down and up, be left out and sent again, or change its unit. That it runs out at home does not
+  bring it back.
+- What an app with the same name had sent before it was disconnected becomes the app's own when it sends again, with
+  what was bought.
 - What was bought without an amount does not count when an amount is needed, whichever app needs it.
 - If somebody has added the same thing after it was cleared, the needs move there when more is needed.
 - If two items on the list have become the same thing in the pantry, the needs move to the first of them, so that

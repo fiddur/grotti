@@ -44,6 +44,8 @@ import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.NewDetails
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.addedByDoer
+import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
@@ -113,10 +115,12 @@ fun ItemScreen(
 private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
     val section = shown.sections.find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
 
-    return if (item.addedBy.isMe(me)) {
+    val adder = item.adderOn(shown.list)
+
+    return if (adder.isMe(me)) {
         stringResource(R.string.item_where_you, section)
     } else {
-        stringResource(R.string.item_where, section, nameOf(item.addedBy))
+        stringResource(R.string.item_where, section, nameOf(adder))
     }
 }
 
@@ -155,10 +159,11 @@ private fun Parts(item: Item, me: Author?, showing: Showing) {
 private fun Part(part: ItemPart, me: Author?, showing: Showing) {
     val pages = pages()
     val url = part.url
+    val by = part.addedByDoer
     val name = part.label ?: when {
-        part.kind != ItemPartKind.TOTAL -> whoIs(part.by, me)
-        part.by.isMe(me) -> stringResource(R.string.written_by_you)
-        else -> stringResource(R.string.written_by, nameOf(part.by))
+        part.kind != ItemPartKind.TOTAL -> whoIs(by, me)
+        by.isMe(me) -> stringResource(R.string.written_by_you)
+        else -> stringResource(R.string.written_by, nameOf(by))
     }
     val amount = part.amount?.let { showQuantities(listOf(Quantity(it, part.unit)), showing) }
 
@@ -172,7 +177,7 @@ private fun Part(part: ItemPart, me: Author?, showing: Showing) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            part.label == null -> Avatar(part.by, 28.dp)
+            part.label == null -> Avatar(by, 28.dp)
             part.kind == ItemPartKind.NEED -> Drawing(Icons.link)
             else -> Drawing(Icons.recipes)
         }

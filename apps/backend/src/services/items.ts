@@ -27,11 +27,12 @@ const needOf = ({ need_set_id, need_key }: Pick<PartRow, 'need_set_id' | 'need_k
 
 const boughtFor = (db: Database, parts: readonly PartRow[]) => {
   const sets = [...new Set(parts.flatMap(({ need_set_id }) => need_set_id ?? []))]
+  const keys = [...new Set(parts.flatMap(({ need_key }) => need_key ?? []))]
 
   return db
     .select()
     .from(needBought)
-    .where(inArray(needBought.need_set_id, sets))
+    .where(and(inArray(needBought.need_set_id, sets), inArray(needBought.need_key, keys)))
     .orderBy(needBought.at, needBought.id)
     .all()
 }

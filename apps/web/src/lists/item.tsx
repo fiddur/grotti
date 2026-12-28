@@ -1,6 +1,6 @@
 import type { Item, ItemPart } from '@grotti/shared'
 
-import { hasId } from '@grotti/shared'
+import { adderOf, doerOf, hasId } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -42,7 +42,8 @@ const Amount = ({ here, shown, item }: InItem) => (
 
 const Part = ({ here, shown, part }: { here: Here; shown: ShownList; part: ItemPart }) => {
   const { say } = here
-  const { kind, by, label, url, amount, unit } = part
+  const { kind, label, url, amount, unit } = part
+  const by = kind === 'need' ? doerOf({ by: part.by, did: 'needs' }) : part.by
   const by_hand = isMe(here, by) ? say('written_by_you') : say('written_by', { who: nameOf(here, by) })
   const name = label ?? (kind === 'total' ? by_hand : whoIs(here, by))
 
@@ -138,6 +139,7 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
   const { say, live } = here
   const [isChanging, setChanging] = useState(false)
   const figures = figuresOf(here, shown, item)
+  const adder = adderOf(item.added_by, shown.list.fed_by)
   const section = shown.sections.find(({ id }) => id === item.section_id)?.name ?? say('without_section')
 
   return (
@@ -149,9 +151,9 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
         <div class="grow">
           <h2 tabIndex={-1}>{item.name}</h2>
           <p class="soft">
-            {isMe(here, item.added_by)
+            {isMe(here, adder)
               ? say('item_where_you', { section })
-              : say('item_where', { section, who: nameOf(here, item.added_by) })}
+              : say('item_where', { section, who: nameOf(here, adder) })}
           </p>
         </div>
         <button

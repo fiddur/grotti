@@ -68,7 +68,7 @@ export const placesOn = (db: Database, list_id: string, set_id: string): Place[]
 
 type Like = Pick<Place, 'name_key' | 'thing_id'>
 
-const isSameThing = (one: Like, other: Like): boolean =>
+export const isSameThing = (one: Like, other: Like): boolean =>
   one.thing_id === null || other.thing_id === null
     ? one.name_key === other.name_key
     : one.thing_id === other.thing_id

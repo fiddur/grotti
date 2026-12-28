@@ -282,9 +282,9 @@ everything, every time something changes:
 curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
   https://grotti.example.org/api/lists/{list_id}/needs -d '{
     "needs": [
-      { "key": "2027-06-24/dinner/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
-      { "key": "2027-06-25/dinner/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
-      { "key": "2027-midsummer/wish/coffee", "name": "Coffee", "label": "14 want it" }
+      { "key": "meal-41/rice", "name": "Rice", "amount": 5, "unit": "kg", "label": "Stew on Thursday" },
+      { "key": "meal-42/rice", "name": "Rice", "amount": 3, "unit": "kg", "label": "Biryani on Friday" },
+      { "key": "midsummer-2027/wish/coffee", "name": "Coffee", "label": "14 want it" }
     ]
   }'
 ```
@@ -293,7 +293,8 @@ curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
   and also what people add by hand. Sending the same again changes nothing.
 - `key` is yours, and tells one need from another. Send the same key for as long as it is the same need, also when the
   amount or the label changes. What was bought is remembered by it, so never use a key again for another occasion, or
-  next year's rice counts as bought already. A date or an id of your own in it takes care of that.
+  next year's rice counts as bought already. The id of the meal is good in it. Its date is not, since what was bought
+  would be asked for again when the meal moves to another day.
 - Give `thing_id` when you know the thing in the pantry. Otherwise the name decides, by all the names of the thing.
 - Leave out a need when it is over, such as a meal that has been eaten. What was at home for it has been used, and
   would otherwise be asked for again when more is needed.
@@ -314,12 +315,16 @@ Read the list to see how it goes. `get_list` has only what is on it now. An item
 | `removed` | It is off the list: bought and cleared, put away, or taken off by hand, which also counts as bought  |
 
 What has been bought and cleared comes back only when there is something left to buy of it, and then only the rest is
-left to buy. A meal can change back and forth, or be cancelled and planned again within 30 days. At home, an amount
+left to buy. A meal can change back and forth, or be cancelled and planned again within 30 days. What was only in the
+cart when the meal was cancelled is not known to be for it, and is asked for if the meal comes back. That it runs out
+at home does not bring back something that was bought and cleared, only that more is needed. At home, an amount
 counts, and so does plenty. That there is some, without an amount, takes nothing off. A purchase without an amount
 covers a need without one, and when an amount is needed later it is asked for.
 
-Grotti tells people which apps keep a list up to date, with a link to them. If the app is disconnected, what it needed stays on
-the list. When an app with the same name is let in on the list again, it goes on from there.
+Grotti tells people which apps keep a list up to date, with a link to them. If the app is disconnected, what it needed
+stays on the list. When an app with the same name is let in on the list again, it goes on from there. If you change
+the key of your app, take the old one away before the new one sends anything. While both are there they count as two
+apps, and everything is needed twice.
 
 ## Acting for people without an account
 

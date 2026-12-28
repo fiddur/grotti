@@ -1,5 +1,7 @@
 import type { Item } from '@grotti/shared'
 
+import { adderOf } from '@grotti/shared'
+
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 import type { Group } from './groups.ts'
@@ -43,9 +45,8 @@ const WhyThere = ({ here, shown, item, inColumns }: InRow) => {
     )
   }
   if (!inColumns) return null
-  const by_whom = isMe(here, item.added_by)
-    ? say('added_by_you')
-    : say('added_by', { who: nameOf(here, item.added_by) })
+  const adder = adderOf(item.added_by, shown.list.fed_by)
+  const by_whom = isMe(here, adder) ? say('added_by_you') : say('added_by', { who: nameOf(here, adder) })
 
   return <span class="sub">{reasonsOf(item).join(', ') || by_whom}</span>
 }

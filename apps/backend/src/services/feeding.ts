@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -6,11 +6,12 @@ import type { SeenList } from './access.ts'
 import type { NeedSet } from './feeders.ts'
 import type { Doing } from './sight.ts'
 
-import { connection, needSet } from '../db/schema.ts'
+import { connection, itemPart, need, needBought, needSet } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { appKeyOf } from './authors.ts'
 import { connectionsOf, setsOn } from './feeders.ts'
+import { isSameThing } from './placing.ts'
 import { changingFeeders } from './sight.ts'
 
 const addressOf = (db: Database, id: string): string | null => {
@@ -37,13 +38,38 @@ export const feedingApp = (db: Database, { viewer }: SignedInCall) => {
 
 type App = ReturnType<typeof feedingApp>
 
-export const setOf = (db: Database, list_id: string, { app_key, app_name }: App): NeedSet | undefined => {
-  const sets = setsOn(db, list_id)
-
-  return (
-    sets.find((set) => set.app_key === app_key) ??
-    sets.find((set) => set.app_name === app_name && connectionsOf(db, set.app_key).length === 0)
+const leftBy = (db: Database, list_id: string, { app_key, app_name }: App): NeedSet[] =>
+  setsOn(db, list_id).filter(
+    (set) =>
+      set.app_key !== app_key && set.app_name === app_name && connectionsOf(db, set.app_key).length === 0,
   )
+
+export const setOf = (db: Database, list_id: string, app: App): NeedSet | undefined =>
+  setsOn(db, list_id).find(({ app_key }) => app_key === app.app_key) ?? leftBy(db, list_id, app).at(0)
+
+const takeOver = (db: Database, from: string, need_set_id: string): void => {
+  const own = db.select().from(need).where(eq(need.need_set_id, need_set_id)).all()
+  const known = new Map(own.map((row) => [row.key, row]))
+  for (const row of db.select().from(need).where(eq(need.need_set_id, from)).all()) {
+    const same = known.get(row.key)
+    if (same === undefined) {
+      db.update(need)
+        .set({ need_set_id })
+        .where(and(eq(need.need_set_id, from), eq(need.key, row.key)))
+        .run()
+    } else if (!isSameThing(row, same)) {
+      db.delete(needBought)
+        .where(and(eq(needBought.need_set_id, from), eq(needBought.need_key, row.key)))
+        .run()
+      db.update(itemPart)
+        .set({ need_key: null })
+        .where(and(eq(itemPart.need_set_id, from), eq(itemPart.need_key, row.key)))
+        .run()
+    }
+  }
+  db.update(needBought).set({ need_set_id }).where(eq(needBought.need_set_id, from)).run()
+  db.update(itemPart).set({ need_set_id }).where(eq(itemPart.need_set_id, from)).run()
+  db.delete(needSet).where(eq(needSet.id, from)).run()
 }
 
 export const saveSet = (
@@ -61,6 +87,7 @@ export const saveSet = (
       .onConflictDoUpdate({ target: needSet.id, set: { ...app, replaced_at } })
       .returning({ id: needSet.id })
       .get()
+    for (const left of leftBy(db, list_id, app)) takeOver(db, left.id, id)
 
     return id
   })

@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000
 const rights: Right[] = ['lists:write', 'pantry:write', 'people:act']
 
 const sageBurnerFor = ({ deps, elin }: House, name = 'Sage Burner') =>
-  makeApp(deps, elin, { rights, lists: 'every', households: 'every', name })
+  makeApp(deps, elin, { rights, lists: 'every', households: 'every', name, kind: 'key' })
 
 const openBurn = () => {
   const clock = { now: NOW }
@@ -198,7 +198,7 @@ describe('what an app needs', () => {
 
   it('is taken over by the same app when it has been let in again', async () => {
     const house = openBurn()
-    const { ask, db, elin, app, list_id, send, shown, buyAndClear } = house
+    const { ask, elin, app, list_id, send, shown, buyAndClear } = house
     await send([rice(5), { key: 'beans', name: 'Bönor', amount: 2, unit: 'kg' }])
     await buyAndClear('Bönor')
     const early = sageBurnerFor(house)
@@ -209,12 +209,54 @@ describe('what an app needs', () => {
     await ask(elin, 'disconnect_app', { app_id: app.id })
     expect((await shown())[0]?.left).toBe('5 kg')
 
-    db.delete(needSet).where(eq(needSet.app_key, early.id)).run()
     await ask(sageBurnerFor(house), 'replace_needs', {
       list_id,
       needs: [rice(4), { key: 'beans', name: 'Bönor', amount: 2, unit: 'kg' }],
     })
     expect((await shown()).map(({ name, left }) => [name, left])).toEqual([['Ris', '4 kg']])
+  })
+
+  it('is taken over by a new key for the same app, also when the old one is taken away last', async () => {
+    const house = openBurn()
+    const { ask, db, elin, app, list_id, send, shown, buyAndClear } = house
+    const needs = [rice(5), { key: 'beans', name: 'Bönor', amount: 2, unit: 'kg' }]
+    await send([...needs, { key: 'oil', name: 'Olja', amount: 1, unit: 'l' }])
+    await buyAndClear('Bönor')
+    const fresh = sageBurnerFor(house)
+    const resend = async (all: Needs) =>
+      (await ask(fresh, 'replace_needs', { list_id, needs: all })).changes.length
+    await resend(needs)
+    expect((await shown()).map(({ name, left }) => [name, left])).toEqual([
+      ['Bönor', '2 kg'],
+      ['Olja', '1 l'],
+      ['Ris', '10 kg'],
+    ])
+
+    await ask(elin, 'disconnect_app', { app_id: app.id })
+    await resend(needs)
+    expect((await shown()).map(({ name, left }) => [name, left])).toEqual([
+      ['Bönor', 'enough'],
+      ['Ris', '5 kg'],
+    ])
+    expect(await resend(needs)).toBe(0)
+    expect(db.select().from(needSet).all()).toHaveLength(1)
+
+    await resend([])
+    expect(await shown()).toEqual([])
+  })
+
+  it('keeps apart what a new key for the same app means by another name', async () => {
+    const house = openBurn()
+    const { ask, elin, app, list_id, send, shown, buyAndClear } = house
+    await send([{ key: 'one', name: 'Bönor', amount: 2, unit: 'kg' }])
+    await buyAndClear('Bönor')
+    const fresh = sageBurnerFor(house)
+    const needs = [{ key: 'one', name: 'Ris', amount: 5, unit: 'kg' }]
+    await ask(fresh, 'replace_needs', { list_id, needs })
+    await ask(elin, 'disconnect_app', { app_id: app.id })
+    await ask(fresh, 'replace_needs', { list_id, needs })
+
+    expect(await shown()).toEqual([{ name: 'Ris', total: '5 kg', left: '5 kg' }])
   })
 
   it('that is older than what was sent last is left out', async () => {
@@ -280,6 +322,22 @@ describe('what has been bought', () => {
 
     expect(await shown()).toEqual([{ name: 'Ris', total: '7 kg', left: '2 kg' }])
     expect(await the('Ris')).toMatchObject({ id, kept: null })
+  })
+
+  it('still counts when what was bought is commented on after its need has moved', async () => {
+    const { ask, elin, nils, list_id, send, buyAndClear, items } = openBurn()
+    await send([rice(5)])
+    const item_id = await buyAndClear('Ris')
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Ris', amount: 1, unit: 'kg' }] })
+    await send([rice(7)])
+    const left = async () =>
+      (await items())
+        .filter(({ parts }) => parts.length > 0)
+        .map(({ to_buy }) => to_buy.map((one) => one.amount))
+    expect(await left()).toEqual([[3]])
+    await ask(nils, 'add_comment', { item_id, text: 'Det var fel ris' })
+
+    expect(await left()).toEqual([[3]])
   })
 
   it('is forgotten when nobody has needed it for a month', async () => {
@@ -589,7 +647,7 @@ describe('two items that turn out to be the same thing', () => {
     expect(await shown()).toHaveLength(1)
     expect(await send(more)).toEqual([])
 
-    await buy('Ris')
+    await buy((await shown())[0]?.name ?? '')
     await send(more.map((one) => ({ ...one, amount: one.amount + 1 })))
     expect(await shown()).toMatchObject([{ total: '12 kg' }])
   })

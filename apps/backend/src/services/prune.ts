@@ -5,6 +5,7 @@ import type { Database } from '../db/client.ts'
 import { change, item, itemPart, list, need, needBought, notice, sentChange } from '../db/schema.ts'
 import { oldestSeq } from './changes.ts'
 import { logNotice } from './notices.ts'
+import { forgetUnfinished } from './oauth.ts'
 
 const KEPT_FOR = 30 * 24 * 60 * 60 * 1000
 
@@ -53,6 +54,7 @@ export const prune = (db: Database, now: Date): void =>
       pruneLists(db, before, now)
       pruneChanges(db, before)
       pruneNeeds(db, before)
+      forgetUnfinished(db, now)
       const isNeeded = exists(
         db
           .select({ id: itemPart.id })

@@ -77,6 +77,7 @@ import io.github.fiddur.grotti.core.Things
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.aboutFor
+import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.isLeft
 import io.github.fiddur.grotti.core.isNeeded
@@ -432,7 +433,7 @@ private fun ItemRow(
                                 )
                             }
                         }
-                        Below(item, open.me, figures, isFed, showing, now, isUnsent)
+                        Below(item, open, figures, isFed, showing, now, isUnsent)
                         if (!isFed) Recipes(item)
                     }
                     Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
@@ -446,7 +447,7 @@ private fun ItemRow(
 @Composable
 private fun Below(
     item: Item,
-    me: Author?,
+    open: OpenList,
     figures: Figures?,
     isFed: Boolean,
     showing: Showing,
@@ -455,6 +456,8 @@ private fun Below(
 ) {
     val tick = item.ticks.firstOrNull()
     val comment = item.comments.lastOrNull()
+    val me = open.me
+    val adder = open.shown?.list?.let(item::adderOn) ?: item.addedBy
 
     when {
         isUnsent -> Small(stringResource(R.string.not_sent_yet), Icons.clock)
@@ -476,7 +479,7 @@ private fun Below(
         isFed && item.reasons.isNotEmpty() -> Small(item.reasons.joinToString())
 
         isFed -> Small(
-            if (item.addedBy.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(item.addedBy)),
+            if (adder.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(adder)),
         )
     }
 }

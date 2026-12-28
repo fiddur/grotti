@@ -2,13 +2,13 @@ import type { Change, Deed, Item, ItemPart, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
 import { nameKey } from '@grotti/shared'
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 import type { NeedSet } from './feeders.ts'
-import type { Placed, Wanted } from './placing.ts'
+import type { Group, Placed, Wanted } from './placing.ts'
 
 import { itemPart, need, needBought, thing, thingAlias } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
@@ -119,6 +119,20 @@ const forgetBought = (db: Database, need_set_id: string, keys: readonly string[]
   db.delete(needBought)
     .where(and(eq(needBought.need_set_id, need_set_id), inArray(needBought.need_key, [...keys])))
     .run()
+}
+
+const letGoOfOldItems = (db: Database, need_set_id: string, groups: readonly Group[]): void => {
+  const itemOf = new Map(groups.flatMap(({ place, needs }) => needs.map(({ want }) => [want.key, place.id])))
+  const rows = db
+    .select()
+    .from(needBought)
+    .where(and(eq(needBought.need_set_id, need_set_id), isNotNull(needBought.item_id)))
+    .all()
+  for (const { id, need_key, item_id } of rows) {
+    const now = itemOf.get(need_key)
+    if (now === undefined || now === item_id) continue
+    db.update(needBought).set({ item_id: null }).where(eq(needBought.id, id)).run()
+  }
 }
 
 const forgetUnknownAmounts = (db: Database, item_id: string, need_set_id: string, needs: Placed[]): void => {
@@ -254,6 +268,7 @@ const replaceOn = (call: SignedInCall, on: List, needs: readonly Sent[]): Change
     { db, set_id, places, bought: boughtIn(db, set_id) },
     wanted.map((want) => ({ want, part: others.has(want.key) ? undefined : partOf.get(want.key) })),
   )
+  letGoOfOldItems(db, set_id, groups)
   const stay = new Set(groups.flatMap(({ needs: all }) => all.map(({ part }) => part?.id)))
   const drops = Map.groupBy(
     parts.filter(({ id }) => !stay.has(id)),
