@@ -312,7 +312,8 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
             placeholder = stringResource(R.string.add_example),
             onEnter = { add(readItem(text), null) },
         )
-        Column(Modifier.weight(1f).missedWhenItMoves(shows = written.name.isEmpty())) {
+        val shows = written.name.isEmpty() to often.map { it.name }
+        Column(Modifier.weight(1f).missedWhenItMoves(shows)) {
             if (written.name.isEmpty()) {
                 Text(
                     if (added.isEmpty()) stringResource(R.string.add_hint) else stringResource(R.string.added_now, added),
