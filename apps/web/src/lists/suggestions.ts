@@ -57,16 +57,24 @@ export interface Matching {
   q: string
   first: Known[]
   later: Known[]
+  same: Known | undefined
 }
 
 export const matchingAfter = (before: Matching | undefined, q: string, known: readonly Known[]): Matching => {
-  if (before?.q !== q) return { q, first: known.slice(0, MOST), later: [] }
-  const same = (one: Known) => known.find(({ name }) => nameKey(name) === nameKey(one.name)) ?? one
-  const [first, later] = [before.first.map(same), before.later.map(same)]
+  if (before?.q !== q) return { q, first: known.slice(0, MOST), later: [], same: undefined }
+  const asKnownNow = (one: Known) => known.find(({ name }) => nameKey(name) === nameKey(one.name)) ?? one
+  const [first, later] = [before.first.map(asKnownNow), before.later.map(asKnownNow)]
   const names = new Set([q, ...[...first, ...later].map(({ name }) => nameKey(name))])
   const more = known.filter(({ name }) => !names.has(nameKey(name)))
 
-  return { q, first, later: [...later, ...more].slice(0, MOST - first.length) }
+  return {
+    q,
+    first,
+    later: [...later, ...more].slice(0, MOST - first.length),
+    same: first.some(({ name }) => nameKey(name) === q)
+      ? undefined
+      : known.find(({ name }) => nameKey(name) === q),
+  }
 }
 
 interface Suggested {

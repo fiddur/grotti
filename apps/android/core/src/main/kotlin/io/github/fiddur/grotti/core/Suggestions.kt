@@ -30,8 +30,16 @@ fun ShownList.known(wanted: String): List<Suggestion> {
 /** What the server answered when it was asked for [wanted]. */
 data class Suggested(val wanted: String, val things: List<Suggestion>)
 
-/** What fits [q], where [later] came when [first] was shown already. */
-data class Matching(val q: String, val first: List<Suggestion>, val later: List<Suggestion> = emptyList())
+/**
+ * What fits [q], where [later] came when [first] was shown already. [same] came later too and is called just what was
+ * written, so it is shown in the row of that.
+ */
+data class Matching(
+    val q: String,
+    val first: List<Suggestion>,
+    val later: List<Suggestion> = emptyList(),
+    val same: Suggestion? = null,
+)
 
 /**
  * The server knows more about each thing, so what it says goes first. It also finds things by other names that they
@@ -55,6 +63,7 @@ fun ShownList.matching(wanted: String, asked: Suggested?, before: Matching? = nu
         q,
         before.first.asKnownNow(),
         (before.later.asKnownNow() + more).take(MOST_SUGGESTIONS - before.first.size),
+        now[q].takeIf { before.first.none { nameKey(it.name) == q } },
     )
 }
 

@@ -55,6 +55,18 @@ class SuggestionsTest {
     }
 
     @Test
+    fun `that come late and are called what was written take the row of that`() {
+        val typed = shown.matching("grädde", null)
+        val cream = suggestion("Grädde", thing = "cream")
+        val answered = shown.matching("grädde", Suggested("grädde", listOf(cream, suggestion("Vispgrädde"))), typed)
+
+        assertEquals(null, typed.same)
+        assertEquals(cream, answered.same)
+        assertEquals(emptyList<String>() to listOf("Vispgrädde"), answered.names())
+        assertEquals(null, shown.matching("mjölk", Suggested("mjölk", listOf(suggestion("Mjölk"))), shown.matching("mjölk", null)).same)
+    }
+
+    @Test
     fun `of what is often bought stay until all of them are on the list`() {
         val (coffee, bread, eggs) = listOf("Kaffe", "Bröd", "Ägg").map { suggestion(it) }
         val before = listOf(coffee, bread)
