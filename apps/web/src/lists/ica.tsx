@@ -28,7 +28,7 @@ export const IcaAgain = ({ here: { say, me, contact }, list: { ica_state, ica_th
   const isMine = ica_through?.id === me.id
 
   return (
-    <section class="notice" role="status">
+    <section class="notice ica-again" role="status">
       <Icon name="sync" />
       <div class="grow">
         <strong>{say(isMine ? 'ica_again' : 'ica_again_other')}</strong>

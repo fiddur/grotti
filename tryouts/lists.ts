@@ -22,7 +22,9 @@ import {
   setAmount,
   thing,
   tick,
+  untilStill,
 } from './shopping.ts'
+import { rowsStay } from './still.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -44,11 +46,14 @@ const tickedAtOnce = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   const started = Date.now()
   await tick(olle.page, 'flour')
-  await inGroup(elin.page, 'In the cart', 'flour').getByText('Ticked off by Olle').waitFor()
+  await thing(elin.page, 'flour').getByText('Ticked off by Olle').waitFor()
   const took = Date.now() - started
   ok(took < 2000, `a tick shows in the other browser at once, after ${took} ms`)
   await elin.page.getByText('Olle is ticking things off right now').waitFor()
   ok(true, 'one sees that the other is ticking things off')
+
+  await inGroup(elin.page, 'In the cart', 'flour').waitFor()
+  ok(true, 'what is ticked goes to the cart when nobody has touched the list for a while')
 
   await tick(olle.page, 'flour')
   await inGroup(elin.page, 'In the cart', 'flour').waitFor({ state: 'detached' })
@@ -124,15 +129,18 @@ const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await elin.page.getByText('Olle changed dill, which you removed').waitFor()
   ok(true, 'both are told about what was kept')
 
+  await untilStill(elin.page)
   await elin.page
     .locator('.notice')
     .filter({ hasText: 'dill' })
     .getByRole('link', { name: 'Take a look' })
     .click()
+  await untilStill(elin.page)
   await elin.page.getByRole('button', { name: 'Keep it' }).click()
   await inGroup(elin.page, 'Needs a look', 'dill').waitFor({ state: 'detached' })
   await openList(olle.page, FOOD)
   await openItem(olle.page, 'butter')
+  await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Remove it' }).click()
   await seesOnBoth(both, (page) => thing(page, 'butter').waitFor({ state: 'detached' }))
   await seesOnBoth(both, (page) => page.locator('.kept').waitFor({ state: 'detached' }))
@@ -158,6 +166,7 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   await elin.page.getByText(`Olle changed something on ${HARDWARE}, which you deleted`).waitFor()
   ok(true, 'a change to a deleted list: both are told')
 
+  await untilStill(elin.page)
   await elin.page.locator('.notice').getByRole('link', { name: 'Deleted lists' }).click()
   await elin.page.getByRole('button', { name: 'Bring it back' }).waitFor()
   await shoot(elin.page, 'deleted-lists')
@@ -223,6 +232,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   const names = await page.getByRole('region', { name: 'Left to buy' }).locator('strong').allTextContents()
   ok(names.join() === names.toSorted((one, other) => one.localeCompare(other)).join(), 'a list sorts by name')
 
+  await untilStill(page)
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
@@ -367,4 +377,5 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await renamedAndLeft(ok, people[0])
   await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
+  await rowsStay(ok, ...people)
 }

@@ -114,6 +114,9 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
+
+    /** When it was first told that there is no connection, which every page tells of. By the clock that never stops. */
+    var cutOffAt: Long? = null
     val live = Live(
         sync::catchUp,
         untold = { withContext(Dispatchers.IO) { copy.untold } },

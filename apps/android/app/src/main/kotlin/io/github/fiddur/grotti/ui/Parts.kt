@@ -346,12 +346,14 @@ fun Line(
 }
 
 @Composable
-fun Notice(icon: ImageVector, title: String, text: String, buttons: @Composable () -> Unit) =
+fun Notice(icon: ImageVector, title: String, text: String, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) =
     Surface(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(14.dp),
         color = colors.chip,
         contentColor = colors.text,
+        shadowElevation = if (LocalIsOnTop.current) 6.dp else 0.dp,
+        border = if (LocalIsOnTop.current) BorderStroke(1.dp, colors.line) else null,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

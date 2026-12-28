@@ -1,7 +1,7 @@
 import type { Say, WrittenItem } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
-import { addUp, hasId, nameKey, readItem } from '@grotti/shared'
+import { addUp, hasId, readItem } from '@grotti/shared'
 import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -12,7 +12,7 @@ import { newId } from '../copy/new-id.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { isPhone } from './size.ts'
-import { itemOf, toldApart, useMatching, useOften } from './suggestions.ts'
+import { itemOf, keyAmong, toldApart, useMatching, useOften } from './suggestions.ts'
 import { amountOf } from './words.ts'
 
 const howOften = (days: number, say: Say): string => {
@@ -56,18 +56,31 @@ const aboutMatch = (here: Here, shown: ShownList, known: Known, { amount, unit }
 
 const Offer = ({
   name,
+  still,
   about,
   amount,
+  isAdded = false,
+  hasRoom = false,
   onAdd,
 }: {
   name: string
+  still: string
   about: string
   amount: string
+  isAdded?: boolean
+  hasRoom?: boolean
   onAdd: () => void
 }) => (
-  <li>
-    <button type="button" class="row" onClick={onAdd}>
-      <Icon name="plus" />
+  <li data-still={`offer ${still}`} data-room={hasRoom ? '' : undefined}>
+    <button
+      type="button"
+      class="row"
+      aria-disabled={isAdded || undefined}
+      onClick={() => {
+        if (!isAdded) onAdd()
+      }}
+    >
+      <Icon name={isAdded ? 'tick' : 'plus'} />
       <span class="grow">
         <strong>{name}</strong>
         {about === '' ? null : <small>{about}</small>}
@@ -88,31 +101,32 @@ const Offers = ({
   written: WrittenItem
   onAdd: (item: WrittenItem, thing_id?: string | null) => void
 }) => {
-  const matching = useMatching(here, shown, written)
+  const { same, others } = useMatching(here, shown, written)
+  const all = same === undefined ? others : [same, ...others]
   const amount =
     written.amount === null ? '' : amountOf(here, shown, [{ amount: written.amount, unit: written.unit }])
-  const isThere = matching.some(({ name }) => nameKey(name) === nameKey(written.name))
+  const offer = (known: Known) => ({
+    name: known.name,
+    about: [...toldApart(all, known), aboutMatch(here, shown, known, written)].join(', '),
+    amount,
+    onAdd: () => onAdd({ ...written, name: known.name }, known.thing_id),
+  })
+  const as_written =
+    same === undefined
+      ? {
+          name: here.say('quoted', { text: written.name }),
+          about: here.say('add_as_written'),
+          amount,
+          onAdd: () => onAdd(written),
+        }
+      : offer(same)
 
   return (
     <ul class="rows offers" aria-label={here.say('suggestions')}>
-      {matching.map((known) => (
-        <Offer
-          key={known.thing_id ?? nameKey(known.name)}
-          name={known.name}
-          about={[...toldApart(matching, known), aboutMatch(here, shown, known, written)].join(', ')}
-          amount={amount}
-          onAdd={() => onAdd({ ...written, name: known.name }, known.thing_id)}
-        />
+      <Offer key="as written" still="as written" hasRoom {...as_written} />
+      {others.map((known) => (
+        <Offer key={keyAmong(others, known)} still={keyAmong(others, known)} hasRoom {...offer(known)} />
       ))}
-      {isThere ? null : (
-        <Offer
-          key="as written"
-          name={here.say('quoted', { text: written.name })}
-          about={here.say('add_as_written')}
-          amount={amount}
-          onAdd={() => onAdd(written)}
-        />
-      )}
     </ul>
   )
 }
@@ -128,19 +142,26 @@ const Often = ({
 }) => {
   const often = useOften(here, shown)
   if (often.length === 0) return null
+  const all = often.map(({ known }) => known)
 
   return (
     <section class="often">
       <h2>{here.say('often_bought')}</h2>
       <ul class="rows offers">
-        {often.map((known) => (
+        {often.map(({ known, is_on_list }) => (
           <Offer
-            key={known.thing_id ?? known.name}
+            key={keyAmong(all, known)}
+            still={keyAmong(all, known)}
             name={known.name}
-            about={[...toldApart(often, known), aboutOften(here, shown, known)]
-              .filter((text) => text !== '')
-              .join(', ')}
+            about={
+              is_on_list
+                ? here.say('on_list_already')
+                : [...toldApart(all, known), aboutOften(here, shown, known)]
+                    .filter((text) => text !== '')
+                    .join(', ')
+            }
             amount=""
+            isAdded={is_on_list}
             onAdd={() => onAdd({ name: known.name, amount: null, unit: null }, known.thing_id)}
           />
         ))}
@@ -154,16 +175,19 @@ export const Add = ({
   shown,
   field,
   isAdding,
+  isEmpty,
   onStart,
 }: {
   here: Here
   shown: ShownList
   field: RefObject<HTMLInputElement>
   isAdding: boolean
+  isEmpty: boolean
   onStart: () => void
 }) => {
   const { say, live } = here
   const [text, setText] = useState('')
+  const [isPicking, setPicking] = useState(false)
   const [added, setAdded] = useState<{ id: string; name: string }>()
   const written = readItem(text)
   const isWritten = written.name !== ''
@@ -214,6 +238,7 @@ export const Add = ({
             onInput={({ currentTarget }) => {
               setText(currentTarget.value)
               setAdded(undefined)
+              setPicking(false)
             }}
           />
           <Button look="main" type="submit" icon="plus">
@@ -229,8 +254,15 @@ export const Add = ({
             : say('add_hint')}
       </p>
       {isWritten ? <Offers here={here} shown={shown} written={written} onAdd={add} /> : null}
-      {!isWritten && (isAdding || shown.list.left === 0) ? (
-        <Often here={here} shown={shown} onAdd={add} />
+      {!isWritten && (isAdding || isEmpty || isPicking) ? (
+        <Often
+          here={here}
+          shown={shown}
+          onAdd={(item, thing_id) => {
+            setPicking(true)
+            add(item, thing_id)
+          }}
+        />
       ) : null}
     </section>
   )

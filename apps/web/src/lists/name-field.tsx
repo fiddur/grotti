@@ -66,6 +66,8 @@ export const NameField = ({
     },
   })
   const naming = namingOf(value)
+  const asked = useRef(naming)
+  asked.current = naming ?? asked.current
   const latest = useRef(save)
   latest.current = save
   useEffect(() => () => latest.current(), [])
@@ -82,11 +84,14 @@ export const NameField = ({
       }}
     >
       <TextField label={say('name')} value={value} onValue={write} autocomplete="off" />
-      {naming === undefined ? null : (
-        <div onMouseDown={(event) => event.preventDefault()}>
+      {asked.current === undefined ? null : (
+        <div
+          class={naming === undefined ? 'only-room' : undefined}
+          onMouseDown={(event) => event.preventDefault()}
+        >
           <Switch
-            label={say('remember_name_in', { lang: langName(naming.lang, spoken) })}
-            hint={say('remember_name_in_text', { name: naming.thing.name })}
+            label={say('remember_name_in', { lang: langName(asked.current.lang, spoken) })}
+            hint={say('remember_name_in_text', { name: asked.current.thing.name })}
             on={remembers}
             onChange={setRemembers}
           />

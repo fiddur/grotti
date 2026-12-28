@@ -17,6 +17,7 @@ import {
   remove,
   thing,
   tick,
+  untilStill,
 } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
@@ -151,6 +152,8 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await inGroup(olle.page, 'In the cart', 'dish soap').waitFor()
 
   await cut(elin)
+  await inGroup(page, 'In the cart', 'dish soap').waitFor()
+  await untilStill(page)
   await page
     .getByRole('region', { name: 'In the cart' })
     .getByRole('link', { name: 'Put in the pantry', exact: true })
@@ -163,6 +166,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.getByText('300 g there already').waitFor()
   await namesFitOnTablet(ok, page, '.to-put .grow')
   await page.getByLabel('Amount of almond flour').fill('half a')
+  await untilStill(page)
   await page.getByRole('button', { name: 'Put 4 in the pantry' }).click()
   await page.locator('.wrong').waitFor()
   await page.getByLabel('Amount of almond flour').fill('500 g')
@@ -170,6 +174,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
   await page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
   await shoot(page, 'put-away')
+  await untilStill(page)
   await page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
@@ -195,6 +200,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await olle.page.getByLabel('Where milk goes').selectOption({ label: 'Fridge' })
   await olle.page.getByLabel('Amount of almond flour').fill('500 g')
   await olle.page.getByLabel('Where dish soap goes').selectOption({ label: 'Not in the pantry' })
+  await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
   await olle.page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   await olle.page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
@@ -328,6 +334,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   const marked = olle.page.getByRole('region', { name: 'Needs a look' })
   await marked.getByText('Removed by Elin, changed by you').waitFor()
   await marked.getByText('almond flour').click()
+  await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Keep it' }).click()
   await page.getByRole('button', { name: 'Keep it' }).waitFor({ state: 'detached' })
   ok(true, 'removed by one and commented on by another: it is kept, marked, and one of them chooses')

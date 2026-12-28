@@ -11,7 +11,7 @@ import { newId } from '../copy/new-id.ts'
 import { clearable, thingFor } from '../copy/shown.ts'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
-import { useKeys } from '../keys.ts'
+import { useInOrder, useKeys } from '../keys.ts'
 import { amountOf } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
 import { placeOptions } from './add.tsx'
@@ -99,7 +99,7 @@ const Row = ({
   const thing = thingFor(pantry.things, item)
 
   return (
-    <li class="to-put">
+    <li class="to-put" data-still={`put ${item.id}`}>
       <div class="grow">
         <strong>{item.name}</strong>
         <About {...all} going={going} />
@@ -157,7 +157,7 @@ const Putting = (all: InPutAway) => {
   const [chosen, setChosen] = useState<Readonly<Record<string, Chosen>>>({})
   const [isChecked, setChecked] = useState(false)
   const keyOf = useKeys()
-  const items = useMemo(() => clearable(shown.items), [shown.items])
+  const items = useInOrder(useMemo(() => clearable(shown.items), [shown.items]))
   const usual = useMemo(() => {
     const goes = whereItGoes(pantry)
 
@@ -231,7 +231,7 @@ const Putting = (all: InPutAway) => {
               />
             ))}
           </ul>
-          <div class="buttons at-end">
+          <div class="buttons at-end" data-still="put away">
             <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
             <Button look="main" type="submit">
               {kept === 0 ? say('take_off_list') : say('put_in', { count: kept })}

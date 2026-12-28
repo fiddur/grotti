@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -239,7 +240,13 @@ private fun OneRecipe(
         },
     ) {
         PageHeader(recipe.recipe.title, stringResource(R.string.recipe_from, hostIn(recipe.recipe.url)), onBack)
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        val place = rememberLazyListState()
+        val order = rows.map { it.ingredient.id to (compared != null && it.isShort) }
+        LazyColumn(
+            Modifier.missingWhatJustMoved(place, order),
+            state = place,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        ) {
             item(key = "how much") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (on) read.problem?.let { Problem(it) }

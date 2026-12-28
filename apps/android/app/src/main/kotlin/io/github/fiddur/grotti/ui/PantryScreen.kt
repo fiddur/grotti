@@ -126,7 +126,7 @@ fun PantryTab(
 fun TopAnd(top: @Composable () -> Unit, rest: LazyListScope.() -> Unit) =
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 96.dp + LocalCovered.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "top") { top() }

@@ -1,5 +1,5 @@
 import { hasId } from '@grotti/shared'
-import { useEffect } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import type { LiveNow } from '../copy/live.ts'
 import type { KeptAnyway } from '../copy/sync.ts'
@@ -15,14 +15,21 @@ const A_MOMENT = 10 * 1000
 
 const CutOff = ({ here: { say, copy, contact, live } }: { here: Here }) => {
   const count = unsentIn(copy).length
+  const [isShort, setShort] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShort(true), A_MOMENT)
+
+    return () => clearTimeout(timer)
+  }, [])
 
   return (
-    <section class="cut-off" role="status">
+    <section class={`cut-off${isShort ? ' short' : ''}`} role="status" data-still="cut off">
       <Icon name="no_signal" />
       <p class="grow">
         <span>
           <strong>{say(contact === 'trouble' ? 'server_away' : 'no_connection')}</strong>{' '}
-          {say(live.keeps() ? 'saved_here' : 'saved_page_only')}
+          <span class="why">{say(live.keeps() ? 'saved_here' : 'saved_page_only')}</span>
         </span>
       </p>
       {count === 0 ? null : <strong>{say('changes_waiting', { count })}</strong>}
@@ -65,7 +72,7 @@ const SentNow = ({ here, sent }: { here: Here; sent: NonNullable<LiveNow['sent']
   }, [sent])
 
   return (
-    <section class="sent-now" role="status">
+    <section class="sent-now" role="status" data-still="sent now">
       <Icon name="tick" />
       <p class="grow">
         <span>
@@ -106,7 +113,7 @@ const Refused = ({ here, refused }: { here: Here; refused: Waiting[] }) => {
   const what = [...new Set(refused.flatMap((one) => namesIn(here, one)))].join(', ')
 
   return (
-    <section class="notice" role="alert">
+    <section class="notice" role="alert" data-still="refused">
       <Icon name="cross" />
       <div class="grow">
         <strong>{say('refused', { count: refused.length })}</strong>

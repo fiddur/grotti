@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { newId } from '../copy/new-id.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
-import { isNamed, itemOf, together, toldApart } from './suggestions.ts'
+import { isNamed, itemOf, keyAmong, matchingAfter, oftenAfter, together, toldApart } from './suggestions.ts'
 
 const named = (name: string, item_id: string | null = null) => ({
   name,
@@ -11,6 +11,7 @@ const named = (name: string, item_id: string | null = null) => ({
   bought_every_days: null,
   level: null,
   at_home: [],
+  on_list: [],
 })
 
 describe('suggestions', () => {
@@ -59,5 +60,49 @@ describe('suggestions', () => {
       ['Milk', 'Standardmjölk', whole?.id],
     ])
     expect(itemOf(items, named('tea'))?.name).toBe('Tea')
+  })
+
+  it('stay where they are when the server answers, with what it adds last', () => {
+    const names = ({ others }: ReturnType<typeof matchingAfter>) => others.map(({ name }) => name)
+    const typed = matchingAfter(undefined, 'mj', [named('Mjöl')])
+    const answered = matchingAfter(typed, 'mj', [named('Mjölk'), { ...named('Mjöl'), bought_every_days: 7 }])
+    expect(names(typed)).toEqual(['Mjöl'])
+    expect(names(answered)).toEqual(['Mjöl', 'Mjölk'])
+    expect(answered.others[0]?.bought_every_days).toBe(7)
+    expect(names(matchingAfter(answered, 'mjö', [named('Mjölk'), named('Mjöl')]))).toEqual(['Mjölk', 'Mjöl'])
+  })
+
+  it('of two things with one name each keep their place, whatever order the server gives', () => {
+    const local = matchingAfter(undefined, 'milk', [named('Milk'), named('Milkshake')])
+    const [low, whole] = ['low', 'whole'].map((thing_id) => ({ ...named('Milk'), thing_id }))
+    const [shake] = [named('Milkshake')]
+    if (low === undefined || whole === undefined || shake === undefined) throw new Error('Nothing to add')
+    const answered = matchingAfter(local, 'milk', [low, whole, shake])
+    const again = matchingAfter(answered, 'milk', [whole, low, shake])
+
+    expect(answered).toEqual({ q: 'milk', same: low, others: [shake, whole] })
+    expect(again).toEqual(answered)
+    const all = [low, ...answered.others]
+    expect(all.map((one) => keyAmong(all, one))).toEqual(['milk 0', 'milkshake 0', 'milk 1'])
+  })
+
+  it('that are called what was written take the row of that', () => {
+    const typed = matchingAfter(undefined, 'mjölk', [named('Mjölkchoklad')])
+    const milk = { ...named('Mjölk'), bought_every_days: 7 }
+    const answered = matchingAfter(typed, 'mjölk', [milk, named('Mjölkchoklad')])
+    expect(typed.same).toBeUndefined()
+    expect(answered.same).toBe(milk)
+    expect(answered.others.map(({ name }) => name)).toEqual(['Mjölkchoklad'])
+  })
+
+  it('of what is often bought stay until all of them are on the list', () => {
+    const [milk, bread, eggs] = [named('Mjölk'), named('Bröd'), named('Ägg')]
+    const on_list = new Set<string>()
+    const isOnList = ({ name }: { name: string }) => on_list.has(name)
+    const often = oftenAfter([], [milk, bread], isOnList)
+    on_list.add('Mjölk')
+    expect(oftenAfter(often, [bread, eggs], isOnList)).toEqual([milk, bread])
+    on_list.add('Bröd')
+    expect(oftenAfter(often, [eggs], isOnList)).toEqual([eggs])
   })
 })

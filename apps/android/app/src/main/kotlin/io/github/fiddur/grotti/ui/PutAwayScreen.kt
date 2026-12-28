@@ -34,6 +34,7 @@ import io.github.fiddur.grotti.core.ChosenRows
 import io.github.fiddur.grotti.core.Goes
 import io.github.fiddur.grotti.core.RowKeys
 import io.github.fiddur.grotti.core.RowToPut
+import io.github.fiddur.grotti.core.SameOrder
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.ShownPantry
@@ -81,7 +82,8 @@ private fun Nothing(text: String, onBack: () -> Unit) =
 private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
-    val items = shown.clearable
+    val order = remember { SameOrder() }
+    val items = remember(shown) { order.of(shown.clearable) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableStateOf(ChosenRows()) }
