@@ -177,7 +177,7 @@
     "removed_by_changed_by_you": "Borttagen av {who}, ändrad av dig",
     "did_removed": "{who} tog bort {name}",
     "did_cleared": "{who} rensade bort {name}",
-    "did_put_away": "{who} lade {name} i skafferiet",
+    "did_put_away": "{who} tog {name} från listan när ni hade handlat",
     "did_amount": "{who} ändrade mängden till {amount}",
     "did_no_amount": "{who} tog bort mängden",
     "did_added": "{who} lade till {amount}",
