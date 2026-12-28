@@ -5,8 +5,9 @@ import type { Noted } from './made.ts'
 import { emptyCopy } from './copy.ts'
 import { notesIn, withNoted } from './made.ts'
 
-const noted = (id: string, made_at: string, person_id = 'elin'): Noted => ({
+const noted = (id: string, made_at: string, person_id = 'elin', nth = 0): Noted => ({
   person_id,
+  nth,
   waiting: {
     operation: 'tick_item',
     input: { list_id: 'list', item_id: id },
@@ -67,6 +68,9 @@ it('puts what was lost last in the queue, in the order it was made', () => {
     { ...early.waiting, version: '0.2.0' },
     { ...late.waiting, version: '0.2.0' },
   ])
+
+  const together = [1, 0].map((nth) => noted(`${nth}`, early.waiting.made_at, 'elin', nth))
+  expect(withNoted(elins, together, '0.1.0').waiting.map(({ id }) => id)).toEqual(['0', '1'])
 })
 
 it('adds nothing twice, and nothing that somebody else made', () => {

@@ -209,7 +209,14 @@ const leftWhileWriting = async (ok: Ok, { page }: Shopper) => {
   await page.goto('/changelog')
   await openList(page, FOOD)
   await thing(page, 'milk').getByText('6 l').waitFor()
-  ok(true, 'an amount is saved when the page is loaded again or left while it is written')
+  const closed = await page.context().newPage()
+  await openList(closed, FOOD)
+  await openItem(closed, 'milk')
+  await closed.getByLabel('Amount', { exact: true }).fill('7 l')
+  await closed.waitForTimeout(200)
+  await closed.close()
+  await thing(page, 'milk').getByText('7 l').waitFor()
+  ok(true, 'an amount is saved when the page is loaded again, left or closed while it is written')
 }
 
 const inTwoTabs = async (ok: Ok, { page }: Shopper) => {

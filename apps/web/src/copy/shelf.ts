@@ -88,12 +88,14 @@ export const databaseShelf = (version: string, newId: () => string): DatabaseShe
     keeps: boolean
     answers: boolean
     doing: Set<IDBTransaction>
+    open: Set<IDBDatabase>
     rest?: { over: Promise<void>; end: () => void } | undefined
   } = {
     copy: opened({}, version),
     keeps: true,
     answers: false,
     doing: new Set(),
+    open: new Set(),
   }
 
   const changeIn = (database: IDBDatabase, work: Work): Promise<Copy> =>
@@ -157,6 +159,7 @@ export const databaseShelf = (version: string, newId: () => string): DatabaseShe
       throw new Error('The page is being left')
     }
     now.database = database
+    now.open.add(database)
 
     return changeIn(database, work)
   }
@@ -195,7 +198,8 @@ export const databaseShelf = (version: string, newId: () => string): DatabaseShe
       const over = new Promise<void>((resolve) => waiting.push(resolve))
       now.rest = { over, end: () => waiting.forEach((goOn) => goOn()) }
       for (const doing of now.doing) stop(doing)
-      now.database?.close()
+      for (const database of now.open) database.close()
+      now.open.clear()
       now.database = undefined
     },
     wake: () => {

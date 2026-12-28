@@ -5,6 +5,7 @@ import { asWrittenNow } from './waiting.ts'
 
 export interface Noted {
   person_id: string
+  nth: number
   waiting: Waiting
 }
 
@@ -19,11 +20,24 @@ const MADE = 'grotti_made '
 export const isNote = (key: string | null): boolean => key?.startsWith(MADE) ?? false
 
 const isNoted = (value: unknown): value is Noted => {
-  if (typeof value !== 'object' || value === null || !('person_id' in value) || !('waiting' in value)) {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('person_id' in value) ||
+    !('nth' in value) ||
+    !('waiting' in value)
+  ) {
     return false
   }
-  const { person_id, waiting } = value
-  if (typeof person_id !== 'string' || typeof waiting !== 'object' || waiting === null) return false
+  const { person_id, nth, waiting } = value
+  if (
+    typeof person_id !== 'string' ||
+    typeof nth !== 'number' ||
+    typeof waiting !== 'object' ||
+    waiting === null
+  ) {
+    return false
+  }
   const { id, operation, input, made_at, version }: Partial<Record<string, unknown>> = { ...waiting }
 
   return (
@@ -74,8 +88,11 @@ export const withNoted = (copy: Copy, noted: readonly Noted[], version: string):
   const known = new Set(copy.waiting.map(({ id }) => id))
   const lost = noted
     .filter(({ person_id, waiting }) => person_id === copy.person?.id && !known.has(waiting.id))
+    .toSorted(
+      (one, other) =>
+        Date.parse(one.waiting.made_at) - Date.parse(other.waiting.made_at) || one.nth - other.nth,
+    )
     .map(({ waiting }) => asWrittenNow(waiting, version))
-    .toSorted((one, other) => Date.parse(one.made_at) - Date.parse(other.made_at))
 
   return lost.length === 0 ? copy : { ...copy, waiting: [...copy.waiting, ...lost] }
 }

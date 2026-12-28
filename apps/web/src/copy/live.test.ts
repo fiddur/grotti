@@ -15,6 +15,7 @@ const nothing: Sent = { count: 0, kept: [], lists_gone: [] }
 const startLive = (left: Noted[] = [], shelf: Shelf = memoryShelf(emptyCopy)) => {
   const state = {
     left,
+    queues: [] as string[][],
     contact: 'good' as Contact,
     sent: nothing,
     runs: 0,
@@ -30,6 +31,7 @@ const startLive = (left: Noted[] = [], shelf: Shelf = memoryShelf(emptyCopy)) =>
     sync: {
       catchUp: async (): Promise<Outcome> => {
         state.runs += 1
+        state.queues.push(store.now().waiting.map(({ id }) => id))
         await Promise.resolve()
 
         return { contact: state.contact, sent: state.sent }
@@ -51,7 +53,7 @@ const startLive = (left: Noted[] = [], shelf: Shelf = memoryShelf(emptyCopy)) =>
 
       return () => state.timers.delete(timer)
     },
-    stamp: () => ({ id: 'a'.repeat(16), at: 0, version: '0.1.0' }),
+    stamp: () => ({ id: 'a'.repeat(16), at: Date.parse('2026-12-27T14:30:00.000Z'), version: '0.1.0' }),
     isSeen: () => state.is_seen,
     onHello: () => {},
     notes: {
@@ -92,9 +94,19 @@ it('sends what waits and stops listening before signing out, and goes on when th
 
 const tick = { operation: 'tick_item' as const, input: { list_id: 'list', item_id: 'item' } }
 
-const left = (id: string, person_id = 'elin'): Noted => ({
+const NOW = Date.parse('2026-12-27T14:30:00.000Z')
+
+const left = (id: string, person_id = 'elin', ago = 0): Noted => ({
   person_id,
-  waiting: { ...tick, id, made_at: '2026-12-27T14:30:00.000Z', seen: 3, version: '0.1.0', refused: null },
+  nth: 0,
+  waiting: {
+    ...tick,
+    id,
+    made_at: new Date(NOW - ago).toISOString(),
+    seen: 3,
+    version: '0.1.0',
+    refused: null,
+  },
 })
 
 const elins = { ...emptyCopy, person: { id: 'elin', name: 'Elin Ek' } }
@@ -137,9 +149,14 @@ it('takes what a page that was closed left behind when it looks again, and forge
   const { live, state, store } = startLive([], keptShelf())
   await store.change(() => elins)
   state.left = [left('from another page'), left("Olle's", 'olle')]
+  state.contact = 'no_connection'
   live.lookAgain()
   await live.catchUp()
+  expect(state.queues[0]).toEqual(['from another page'])
+  expect(state.left.map(({ person_id }) => person_id)).toEqual(['olle'])
 
+  state.contact = 'good'
+  await live.catchUp()
   expect(store.now().waiting.map(({ id }) => id)).toEqual(['from another page'])
   expect(state.left).toEqual([])
 })
@@ -149,6 +166,44 @@ it('forgets what was noted when someone signs out', async () => {
   await live.clear()
 
   expect(state.left).toEqual([])
+})
+
+it('adds nothing for somebody else when it is saved only after another person has signed in', async () => {
+  const kept = keptShelf()
+  const { live, state, store } = startLive([], kept)
+  await store.change(() => elins)
+  await kept.change((copy) => ({ ...copy, person: { id: 'olle', name: 'Olle Ek' } }))
+  await live.make(tick)
+
+  expect(store.now().waiting).toEqual([])
+  expect(state.left.map(({ person_id }) => person_id)).toEqual(['elin'])
+})
+
+it('does not send a refused change again when the person has read about it', async () => {
+  const { live, state, store } = startLive()
+  await store.change(() => elins)
+  await live.make(tick)
+  expect(state.left).toHaveLength(1)
+  await live.forgetRefused(['a'.repeat(16)])
+
+  expect(state.left).toEqual([])
+})
+
+it('tells what a closed page left behind when it was sent, but not right after the page was loaded again', async () => {
+  for (const [ago, told] of [
+    [2000, undefined],
+    [5 * 60 * 1000, { was_away: true }],
+  ] as const) {
+    const { live, state, store } = startLive([], keptShelf())
+    await store.change(() => elins)
+    state.left = [left('from another page', 'elin', ago)]
+    await live.takeNoted()
+    state.sent = { ...nothing, count: 1 }
+    await live.catchUp()
+
+    if (told === undefined) expect(live.now().sent).toBeUndefined()
+    else expect(live.now().sent).toMatchObject(told)
+  }
 })
 
 it('leaves a change where it is when another page has already put it in the queue', async () => {

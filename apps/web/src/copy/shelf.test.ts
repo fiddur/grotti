@@ -1,5 +1,3 @@
-import type { Mock } from 'vitest'
-
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { emptyCopy } from './copy.ts'
@@ -60,27 +58,105 @@ it('does the same when the database may not be opened', async () => {
   expect(open).toHaveBeenCalledTimes(2)
 })
 
-it('aborts what it was doing and closes the database when the page is left, and does it again later', async () => {
-  const databases: { abort: Mock; close: Mock }[] = []
-  const open = () => {
-    const [abort, close] = [vi.fn(), vi.fn()]
-    databases.push({ abort, close })
-    const request = { ...silent(), result: undefined }
-    const transaction = () => ({ ...silent(), abort, objectStore: () => ({ get: () => request }) })
+type Hear = () => void
+
+const fakeDatabases = () => {
+  const held = new Map<string, unknown>()
+  const made: { is_open: boolean; aborted: number }[] = []
+
+  const ears = () => {
+    const heard = new Map<string, Hear[]>()
 
     return {
-      result: { transaction, close },
-      addEventListener: (kind: string, hear: () => void) => {
-        if (kind === 'success') queueMicrotask(hear)
-      },
+      addEventListener: (kind: string, hear: Hear) => heard.set(kind, [...(heard.get(kind) ?? []), hear]),
+      tell: (kind: string) => heard.get(kind)?.forEach((hear) => hear()),
     }
   }
+
+  const answer = (result: unknown, wait = 0) => {
+    const { addEventListener, tell } = ears()
+    setTimeout(() => tell('success'), wait)
+
+    return { addEventListener, result }
+  }
+
+  const transactionOn = (database: { aborted: number }) => {
+    const { addEventListener, tell } = ears()
+    const state = { is_over: false }
+    const writes: [string, unknown][] = []
+    const over = (kind: string) => {
+      if (state.is_over) return
+      state.is_over = true
+      if (kind === 'complete') for (const [key, value] of writes) held.set(key, value)
+      tell(kind)
+    }
+    setTimeout(() => over('complete'), 50)
+
+    return {
+      addEventListener,
+      abort: () => {
+        database.aborted += 1
+        over('abort')
+      },
+      objectStore: () => ({
+        get: (key: string) => answer(held.get(key)),
+        getAllKeys: () => answer([...held.keys()]),
+        getAll: () => answer([...held.values()]),
+        put: (value: unknown, key: string) => writes.push([key, value]),
+        delete: (key: string) => held.delete(key),
+      }),
+    }
+  }
+
+  const open = () => {
+    const database = { is_open: true, aborted: 0 }
+    made.push(database)
+
+    return answer(
+      {
+        transaction: () => transactionOn(database),
+        close: () => {
+          database.is_open = false
+        },
+      },
+      10,
+    )
+  }
+
+  return { open, made }
+}
+
+it('lets go of the database when the page is left, and does it again when the page is back', async () => {
+  const { open, made } = fakeDatabases()
+  vi.stubGlobal('indexedDB', { open })
+  const shelf = databaseShelf('0.1.0', () => 'id')
+  const changes = [1, 2].map(() => shelf.change((copy) => ({ ...copy, seen: copy.seen + 1 })))
+  await vi.advanceTimersByTimeAsync(15)
+  shelf.rest()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(made).toEqual([
+    { is_open: false, aborted: 1 },
+    { is_open: false, aborted: 1 },
+  ])
+
+  shelf.wake()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect((await Promise.all(changes)).every(({ seen }) => seen > 0)).toBe(true)
+  expect(made).toHaveLength(4)
+  expect(shelf.keeps()).toBe(true)
+
+  shelf.rest()
+  expect(made.every(({ is_open }) => !is_open)).toBe(true)
+})
+
+it('closes a database that opens only after the page was left', async () => {
+  const { open, made } = fakeDatabases()
   vi.stubGlobal('indexedDB', { open })
   const shelf = databaseShelf('0.1.0', () => 'id')
   void shelf.change((copy) => copy)
-  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(5)
   shelf.rest()
-  expect(databases).toHaveLength(1)
-  expect(databases[0]?.abort).toHaveBeenCalledTimes(1)
-  expect(databases[0]?.close).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1000)
+
+  expect(made).toEqual([{ is_open: false, aborted: 0 }])
 })

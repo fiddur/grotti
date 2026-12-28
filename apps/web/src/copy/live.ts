@@ -29,6 +29,7 @@ export type Later = (act: () => void, wait: number) => () => void
 
 const SOON = 1000
 const LONGEST = 60 * 1000
+const JUST_NOW = 60 * 1000
 
 const waitAfter = (failures: number): number => Math.min(SOON * 2 ** (failures - 1), LONGEST)
 
@@ -144,19 +145,21 @@ export const createLive = ({
 
   const leftBehind = () => notes.read().filter(({ waiting }) => !state.noted.has(waiting.id))
 
-  const takeNoted = async (): Promise<boolean> => {
+  const takeNoted = async (isPersonSure = false): Promise<boolean> => {
     forgetKept()
     const noted = leftBehind()
     if (noted.length === 0) return false
-    const { version } = stamp()
+    const { at, version } = stamp()
     const { person, waiting } = await store.change((copy) => withNoted(copy, noted, version))
     if (person === null) return false
-    notes.forget(noted.filter(({ person_id }) => person_id !== person.id).map((one) => one.waiting.id))
+    if (isPersonSure) {
+      notes.forget(noted.filter(({ person_id }) => person_id !== person.id).map((one) => one.waiting.id))
+    }
     const known = new Set(waiting.map(({ id }) => id))
     const taken = noted.filter((one) => known.has(one.waiting.id))
     for (const one of taken) state.noted.add(one.waiting.id)
     forgetKept()
-    if (taken.length > 0) state.had_waiting = true
+    if (taken.some((one) => Date.parse(one.waiting.made_at) < at - JUST_NOW)) state.had_waiting = true
 
     return taken.length > 0
   }
@@ -165,7 +168,7 @@ export const createLive = ({
     if (leftBehind().length > 0) await takeNoted()
     const outcome = await sync.catchUp()
     settle(outcome)
-    if (await takeNoted()) void catchUp()
+    if (await takeNoted(outcome.contact === 'good')) void catchUp()
 
     return outcome
   }
@@ -190,18 +193,23 @@ export const createLive = ({
   const make = async (...all: Making[]): Promise<void> => {
     const stamps = all.map((made) => ({ made, stamped: stamp() }))
     const ids = stamps.map(({ stamped }) => stamped.id)
+    const made_by = store.now().person?.id
     const withAll = (copy: Copy) =>
-      stamps
-        .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
-        .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+      copy.person?.id === made_by
+        ? stamps
+            .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
+            .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+        : copy
     const { person, waiting } = withAll(store.now())
     if (person !== null) {
       notes.write(
-        waiting.filter(({ id }) => ids.includes(id)).map((one) => ({ person_id: person.id, waiting: one })),
+        waiting
+          .filter(({ id }) => ids.includes(id))
+          .map((one, nth) => ({ person_id: person.id, nth, waiting: one })),
       )
     }
-    await store.change(withAll)
-    for (const id of ids) state.noted.add(id)
+    const queue = (await store.change(withAll)).waiting
+    for (const { id } of queue) if (ids.includes(id)) state.noted.add(id)
     forgetKept()
     void catchUp()
   }
@@ -236,7 +244,7 @@ export const createLive = ({
       return () => followers.delete(tell)
     },
     make,
-    takeNoted,
+    takeNoted: () => takeNoted(),
     takeLeft: async () => {
       if (await takeNoted()) void catchUp()
     },
@@ -251,7 +259,10 @@ export const createLive = ({
     keeps: store.keeps,
     isOnlyHere: () => !store.keeps() && unsentIn(store.now()).length > 0,
     forgetSent: () => put({ sent: undefined }),
-    forgetRefused: (ids: readonly string[]) => store.change((copy) => withoutWaiting(copy, ids)),
+    forgetRefused: async (ids: readonly string[]) => {
+      await store.change((copy) => withoutWaiting(copy, ids))
+      forgetKept()
+    },
     watch: (list_id: string | null) => {
       if (state.open === list_id) return
       state.open = list_id
