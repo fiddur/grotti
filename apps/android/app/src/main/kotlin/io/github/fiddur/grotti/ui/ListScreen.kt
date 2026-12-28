@@ -458,7 +458,11 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make
 
 @Composable
 private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         GroupName(
             when (row.group) {
                 JUST_ADDED -> stringResource(R.string.just_added)
@@ -467,11 +471,12 @@ private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (()
                 TICKED_OFF -> stringResource(R.string.in_the_cart)
                 else -> row.name ?: stringResource(R.string.other_things)
             },
-            Modifier.weight(1f),
         )
-        if (row.group == TICKED_OFF) {
-            if (onPutAway != null) Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.put_away), onPutAway) }
-            if (onClear != null) Box(Modifier.padding(top = 8.dp)) { TextAction(stringResource(R.string.clear), onClear) }
+        if (row.group == TICKED_OFF && (onPutAway != null || onClear != null)) {
+            FlowRow(Modifier.padding(top = 8.dp)) {
+                if (onPutAway != null) TextAction(stringResource(R.string.put_away), onPutAway)
+                if (onClear != null) TextAction(stringResource(R.string.clear), onClear)
+            }
         }
     }
 
