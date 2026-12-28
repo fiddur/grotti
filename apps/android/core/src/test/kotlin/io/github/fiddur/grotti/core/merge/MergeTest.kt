@@ -6,12 +6,15 @@ import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPart
 import io.github.fiddur.grotti.api.models.ItemPartKind
+import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Tick
 import io.github.fiddur.grotti.core.casesIn
 import io.github.fiddur.grotti.core.elin
 import io.github.fiddur.grotti.core.item
+import io.github.fiddur.grotti.core.nameIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -59,12 +62,28 @@ private data class RemovedCase(val seq: Long, val seen: Long, val by: String, va
 private data class ThereCase(
     val name: String,
     @SerialName("other_names") val otherNames: List<String> = emptyList(),
+    @SerialName("lang_names") val langNames: List<LangName> = emptyList(),
     @SerialName("also_ids") val alsoIds: List<String> = emptyList(),
     val removed: RemovedCase? = null,
 )
 
 @Serializable
-private data class AddedNames(val id: String, val name: String, @SerialName("other_names") val otherNames: List<String>)
+private data class AddedNames(
+    val id: String,
+    val name: String,
+    @SerialName("other_names") val otherNames: List<String>,
+    @SerialName("lang_names") val langNames: List<LangName> = emptyList(),
+)
+
+@Serializable
+private data class NameCase(
+    val about: String,
+    val lang: Lang,
+    val name: String,
+    @SerialName("lang_names") val langNames: List<LangName>,
+    val written: String,
+    val shown: String,
+)
 
 @Serializable
 private data class ItemNames(val id: String, @SerialName("thing_id") val thingId: String?, val name: String)
@@ -155,6 +174,7 @@ private fun detailsIn(details: JsonObject) = ThingDetails(
     skipsPantry = details.new("skips_pantry"),
     alwaysAtHome = details.new("always_at_home"),
     gramsPerDl = details.new("grams_per_dl"),
+    langNames = details.new<List<LangName>>("lang_names")?.value,
 )
 
 private fun thingDeedIn(deed: JsonObject): ThingDeed {
@@ -259,17 +279,35 @@ class MergeTest {
         val created = Made(1, 0, people.getValue("anna"), "2026-12-27T12:00:00.000Z")
         fun thingsIn(case: SameThingCase) = case.things.map { (id, there) ->
             val removed = there.removed?.let { Removal(it.seq, it.seen, people.getValue(it.by), it.at, Deed.REMOVED, null) }
-            newThing("household", created, id, there.name, ThingDetails(otherNames = NewValue(there.otherNames)))
-                .copy(alsoIds = there.alsoIds, removed = removed)
+            val names = ThingDetails(otherNames = NewValue(there.otherNames), langNames = there.langNames)
+            newThing("household", created, id, there.name, names).copy(alsoIds = there.alsoIds, removed = removed)
         }
         for (case in adding + puttingAway) {
             val made = Made(case.seq, case.seen, people.getValue(case.by), case.at)
             val things = thingsIn(case)
-            val same = case.added?.let { thingToAddTo(things, made, it.id, it.name, it.otherNames) }
-                ?: case.item?.let { thingToPutIn(things, made, item(it.id, name = it.name).copy(thingId = it.thingId)) }
+            val same = case.added?.let {
+                val names = ThingDetails(otherNames = NewValue(it.otherNames), langNames = it.langNames)
+                thingToAddTo(things, made, it.id, it.name, names)
+            } ?: case.item?.let { thingToPutIn(things, made, item(it.id, name = it.name).copy(thingId = it.thingId)) }
 
             assertEquals(case.same, same?.id, case.about)
         }
+    }
+
+    @Test
+    fun `shows the name in a language as in the cases`() {
+        for ((about, lang, name, langNames, written, shown) in casesIn<List<NameCase>>("merge-cases/names.json")) {
+            assertEquals(shown, nameIn(lang, name, langNames, written), about)
+        }
+    }
+
+    @Test
+    fun `forgets what an item is called in the language of its list when it gets another name`() {
+        val item = item("milk", name = "Mjölk").copy(nameHere = "Milk")
+        val made = Made(2, 1, elin, "2026-12-27T12:10:00.000Z")
+
+        assertEquals("Milk", mergeItem(item, made, ItemDeed.Tick).nameHere)
+        assertNull(mergeItem(item, made, ItemDeed.WriteDetails(name = NewValue("Oat milk"))).nameHere)
     }
 
     @Test

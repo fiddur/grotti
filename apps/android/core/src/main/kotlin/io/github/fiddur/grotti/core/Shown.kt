@@ -7,6 +7,8 @@ import io.github.fiddur.grotti.api.models.AuthorKind
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ItemPartKind
+import io.github.fiddur.grotti.api.models.Lang
+import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.MoveStockInput
 import io.github.fiddur.grotti.api.models.NewItem
 import io.github.fiddur.grotti.api.models.NewStock
@@ -48,7 +50,13 @@ import kotlinx.serialization.json.jsonPrimitive
 private data class Doing(val change: WaitingChange, val made: Made)
 
 /** The ids in [unsent] are of items with changes that wait on this phone. */
-internal data class ItemsHere(val listId: String, val householdId: String?, val all: List<Item>, val unsent: Set<String>)
+internal data class ItemsHere(
+    val listId: String,
+    val householdId: String?,
+    val all: List<Item>,
+    val unsent: Set<String>,
+    val language: Lang? = null,
+)
 
 internal data class PantryHere(val householdId: String, val things: Things, val unsent: Set<String>) {
     fun with(thing: Thing): PantryHere {
@@ -94,12 +102,19 @@ internal class OnTop(private val copy: LocalCopy, private val waiting: Waiting) 
         val from = doings.filter { it.change.operation == "put_away" }.mapNotNull { it.change.text("list_id") }
             .filter { copy.list(it)?.householdId in householdIds }
         val lists = (listIds + from).distinct().associateWith { id ->
-            ItemsHere(id, copy.list(id)?.householdId, copy.items(id).inOrder({ it.addedAt }, { it.id }), emptySet())
+            val list = copy.list(id)
+            val items = copy.items(id).inOrder({ it.addedAt }, { it.id })
+
+            ItemsHere(id, list?.householdId, items, emptySet(), list?.language)
         }
         val pantries = householdIds.mapNotNull { id -> copy.things(id)?.let { PantryHere(id, it, emptySet()) } }
         val done = doings.fold(Shown(lists, pantries.associateBy { it.householdId }), ::doneIn)
 
-        return Shown(done.lists.mapValues { (_, list) -> withHome(list, done.pantries[list.householdId]) }, done.pantries)
+        val home = done.lists.mapValues { (_, list) ->
+            withHome(list, done.pantries[list.householdId]).run { copy(all = all.map { it.asShown }) }
+        }
+
+        return Shown(home, done.pantries)
     }
 
     private fun doings(): List<Doing> {
@@ -141,6 +156,7 @@ private fun withHome(list: ItemsHere, pantry: PantryHere?): ItemsHere {
             if (isPantryChanged || item.id in list.unsent) {
                 val thing = pantry.things.of(item)
                 item.withTotals(AtHomeForItem(thing?.stock.orEmpty().map { it.atHome }, thing?.gramsPerDl))
+                    .copy(nameHere = list.language?.let { lang -> thing?.run { nameIn(lang, name, langNames.orEmpty(), item.name) } })
             } else {
                 item
             }
@@ -320,8 +336,9 @@ private fun withAdded(pantry: PantryHere, changeId: String, made: Made, new: New
         skipsPantry = new.skipsPantry?.let(::NewValue),
         alwaysAtHome = new.alwaysAtHome?.let(::NewValue),
         gramsPerDl = new.gramsPerDl?.let(::NewValue),
+        langNames = new.langNames?.map { LangName(it.lang, it.name) },
     )
-    val added = thingToAddTo(pantry.things.all, made, id, new.name, new.otherNames.orEmpty())
+    val added = thingToAddTo(pantry.things.all, made, id, new.name, details)
         ?.let { mergeThing(it, made, ThingDeed.AddAgain(id, new.name, details)) }
         ?: newThing(pantry.householdId, made, id, new.name, details)
 
@@ -340,6 +357,7 @@ private fun detailsIn(input: UpdateThingInput) = ThingDetails(
     skipsPantry = input.skipsPantry?.let(::NewValue),
     alwaysAtHome = input.alwaysAtHome?.let(::NewValue),
     gramsPerDl = input.gramsPerDl?.let { grams -> NewValue(grams.takeIf { it > 0 }) },
+    langNames = input.langNames?.map { LangName(it.lang, it.name) },
 )
 
 private fun thingDeedsIn(change: WaitingChange, thing: Thing): List<ThingDeed> = when (change.operation) {

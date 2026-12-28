@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Place
 import io.github.fiddur.grotti.api.models.Quantity
@@ -52,6 +53,7 @@ data class NewThingDetails(
     val sectionId: String? = null,
     val gramsPerDl: Double? = null,
     val alwaysAtHome: Boolean? = null,
+    val langNames: List<LangName>? = null,
 )
 
 /** Where something is put when it is unpacked. */
@@ -169,6 +171,16 @@ class Pantries internal constructor(
         put("thing_id", thingId)
         details.name?.let { put("name", it) }
         details.otherNames?.let { names -> putJsonArray("other_names") { names.forEach { add(it) } } }
+        details.langNames?.let { names ->
+            putJsonArray("lang_names") {
+                names.forEach {
+                    addJsonObject {
+                        put("lang", it.lang.value)
+                        put("name", it.name)
+                    }
+                }
+            }
+        }
         details.note?.let { put("note", it) }
         details.sectionId?.let { put("section_id", it) }
         details.gramsPerDl?.let { put("grams_per_dl", it) }

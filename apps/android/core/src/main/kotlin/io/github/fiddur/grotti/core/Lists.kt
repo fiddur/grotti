@@ -84,7 +84,7 @@ class Lists(
     fun refused(): RefusedChanges? = copy.together {
         val changes = waiting.all().filter { it.refused != null }
         if (changes.isEmpty()) return@together null
-        val items = copy.lists().flatMap { copy.items(it.id) }
+        val items = copy.lists().flatMap { copy.items(it.id) }.map { it.asShown }
         val things = copy.households().flatMap { copy.things(it.id)?.all.orEmpty() }
         val names = changes.flatMap { change ->
             val itemIds = listOfNotNull(change.text("item_id")) + putAwayIn(change).map { it.itemId }

@@ -90,7 +90,7 @@ private fun Item.withAmount(made: Made, deed: ItemDeed.WriteAmount): Item {
 private fun Item.withDetails(made: Made, deed: ItemDeed.WriteDetails): Item {
     val before = Fields(seq, written)
     val named = deed.name?.takeIf { before.mayWrite(made, "name", it.value, name) }
-        ?.let { copy(name = it.value, written = written + ("name" to made.at)) }
+        ?.let { copy(name = it.value, nameHere = null, written = written + ("name" to made.at)) }
         ?: this
 
     return deed.sectionId?.takeIf { before.mayWrite(made, "section_id", it.value, sectionId) }

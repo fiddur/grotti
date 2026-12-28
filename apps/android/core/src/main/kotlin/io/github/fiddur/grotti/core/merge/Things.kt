@@ -2,12 +2,14 @@ package io.github.fiddur.grotti.core.merge
 
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.LangName
 import io.github.fiddur.grotti.api.models.Stock
 import io.github.fiddur.grotti.api.models.StockAdded
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Thing
 import io.github.fiddur.grotti.api.models.Touch
 import io.github.fiddur.grotti.core.nameKey
+import io.github.fiddur.grotti.core.namesBeside
 
 data class ThingDetails(
     val name: NewValue<String>? = null,
@@ -18,6 +20,8 @@ data class ThingDetails(
     val skipsPantry: NewValue<Boolean>? = null,
     val alwaysAtHome: NewValue<Boolean>? = null,
     val gramsPerDl: NewValue<Double?>? = null,
+    /** Languages that are not here stay as they are, and an empty name takes one away. */
+    val langNames: List<LangName>? = null,
 )
 
 sealed interface ThingDeed {
@@ -75,6 +79,14 @@ private fun Thing.touchedIn(made: Made, touch: Touch): Thing {
     return touched.with(over.fold(touched.stockIn(touch.placeId), Stock::emptied))
 }
 
+private fun List<LangName>.with(new: LangName): List<LangName> =
+    (filter { it.lang != new.lang } + listOf(new).filter { it.name.isNotEmpty() }).sortedBy { it.lang.value }
+
+private fun Thing.nameFor(named: LangName): String = langNames.orEmpty().find { it.lang == named.lang }?.name.orEmpty()
+
+private val LangName.field: String
+    get() = "lang_names.${lang.value}"
+
 private fun Thing.written(made: Made, details: ThingDetails): Thing {
     val before = Fields(seq, written)
     val at = written.toMutableMap()
@@ -94,6 +106,9 @@ private fun Thing.written(made: Made, details: ThingDetails): Thing {
         skipsPantry = last("skips_pantry", details.skipsPantry, skipsPantry),
         alwaysAtHome = last("always_at_home", details.alwaysAtHome, alwaysAtHome),
         gramsPerDl = last("grams_per_dl", details.gramsPerDl, gramsPerDl),
+        langNames = details.langNames?.fold(langNames.orEmpty()) { names, new ->
+            names.with(new.copy(name = last(new.field, NewValue(new.name), nameFor(new))))
+        } ?: langNames,
     ).copy(written = at)
 }
 
@@ -107,8 +122,10 @@ private fun Thing.withNames(names: List<String>): Thing {
 /** Fills in what nobody has written. */
 private fun Thing.addedAgain(made: Made, deed: ThingDeed.AddAgain): Thing {
     val (id, name, details) = deed
+    val (new, known) = details.langNames.orEmpty().partition { it.field !in written && nameFor(it).isEmpty() }
 
-    return withNames(listOf(name) + details.otherNames?.value.orEmpty()).copy(
+    return withNames(listOf(name) + namesBeside(details.otherNames?.value.orEmpty(), known)).copy(
+        langNames = new.fold(langNames.orEmpty()) { names, one -> names.with(one) },
         alsoIds = if (this.id == id || id in alsoIds) alsoIds else (alsoIds + id).sorted(),
         note = if ("note" in written) note else note.ifEmpty { details.note?.value.orEmpty() },
         sectionId = if ("section_id" in written) sectionId else sectionId ?: details.sectionId?.value,
@@ -233,6 +250,7 @@ fun newThing(householdId: String, made: Made, id: String, name: String, details:
         seq = made.seq,
         name = name,
         otherNames = details.otherNames?.value.orEmpty(),
+        langNames = details.langNames.orEmpty().fold(emptyList()) { names, one -> names.with(one) },
         note = details.note?.value.orEmpty(),
         sectionId = details.sectionId?.value,
         usualPlaceId = details.usualPlaceId?.value,
@@ -260,13 +278,13 @@ fun thingToAddTo(
     made: Made,
     id: String,
     name: String,
-    otherNames: List<String> = emptyList(),
+    details: ThingDetails = ThingDetails(),
 ): Thing? {
     val key = nameKey(name)
-    val others = otherNames.map(::nameKey).toSet()
+    val others = namesBeside(details.otherNames?.value.orEmpty(), details.langNames.orEmpty()).map(::nameKey).toSet()
     val inOrder = things.sortedBy { it.id }
     val same = inOrder.filter { nameKey(it.name) == key } +
-        inOrder.filter { thing -> thing.otherNames.any { nameKey(it) == key } } +
+        inOrder.filter { thing -> thing.namesBeside.any { nameKey(it) == key } } +
         inOrder.filter { nameKey(it.name) in others }
 
     return inOrder.find { it.hasId(id) }
