@@ -25,32 +25,24 @@ describe('suggestions', () => {
       together([named('mjölk', 'item'), named('Mjöl')], [named('Mjölk')]).map(({ name }) => name),
     ).toEqual(['Mjölk', 'Mjöl'])
   })
+
   it('stay where they are when the server answers, with what it adds last', () => {
-    const names = ({ first, later }: ReturnType<typeof matchingAfter>) =>
-      [first, later].map((all) => all.map(({ name }) => name))
+    const names = ({ others }: ReturnType<typeof matchingAfter>) => others.map(({ name }) => name)
     const typed = matchingAfter(undefined, 'mj', [named('Mjöl')])
-    const answered = matchingAfter(typed, 'mj', [
-      named('Mjölk'),
-      { ...named('Mjöl'), bought_every_days: 7 },
-      named('mj'),
-    ])
-    expect(names(typed)).toEqual([['Mjöl'], []])
-    expect(names(answered)).toEqual([['Mjöl'], ['Mjölk']])
-    expect(answered.first[0]?.bought_every_days).toBe(7)
-    expect(names(matchingAfter(answered, 'mjö', [named('Mjölk'), named('Mjöl')]))).toEqual([
-      ['Mjölk', 'Mjöl'],
-      [],
-    ])
+    const answered = matchingAfter(typed, 'mj', [named('Mjölk'), { ...named('Mjöl'), bought_every_days: 7 }])
+    expect(names(typed)).toEqual(['Mjöl'])
+    expect(names(answered)).toEqual(['Mjöl', 'Mjölk'])
+    expect(answered.others[0]?.bought_every_days).toBe(7)
+    expect(names(matchingAfter(answered, 'mjö', [named('Mjölk'), named('Mjöl')]))).toEqual(['Mjölk', 'Mjöl'])
   })
 
-  it('that come late and are called what was written take the row of that', () => {
-    const typed = matchingAfter(undefined, 'mjölk', [])
+  it('that are called what was written take the row of that', () => {
+    const typed = matchingAfter(undefined, 'mjölk', [named('Mjölkchoklad')])
     const milk = { ...named('Mjölk'), bought_every_days: 7 }
     const answered = matchingAfter(typed, 'mjölk', [milk, named('Mjölkchoklad')])
     expect(typed.same).toBeUndefined()
     expect(answered.same).toBe(milk)
-    expect(answered.later.map(({ name }) => name)).toEqual(['Mjölkchoklad'])
-    expect(matchingAfter(matchingAfter(undefined, 'mjölk', [milk]), 'mjölk', [milk]).same).toBeUndefined()
+    expect(answered.others.map(({ name }) => name)).toEqual(['Mjölkchoklad'])
   })
 
   it('of what is often bought stay until all of them are on the list', () => {

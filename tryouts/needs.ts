@@ -1,7 +1,7 @@
 import type { Page } from 'playwright-core'
 
 import { answerOf, textIn } from './asking.ts'
-import { comment, inGroup, makeList, openItem, openList, thing, tick } from './shopping.ts'
+import { comment, inGroup, makeList, openItem, openList, thing, tick, untilStill } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -77,6 +77,8 @@ export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page
   await shoot(shopper, 'needs')
 
   await tick(shopper, 'Rice')
+  await inGroup(shopper, 'In the cart', 'Rice').waitFor()
+  await untilStill(shopper)
   await shopper.getByRole('button', { name: 'Clear', exact: true }).click()
   await shopper.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
   await thing(owner, 'Rice').waitFor({ state: 'detached' })

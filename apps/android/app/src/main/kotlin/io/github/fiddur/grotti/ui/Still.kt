@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,14 +28,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
@@ -46,7 +51,7 @@ private val FAR = 8.dp
 
 fun LazyListLayoutInfo.spots(): List<Spot> = visibleItemsInfo.map { Spot("${it.key}", it.offset, it.size) }
 
-private fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifier = pointerInput(key) {
+fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifier = pointerInput(key) {
     awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
 }
 
@@ -70,11 +75,16 @@ fun Modifier.missingWhatJustMoved(place: LazyListState, order: Any?, onTouch: (y
         }
     }
     LaunchedEffect(place) {
+        var last = place.layoutInfo
         snapshotFlow { place.layoutInfo }.collect { now ->
-            drawn.before?.takeIf { it !== now }?.let {
-                moved.look(it.spots(), now.spots(), far)
+            val before = drawn.before
+            if (before == null) {
+                moved.lookAtHeights(last.spots(), now.spots(), far)
+            } else if (before !== now) {
+                moved.look(before.spots(), now.spots(), far)
                 drawn.before = null
             }
+            last = now
         }
     }
 
@@ -112,6 +122,49 @@ fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
     }
 }
 
+/** For half a second after what is above it on the page has pushed it, a finger that comes down here does nothing. */
+@Composable
+fun Modifier.missedWhenPushed(): Modifier {
+    val pushedAt = remember { longArrayOf(0) }
+    val was = remember { arrayOfNulls<Offset>(1) }
+
+    return onGloballyPositioned {
+        val now = it.positionInParent()
+        if (was[0] != null && was[0] != now) pushedAt[0] = SystemClock.elapsedRealtime()
+        was[0] = now
+    }.watchingTouches(Unit) { event ->
+        val isNew = SystemClock.elapsedRealtime() - pushedAt[0] < JUST_NOW
+        if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
+    }
+}
+
+/** Where [OnTop] lies on a page, and where it lay before it got lower or went away. */
+class Lying {
+    private var now: Rect? = null
+    private var before: Rect? = null
+    private var leftAt = 0L
+
+    fun at(next: Rect, far: Float) {
+        val was = now
+        if (was != null && was.height > 0 && next.top > was.top + far) {
+            before = was
+            leftAt = SystemClock.elapsedRealtime()
+        }
+        now = next
+    }
+
+    fun justLeft(place: Offset): Boolean =
+        SystemClock.elapsedRealtime() - leftAt < JUST_NOW && before?.contains(place) == true && now?.contains(place) != true
+}
+
+/** For what [OnTop] lies on. A finger that was on its way to a message that has just gone does nothing to what was under it. */
+@Composable
+fun Modifier.missedWhereItLay(lying: Lying): Modifier = watchingTouches(lying) { event ->
+    if (event.type == PointerEventType.Press && lying.justLeft(event.changes.first().position)) {
+        event.changes.forEach { it.consume() }
+    }
+}
+
 /** Something to tell. [isLate] is for what never is a part of the page, since it comes and goes by itself. */
 class Message(val key: String, val isLate: Boolean = false, val show: @Composable () -> Unit)
 
@@ -131,9 +184,12 @@ fun told(page: Any?, all: List<Message>?): Told {
 
 val LocalIsOnTop = staticCompositionLocalOf { false }
 
+/** How much of the end of the page [OnTop] has covered. */
+val LocalCovered = compositionLocalOf { 0.dp }
+
 @Composable
 fun Messages(messages: List<Message>) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    messages.forEach { key(it.key) { it.show() } }
+    messages.forEach { key(it.key) { Box(Modifier.missedWhenPushed()) { it.show() } } }
 }
 
 /** How much of the end of a page [OnTop] has covered, which the page can be scrolled past. It only grows. */
@@ -148,8 +204,9 @@ class Covered {
 
 /** Lies over the end of a page, on no more than a part of the screen. */
 @Composable
-fun BoxScope.OnTop(messages: List<Message>, covered: Covered, modifier: Modifier = Modifier) {
+fun BoxScope.OnTop(messages: List<Message>, covered: Covered, lying: Lying, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
+    val far = with(density) { FAR.toPx() }
     val most = with(density) { (LocalWindowInfo.current.containerSize.height * 0.45f).toDp() }
 
     Column(
@@ -159,6 +216,7 @@ fun BoxScope.OnTop(messages: List<Message>, covered: Covered, modifier: Modifier
             .fillMaxWidth()
             .heightIn(max = most)
             .onSizeChanged { covered.by(with(density) { it.height.toDp() }) }
+            .onGloballyPositioned { lying.at(it.boundsInParent(), far) }
             .missedWhenItMoves()
             .verticalScroll(rememberScrollState(), reverseScrolling = true)
             .padding(horizontal = 12.dp),

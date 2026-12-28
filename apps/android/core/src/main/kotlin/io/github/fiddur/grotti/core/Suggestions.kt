@@ -30,16 +30,8 @@ fun ShownList.known(wanted: String): List<Suggestion> {
 /** What the server answered when it was asked for [wanted]. */
 data class Suggested(val wanted: String, val things: List<Suggestion>)
 
-/**
- * What fits [q], where [later] came when [first] was shown already. [same] came later too and is called just what was
- * written, so it is shown in the row of that.
- */
-data class Matching(
-    val q: String,
-    val first: List<Suggestion>,
-    val later: List<Suggestion> = emptyList(),
-    val same: Suggestion? = null,
-)
+/** What fits [q]. What is called just that is [same], and stands first, in the row of what was written. */
+data class Matching(val q: String, val same: Suggestion?, val others: List<Suggestion>)
 
 /**
  * The server knows more about each thing, so what it says goes first. It also finds things by other names that they
@@ -48,23 +40,13 @@ data class Matching(
  */
 fun ShownList.matching(wanted: String, asked: Suggested?, before: Matching? = null): Matching {
     val q = nameKey(wanted)
-    if (q.isEmpty()) return Matching(q, emptyList())
+    if (q.isEmpty()) return Matching(q, null, emptyList())
     val still = asked?.things.orEmpty().filter { asked?.wanted == q || isNamed(it.name, q) }
     val names = still.map { nameKey(it.name) }.toSet()
-    val known = still + known(wanted).filter { nameKey(it.name) !in names }
-    if (before?.q != q) return Matching(q, known.take(MOST_SUGGESTIONS))
+    val now = (still + known(wanted).filter { nameKey(it.name) !in names }).associateBy { nameKey(it.name) }
+    val there = before?.takeIf { it.q == q }?.others.orEmpty().associateBy { nameKey(it.name) }
 
-    val now = known.associateBy { nameKey(it.name) }
-    fun List<Suggestion>.asKnownNow() = map { now[nameKey(it.name)] ?: it }
-    val there = (before.first + before.later).map { nameKey(it.name) }.toSet() + q
-    val more = known.filter { nameKey(it.name) !in there }
-
-    return Matching(
-        q,
-        before.first.asKnownNow(),
-        (before.later.asKnownNow() + more).take(MOST_SUGGESTIONS - before.first.size),
-        now[q].takeIf { before.first.none { nameKey(it.name) == q } },
-    )
+    return Matching(q, now[q], (there + now - q).values.take(MOST_SUGGESTIONS))
 }
 
 fun ShownList.itemOf(known: Suggestion) = items.find {

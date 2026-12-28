@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -83,6 +84,7 @@ import io.github.fiddur.grotti.core.RowsNow
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.StillRows
+import io.github.fiddur.grotti.core.Turns
 import io.github.fiddur.grotti.core.Things
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.TICKED_OFF
@@ -161,8 +163,9 @@ fun ListScreen(
         val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
         val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits)))
         val covered = remember { Covered() }
+        val lying = remember { Lying() }
         if (told.first.isNotEmpty()) AboveTheList { Messages(told.first) }
-        Box(Modifier.weight(1f).missedWhenItMoves()) {
+        Box(Modifier.weight(1f).missedWhenItMoves().missedWhereItLay(lying)) {
             if (open.hasRead) {
                 ItemsOnList(
                     account,
@@ -178,7 +181,7 @@ fun ListScreen(
             } else {
                 Said(readingText(account))
             }
-            OnTop(told.later, covered)
+            OnTop(told.later, covered, lying)
         }
     }
     if (shown != null) {
@@ -303,7 +306,8 @@ fun ItemsOnList(
             before = rows
         }
     }
-    val touches = Modifier.missingWhatJustMoved(place, rows.map { it.key to it.group }) {
+    val order = Triple(feeding.isEmpty(), rows.map { it.key to it.group }, rows.hasAnyLeft())
+    val touches = Modifier.missingWhatJustMoved(place, order) {
         touched[0] = it
         still.touch()
     }
@@ -492,6 +496,11 @@ private fun ItemRow(
         else -> item.toBuy
     }.let { showQuantities(it, showing) }
     val tickOff = stringResource(R.string.tick_off, item.name)
+    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isTicked) }
+    val below = below(item, open, figures, isFed, showing, now, isUnsent)
+    val showsRecipes = !isFed && !isTicked && !isUnsent && item.reasons.isNotEmpty()
+    val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
+    val room = if (below == null && !showsRecipes) lineItWouldHave / 2 else 0.dp
     val top = if (row.isFirst) 14.dp else 0.dp
     val bottom = if (row.isLast) 14.dp else 0.dp
 
@@ -502,7 +511,14 @@ private fun ItemRow(
                     Modifier
                         .width(58.dp)
                         .fillMaxHeight()
+                        .watchingTouches(turns) {
+                            when (it.type) {
+                                PointerEventType.Press -> turns.press()
+                                PointerEventType.Release -> turns.release()
+                            }
+                        }
                         .toggleable(isTicked, role = Role.Checkbox) { wanted ->
+                            if (!turns.mayTurn()) return@toggleable
                             make { if (wanted) tick(item.listId, item.id) else untick(item.listId, item.id) }
                         }
                         .semantics { contentDescription = tickOff },
@@ -519,7 +535,7 @@ private fun ItemRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(vertical = room)) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -540,8 +556,8 @@ private fun ItemRow(
                                 )
                             }
                         }
-                        Below(item, open, figures, isFed, showing, now, isUnsent)
-                        if (!isFed) Recipes(item)
+                        below?.let { Small(it.text, it.icon, it.lines) }
+                        if (showsRecipes) Recipes(item.reasons)
                     }
                     Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
                 }
@@ -564,8 +580,11 @@ private fun GoneRow(modifier: Modifier, row: ListRow.OfItem) =
         }
     }
 
+private data class About(val text: String, val icon: ImageVector? = null, val lines: Int = 1)
+
+/** The line under the name of an item. A row has room for one from the start, since what is ticked gets one. */
 @Composable
-private fun Below(
+private fun below(
     item: Item,
     open: OpenList,
     figures: Figures?,
@@ -573,34 +592,36 @@ private fun Below(
     showing: Showing,
     now: Instant,
     isUnsent: Boolean,
-) {
+): About? {
     val tick = item.ticks.firstOrNull()
     val comment = item.comments.lastOrNull()
     val me = open.me
     val adder = open.shown?.list?.let(item::adderOn) ?: item.addedBy
 
-    when {
-        isUnsent -> Small(stringResource(R.string.not_sent_yet), Icons.clock)
+    return when {
+        isUnsent -> About(stringResource(R.string.not_sent_yet), Icons.clock)
 
         tick != null -> momentText(tick.at, now).let { time ->
             val isMine = me != null && tick.by.isSamePersonAs(me)
-            Small(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
+            About(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
         }
 
-        comment != null -> Small("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
+        comment != null -> About("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
 
         figures != null && !(item.enough && figures.home == null && figures.bought == null) ->
-            Small(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
+            About(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
 
         item.enough -> showQuantities(item.total, showing).let { amount ->
-            Small(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
+            About(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
         }
 
-        isFed && item.reasons.isNotEmpty() -> Small(item.reasons.joinToString())
+        isFed && item.reasons.isNotEmpty() -> About(item.reasons.joinToString())
 
-        isFed -> Small(
+        isFed -> About(
             if (adder.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(adder)),
         )
+
+        else -> null
     }
 }
 
@@ -613,10 +634,7 @@ private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
 
 /** What it is for. */
 @Composable
-private fun Recipes(item: Item) {
-    val labels = item.reasons
-    if (labels.isEmpty()) return
-
+private fun Recipes(labels: List<String>) =
     FlowRow(
         Modifier.padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -626,7 +644,6 @@ private fun Recipes(item: Item) {
             Text(it, Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
         }
     }
-}
 
 @Composable
 private fun Tick(isTicked: Boolean) {

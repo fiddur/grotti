@@ -2,11 +2,24 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
-import { add, connect, cut, inGroup, makeList, openList, thing, tick, untilStill } from './shopping.ts'
+import {
+  add,
+  chooseInMenu,
+  connect,
+  cut,
+  inGroup,
+  makeList,
+  openList,
+  thing,
+  tick,
+  untilStill,
+} from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
 const LIST = 'Midsummer'
+
+const SPARE = 'Spare parts'
 
 const THINGS = Array.from({ length: 16 }, (_, at) => `thing ${String(at + 1).padStart(2, '0')}`)
 
@@ -32,6 +45,37 @@ const staysWhile = async (ok: Ok, page: Page, what: string, act: () => Promise<u
   await page.waitForTimeout(100)
   const after = await topOf(page, 'thing 08')
   ok(before === after, `a row stays where it is when ${what} (${before}, ${after})`)
+}
+
+const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
+  const { page } = elin
+  const other = await page.context().newPage()
+  await other.goto('/')
+  await makeList(other, SPARE)
+  await add(other, 'screws')
+  await openList(olle.page, SPARE)
+  await cut(olle)
+  await tick(olle.page, 'screws')
+  await openList(other, SPARE)
+  await chooseInMenu(other, 'Delete the list')
+  await other.getByRole('dialog').getByRole('button', { name: 'Delete the list' }).click()
+  await other.getByRole('heading', { level: 1, name: 'Ekbacken' }).waitFor()
+  await other.close()
+
+  await openList(page, LIST)
+  await connect(olle)
+  await page.locator('.on-top .notice').waitFor()
+  await untilStill(page)
+  const goal = await tickAt(page, 'thing 10')
+  await staysWhile(ok, page, 'an item opens beside the list', async () => {
+    await thing(page, 'thing 11').getByRole('link', { name: 'thing 11', exact: true }).click()
+    await page.locator('.panel').waitFor()
+  })
+  await page.mouse.click(goal.x, goal.y)
+  await page.waitForTimeout(300)
+  const isTicked = (await ticked(page)).includes('thing 10')
+  ok(isTicked, 'a tap just after an item opens beside the list ticks the right row')
+  await page.locator('.on-top .notice').getByRole('button', { name: 'Got it' }).click()
 }
 
 const looksOften = (page: Page) =>
@@ -64,6 +108,15 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await inGroup(page, 'In the cart', 'thing 03').waitFor()
 
   await untilStill(page)
+  const both = await tickAt(page, 'thing 07')
+  await tick(olle.page, 'thing 07')
+  await thing(page, 'thing 07').getByText('Ticked off by Olle').waitFor()
+  await page.mouse.click(both.x, both.y)
+  await page.waitForTimeout(300)
+  ok((await ticked(page)).includes('thing 07'), 'a tap on what somebody else just ticked leaves it ticked')
+  await inGroup(page, 'In the cart', 'thing 07').waitFor()
+
+  await untilStill(page)
   const spot = await tickAt(page, 'thing 05')
   await page.mouse.click(spot.x, spot.y)
   await thing(page, 'thing 05').getByText('Ticked off by you').waitFor()
@@ -78,10 +131,26 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await inGroup(page, 'In the cart', 'thing 05').waitFor()
 
   await staysWhile(ok, page, 'the connection is lost', () => cut(elin))
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+  const last = await page.locator('.thing').last().boundingBox()
+  const told = await page.locator('.cut-off').boundingBox()
+  const [end, start] = [(last?.y ?? 0) + (last?.height ?? 0), told?.y ?? 0]
+  ok(end <= start, `the last row can be scrolled past what lies on top (${end}, ${start})`)
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.setViewportSize(phone)
   await tick(page, 'thing 10')
   await staysWhile(ok, page, 'the connection is back', () => connect(elin))
+  const close = await page.locator('.sent-now .round').boundingBox()
   await staysWhile(ok, page, 'it is told so no more', () =>
-    page.locator('.sent-now').waitFor({ state: 'detached' }),
+    page.locator('.sent-now').waitFor({ state: 'detached', timeout: 20_000 }),
+  )
+  const were = await ticked(page)
+  await page.mouse.click((close?.x ?? 0) + 10, (close?.y ?? 0) + 10)
+  await page.waitForTimeout(300)
+  ok(
+    new URL(page.url()).pathname.split('/').length === 3 && (await ticked(page)).join() === were.join(),
+    'a tap meant for what lay on top does nothing to the row under it',
   )
 
   await page.mouse.move(5, 5)
@@ -102,4 +171,5 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   )
 
   await page.setViewportSize(wide)
+  await opensBeside(ok, elin, olle)
 }

@@ -1,70 +1,151 @@
+import { pageOf } from './same-page.ts'
+
 export const JUST_NOW = 500
 
 const FAR = 8
 
-export interface Spot {
+export interface Area {
   top: number
   left: number
+  width: number
+  height: number
 }
 
-type Spots = ReadonlyMap<string, Spot>
+export interface Spot extends Area {
+  lies: 'in_page' | 'on_top' | 'beside'
+  has_room: boolean
+}
+
+export interface Look {
+  path: string
+  spots: ReadonlyMap<string, Spot>
+  cover: Area | undefined
+  scrolled_before: number
+  scrolled: number
+  is_typed: boolean
+}
+
+const isOver = (one: Area, other: Area): boolean =>
+  one.top < other.top + other.height &&
+  other.top < one.top + one.height &&
+  one.left < other.left + other.width &&
+  other.left < one.left + one.width
 
 export const createMoves = (now: () => number) => {
-  const state: { path: string; spots: Spots; scrolled: number; moved: Map<string, number> } = {
-    path: '',
-    spots: new Map(),
-    scrolled: 0,
-    moved: new Map(),
-  }
+  const state: {
+    path: string
+    spots: Look['spots']
+    cover: Area | undefined
+    scrolled: number
+    moved: Map<string, number>
+    uncovered: { area: Area; at: number } | undefined
+  } = { path: '', spots: new Map(), cover: undefined, scrolled: 0, moved: new Map(), uncovered: undefined }
 
-  const hasMoved = (key: string, { top, left }: Spot, scrolled_before: number, scrolled: number): boolean => {
+  const hasTakenPlace = (spot: Spot, scrolled_by: number): boolean =>
+    spot.has_room
+      ? [...state.spots.values()].some(
+          (was) => !was.has_room && isOver(spot, { ...was, top: was.top + scrolled_by }),
+        )
+      : state.spots.size > 0
+
+  const hasMoved = (key: string, spot: Spot, { path, scrolled_before, scrolled }: Look): boolean => {
     const was = state.spots.get(key)
-    if (was === undefined) return state.spots.size > 0
-    const on_page = top + scrolled - (was.top + state.scrolled)
-    const on_screen = top - (was.top + state.scrolled - scrolled_before)
-    const has_shifted = [on_page, on_screen, top - was.top].every((far) => Math.abs(far) > FAR)
+    const scrolled_by = state.scrolled - scrolled_before
+    if (was === undefined) return path === state.path && hasTakenPlace(spot, scrolled_by)
+    const on_screen = spot.top - was.top
+    const in_page = [on_screen + scrolled - state.scrolled, on_screen - scrolled_by]
+    const far = { in_page, on_top: [on_screen], beside: [...in_page, on_screen] }[spot.lies]
 
-    return has_shifted || Math.abs(left - was.left) > FAR
+    return far.every((one) => Math.abs(one) > FAR) || Math.abs(spot.left - was.left) > FAR
   }
 
   return {
-    look: (path: string, spots: Spots, scrolled_before: number, scrolled: number) => {
-      if (path === state.path) {
-        for (const [key, spot] of spots) {
-          if (hasMoved(key, spot, scrolled_before, scrolled)) state.moved.set(key, now())
+    look: (seen: Look) => {
+      const { path, spots, cover, scrolled } = seen
+      if (pageOf(path) !== pageOf(state.path)) {
+        state.moved.clear()
+        state.uncovered = undefined
+      } else {
+        if (!seen.is_typed) {
+          for (const [key, spot] of spots) if (hasMoved(key, spot, seen)) state.moved.set(key, now())
         }
-      } else state.moved.clear()
-      Object.assign(state, { path, spots, scrolled })
+        if (state.cover !== undefined && (cover === undefined || cover.top > state.cover.top + FAR)) {
+          state.uncovered = { area: state.cover, at: now() }
+        }
+      }
+      Object.assign(state, { path, spots, cover, scrolled })
     },
     isJustMoved: (key: string, since: number): boolean =>
       (state.moved.get(key) ?? -Infinity) > since - JUST_NOW,
+    isJustUncovered: (left: number, top: number, since: number): boolean =>
+      state.uncovered !== undefined &&
+      state.uncovered.at > since - JUST_NOW &&
+      isOver(state.uncovered.area, { left, top, width: 1, height: 1 }),
   }
 }
 
 const NAMED = '[data-still]'
+const ON_TOP = '.on-top > div'
+const HELD = '.panel, .at-end'
+
+const liesOf = (element: Element): Spot['lies'] => {
+  if (element.closest(ON_TOP) !== null) return 'on_top'
+
+  return element.closest(HELD) === null ? 'in_page' : 'beside'
+}
+
+const areaOf = (element: Element): Area | undefined => {
+  const { top, left, width, height } = element.getBoundingClientRect()
+
+  return height === 0 ? undefined : { top, left, width, height }
+}
+
+const spotOf = (element: HTMLElement): [string, Spot][] => {
+  const area = areaOf(element)
+  if (area === undefined) return []
+  const { still = '', room } = element.dataset
+
+  return [[still, { ...area, lies: liesOf(element), has_room: room !== undefined }]]
+}
 
 export const ignoreTapsOnMoved = (root: Element): void => {
   const moves = createMoves(() => performance.now())
-  const state = { scrolled: scrollY, scrolled_before: scrollY, pressed_at: 0, is_looking: false }
-
-  const look = () => {
-    state.is_looking = false
-    const spots = new Map(
-      [...root.querySelectorAll<HTMLElement>(NAMED)].flatMap((element) => {
-        const { top, left, height } = element.getBoundingClientRect()
-
-        return height === 0 ? [] : [[element.dataset['still'] ?? '', { top, left }] as const]
-      }),
-    )
-    moves.look(location.pathname + location.search, spots, state.scrolled_before, scrollY)
+  const state = {
+    scrolled: scrollY,
+    scrolled_before: scrollY,
+    pressed_at: 0,
+    is_looking: false,
+    is_typed: false,
   }
 
-  new MutationObserver(() => {
+  const look = () => {
+    const { scrolled_before, is_typed } = state
+    const on_top = root.querySelector(ON_TOP)
+    state.is_looking = false
+    state.is_typed = false
+    moves.look({
+      path: location.pathname + location.search,
+      spots: new Map([...root.querySelectorAll<HTMLElement>(NAMED)].flatMap(spotOf)),
+      cover: on_top === null ? undefined : areaOf(on_top),
+      scrolled_before,
+      scrolled: scrollY,
+      is_typed,
+    })
+  }
+
+  const lookSoon = () => {
     if (state.is_looking) return
     state.is_looking = true
     state.scrolled_before = state.scrolled
     requestAnimationFrame(() => setTimeout(look))
-  }).observe(root, { childList: true, subtree: true, characterData: true, attributes: true })
+  }
+
+  new MutationObserver(lookSoon).observe(root, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+  })
 
   document.addEventListener(
     'scroll',
@@ -74,18 +155,33 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     { passive: true },
   )
   window.addEventListener(
+    'input',
+    () => {
+      state.is_typed = true
+      lookSoon()
+    },
+    { capture: true, passive: true },
+  )
+  window.addEventListener(
     'pointerdown',
     () => {
       state.pressed_at = performance.now()
     },
     { capture: true, passive: true },
   )
+
+  const isMeantForOther = (target: Element, { clientX, clientY }: MouseEvent): boolean => {
+    const key = target.closest<HTMLElement>(NAMED)?.dataset['still']
+    if (key !== undefined && moves.isJustMoved(key, state.pressed_at)) return true
+
+    return target.closest(ON_TOP) === null && moves.isJustUncovered(clientX, clientY, state.pressed_at)
+  }
+
   window.addEventListener(
     'click',
     (event) => {
       if (event.detail === 0 || !(event.target instanceof Element)) return
-      const key = event.target.closest<HTMLElement>(NAMED)?.dataset['still']
-      if (key === undefined || !moves.isJustMoved(key, state.pressed_at)) return
+      if (!isMeantForOther(event.target, event)) return
       event.preventDefault()
       event.stopImmediatePropagation()
     },

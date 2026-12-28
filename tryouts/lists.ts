@@ -205,6 +205,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   const names = await page.getByRole('region', { name: 'Left to buy' }).locator('strong').allTextContents()
   ok(names.join() === names.toSorted((one, other) => one.localeCompare(other)).join(), 'a list sorts by name')
 
+  await untilStill(page)
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })

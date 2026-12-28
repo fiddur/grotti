@@ -87,7 +87,7 @@ interface Spot {
 }
 
 const spotsIn = (rows: HTMLElement | null): Spot[] =>
-  [...(rows?.querySelectorAll<HTMLElement>('[data-still]') ?? [])].map((row) => {
+  [...(rows?.querySelectorAll<HTMLElement>('.thing') ?? [])].map((row) => {
     const { top, height } = row.getBoundingClientRect()
 
     return { key: row.dataset['still'] ?? '', top, height }
