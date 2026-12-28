@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.LangChoice
 import io.github.fiddur.grotti.api.models.WhoCanJoin
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
@@ -22,11 +23,11 @@ class ServerStateTest {
     @Test
     fun `reads what it knows, also from a newer server`() = runTest {
         assertEquals(
-            ServerState("Ekbacken", WhoCanJoin.NOBODY, google = true, oidc = "Pocket ID", sendsEmail = true, offersAndroidApp = true, offersIca = true),
+            ServerState("Ekbacken", WhoCanJoin.NOBODY, LangChoice.SV, google = true, oidc = "Pocket ID", sendsEmail = true, offersAndroidApp = true, offersIca = true),
             answered(
                 200,
                 """{"name":"Ekbacken","who_can_join":"nobody","google":true,"oidc":"Pocket ID","sends_email":true,""" +
-                    """"offers_android_app":true,"offers_ica":true,"new_field":[1]}""",
+                    """"offers_android_app":true,"offers_ica":true,"default_lang":"sv","new_field":[1]}""",
             ),
         )
         assertEquals(

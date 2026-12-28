@@ -15,6 +15,7 @@ import { refused } from '../refusal.ts'
 import { oldestApp } from '../version.ts'
 import { mustHave } from './access.ts'
 import { markLinks } from './ica-links.ts'
+import { langOf } from './languages.ts'
 import {
   forgetSecret,
   mailServerOf,
@@ -147,6 +148,7 @@ const saveSecrets = (deps: Kept, viewer: Viewer, secrets: Secrets): void => {
 
 const open_to_apps: readonly string[] = [
   'name',
+  'default_lang',
   'byggvir_on',
   'byggvir_any_address',
   'byggvir_addresses',
@@ -200,7 +202,7 @@ export const sendTestEmail = async (
   if (server === undefined) throw refused('conflict', 'Email is not turned on')
   if (to === undefined) throw refused('bad_request', 'Give an address to send to')
 
-  const say = sayIn(viewer.account.lang)
+  const say = sayIn(langOf(deps.db, viewer.account))
   const values = { server: settingsOf(deps.db).name }
   await deps
     .send_mail(server, { to, subject: say('mail_test_subject', values), text: say('mail_test', values) })

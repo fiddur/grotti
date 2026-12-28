@@ -100,6 +100,8 @@ export const pantry = area({
     back_to_pantry: 'Till skafferiet',
 
     count_which: 'Vilken plats ska du räkna?',
+    place_gone: 'Platsen finns inte här',
+    place_gone_text: 'Den kan vara borttagen, eller så finns den i ett annat hushåll.',
     count_text: 'Räkna det som finns där',
     counted_of: '{count} av {total}',
     counted_when: '{who}, {when}',
@@ -248,6 +250,8 @@ export const pantry = area({
     back_to_pantry: 'To the pantry',
 
     count_which: 'Which place do you want to count?',
+    place_gone: 'The place is not here',
+    place_gone_text: 'It may have been removed, or it is in another household.',
     count_text: 'Count what is there',
     counted_of: '{count} of {total}',
     counted_when: '{who}, {when}',

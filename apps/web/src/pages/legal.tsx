@@ -3,10 +3,11 @@ import type { ComponentChildren } from 'preact'
 
 import { useEffect } from 'preact/hooks'
 
-import type { Words } from '../here.ts'
+import type { Outer, Words } from '../here.ts'
 
 import { signInState } from '../api.ts'
 import logo from '../assets/logo-on-dark.svg'
+import { LanguagePicker } from '../language-picker.tsx'
 import { Loaded, useTitle } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 
@@ -149,20 +150,21 @@ const WhoRunsIt = ({
 )
 
 const Legal = ({
-  lang,
-  say,
+  outer,
   title,
   lead,
   who,
   sections,
   children,
-}: Words & {
+}: {
+  outer: Outer
   title: TextKey
   lead: TextKey
   who: TextKey
   sections: readonly Section[]
   children?: ComponentChildren
 }) => {
+  const { lang, say } = outer
   const asked = useAnswer(signInState)
   useTitle(say(title))
   useEffect(() => globalThis.scrollTo(0, 0), [])
@@ -195,23 +197,24 @@ const Legal = ({
         <Sections sections={sections} say={say} />
         {children}
         <p class="soft">{say('legal_changed', { date })}</p>
-        <p class="links">
+        <div class="links">
           <a href="/">{say('to_start')}</a>
           <LegalLinks say={say} />
-        </p>
+          <LanguagePicker outer={outer} />
+        </div>
       </main>
     </div>
   )
 }
 
-export const PrivacyPage = ({ lang, say }: Words) => (
-  <Legal lang={lang} say={say} title="privacy" lead="privacy_lead" who="legal_makers" sections={privacy} />
+export const PrivacyPage = ({ outer }: { outer: Outer }) => (
+  <Legal outer={outer} title="privacy" lead="privacy_lead" who="legal_makers" sections={privacy} />
 )
 
-export const TermsPage = ({ lang, say }: Words) => (
-  <Legal lang={lang} say={say} title="terms" lead="terms_lead" who="terms_who_text" sections={terms}>
+export const TermsPage = ({ outer }: { outer: Outer }) => (
+  <Legal outer={outer} title="terms" lead="terms_lead" who="terms_who_text" sections={terms}>
     <p>
-      {say('terms_privacy')} <a href="/privacy">{say('privacy')}</a>.
+      {outer.say('terms_privacy')} <a href="/privacy">{outer.say('privacy')}</a>.
     </p>
   </Legal>
 )

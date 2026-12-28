@@ -115,6 +115,8 @@ id goes in `also_ids`, so what somebody did to it without a connection still cou
 
 - **On a list** the amounts are added up, and every recipe and need comes along. If somebody had written the whole amount
   of either, what is left to buy of both is the whole amount from then on.
+- What is at home counts for a need from another app. So a guest on the list cannot make a row with a need one with a row
+  that is something else in the pantry, or they would find out how much of that there is.
 - It is ticked if both were. The apps only offer to merge what is ticked with what is ticked, and what is left with what
   is left.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one

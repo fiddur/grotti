@@ -7,7 +7,7 @@ import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
 
 import { refused } from '../refusal.ts'
-import { householdsSeen, mustHave } from './access.ts'
+import { householdsSeen, isOutsider, mustHave } from './access.ts'
 import { writtenOf } from './changes.ts'
 import { itemIdsNamed, readItems } from './items.ts'
 import { changingList } from './lists.ts'
@@ -22,6 +22,16 @@ const mustSeePantry = ({ deps, viewer }: SignedInCall, { list }: SeenList): void
   }
   if (!householdsSeen(deps.db, viewer).some(({ household }) => household.id === list.household_id)) {
     throw refused('not_allowed', 'Only for those who have the pantry of the household')
+  }
+}
+
+const mustNotTellWhatIsAtHome = (seen: SeenList, item: Item, other: Item): void => {
+  const thing_id = item.thing_id ?? other.thing_id
+  const isNewToNeeds = [item, other].some(
+    (one) => one.thing_id !== thing_id && one.parts.some(({ kind }) => kind === 'need'),
+  )
+  if (isNewToNeeds && isOutsider(seen)) {
+    throw refused('not_allowed', 'What is at home counts for a need, so only the household may move one')
   }
 }
 
@@ -75,6 +85,7 @@ export const mergeItems = (
     const [item, other] = [itemWith(item_id), itemWith(other_id)]
     if (in_pantry_too) mustSeePantry(call, seen)
     if (item.id === other.id) return []
+    mustNotTellWhatIsAtHome(seen, item, other)
     const remembered = in_pantry_too ? rememberSame(call, seen.list, item, other) : []
 
     return [...remembered, joinItems(db, call, seen.list, [itemWith(item.id), itemWith(other.id)])]

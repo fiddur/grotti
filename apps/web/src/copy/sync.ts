@@ -149,11 +149,12 @@ export const createSync = ({
   }
 
   const checkWho = async (): Promise<boolean> => {
+    checked.is = true
     const known = await knownNow()
     await store.change((copy) => withKnown(copy, known))
-    checked.is = known.me !== null
+    if (known.me === null) checked.is = false
 
-    return checked.is
+    return known.me !== null
   }
 
   const refuse = (id: string, failure: unknown) =>

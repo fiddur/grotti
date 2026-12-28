@@ -11,6 +11,7 @@ import {
   inGroup,
   makeList,
   merge,
+  nameField,
   openItem,
   openList,
   remove,
@@ -75,6 +76,50 @@ const addToPantry = async (page: Page, name: string, amount: string, place: stri
   await dialog.waitFor({ state: 'detached' })
 }
 
+const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 800, height: 900 })
+  const widths = await page
+    .locator(names)
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().width))
+  ok(widths.length > 0 && Math.min(...widths) > 150, `${names} has room on a tablet held upright`)
+  if (before !== null) await page.setViewportSize(before)
+}
+
+const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
+
+const wordsHoldInTable = async (ok: Ok, page: Page) => {
+  const before = page.viewportSize()
+  await openPantry(page)
+  await page.getByRole('button', { name: /^Add/ }).first().click()
+  await addToPantry(page, LONG_NAME, '2 kg', 'Larder')
+  await page.getByRole('button', { name: 'By thing', exact: true }).click()
+  await page.getByRole('link', { name: LONG_NAME, exact: true }).waitFor()
+  for (const width of [761, 1080, 1081]) {
+    await page.setViewportSize({ width, height: 900 })
+    const broken = await page.locator('.all-in-pantry tbody :is(th, td)').evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+        const found: string[] = []
+        while (texts.nextNode() !== null) {
+          const text = texts.currentNode.textContent ?? ''
+          for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+            const range = document.createRange()
+            range.setStart(texts.currentNode, index)
+            range.setEnd(texts.currentNode, index + word.length)
+            if (new Set([...range.getClientRects()].map(({ top }) => top)).size > 1) found.push(word)
+          }
+        }
+
+        return found
+      }),
+    )
+    ok(broken.length === 0, `no word is broken in the pantry at ${width} px ${broken.join(' ')}`.trim())
+  }
+  await page.getByRole('button', { name: 'By place', exact: true }).click()
+  if (before !== null) await page.setViewportSize(before)
+}
+
 const startFromEmpty = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openPantry(olle.page)
   await olle.page.getByText('Fill it as it suits you').waitFor()
@@ -116,6 +161,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
     'what is in the pantry already goes to the place where it is',
   )
   await page.getByText('300 g there already').waitFor()
+  await namesFitOnTablet(ok, page, '.to-put .grow')
   await page.getByLabel('Amount of almond flour').fill('half a')
   await page.getByRole('button', { name: 'Put 4 in the pantry' }).click()
   await page.locator('.wrong').waitFor()
@@ -199,6 +245,7 @@ const countAPlace = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await page.getByRole('button', { name: 'Count a place' }).click()
   await page.getByRole('link', { name: /^Larder/ }).click()
   await page.getByRole('heading', { level: 1, name: 'Larder', exact: true }).waitFor()
+  await namesFitOnTablet(ok, page, '.to-count .grow')
   await cut(olle)
   await page
     .getByRole('group', { name: 'almond flour' })
@@ -341,11 +388,13 @@ const inTwoLanguages = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await cut(elin)
   await openList(page, SUNDAY)
   await openItem(page, 'porridge rice')
-  await page.getByRole('button', { name: 'Name and section' }).click()
-  await dialog.getByLabel('Name', { exact: true }).fill('Grötris')
-  await dialog.getByRole('switch', { name: 'Remember it as the name in Swedish' }).waitFor()
+  await nameField(page).fill('Grötris')
+  const remembering = page.getByRole('switch', { name: 'Remember it as the name in Swedish' })
+  await remembering.click()
+  ok(!(await remembering.isChecked()), 'whoever changes a name can say that it is not to be remembered')
+  await remembering.click()
   await shoot(page, 'item-name-in-language')
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await nameField(page).press('Enter')
   await page.getByRole('heading', { level: 2, name: 'Grötris', exact: true }).waitFor()
   await openThing(page, 'porridge rice')
   await page.getByText('Also called round rice, pudding rice, Grötris.').waitFor()
@@ -397,6 +446,7 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await inTwoLanguages(ok, shoot, ...people)
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
+  await wordsHoldInTable(ok, elin)
   await openList(elin, SUNDAY)
   await tick(elin, 'milk')
   await tick(elin, 'lemons')

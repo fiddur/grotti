@@ -1,6 +1,6 @@
 import type { Kept, LangName, Removal, Right } from '@grotti/shared'
 
-import { deeds, listLangs } from '@grotti/shared'
+import { deeds, langs, listLangs } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -28,7 +28,8 @@ export const account = sqliteTable('account', {
   name: text('name').notNull(),
   email: text('email'),
   role: text('role', { enum: ['user', 'admin', 'superadmin'] }).notNull(),
-  lang: text('lang', { enum: ['sv', 'en'] }).notNull(),
+  lang: text('lang', { enum: langs }).notNull(),
+  own_lang: text('own_lang', { enum: langs }),
   created_at: text('created_at').notNull(),
   last_here_at: text('last_here_at'),
   paused_at: text('paused_at'),

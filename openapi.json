@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
@@ -5873,6 +5873,24 @@
         ],
         "description": "A language that Grotti speaks"
       },
+      "LangChoice": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "sv",
+          "en"
+        ],
+        "description": "A language that Grotti speaks. auto: none is chosen here"
+      },
+      "LangFrom": {
+        "type": "string",
+        "enum": [
+          "person",
+          "server",
+          "device"
+        ],
+        "description": "person: they have chosen it themselves. server: it is the default of the server. device: nobody has chosen, so an app shows the language of the phone or the browser that it runs on"
+      },
       "LangName": {
         "type": "object",
         "properties": {
@@ -6168,7 +6186,20 @@
             "type": "string"
           },
           "lang": {
-            "$ref": "#/components/schemas/Lang"
+            "description": "The language that the server writes to them in. Where nobody has chosen, the one their browser had when they joined",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lang"
+              }
+            ]
+          },
+          "lang_from": {
+            "description": "Who has chosen the language",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangFrom"
+              }
+            ]
           },
           "role": {
             "nullable": true,
@@ -7490,6 +7521,14 @@
             "description": "Where to ask about personal data. Empty until it is written",
             "type": "string"
           },
+          "default_lang": {
+            "description": "For everyone who has not chosen a language. auto: that of their phone or browser",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangChoice"
+              }
+            ]
+          },
           "who_can_join": {
             "$ref": "#/components/schemas/WhoCanJoin"
           },
@@ -8536,9 +8575,10 @@
             "maxLength": 200
           },
           "lang": {
+            "description": "auto: the default of the server, and without one the language of the phone or browser",
             "allOf": [
               {
-                "$ref": "#/components/schemas/Lang"
+                "$ref": "#/components/schemas/LangChoice"
               }
             ]
           }
@@ -8589,6 +8629,14 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^(?:[^\\s@]+@[^\\s@]+)?$"
+          },
+          "default_lang": {
+            "description": "For everyone who has not chosen a language. auto: that of their phone or browser",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LangChoice"
+              }
+            ]
           },
           "who_can_join": {
             "allOf": [

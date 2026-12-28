@@ -3,6 +3,8 @@ package io.github.fiddur.grotti
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fiddur.grotti.api.Grotti
@@ -101,11 +103,14 @@ class NamesTest {
         press(R.string.save)
 
         press(CORN)
-        press(R.string.name_and_section)
         write(R.string.name, "corn cobs")
-        waitFor(R.string.remember_name_in, english)
+        val remembering = hasText(say(R.string.remember_name_in, english))
+        press(remembering)
+        waitFor(remembering and isOff())
+        press(remembering)
+        waitFor(remembering and isOn())
         picture("item-name-in-language")
-        press(R.string.save)
+        enter("corn cobs")
         waitFor(heading and hasText("corn cobs"))
         waitUntil("the name is remembered") {
             things().any { it.name == CORN && it.langNames == listOf(LangName(Lang.EN, "corn cobs")) }

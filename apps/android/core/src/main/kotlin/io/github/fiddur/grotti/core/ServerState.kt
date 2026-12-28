@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.LangChoice
 import io.github.fiddur.grotti.api.models.WhoCanJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ private val readable = Json {
 data class ServerState(
     val name: String,
     @SerialName("who_can_join") val whoCanJoin: WhoCanJoin = WhoCanJoin.UNKNOWN_DEFAULT_OPEN_API,
+    @SerialName("default_lang") val defaultLang: LangChoice = LangChoice.AUTO,
     val google: Boolean = false,
     val oidc: String? = null,
     @SerialName("sends_email") val sendsEmail: Boolean = false,

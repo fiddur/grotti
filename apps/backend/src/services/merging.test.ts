@@ -229,6 +229,29 @@ describe('merging two items on a list', () => {
     expect(await shown()).toEqual(['Mjölk 6 l'])
   })
 
+  it('does not tell a guest what is at home by moving a need to something else', async () => {
+    const { ask, answerTo, deps, elin, nils, list_id, have, merge, itemCalled, shown } = openHome()
+    const app = makeApp(deps, elin, { rights: ['lists:write', 'pantry:write'], lists: 'every' })
+    await have({ name: 'Kaviar', stock: [{ amount: 3, unit: 'kg' }] })
+    await ask(app, 'replace_needs', { list_id, needs: [{ key: 'a', name: 'Ris', amount: 5, unit: 'kg' }] })
+    await ask(nils, 'add_items', { list_id, items: [{ name: 'Kaviar' }, { name: 'Rice' }] })
+    const [need, caviar, rice] = [
+      await itemCalled('Ris'),
+      await itemCalled('Kaviar'),
+      await itemCalled('Rice'),
+    ]
+    const merging = async (item_id: string, other_id: string) =>
+      answerTo(nils, 'merge_items', { list_id, item_id, other_id })
+
+    expect(await merging(need.id, caviar.id)).toBe('not_allowed')
+    expect(await merging(caviar.id, need.id)).toBe('not_allowed')
+    expect(await merging(rice.id, need.id)).toBe('yes')
+    expect(await shown()).toEqual(['Kaviar', 'Rice 5 kg'])
+
+    await merge(['Kaviar', 'Rice'])
+    expect(await shown()).toEqual(['Kaviar 2 kg'])
+  })
+
   it('is for everyone who sees the list', async () => {
     const two = async ({ ask, elin, list_id }: House) => {
       const { changes } = await ask(elin, 'add_items', {

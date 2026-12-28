@@ -61,6 +61,14 @@ export const setAmount = async (page: Page, name: string, amount: string) => {
   await backToList(page)
 }
 
+export const nameField = (page: Page) => page.getByLabel('Name', { exact: true })
+
+export const rename = async (page: Page, name: string) => {
+  await nameField(page).fill(name)
+  await nameField(page).press('Enter')
+  await page.getByRole('heading', { level: 2, name, exact: true }).waitFor()
+}
+
 export const comment = async (page: Page, name: string, text: string) => {
   await openItem(page, name)
   await page.getByLabel('Write a comment').fill(text)

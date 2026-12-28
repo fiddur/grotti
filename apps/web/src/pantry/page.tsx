@@ -9,14 +9,15 @@ import type { Here } from '../here.ts'
 import type { OnList } from './words.ts'
 
 import { Button, TextField } from '../form.tsx'
+import { WithoutHousehold } from '../household/without.tsx'
 import { Icon } from '../icons.tsx'
 import { isNamed } from '../lists/suggestions.ts'
 import { amountIn, isCutOff, keptBetween, nameOf } from '../lists/words.ts'
 import { Page } from '../page.tsx'
-import { NotFound } from '../pages/not-found.tsx'
 import { Segmented } from '../segmented.tsx'
 import { AddDialog } from './add.tsx'
 import { EmptyPantry } from './empty.tsx'
+import { PantryNotHere } from './not-here.tsx'
 import {
   alsoIn,
   howMany,
@@ -334,18 +335,10 @@ const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
 }
 
 export const PantryPage = ({ here }: { here: Here }) => {
-  const { say, household, contact, copy } = here
-  if (household === undefined) return <NotFound say={say} />
+  const { say, household } = here
+  if (household === undefined) return <WithoutHousehold here={here} title={say('pantry')} />
   const pantry = pantryOf(here, household.id)
-  if (pantry === undefined) {
-    const isComing = contact === 'asking' || (contact === 'good' && copy.read_by === null)
-
-    return (
-      <Page title={say('pantry')}>
-        <p class="soft">{say(isComing ? 'waiting' : 'load_failed')}</p>
-      </Page>
-    )
-  }
+  if (pantry === undefined) return <PantryNotHere here={here} title={say('pantry')} />
 
   return pantry.things.some(isKnownAtHome) ? (
     <Filled key={pantry.household_id} here={here} pantry={pantry} />

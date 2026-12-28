@@ -19,7 +19,7 @@ import type { InputStep, Making, Waiting } from './waiting.ts'
 
 import { asWrittenNow } from './waiting.ts'
 
-export const SHAPE = 3
+export const SHAPE = 1
 
 export interface Known {
   state: SignInState

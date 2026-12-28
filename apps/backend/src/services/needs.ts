@@ -13,8 +13,9 @@ import type { Group, Placed, Wanted } from './placing.ts'
 import { itemPart, need, needBought, thing, thingAlias } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
-import { authorOf } from './authors.ts'
-import { lastOfEach } from './changes.ts'
+import { isOutsider, listSeen } from './access.ts'
+import { asAuthor, authorOf } from './authors.ts'
+import { lastOfEach, NOTHING } from './changes.ts'
 import { feedingApp, saveSet, setOf } from './feeding.ts'
 import { readItems } from './items.ts'
 import { knownFor } from './list-items.ts'
@@ -230,6 +231,22 @@ const saveNeeds = (
   }
 }
 
+const alreadyLogged = (call: SignedInCall, on: List, item_ids: readonly string[]): Change[] => {
+  const { deps, now, viewer } = call
+  const by = asAuthor(authorOf(deps.db, call))
+  const about = { kind: 'item' as const, list_id: on.id, household_id: on.household_id }
+
+  return readItems(deps.db, item_ids, viewer.account).map((one) => ({
+    seq: one.seq,
+    at: now.toISOString(),
+    by,
+    ...about,
+    ...NOTHING,
+    id: one.id,
+    item: one,
+  }))
+}
+
 const isOutdated = ({ made }: SignedInCall, before: NeedSet | undefined): boolean =>
   before !== undefined && made.at < before.replaced_at
 
@@ -239,7 +256,10 @@ const replaceOn = (call: SignedInCall, on: List, needs: readonly Sent[]): Change
   mustDiffer(needs)
   const before = setOf(db, on.id, app)
   if (isOutdated(call, before)) return []
-  const set_id = saveSet(db, on, app, before, { by: authorOf(db, call).id, at: call.made.at })
+  const { id: set_id, item_ids: taken_over } = saveSet(db, on, app, before, {
+    by: authorOf(db, call).id,
+    at: call.made.at,
+  })
 
   const wanted = needs.map(wantedOf(readingThings(db, on.household_id)))
   const rows = new Map(
@@ -299,8 +319,21 @@ const replaceOn = (call: SignedInCall, on: List, needs: readonly Sent[]): Change
   ]
   saveNeeds(db, set_id, { wanted, at: call.deps.now().toISOString() })
 
-  return lastOfEach(changes)
+  return lastOfEach([...alreadyLogged(call, on, taken_over), ...changes])
 }
 
-export const replaceNeeds = (call: SignedInCall, { list_id, needs }: ReadInputOf<'replace_needs'>): Written =>
-  changingList(call, list_id, ({ list: on }) => replaceOn(call, on, needs))
+const mustSeePantry = (seen: SeenList): void => {
+  if (isOutsider(seen)) {
+    throw refused('not_allowed', 'Only for an app that somebody in the household has connected')
+  }
+}
+
+export const replaceNeeds = (
+  call: SignedInCall,
+  { list_id, needs }: ReadInputOf<'replace_needs'>,
+): Written => {
+  const seen = listSeen(call.deps.db, call.viewer, list_id)
+  if (needs.length > 0) mustSeePantry(seen)
+
+  return changingList(call, list_id, ({ list: on }) => replaceOn(call, on, needs))
+}

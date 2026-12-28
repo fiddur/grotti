@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "aaab17a4-8e1c-4805-9c87-bd340aa4022d",
-  "prevIds": ["03837f22-3af2-4182-95dd-33b1f449c9f0"],
+  "id": "83893bc2-d610-4ae8-996f-728551194037",
+  "prevIds": ["03837f22-3af2-4182-95dd-33b1f449c9f0", "cf862352-2a09-407a-8b7d-9d7b2f95c2a8"],
   "ddl": [
     {
       "name": "account",
@@ -219,6 +219,16 @@
       "default": null,
       "generated": null,
       "name": "lang",
+      "entityType": "columns",
+      "table": "account"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "own_lang",
       "entityType": "columns",
       "table": "account"
     },

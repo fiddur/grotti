@@ -1,4 +1,8 @@
+import type { ListSummary } from '@grotti/shared'
+
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import type { Copy } from './copy.ts'
 
 import { emptyCopy } from './copy.ts'
 import { databaseShelf } from './shelf.ts'
@@ -123,7 +127,7 @@ const fakeDatabases = () => {
     )
   }
 
-  return { open, made }
+  return { open, made, held }
 }
 
 it('lets go of the database when the page is left, and does it again when the page is back', async () => {
@@ -159,4 +163,51 @@ it('closes a database that opens only after the page was left', async () => {
   await vi.advanceTimersByTimeAsync(1000)
 
   expect(made).toEqual([{ is_open: false, aborted: 0 }])
+})
+
+const food: ListSummary = {
+  id: 'food',
+  seq: 1,
+  name: 'Veckohandling',
+  sort: 'store',
+  household_id: null,
+  seen_as: 'maker',
+  can_manage: true,
+  made_by: null,
+  left: 0,
+  ticked: 0,
+  people: [],
+  guests: [],
+  fed_by: [],
+  here: [],
+  ticking: null,
+  latest: null,
+  ica_name: null,
+  deleted_at: null,
+}
+
+it('forgets a pantry and a list that are gone, also after the page has been loaded again', async () => {
+  const { open, held } = fakeDatabases()
+  vi.stubGlobal('indexedDB', { open })
+  const ids = ['a', 'b', 'c', 'd']
+  const load = () => databaseShelf('0.1.0', () => ids.shift() ?? 'more')
+  const done = async (work: Promise<Copy>) => {
+    await vi.advanceTimersByTimeAsync(1000)
+
+    return work
+  }
+  await done(
+    load().change((copy) => ({
+      ...copy,
+      lists: [{ list: food, sections: [], items: [] }],
+      pantries: [{ household_id: 'home', things: [] }],
+    })),
+  )
+  expect([...held.keys()]).toEqual(expect.arrayContaining(['list food', 'pantry home']))
+
+  const gone = await done(load().change((copy) => ({ ...copy, lists: [], pantries: [] })))
+  expect(gone).toEqual(emptyCopy)
+  expect([...held.keys()]).not.toContain('list food')
+  expect([...held.keys()]).not.toContain('pantry home')
+  expect(await done(load().change((copy) => copy))).toEqual(emptyCopy)
 })

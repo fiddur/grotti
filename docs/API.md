@@ -31,6 +31,7 @@ curl -H "Authorization: Bearer grotti_key_…" https://grotti.example.org/api/me
   "name": "Elin Ek",
   "email": null,
   "lang": "sv",
+  "lang_from": "person",
   "role": null,
   "app": "Kitchen screen",
   "rights": ["lists:read"]
@@ -336,6 +337,8 @@ curl -X PUT -H "Authorization: Bearer …" -H "Content-Type: application/json" \
   amount or the label changes. What was bought is remembered by it, so never use a key again for another occasion, or
   next year's rice counts as bought already. The id of the meal is good in it. Its date is not, since what was bought
   would be asked for again when the meal moves to another day.
+- What is left to buy tells what is at home, so only an app that somebody in the household has connected may do this, and
+  not one that a guest on the list has. A guest's app can only take away what it needed. No right to the pantry is needed.
 - Give `thing_id` when you know the thing in the pantry. Otherwise the name decides, by all the names of the thing.
 - Leave out a need when it is over, such as a meal that has been eaten. What was at home for it has been used, and
   would otherwise be asked for again when more is needed.

@@ -91,7 +91,16 @@ a.thing > .icon {
 
 .all-in-pantry {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
+}
+
+.all-in-pantry thead th:first-child {
+  width: 32%;
+}
+
+.all-in-pantry thead th:nth-child(2) {
+  width: 20%;
 }
 
 .all-in-pantry th,
@@ -331,44 +340,7 @@ main > .kept-choice {
   justify-content: flex-end;
 }
 
-@media (max-width: 760px) {
-  .add.more-things label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-
-  .page-head .segmented {
-    flex-basis: 100%;
-  }
-
-  .with-back {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .with-back > .round {
-    margin-left: -10px;
-  }
-
-  .with-back > div:nth-child(2) {
-    flex-basis: calc(100% - 50px);
-  }
-
-  .count-page > .with-back > div:nth-child(2) {
-    flex-basis: 0;
-  }
-
-  .with-back > .buttons {
-    gap: 6px;
-  }
-
-  .with-back > .buttons .button {
-    padding-inline: 12px;
-  }
-
+@media (max-width: 1080px) {
   .all-in-pantry thead {
     position: absolute;
     width: 1px;
@@ -408,6 +380,33 @@ main > .kept-choice {
   .all-in-pantry tbody td:empty {
     display: none;
   }
+}
+
+@media (max-width: 1000px) {
+  .with-back {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .with-back > .round {
+    margin-left: -10px;
+  }
+
+  .with-back > div:nth-child(2) {
+    flex-basis: calc(100% - 50px);
+  }
+
+  .count-page > .with-back > div:nth-child(2) {
+    flex-basis: 0;
+  }
+
+  .with-back > .buttons {
+    gap: 6px;
+  }
+
+  .with-back > .buttons .button {
+    padding-inline: 12px;
+  }
 
   .rows > .to-count {
     flex-wrap: wrap;
@@ -437,6 +436,20 @@ main > .kept-choice {
     flex: 1;
     width: auto;
     min-width: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .add.more-things label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .page-head .segmented {
+    flex-basis: 100%;
   }
 
   #app:has(.put-away-page) nav,
