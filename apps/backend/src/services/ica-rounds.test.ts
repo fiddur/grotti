@@ -26,8 +26,9 @@ const openServer = () => {
 
   const wait = async (milliseconds: number) => {
     const until = clock.at + milliseconds
+    const step = milliseconds > MINUTE ? 5000 : 1000
     while (clock.at < until) {
-      clock.at = Math.min(until, clock.at + 1000)
+      clock.at = Math.min(until, clock.at + step)
       await rounds.tick()
     }
   }
