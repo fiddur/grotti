@@ -42,6 +42,7 @@ import io.github.fiddur.grotti.core.alike
 import io.github.fiddur.grotti.core.canRemember
 import io.github.fiddur.grotti.core.inTotal
 import io.github.fiddur.grotti.core.inTotalWith
+import io.github.fiddur.grotti.core.language
 import io.github.fiddur.grotti.core.leftOf
 import io.github.fiddur.grotti.core.mergeable
 import io.github.fiddur.grotti.core.nameKey
@@ -75,6 +76,7 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
         return
     }
 
+    val sections = shownSections(shown.sections, shown.list.language)
     Merging(
         account,
         ToChoose(
@@ -82,7 +84,7 @@ fun MergeItemScreen(account: Account, listId: String, itemId: String, onBack: ()
             shown.mergeable(item),
             Item::toMerge,
             textOf = { other ->
-                val section = shown.sections.find { it.id == other.sectionId }?.name.orEmpty()
+                val section = sections.find { it.id == other.sectionId }?.name.orEmpty()
                 listOf(showQuantities(other.toBuy, showing), section).filter { it.isNotEmpty() }.joinToString()
             },
             amountOf = { showQuantities(leftOf(it, open.things), showing) },

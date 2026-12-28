@@ -55,6 +55,7 @@ import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.intoNewSection
 import io.github.fiddur.grotti.core.intoSection
+import io.github.fiddur.grotti.core.language
 import io.github.fiddur.grotti.core.naming
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
@@ -126,7 +127,7 @@ fun ItemScreen(
 
 @Composable
 private fun whereIs(shown: ShownList, item: Item, me: Author?): String {
-    val section = shown.sections.find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
+    val section = shownSections(shown.sections, shown.list.language).find { it.id == item.sectionId }?.name ?: stringResource(R.string.without_section)
 
     val adder = item.adderOn(shown.list)
 
@@ -302,7 +303,7 @@ private fun Sections(shown: ShownList, item: Item, mayMake: Boolean, onSave: (Ne
     var name by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val isNew = chosen == NEW_SECTION
-    val sections = shown.sections.map { it.id to it.name }
+    val sections = shownSections(shown.sections, shown.list.language).map { it.id to it.name }
     val new = if (mayMake) listOf(NEW_SECTION to stringResource(R.string.new_section)) else emptyList()
     val save = {
         val details = if (isNew) shown.intoNewSection(name) else shown.intoSection(chosen)

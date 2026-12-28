@@ -1,7 +1,7 @@
 import type { Household, HouseholdRole, HouseholdSummary } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { nameKey, sayIn } from '@grotti/shared'
+import { sayIn, sectionWith, usualSections } from '@grotti/shared'
 import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -28,17 +28,6 @@ import { householdRun, householdSeen, householdsSeen, mustRunHousehold } from '.
 import { logChange } from './changes.ts'
 import { langOf } from './languages.ts'
 import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
-
-const usualSections = [
-  'section_fruit',
-  'section_bread',
-  'section_dairy',
-  'section_meat',
-  'section_dry',
-  'section_frozen',
-  'section_drinks',
-  'section_cleaning',
-] as const
 
 const membersOf = (db: Database, household_id: string) =>
   db
@@ -319,7 +308,7 @@ export const sectionNamed = (
   doing: Doing,
 ): { id: string; made: { seq: number; household: Household } | null } => {
   const sections = sectionsOf(db, household_id)
-  const known = sections.find((one) => nameKey(one.name) === nameKey(name))
+  const known = sectionWith(sections, name)
   if (known !== undefined) return { id: known.id, made: null }
   mustRunHousehold(db, viewer, household_id)
   if (sections.length >= MOST_SECTIONS) throw refused('bad_request', 'The household has too many sections')
