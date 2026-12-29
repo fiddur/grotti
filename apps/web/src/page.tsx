@@ -46,14 +46,16 @@ export const Card = ({
   title,
   text,
   action,
+  still,
   children,
 }: {
   title?: string
   text?: string
   action?: ComponentChildren
+  still?: string
   children?: ComponentChildren
 }) => (
-  <section class="card">
+  <section class="card" data-still={still}>
     {title === undefined ? null : (
       <header>
         <div>

@@ -71,8 +71,8 @@ The rule is gone after a restart of the machine unless you save it, for example 
 
 There are no passwords. People sign in with a passkey, with Google or with a sign-in service of your own that
 speaks OpenID Connect. Passkeys always work. The other two are turned on in the browser, under Server and
-Settings. Register Grotti at the service as a web application with this redirect address, which the settings page
-also shows:
+Settings. Server is in the menu, and on a narrow screen such as a phone it is a button on your account page. Register
+Grotti at the service as a web application with this redirect address, which the settings page also shows:
 
 | Service  | Redirect address                                      |
 | -------- | ----------------------------------------------------- |

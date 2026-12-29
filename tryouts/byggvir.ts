@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import { answerOf, textIn } from './asking.ts'
 import { untilStill } from './shopping.ts'
-import { heading, looks, ok, openBrowser, press, walking, write } from './walk.ts'
+import { heading, looks, ok, openBrowser, press, pressStill, walking, write } from './walk.ts'
 
 const asked_for = process.argv.at(2)
 if (asked_for === undefined) {
@@ -159,7 +159,7 @@ const writeRecipes = async (page: Page, address: string) => {
 const connect = async (page: Page, address: string) => {
   await page.goto('/account')
   await write(page, 'Address of your Byggvir', address)
-  await press(page, 'Continue to Byggvir')
+  await pressStill(page, 'Continue to Byggvir')
   await page.getByText('This server may not connect that address.').waitFor()
   ok(true, 'an address on the own network has to be listed first')
 
@@ -177,7 +177,7 @@ const connect = async (page: Page, address: string) => {
   ]) {
     await page.goto('/account')
     await write(page, 'Address of your Byggvir', address)
-    await press(page, 'Continue to Byggvir')
+    await pressStill(page, 'Continue to Byggvir')
     await page.locator(`button[value=${answer}]`).click()
     await page.getByText(said).waitFor()
     ok(true, `after "${answer}" in Byggvir: ${said}`)
@@ -260,7 +260,7 @@ const rememberName = async (page: Page) => {
 
 const takeBack = async (page: Page, address: string) => {
   await page.goto('/account')
-  await press(page, `Disconnect ${address}`)
+  await pressStill(page, `Disconnect ${address}`)
   await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click()
   await page.getByRole('button', { name: `Disconnect ${address}` }).waitFor({ state: 'detached' })
   await page.goto('/recipes')

@@ -44,6 +44,7 @@
     "pharmacy": "Pharmacy",
     "get_android_app": "Get the Android app",
     "get_android_app_text": "For ticking off in the store, also without signal.",
+    "hide_app_offer": "Don’t suggest the app again",
     "list_without_household": "Or make a list just for yourself",
     "left_of": "{left} left, {ticked} ticked off",
     "ticking_now": "{name} is ticking things off right now",

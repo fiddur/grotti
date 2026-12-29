@@ -44,6 +44,7 @@
     "pharmacy": "Apoteket",
     "get_android_app": "Hämta Androidappen",
     "get_android_app_text": "För att bocka av i butiken, även utan täckning.",
+    "hide_app_offer": "Föreslå inte appen igen",
     "list_without_household": "Eller skapa en lista bara för dig själv",
     "left_of": "{left} kvar, {ticked} avbockade",
     "ticking_now": "{name} bockar av just nu",
