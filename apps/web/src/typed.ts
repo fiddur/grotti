@@ -24,4 +24,7 @@ export const toSend = (typing: Typing, now: string): string | undefined => {
   return text === typing.before || text === now ? undefined : text
 }
 
+export const goingFrom = (typing: Typing, now: string): string | undefined =>
+  typing?.is_sent === true ? typing.text : toSend(typing, now)
+
 export const asSent = (text: string, now: string): Typed => ({ text, before: now, is_sent: true })

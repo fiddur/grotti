@@ -35,6 +35,15 @@ data class AmountWritten(
         }
     }
 
+    /** What [level] becomes when what stands in the field is saved, for an amount that is [now]. */
+    fun levelOver(level: StockLevel, now: String): StockLevel {
+        val wanted = text.trim()
+        val amount = readQuantity(wanted)
+        val isOnItsWay = if (text == settled) isSent else wanted != now
+
+        return if (isOnItsWay && (amount != null || wanted.isEmpty())) countOf(amount).level else level
+    }
+
     /** After something else was chosen instead of an amount, when it was [now]. */
     fun emptied(now: String): AmountWritten = AmountWritten("", isSent = now.isNotEmpty())
 

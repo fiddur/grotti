@@ -65,6 +65,27 @@ class CountingTest {
     }
 
     @Test
+    fun `what is written in the field says at once if there is some`() {
+        val empty = AmountWritten("")
+
+        assertEquals(StockLevel.SOME, empty.write("2 dl").levelOver(StockLevel.OUT, ""))
+        assertEquals(StockLevel.SOME, empty.write("2 dl").done("").first.levelOver(StockLevel.OUT, ""))
+        assertEquals(StockLevel.SOME, empty.write("2 dl").levelOver(StockLevel.PLENTY, ""))
+        assertEquals(StockLevel.OUT, AmountWritten("500 g").write("0").levelOver(StockLevel.SOME, "500 g"))
+        assertEquals(StockLevel.SOME, AmountWritten("500 g").write("").levelOver(StockLevel.SOME, "500 g"))
+    }
+
+    @Test
+    fun `the level stays until something that can be read is written`() {
+        val empty = AmountWritten("")
+
+        assertEquals(StockLevel.OUT, empty.levelOver(StockLevel.OUT, ""))
+        assertEquals(StockLevel.OUT, empty.write("half").levelOver(StockLevel.OUT, ""))
+        assertEquals(StockLevel.OUT, empty.write(" ").levelOver(StockLevel.OUT, ""))
+        assertEquals(StockLevel.PLENTY, AmountWritten("500 g").levelOver(StockLevel.PLENTY, "500 g"))
+    }
+
+    @Test
     fun `reads the amount in a name, but not in one that a thing already has`() {
         val flour = thing("flour", 1, "Vetemjöl")
         val soda = thing("soda", 2, "7 up")

@@ -218,7 +218,12 @@ private fun ToCount(
                 color = colors.textSoft,
             )
         }
-        AmountField(held, stringResource(R.string.amount), about = stringResource(R.string.amount_of, thing.name))
+        AmountField(
+            held,
+            stringResource(R.string.amount),
+            about = stringResource(R.string.amount_of, thing.name),
+            isFaint = held.levelOf(stock) == StockLevel.OUT,
+        )
     }
     if (held.written.isWrong) Problem(stringResource(R.string.amount_wrong))
     Levels(thing.id, stock, held, thing.name, make, Modifier.fillMaxWidth(), onCount)

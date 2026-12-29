@@ -33,7 +33,9 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -140,6 +142,21 @@ fun PageHeader(title: String, onBack: () -> Unit, beside: @Composable () -> Unit
 fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     IconButton(onClick = onClick, modifier.size(48.dp), enabled = enabled) { Drawing(icon, label = label, size = 24.dp) }
 
+/** One of a few at the top of a page. It has its text beside it where there is room. */
+@Composable
+fun TopAction(icon: ImageVector, label: String, isRoomy: Boolean, onClick: () -> Unit) =
+    if (isRoomy) {
+        PlainButton(label, onClick, icon = icon)
+    } else {
+        OutlinedIconButton(
+            onClick,
+            Modifier.size(48.dp),
+            shape = buttonShape,
+            colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = colors.surface, contentColor = colors.text),
+            border = BorderStroke(1.dp, colors.fieldBorder),
+        ) { Drawing(icon, label = label) }
+    }
+
 /** What someone most likely wants to do on the page, over the rest of it. */
 @Composable
 fun MainAction(text: String, modifier: Modifier, onClick: () -> Unit) =
@@ -213,9 +230,10 @@ fun GroupName(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-fun fieldColors() = OutlinedTextFieldDefaults.colors(
+fun fieldColors(isFaint: Boolean = false) = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = colors.surface,
-    unfocusedContainerColor = colors.surface,
+    unfocusedContainerColor = if (isFaint) colors.page else colors.surface,
+    unfocusedBorderColor = if (isFaint) colors.line else colors.fieldBorder,
     errorContainerColor = colors.surface,
     focusedLabelColor = colors.link,
     focusedPlaceholderColor = colors.placeholder,
@@ -231,6 +249,7 @@ fun Field(
     placeholder: String? = null,
     longest: Int = 200,
     isWrong: Boolean = false,
+    isFaint: Boolean = false,
     enterKey: ImeAction = ImeAction.Done,
     kind: KeyboardType = KeyboardType.Text,
     below: String? = null,
@@ -253,7 +272,7 @@ fun Field(
         imeAction = enterKey,
     ),
     keyboardActions = KeyboardActions(onAny = { onEnter() }),
-    colors = fieldColors(),
+    colors = fieldColors(isFaint),
 )
 
 /** For a password. What is written comes from [keepingText], and is never saved on the phone. */

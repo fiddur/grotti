@@ -46,6 +46,8 @@ object Icons {
             "M2.5 20c.6-3.8 3-6 6.5-6s5.9 2.2 6.5 6M16 4.800a3.5 3.5 0 0 1 0 6.4" +
             "M18 14.500c2 .8 3.2 2.7 3.5 5.5",
     )
+    val count = drawing("count", "M3 6.5l2 2L8.5 5M3 15.500l2 2L8.500 14M12.500 7H21M12.500 16H21")
+    val merge = drawing("merge", "M5 4c0 6 7 5 7 11v5M19 4c0 6-7 5-7 11M8.500 16.500L12 20l3.500-3.500")
     val check = drawing("check", "M5 12.5l4.5 4.5L19 7.5")
     val download = drawing("download", "M12 4v11M7 10.500l5 5 5-5M5 20h14")
     val lock = drawing(

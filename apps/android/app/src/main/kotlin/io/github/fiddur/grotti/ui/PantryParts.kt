@@ -83,7 +83,7 @@ fun Levels(
     onCount: () -> Unit = {},
 ) = Segments(
     listOf(StockLevel.PLENTY, StockLevel.SOME, StockLevel.OUT).map { it to nameOf(it) },
-    stock.level,
+    held.levelOf(stock),
     modifier,
     about,
 ) { level ->
@@ -264,7 +264,7 @@ private fun StockCard(shown: ShownPantry, thing: Thing, stock: Stock, me: Author
             }
         }
         Levels(thingId, stock, held, label, make, Modifier.fillMaxWidth())
-        AmountField(held, stringResource(R.string.amount_if_known))
+        AmountField(held, stringResource(R.string.amount_if_known), isFaint = held.levelOf(stock) == StockLevel.OUT)
         Text(whoDid(stock, me, now), style = Type.small, color = colors.textSoft)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PlainButton(

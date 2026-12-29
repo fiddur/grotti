@@ -9,7 +9,7 @@ import {
   showQuantity,
   statusOf,
 } from '@grotti/shared'
-import { useState } from 'preact/hooks'
+import { useLayoutEffect, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
@@ -210,6 +210,15 @@ const NotCompared = ({
   </div>
 )
 
+const useSameFocus = (order: string): void => {
+  const focused = document.activeElement?.id ?? ''
+
+  useLayoutEffect(() => {
+    if (!focused.startsWith('pick-') || document.activeElement?.id === focused) return
+    document.querySelector<HTMLElement>(`#${CSS.escape(focused)}`)?.focus({ preventScroll: true })
+  }, [order])
+}
+
 const Ingredients = ({
   here,
   found,
@@ -256,6 +265,19 @@ const Ingredients = ({
     }
   }
 
+  const with_above = rows.map((row, at) => ({
+    ...row,
+    above: rows.slice(0, at).flatMap((one) => one.compared ?? []),
+  }))
+  const groups =
+    compared === undefined
+      ? [{ title: undefined, inside: with_above }]
+      : [
+          { title: say('recipe_short_ones'), inside: with_above.filter(({ is_short }) => is_short) },
+          { title: say('recipe_there_ones'), inside: with_above.filter(({ is_short }) => !is_short) },
+        ].filter(({ inside }) => inside.length > 0)
+  useSameFocus(groups.flatMap(({ inside }) => inside.map(({ ingredient }) => ingredient.id)).join(' '))
+
   return (
     <section class="card recipe">
       <header>
@@ -281,22 +303,27 @@ const Ingredients = ({
         <p class="soft">{say('recipe_empty')}</p>
       ) : (
         <>
-          <ul class="ingredients" aria-busy={is_waiting}>
-            {rows.map(({ ingredient, compared: own, is_picked }, at) => (
-              <Row
-                key={ingredient.id}
-                ingredient={ingredient}
-                times={servings / servingsIn(found)}
-                compared={own}
-                above={rows.slice(0, at).flatMap((one) => one.compared ?? [])}
-                is_picked={is_picked}
-                onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
-                onHaveIt={() => setAskedFor(ingredient)}
-                say={say}
-                showing={showing}
-              />
-            ))}
-          </ul>
+          {groups.map(({ title, inside }) => (
+            <section key={title ?? 'all'} class="ingredients" aria-busy={is_waiting}>
+              {title === undefined ? null : <h3>{title}</h3>}
+              <ul>
+                {inside.map(({ ingredient, compared: own, above, is_picked }) => (
+                  <Row
+                    key={ingredient.id}
+                    ingredient={ingredient}
+                    times={servings / servingsIn(found)}
+                    compared={own}
+                    above={above}
+                    is_picked={is_picked}
+                    onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
+                    onHaveIt={() => setAskedFor(ingredient)}
+                    say={say}
+                    showing={showing}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
           <AddTo
             here={here}
             found={found}

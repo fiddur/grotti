@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Typing } from './typed.ts'
 
-import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
+import { afterChange, asSent, goingFrom, textIn, toSend, typedInto } from './typed.ts'
 
 export const useTyped = ({
   now,
@@ -46,6 +46,7 @@ export const useTyped = ({
 
   return {
     value: textIn(typing, now),
+    going: goingFrom(typing, now),
     write: (text: string) => put(typedInto(latest.current, text, now)),
     drop: () => put(undefined),
     save,

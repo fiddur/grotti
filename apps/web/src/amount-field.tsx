@@ -1,7 +1,7 @@
 import type { Quantity } from '@grotti/shared'
 
 import { readQuantity } from '@grotti/shared'
-import { useId, useState } from 'preact/hooks'
+import { useId, useLayoutEffect, useState } from 'preact/hooks'
 
 import type { Here } from './here.ts'
 
@@ -13,17 +13,21 @@ export const AmountField = ({
   label,
   now,
   small = false,
+  is_faint = false,
   onAmount,
+  onGoing,
 }: {
   here: Here
   label: string
   now: string
   small?: boolean
+  is_faint?: boolean
   onAmount: (quantity: Quantity | null) => void
+  onGoing?: (text: string | undefined) => void
 }) => {
   const [isWrong, setWrong] = useState(false)
   const problem = useId()
-  const { value, write, save } = useTyped({
+  const { value, going, write, save } = useTyped({
     now,
     send: (text) => {
       const quantity = text === '' ? null : readQuantity(text)
@@ -36,10 +40,12 @@ export const AmountField = ({
     onSame: () => setWrong(false),
   })
 
+  useLayoutEffect(() => onGoing?.(going), [going])
+
   return (
     <form
       data-saves
-      class={small ? 'small-amount' : undefined}
+      class={[small ? 'small-amount' : '', is_faint ? 'faint' : ''].join(' ').trim() || undefined}
       onSubmit={(event) => {
         event.preventDefault()
         save()

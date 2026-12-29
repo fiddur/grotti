@@ -124,7 +124,12 @@
   text-align: center;
 }
 
-.ingredients {
+.ingredients h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.ingredients ul {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -214,6 +219,10 @@
   padding: 16px;
   border-radius: 12px;
   background: var(--page);
+}
+
+.add-to > .added {
+  flex: 1 1 100%;
 }
 
 .add-to .field {

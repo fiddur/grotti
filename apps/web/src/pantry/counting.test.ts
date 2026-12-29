@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Counted } from './counting.ts'
 
-import { createCounting } from './counting.ts'
+import { createCounting, levelShown } from './counting.ts'
 
 const some = (...amounts: Quantity[]): Pick<Stock, 'level' | 'amounts'> => ({ level: 'some', amounts })
 
@@ -80,5 +80,23 @@ describe('counting', () => {
 
     expect(choose('some', some(kilos(1), { amount: 2, unit: 'påsar' }))).toBe(false)
     expect(sent).toEqual([])
+  })
+})
+
+describe('the level that is shown', () => {
+  it('is what the amount that is written will make it', () => {
+    expect(levelShown('out', { text: '2 dl', over: 'out' })).toBe('some')
+    expect(levelShown('plenty', { text: '2 dl', over: 'plenty' })).toBe('some')
+    expect(levelShown('not_counted', { text: '2 dl', over: 'not_counted' })).toBe('some')
+    expect(levelShown('some', { text: '0', over: 'some' })).toBe('out')
+  })
+
+  it('stays as it is until something that can be read is written', () => {
+    expect(levelShown('out', undefined)).toBe('out')
+    expect(levelShown('out', { text: 'half a', over: 'out' })).toBe('out')
+  })
+
+  it('is what somebody has said since then', () => {
+    expect(levelShown('plenty', { text: '0', over: 'some' })).toBe('plenty')
   })
 })

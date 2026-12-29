@@ -1,6 +1,7 @@
 import type { ListSummary, Recipe } from '@grotti/shared'
+import type { RefObject } from 'preact'
 
-import { useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
@@ -48,6 +49,26 @@ const useSameId = () => {
   }
 }
 
+const useSamePlace = (buttons: RefObject<HTMLElement>, when: unknown): void => {
+  const topOf = () => buttons.current?.lastElementChild?.getBoundingClientRect().top
+  const before = topOf()
+
+  useLayoutEffect(() => {
+    const now = topOf()
+    if (before === undefined || now === undefined) return
+    scrollBy(0, now - before)
+    const missing = Math.round((topOf() ?? before) - before)
+    const page = buttons.current?.closest<HTMLElement>('.content')
+    if (missing <= 0 || !page) return
+    page.style.minHeight = `${page.offsetHeight + missing}px`
+    scrollBy(0, missing)
+
+    return () => {
+      page.style.minHeight = ''
+    }
+  }, [when])
+}
+
 export const AddTo = ({
   here: { say, household, households, live },
   found: { recipe },
@@ -81,6 +102,8 @@ export const AddTo = ({
   const { idFor, forget } = useSameId()
   const doing = useDoing(say)
   const picked = rows.filter(({ is_picked }) => is_picked)
+  const buttons = useRef<HTMLDivElement>(null)
+  useSamePlace(buttons, added)
   const is_every = picked.length === rows.length
 
   const labelOf = ({ name, household_id }: ListSummary): string => {
@@ -132,53 +155,16 @@ export const AddTo = ({
   }
 
   return (
-    <>
-      <form
-        class="add-to"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (doing.busy || is_waiting || picked.length === 0) return
-          void doing.run(add, adding)
-        }}
-      >
-        <Choice
-          label={say('recipe_put_on')}
-          value={list_id}
-          options={[
-            ...lists.map((list) => ({ value: list.id, label: labelOf(list) })),
-            { value: NEW_LIST, label: say('recipe_new_list') },
-          ]}
-          busy={doing.busy}
-          onValue={(next) => {
-            setAdded(undefined)
-            onList(next)
-          }}
-        />
-        {list_id === NEW_LIST ? (
-          <TextField
-            label={say('recipe_list_name')}
-            value={new_name}
-            onValue={setNewName}
-            required
-            autocomplete="off"
-          />
-        ) : null}
-        <div class="buttons">
-          {!is_every ? (
-            <Button onClick={() => pickAll(true)}>{say('recipe_tick_all')}</Button>
-          ) : rows.every(({ is_short }) => is_short) ? (
-            <Button onClick={() => pickAll(false)}>{say('recipe_tick_none')}</Button>
-          ) : (
-            <Button onClick={pickShort}>{say('recipe_tick_short')}</Button>
-          )}
-          <Button look="main" type="submit" busy={doing.busy || is_waiting} off={picked.length === 0}>
-            {picked.length === 0 ? say('recipe_add_none') : say('recipe_add', { count: picked.length })}
-          </Button>
-        </div>
-        {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
-      </form>
+    <form
+      class="add-to"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (doing.busy || is_waiting || picked.length === 0) return
+        void doing.run(add, adding)
+      }}
+    >
       {added === undefined ? null : (
-        <p class="told added" role="status">
+        <p class="told added" role="status" data-still="added from the recipe">
           <span>
             <Icon name="tick" />{' '}
             {say('recipe_added', {
@@ -189,6 +175,41 @@ export const AddTo = ({
           <a href={`/lists/${added.list.id}`}>{say('recipe_open_list')}</a>
         </p>
       )}
-    </>
+      <Choice
+        label={say('recipe_put_on')}
+        value={list_id}
+        options={[
+          ...lists.map((list) => ({ value: list.id, label: labelOf(list) })),
+          { value: NEW_LIST, label: say('recipe_new_list') },
+        ]}
+        busy={doing.busy}
+        onValue={(next) => {
+          setAdded(undefined)
+          onList(next)
+        }}
+      />
+      {list_id === NEW_LIST ? (
+        <TextField
+          label={say('recipe_list_name')}
+          value={new_name}
+          onValue={setNewName}
+          required
+          autocomplete="off"
+        />
+      ) : null}
+      <div class="buttons" ref={buttons} data-still="add from the recipe">
+        {!is_every ? (
+          <Button onClick={() => pickAll(true)}>{say('recipe_tick_all')}</Button>
+        ) : rows.every(({ is_short }) => is_short) ? (
+          <Button onClick={() => pickAll(false)}>{say('recipe_tick_none')}</Button>
+        ) : (
+          <Button onClick={pickShort}>{say('recipe_tick_short')}</Button>
+        )}
+        <Button look="main" type="submit" busy={doing.busy || is_waiting} off={picked.length === 0}>
+          {picked.length === 0 ? say('recipe_add_none') : say('recipe_add', { count: picked.length })}
+        </Button>
+      </div>
+      {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
+    </form>
   )
 }

@@ -1,4 +1,5 @@
 import type { Thing } from '@grotti/shared'
+import type { ComponentChildren } from 'preact'
 
 import { hasId, nameKey, namesBeside } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
@@ -18,6 +19,7 @@ import { isNamed } from '../lists/suggestions.ts'
 import { keptBetween } from '../lists/words.ts'
 import { Page } from '../page.tsx'
 import { Segmented } from '../segmented.tsx'
+import { useWindow } from '../use-window.ts'
 import { AddDialog } from './add.tsx'
 import { ByPlace, PlaceCard } from './by-place.tsx'
 import { ThingTable } from './by-thing.tsx'
@@ -101,6 +103,8 @@ const Found = ({
 
 const VIEW = 'grotti_pantry_view'
 
+const useNarrow = () => useWindow('(max-width: 1000px)')
+
 const isKnownAtHome = ({ stock, always_at_home }: Thing): boolean => stock.length > 0 || always_at_home
 
 const Rooms = ({
@@ -126,6 +130,37 @@ const Rooms = ({
         {one === undefined ? say('every_room') : one === '' ? say('no_room') : one}
       </button>
     ))}
+  </div>
+)
+
+const Finding = ({
+  here,
+  wanted,
+  onWanted,
+  views,
+  rooms,
+  room,
+  onRoom,
+}: Parameters<typeof Rooms>[0] & {
+  wanted: string
+  onWanted: (wanted: string) => void
+  views: ComponentChildren
+}) => (
+  <div class="find-in-pantry">
+    <search class="where-is-it">
+      <TextField
+        label={here.say('where_is_it')}
+        type="search"
+        value={wanted}
+        onValue={onWanted}
+        placeholder={here.say(useNarrow() ? 'where_is_it' : 'search_pantry')}
+        autocomplete="off"
+      />
+    </search>
+    <div class="what-to-show">
+      {views}
+      {rooms.length < 2 ? null : <Rooms here={here} rooms={rooms} room={room} onRoom={onRoom} />}
+    </div>
   </div>
 )
 
@@ -170,52 +205,47 @@ const Filled = ({ here, pantry }: { here: Here; pantry: ShownPantry }) => {
   const kept = pantry.things.filter((thing) => thing.kept !== null)
   const [first_kept] = useState(() => kept.map(({ id }) => id))
   const isFirst = (thing: Thing) => first_kept.some((id) => hasId(thing, id))
+  const isNarrow = useNarrow()
+  const views = (
+    <Segmented
+      label={say('how_to_show')}
+      value={view}
+      options={[
+        { value: 'place', label: say('by_place') },
+        { value: 'thing', label: say('by_thing') },
+      ]}
+      onValue={(chosen) => {
+        localStorage.setItem(VIEW, chosen)
+        setView(chosen)
+        setWanted('')
+      }}
+    />
+  )
 
   return (
     <Page
       title={say('pantry')}
       actions={
         <>
-          <Segmented
-            label={say('how_to_show')}
-            value={view}
-            options={[
-              { value: 'place', label: say('by_place') },
-              { value: 'thing', label: say('by_thing') },
-            ]}
-            onValue={(chosen) => {
-              localStorage.setItem(VIEW, chosen)
-              setView(chosen)
-              setWanted('')
-            }}
-          />
-          <Button onClick={() => route('/pantry/count')}>{say('count_place')}</Button>
-          <Button look="main" icon="plus" onClick={() => setAdding({ name: '' })}>
-            {say('add_to_pantry')}
+          {isNarrow ? null : views}
+          <Button label={say('count_place')} onClick={() => route('/pantry/count')}>
+            {say(isNarrow ? 'count_short' : 'count_place')}
+          </Button>
+          <Button icon="plus" label={say('add_to_pantry')} onClick={() => setAdding({ name: '' })}>
+            {say(isNarrow ? 'add' : 'add_to_pantry')}
           </Button>
         </>
       }
     >
-      <div class="find-in-pantry">
-        <search class="where-is-it">
-          <TextField
-            label={say('where_is_it')}
-            type="search"
-            value={wanted}
-            onValue={setWanted}
-            placeholder={say('search_pantry')}
-            autocomplete="off"
-          />
-        </search>
-        {isSearching || rooms.length < 2 ? null : (
-          <Rooms
-            here={here}
-            rooms={rooms}
-            room={room}
-            onRoom={(one) => keepRoom(one === undefined ? [] : [one])}
-          />
-        )}
-      </div>
+      <Finding
+        here={here}
+        wanted={wanted}
+        onWanted={setWanted}
+        views={isNarrow && !isSearching ? views : null}
+        rooms={isSearching ? [] : rooms}
+        room={room}
+        onRoom={(one) => keepRoom(one === undefined ? [] : [one])}
+      />
       {isSearching ? (
         <Found
           {...all}

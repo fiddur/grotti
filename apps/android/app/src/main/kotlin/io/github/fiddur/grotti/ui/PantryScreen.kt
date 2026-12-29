@@ -7,12 +7,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -35,7 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -112,7 +116,7 @@ fun PantryTab(
     household: Household,
     lead: FromPantry,
     modifier: Modifier,
-    top: @Composable () -> Unit,
+    top: @Composable (actions: @Composable () -> Unit) -> Unit,
 ) {
     val now by account.here(household.id) { pantryNow(household.id) }
     val shown = now?.shown
@@ -123,8 +127,8 @@ fun PantryTab(
         key(isEmpty) {
             Box(Modifier.missedWhenPushed(isLate)) {
                 when {
-                    shown == null -> TopAnd(top) { item { if (now != null) Said(readingText(account)) } }
-                    isEmpty -> EmptyPantry(account, shown, now?.listToPutAway, lead, top)
+                    shown == null -> TopAnd({ top {} }) { item { if (now != null) Said(readingText(account)) } }
+                    isEmpty -> EmptyPantry(account, shown, now?.listToPutAway, lead) { top {} }
                     else -> now?.let { Filled(phone, account, shown, it, lead, top) }
                 }
             }
@@ -140,7 +144,7 @@ fun TopAnd(top: @Composable () -> Unit, order: Any? = null, search: String = "",
     LazyColumn(
         Modifier.fillMaxSize().missingWhatJustMoved(place, order, search),
         state = place,
-        contentPadding = PaddingValues(bottom = 96.dp + LocalCovered.current),
+        contentPadding = PaddingValues(bottom = 24.dp + LocalCovered.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "top") { top() }
@@ -351,7 +355,7 @@ private fun Filled(
     shown: ShownPantry,
     now: PantryNow,
     lead: FromPantry,
-    top: @Composable () -> Unit,
+    top: @Composable (actions: @Composable () -> Unit) -> Unit,
 ) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isByThing by phone.isPantryByThing.collectAsStateWithLifecycle()
@@ -386,8 +390,12 @@ private fun Filled(
     val firstKept = remember(householdId) { allKept.map { it.id } }
     val (kept, keptLater) = allKept.partition { thing -> firstKept.any(thing::hasId) }
 
+    val header: @Composable () -> Unit = {
+        top { Actions(onCount = { lead.open(PantryPage.CountWhich(householdId)) }, onAdd = { adding = ToAdd() }) }
+    }
+
     Box(Modifier.fillMaxSize()) {
-        TopAnd(top, listOf(isSearching, kept, keptLater, things, rows.map { it.key }), wanted) {
+        TopAnd(header, listOf(isSearching, kept, keptLater, things, rows.map { it.key }), wanted) {
             item(key = "search") {
                 Field(
                     wanted,
@@ -400,12 +408,8 @@ private fun Filled(
                 )
             }
             if (!isSearching) {
+                item(key = "view") { View(shown, isByThing, phone::showPantryByThing, room, onRoom = { look.room = it }) }
                 if (kept.isNotEmpty()) item(key = "kept") { NeedsALook(kept, now.me, all.onThing) }
-                item(key = "view") {
-                    View(shown, isByThing, phone::showPantryByThing, room, onRoom = { look.room = it }) {
-                        lead.open(PantryPage.CountWhich(householdId))
-                    }
-                }
             } else {
                 item(key = "space") { Box(Modifier.padding(top = 12.dp)) }
             }
@@ -426,7 +430,6 @@ private fun Filled(
                 }
             }
         }
-        MainAction(stringResource(R.string.add_to_pantry), Modifier.align(Alignment.BottomEnd)) { adding = ToAdd() }
     }
     adding?.let { AddToPantry(shown, it, showing, make, order::puts) { adding = null } }
 }
@@ -438,20 +441,51 @@ private fun View(
     onByThing: (Boolean) -> Unit,
     room: String?,
     onRoom: (String?) -> Unit,
-    onCount: () -> Unit,
-) = Column(wide.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Segments(
-        listOf(false to stringResource(R.string.by_place), true to stringResource(R.string.by_thing)),
-        isByThing,
-        Modifier.fillMaxWidth(),
-        onChoose = onByThing,
-    )
-    if (shown.rooms.size > 1) {
-        val rooms = shown.rooms.map { it to it.ifEmpty { stringResource(R.string.no_room) } }
-
-        Chips(listOf(null to stringResource(R.string.every_room)) + rooms, room, onChoose = onRoom)
+) {
+    val views: @Composable (Modifier) -> Unit = { modifier ->
+        Segments(
+            listOf(false to stringResource(R.string.by_place), true to stringResource(R.string.by_thing)),
+            isByThing,
+            modifier,
+            onChoose = onByThing,
+        )
     }
-    PlainButton(stringResource(R.string.count_place), onCount, Modifier.fillMaxWidth().missedWhenPushed(), icon = Icons.check)
+    val chips: @Composable (Modifier) -> Unit = { modifier ->
+        if (shown.rooms.size > 1) {
+            val rooms = shown.rooms.map { it to it.ifEmpty { stringResource(R.string.no_room) } }
+
+            Chips(listOf(null to stringResource(R.string.every_room)) + rooms, room, modifier, end = 16.dp, onChoose = onRoom)
+        }
+    }
+    val row = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+
+    if (LocalDensity.current.fontScale > LARGE_TEXT) {
+        Column(row, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            views(Modifier.fillMaxWidth().padding(end = 16.dp))
+            chips(Modifier)
+        }
+    } else {
+        Row(row, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            views(Modifier.width(IntrinsicSize.Max))
+            chips(Modifier.weight(1f))
+        }
+    }
+}
+
+/** From here the ways to look at the pantry do not have room beside each other. */
+private const val LARGE_TEXT = 1.3f
+
+private val ROOMY = 700.dp
+
+/** What someone does with the pantry as a whole. */
+@Composable
+private fun Actions(onCount: () -> Unit, onAdd: () -> Unit) {
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+    Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TopAction(Icons.count, stringResource(R.string.count_place), width >= ROOMY, onCount)
+        TopAction(Icons.plus, stringResource(R.string.add_to_pantry), width >= ROOMY, onAdd)
+    }
 }
 
 private val starters = listOf(

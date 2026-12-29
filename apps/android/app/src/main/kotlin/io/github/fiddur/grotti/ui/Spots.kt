@@ -83,8 +83,8 @@ private fun OneSpot(spot: String, isChosen: Boolean, onChoose: () -> Unit) =
         Modifier
             .widthIn(min = 60.dp)
             .clip(shape)
-            .background(if (isChosen) colors.highlight else colors.surface)
-            .border(1.dp, if (isChosen) colors.highlight else colors.fieldBorder, shape)
+            .background(if (isChosen) colors.chip else colors.surface)
+            .border(if (isChosen) CHOSEN else 1.dp, if (isChosen) colors.controlOn else colors.fieldBorder, shape)
             .selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
             .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp, vertical = 6.dp),

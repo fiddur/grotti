@@ -97,8 +97,8 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
 
     val onIca = { lead.openSettings(SettingsPage.MyIca) }
 
-    val header: @Composable () -> Unit = {
-        Header(account, { lead.openSettings(SettingsPage.MyAccount) }) {
+    val header: @Composable (@Composable () -> Unit) -> Unit = { actions ->
+        Header(account, { lead.openSettings(SettingsPage.MyAccount) }, actions) {
             val isTitled = tab == Tab.RECIPES || (tab == Tab.PANTRY && overview?.households.orEmpty().size < 2)
             if (isTitled) Title(stringResource(tab.label)) else HouseholdTitle(account, overview, stringResource(tab.label))
         }
@@ -136,9 +136,9 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
             else -> Text(readingText(account), color = colors.textSoft)
         }
     }
-    val top: @Composable () -> Unit = {
+    val top: @Composable (@Composable () -> Unit) -> Unit = { actions ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            header()
+            header(actions)
             Column(wide) { notices() }
         }
     }
@@ -146,17 +146,13 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
     val content: @Composable (WindowInsetsSides, Modifier) -> Unit = { sides, modifier ->
         val inside = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
 
-        val hasAction = when (tab) {
-            Tab.LISTS -> isComplete && overview?.groups.orEmpty().isNotEmpty()
-            Tab.PANTRY -> chosen != null
-            else -> false
-        }
+        val hasAction = tab == Tab.LISTS && isComplete && overview?.groups.orEmpty().isNotEmpty()
 
         Box(modifier.missedWhereItLay(lying)) {
             CompositionLocalProvider(LocalCovered provides covered.height) {
                 when (tab) {
                     Tab.LISTS -> {
-                        Scrolled(header, inside, covered.height, lists)
+                        Scrolled({ header {} }, inside, covered.height, lists)
                         if (hasAction) {
                             MainAction(
                                 stringResource(R.string.new_list),
@@ -167,7 +163,7 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
                     }
 
                     Tab.PANTRY -> if (chosen == null) {
-                        Scrolled(header, inside, covered.height) {
+                        Scrolled({ header {} }, inside, covered.height) {
                             notices()
                             if (isComplete) NoPantry(lead) else Text(readingText(account), color = colors.textSoft)
                         }
@@ -182,10 +178,10 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
                         onOpen = { lead.openPantry(PantryPage.OneRecipe(it.sourceId, it.id)) },
                         onByggvir = { lead.openSettings(SettingsPage.MyByggvir) },
                         inside,
-                        top,
+                        top = { top {} },
                     )
 
-                    Tab.HOUSEHOLD -> Scrolled(header, inside, covered.height, household)
+                    Tab.HOUSEHOLD -> Scrolled({ header {} }, inside, covered.height, household)
                 }
             }
             OnTop(
@@ -231,12 +227,13 @@ private fun NoPantry(lead: FromHome) = Column(verticalArrangement = Arrangement.
 }
 
 @Composable
-private fun Header(account: Account, onAccount: () -> Unit, title: @Composable () -> Unit) =
+private fun Header(account: Account, onAccount: () -> Unit, actions: @Composable () -> Unit, title: @Composable () -> Unit) =
     Row(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 12.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) { title() }
+        actions()
         AccountButton(account, onAccount)
     }
 

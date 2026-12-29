@@ -214,8 +214,21 @@ const shop = async (page: Page) => {
   )
   await page.getByLabel('Put them on').selectOption({ label: 'New list' })
   await write(page, 'Name of the new list', 'Till gröten')
+  const groups = await page.locator('.ingredients h3').allTextContents()
+  ok(groups.join() === 'Short,You have these', `what is short comes first (${groups.join()})`)
+  const adding = page.locator('.add-to button[type=submit]')
+  const before = await adding.boundingBox()
   await press(page, 'Add 1 thing')
   await page.getByText('1 thing is now on Till gröten.').waitFor()
+  const [strip, after] = [await page.locator('.added').boundingBox(), await adding.boundingBox()]
+  ok(
+    strip !== null && strip.y >= 0 && strip.y + strip.height <= (after?.y ?? 0),
+    'it says what was added above the button, where it shows',
+  )
+  ok(
+    Math.abs((after?.y ?? 0) - (before?.y ?? 0)) < 2,
+    `the button stays under the finger (${before?.y}, ${after?.y})`,
+  )
   const link = await page.getByRole('link', { name: 'Open the list' }).getAttribute('href')
   await milkFor(page, link?.split('/').at(-1) ?? '')
 }

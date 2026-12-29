@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,14 @@ class AmountHeld(state: MutableState<AmountWritten>, private val now: String, pr
         return count
     }
 
+    /** The level to show for [stock], which follows what is written until somebody has said something else. */
+    @Composable
+    fun levelOf(stock: Stock): StockLevel {
+        val over = remember(written) { stock.level }
+
+        return if (over == stock.level) written.levelOver(stock.level, now) else stock.level
+    }
+
     fun empty() {
         written = written.emptied(now)
     }
@@ -77,9 +86,15 @@ fun holdingAmount(now: String, onAmount: (Quantity?) -> Unit): AmountHeld {
     return held
 }
 
-/** With [about] it is a narrow one in a row that says what it is about. */
+/** With [about] it is a narrow one in a row that says what it is about. It is [isFaint] when there is nothing to tell of. */
 @Composable
-fun AmountField(held: AmountHeld, label: String, modifier: Modifier = Modifier, about: String? = null) {
+fun AmountField(
+    held: AmountHeld,
+    label: String,
+    modifier: Modifier = Modifier,
+    about: String? = null,
+    isFaint: Boolean = false,
+) {
     val focus = LocalFocusManager.current
     val shape = if (about == null) Modifier.fillMaxWidth() else Modifier.width(118.dp).semantics { contentDescription = about }
 
@@ -92,6 +107,7 @@ fun AmountField(held: AmountHeld, label: String, modifier: Modifier = Modifier, 
             placeholder = label.takeIf { about != null },
             longest = LONGEST_AMOUNT,
             isWrong = held.written.isWrong,
+            isFaint = isFaint,
             onEnter = { focus.clearFocus() },
         )
         if (held.written.isWrong && about == null) Problem(stringResource(R.string.amount_wrong))

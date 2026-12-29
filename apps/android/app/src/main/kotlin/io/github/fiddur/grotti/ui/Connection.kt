@@ -99,6 +99,7 @@ fun messages(
         at.also { account.cutOffAt = if (contact.isCutOff) at else null }
     }
     val forgetSent: () -> Unit = { scope.launch { account.live.forgetSent() } }
+    val asksToNotify = contact.isCutOff && waiting > 0 && asksToNotify(phone)
     fun late(key: String, show: @Composable () -> Unit) = Message(key, isLate = true, show)
     val connection = when {
         contact.isCutOff -> late("cut off") {
@@ -106,7 +107,7 @@ fun messages(
                 stringResource(if (contact == Contact.NO_CONNECTION) R.string.no_connection else R.string.server_away),
                 stringResource(R.string.saved_on_phone),
                 waiting,
-                shrinksAt = cutOffAt + A_MOMENT.inWholeMilliseconds,
+                shrinksAt = if (asksToNotify) cutOffAt else cutOffAt + A_MOMENT.inWholeMilliseconds,
             )
         }
 
@@ -126,7 +127,7 @@ fun messages(
             .map { Message("notice ${it.id}") { NoticeCard(account, it, onOpen, onDeleted, onIca) } }
             .toTypedArray(),
         refused?.let { late("refused") { RefusedCard(account, it) } },
-        if (contact.isCutOff && waiting > 0 && asksToNotify(phone)) late("notify") { AskToNotify(phone) } else null,
+        if (asksToNotify) late("notify") { AskToNotify(phone) } else null,
         connection,
     )
 }
@@ -166,7 +167,7 @@ private fun Strongly(first: String?, rest: String) = Text(
     },
 )
 
-/** From [shrinksAt] only the most important is left, so that it does not cover the page all the time. */
+/** From [shrinksAt] only the most important is left, so that it does not cover the page all the time, nor beside a question. */
 @Composable
 private fun CutOff(title: String, text: String, waiting: Int, shrinksAt: Long? = null) {
     fun left() = shrinksAt?.let { it - SystemClock.elapsedRealtime() }

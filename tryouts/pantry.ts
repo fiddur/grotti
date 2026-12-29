@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
@@ -6,17 +6,18 @@ import {
   add,
   backToList,
   chooseInMenu,
-  chooseToMerge,
   connect,
   cut,
   group,
   inGroup,
   inSection,
+  inThingMenu,
   makeList,
   merge,
   nameField,
   openItem,
   openList,
+  pickToMerge,
   remove,
   thing,
   tick,
@@ -94,6 +95,74 @@ const namesFitOnTablet = async (ok: Ok, page: Page, names: string) => {
   await untilStill(page)
 }
 
+const amountsBesideNames = async (ok: Ok, page: Page) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const rows = await page.locator('.to-put').evaluateAll((all) =>
+    all.map((row) => {
+      const edge = (part: string) => row.querySelector(part)?.getBoundingClientRect() ?? new DOMRect()
+
+      return edge('.bought').left >= edge('.grow').right && edge('select').top >= edge('.bought').bottom
+    }),
+  )
+  ok(rows.length > 0 && rows.every(Boolean), 'on a phone, the amount is beside the name and the place below')
+  if (before !== null) await page.setViewportSize(before)
+  await untilStill(page)
+}
+
+const ON_PHONES = [390, 320]
+
+const topOfPantry = async (ok: Ok, { page }: Shopper) => {
+  const before = page.viewportSize()
+  await openPantry(page)
+  for (const width of ON_PHONES) {
+    await page.setViewportSize({ width, height: 700 })
+    const boxOf = async (what: Locator) =>
+      (await what.boundingBox()) ?? { x: width, y: 700, width: 0, height: 0 }
+    const button = (name: string) => boxOf(page.getByRole('button', { name, exact: true }))
+    const [count, add_one, by_thing] = [
+      await button('Count a place'),
+      await button('Add to pantry'),
+      await button('By thing'),
+    ]
+    const field = await boxOf(page.getByLabel('Where is it?'))
+    const rows = [count.y, field.y, by_thing.y, 260]
+    ok(
+      count.y === add_one.y &&
+        add_one.x + add_one.width <= width &&
+        rows.every((y, at) => at === 0 || y > (rows[at - 1] ?? 0)),
+      `what is done with the pantry has room in three rows at ${width} px`,
+    )
+  }
+  if (before !== null) await page.setViewportSize(before)
+  await untilStill(page)
+}
+
+const outAndSome = async (ok: Ok, { page }: Shopper) => {
+  await openThing(page, 'milk')
+  const level = (name: string) => stockCard(page, 'Fridge').getByRole('button', { name, exact: true })
+  const isAt = (name: string) =>
+    stockCard(page, 'Fridge').getByRole('button', { name, exact: true, pressed: true }).waitFor()
+  const was = await amountIn(page, 'Fridge').inputValue()
+  await untilStill(page)
+  await level('Out').click()
+  await isAt('Out')
+  await has(page, 'Fridge', '')
+  await amountIn(page, 'Fridge').fill('1 l')
+  await isAt('Some')
+  await level('Out').click()
+  await isAt('Out')
+  await has(page, 'Fridge', '')
+  await countIn(page, 'Fridge', was)
+  await isAt('Some')
+  await has(page, 'Fridge', was)
+  await amountIn(page, 'Fridge').fill('0')
+  await isAt('Out')
+  await countIn(page, 'Fridge', was)
+  await isAt('Some')
+  ok(true, 'Out empties the amount, and what is written there says at once if there is some')
+}
+
 const LONG_NAME = 'wholegrain spelt flour from the mill for Grönsaksbuljongtärningar'
 
 const wordsHoldInTable = async (ok: Ok, page: Page) => {
@@ -169,6 +238,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   )
   await page.getByText('300 g there already').waitFor()
   await namesFitOnTablet(ok, page, '.to-put .grow')
+  await amountsBesideNames(ok, page)
   await page.getByLabel('Amount of almond flour').fill('half a')
   await untilStill(page)
   await page.getByRole('button', { name: 'Put 4 in the pantry' }).click()
@@ -334,7 +404,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await stockCard(page, 'Chest freezer').getByRole('button', { name: 'Used up', exact: true }).click()
   await isOut.waitFor()
   await openThing(page, 'almond flour')
-  await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()
+  await inThingMenu(page, 'Remove almond flour from the pantry')
   await page.getByText('almond flour is no longer in the pantry').waitFor()
   await openThing(olle.page, 'almond flour')
   await olle.page.getByLabel('Write a comment').fill('This is for the cake.')
@@ -356,7 +426,7 @@ const oneThing = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await openThing(page, 'porridge rice')
   await isOut.waitFor()
   await openThing(page, 'almond flour')
-  await page.getByRole('button', { name: 'Remove almond flour from the pantry' }).click()
+  await inThingMenu(page, 'Remove almond flour from the pantry')
   await untilStill(page)
   await page.getByRole('button', { name: 'Bring it back' }).click()
   await page.getByRole('heading', { level: 1, name: 'almond flour', exact: true }).waitFor()
@@ -370,7 +440,8 @@ const oneOfTwo = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await addToPantry(page, 'tinned tomatoes', '2 cans', 'Larder')
   await openThing(olle.page, 'tinned tomatoes')
   await openThing(page, 'crushed tomatoes')
-  await chooseToMerge(page, 'tinned tomatoes')
+  await inThingMenu(page, 'Merge with another')
+  await pickToMerge(page, 'tinned tomatoes')
   await page.getByText('It becomes crushed tomatoes, 5 cans.').waitFor()
   await shoot(page, 'merge-things')
   await merge(page)
@@ -580,6 +651,8 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await oneThing(ok, shoot, ...people)
   await oneOfTwo(ok, shoot, ...people)
   await toAList(ok, people[0])
+  await outAndSome(ok, people[0])
+  await topOfPantry(ok, people[0])
   await inTwoLanguages(ok, shoot, ...people)
   await alwaysAtHome(ok, ...people)
   await sameForBoth(ok, ...people)
