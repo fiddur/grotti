@@ -18,11 +18,11 @@ export const releases: Release[] = [
         en: 'When you write an amount for something that is out, it shows at once that there is some. While something is out, the field for the amount is dimmed',
       },
       {
-        sv: 'Det du har valt, till exempel en vy, ett rum eller hur mycket det finns, är grönt med en kant i både Androidappen och på webben. Det gula är kvar för det viktigaste på sidan',
+        sv: 'Det du har valt, till exempel en vy, ett rum eller hur mycket det finns, är grönt med en kant både i Androidappen och på webben. Det gula är kvar för det viktigaste på sidan',
         en: 'What you have chosen, such as a view, a room or how much there is, is green with an edge both in the Android app and on the web. The yellow is kept for what matters most on the page',
       },
       {
-        sv: 'När du lägger varor i skafferiet på telefonens webbläsare står mängden bredvid namnet, med platsen under, som i Androidappen',
+        sv: 'När du lägger varor i skafferiet i telefonens webbläsare står mängden bredvid namnet, med platsen under, som i Androidappen',
         en: 'When you put things in the pantry in the browser of a phone, the amount is beside the name and the place below, as in the Android app',
       },
       {

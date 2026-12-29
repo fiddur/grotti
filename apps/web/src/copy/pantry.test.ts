@@ -428,3 +428,20 @@ it('keeps what is done to new things that are put away before their new section 
     [{ amount: 500, unit: 'g' }],
   ])
 })
+
+it('keeps what was chosen right after an amount, also within the same millisecond', async () => {
+  const { elin, thing_id, larder } = await startTwo()
+  elin.state.is_online = false
+  const count = (counted: { level: 'some'; amount: number; unit: string } | { level: 'out' }): Making => ({
+    operation: 'set_stock',
+    input: { thing_id, place_id: larder, ...counted },
+  })
+  await elin.make(count({ level: 'some', amount: 200, unit: 'g' }))
+  await elin.make(count({ level: 'out' }))
+  const levels = () => elin.thing('Grötris')?.stock.map(({ level }) => level)
+
+  expect(levels()).toEqual(['out'])
+  elin.state.is_online = true
+  await elin.catchUp()
+  expect(levels()).toEqual(['out'])
+})

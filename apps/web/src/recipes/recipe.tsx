@@ -9,7 +9,7 @@ import {
   showQuantity,
   statusOf,
 } from '@grotti/shared'
-import { useLayoutEffect, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
@@ -21,6 +21,7 @@ import { useAnswer } from '../use.ts'
 import { AddTo, NEW_LIST } from './add-to.tsx'
 import { HaveIt } from './have-it.tsx'
 import { comparing, reading, telling } from './problems.ts'
+import { useSamePlace } from './same-place.ts'
 import { useLatest } from './use-latest.ts'
 
 type Ingredient = Recipe['ingredients'][number]
@@ -269,14 +270,24 @@ const Ingredients = ({
     ...row,
     above: rows.slice(0, at).flatMap((one) => one.compared ?? []),
   }))
+  const last = useRef(compared)
+  if (!is_unknown) last.current = compared
+  const short_ids = last.current?.compared.ingredients.filter(isShort).map(({ id }) => id)
+  const inGroup = (is_short: boolean) =>
+    with_above.filter(({ ingredient: { id } }) => short_ids?.includes(id) === is_short)
   const groups =
-    compared === undefined
+    short_ids === undefined
       ? [{ title: undefined, inside: with_above }]
       : [
-          { title: say('recipe_short_ones'), inside: with_above.filter(({ is_short }) => is_short) },
-          { title: say('recipe_there_ones'), inside: with_above.filter(({ is_short }) => !is_short) },
+          { title: say('recipe_short_ones'), inside: inGroup(true) },
+          { title: say('recipe_there_ones'), inside: inGroup(false) },
         ].filter(({ inside }) => inside.length > 0)
-  useSameFocus(groups.flatMap(({ inside }) => inside.map(({ ingredient }) => ingredient.id)).join(' '))
+  const order = groups
+    .map(({ title = '', inside }) => [title, ...inside.map(({ ingredient }) => ingredient.id)].join(' '))
+    .join(' ')
+  useSameFocus(order)
+  const form = useRef<HTMLFormElement>(null)
+  useSamePlace(form, () => false)
 
   return (
     <section class="card recipe">
@@ -332,6 +343,7 @@ const Ingredients = ({
             onList={(next) => change({ list_id: next })}
             servings={servings}
             rows={rows}
+            form={form}
             is_waiting={is_waiting || is_unknown}
             pickAll={pickAll}
             pickShort={() => setPicks({})}

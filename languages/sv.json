@@ -457,7 +457,7 @@
     "recipe_enough_home": "Räcker, {amount} finns hemma",
     "recipe_short": "{short} saknas, {amount} finns ({places})",
     "recipe_short_home": "{short} saknas, {amount} finns hemma",
-    "recipe_short_shared": "{short} saknas, en del går åt till raderna ovanför",
+    "recipe_short_shared": "{short} saknas, en del går åt till andra rader",
     "recipe_some": "Finns ({places}), oklart hur mycket",
     "recipe_some_home": "Finns hemma, oklart hur mycket",
     "recipe_some_amount": "{amount} finns ({places})",

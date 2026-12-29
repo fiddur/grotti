@@ -74,7 +74,7 @@
   cursor: pointer;
 }
 
-.choose-chips button:hover {
+.choose-chips button:hover:not([aria-pressed='true']) {
   background: var(--hover);
 }
 
@@ -970,6 +970,7 @@ main > .kept-choice {
     flex: 1;
     flex-wrap: nowrap;
     min-width: 0;
+    align-items: center;
     padding: 3px 2px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -977,8 +978,10 @@ main > .kept-choice {
 
   .what-to-show .choose-chips button {
     flex: none;
-    max-width: 80%;
-    overflow-wrap: normal;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .with-back {
@@ -1057,8 +1060,10 @@ main > .kept-choice {
 
   .choose-chips button {
     flex: none;
-    max-width: 80%;
-    overflow-wrap: normal;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .what-to-show .choose-chips {

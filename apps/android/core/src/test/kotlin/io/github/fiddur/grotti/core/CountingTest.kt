@@ -76,6 +76,16 @@ class CountingTest {
     }
 
     @Test
+    fun `what was sent says nothing of the level any more when that becomes another`() {
+        val (sent) = AmountWritten("").write("0").done("")
+
+        assertEquals(StockLevel.OUT, sent.levelOver(StockLevel.SOME, ""))
+        assertEquals(AmountWritten(""), sent.followLevel(""))
+        assertEquals(StockLevel.SOME, sent.followLevel("").levelOver(StockLevel.SOME, ""))
+        assertEquals(AmountWritten("").write("2"), AmountWritten("").write("2").followLevel(""))
+    }
+
+    @Test
     fun `the level stays until something that can be read is written`() {
         val empty = AmountWritten("")
 

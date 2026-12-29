@@ -25,6 +25,9 @@ export const levelShown = (level: Stock['level'], going: Going | undefined): Sto
   return quantity === undefined ? level : countInput(quantity).level
 }
 
+export const isUnreadable = (going: Going | undefined): boolean =>
+  going !== undefined && readAmount(going.text) === undefined
+
 export const createCounting = (save: (counted: Counted) => Promise<void>) => {
   const state: { saving: { counted: Counted } | undefined } = { saving: undefined }
 

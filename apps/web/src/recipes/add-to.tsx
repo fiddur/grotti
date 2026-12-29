@@ -1,7 +1,7 @@
 import type { ListSummary, Recipe } from '@grotti/shared'
 import type { RefObject } from 'preact'
 
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
@@ -11,6 +11,7 @@ import { Button, Choice, Problem, TextField } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { useDoing } from '../use.ts'
 import { adding, telling } from './problems.ts'
+import { useSamePlace } from './same-place.ts'
 
 export const NEW_LIST = 'new'
 
@@ -49,26 +50,6 @@ const useSameId = () => {
   }
 }
 
-const useSamePlace = (buttons: RefObject<HTMLElement>, when: unknown): void => {
-  const topOf = () => buttons.current?.lastElementChild?.getBoundingClientRect().top
-  const before = topOf()
-
-  useLayoutEffect(() => {
-    const now = topOf()
-    if (before === undefined || now === undefined) return
-    scrollBy(0, now - before)
-    const missing = Math.round((topOf() ?? before) - before)
-    const page = buttons.current?.closest<HTMLElement>('.content')
-    if (missing <= 0 || !page) return
-    page.style.minHeight = `${page.offsetHeight + missing}px`
-    scrollBy(0, missing)
-
-    return () => {
-      page.style.minHeight = ''
-    }
-  }, [when])
-}
-
 export const AddTo = ({
   here: { say, household, households, live },
   found: { recipe },
@@ -77,6 +58,7 @@ export const AddTo = ({
   onList,
   servings,
   rows,
+  form,
   is_waiting,
   pickAll,
   pickShort,
@@ -90,6 +72,7 @@ export const AddTo = ({
   onList: (list_id: string) => void
   servings: number
   rows: readonly Picked[]
+  form: RefObject<HTMLFormElement>
   is_waiting: boolean
   pickAll: (is_picked: boolean) => void
   pickShort: () => void
@@ -102,8 +85,13 @@ export const AddTo = ({
   const { idFor, forget } = useSameId()
   const doing = useDoing(say)
   const picked = rows.filter(({ is_picked }) => is_picked)
-  const buttons = useRef<HTMLDivElement>(null)
-  useSamePlace(buttons, added)
+  const last_added = useRef(added)
+  useSamePlace(form, () => {
+    const is_new = last_added.current !== added
+    last_added.current = added
+
+    return is_new
+  })
   const is_every = picked.length === rows.length
 
   const labelOf = ({ name, household_id }: ListSummary): string => {
@@ -157,6 +145,7 @@ export const AddTo = ({
   return (
     <form
       class="add-to"
+      ref={form}
       onSubmit={(event) => {
         event.preventDefault()
         if (doing.busy || is_waiting || picked.length === 0) return
@@ -197,7 +186,7 @@ export const AddTo = ({
           autocomplete="off"
         />
       ) : null}
-      <div class="buttons" ref={buttons} data-still="add from the recipe">
+      <div class="buttons" data-still="add from the recipe">
         {!is_every ? (
           <Button onClick={() => pickAll(true)}>{say('recipe_tick_all')}</Button>
         ) : rows.every(({ is_short }) => is_short) ? (

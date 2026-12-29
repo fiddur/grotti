@@ -457,7 +457,7 @@
     "recipe_enough_home": "Enough, {amount} at home",
     "recipe_short": "Short by {short}, {amount} in {places}",
     "recipe_short_home": "Short by {short}, {amount} at home",
-    "recipe_short_shared": "Short by {short}, the rows above use some of it",
+    "recipe_short_shared": "Short by {short}, other rows use some of it",
     "recipe_some": "Some in {places}, amount not noted",
     "recipe_some_home": "Some at home, amount not noted",
     "recipe_some_amount": "{amount} in {places}",

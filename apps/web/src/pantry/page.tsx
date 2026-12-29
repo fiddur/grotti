@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 
 import { hasId, nameKey, namesBeside } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
-import { useMemo, useState } from 'preact/hooks'
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -117,21 +117,32 @@ const Rooms = ({
   rooms: readonly string[]
   room: string | undefined
   onRoom: (room: string | undefined) => void
-}) => (
-  <div class="choose-chips" role="group" aria-label={say('room')}>
-    {[undefined, ...rooms].map((one) => (
-      <button
-        key={one ?? 'all'}
-        type="button"
-        data-still={one === undefined ? 'every room' : `room ${one}`}
-        aria-pressed={one === room}
-        onClick={() => onRoom(one)}
-      >
-        {one === undefined ? say('every_room') : one === '' ? say('no_room') : one}
-      </button>
-    ))}
-  </div>
-)
+}) => {
+  const all = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const chosen = all.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+    const shown = all.current?.getBoundingClientRect()
+    if (chosen !== undefined && shown !== undefined && chosen.right > shown.right) {
+      all.current?.scrollBy(chosen.right - shown.right, 0)
+    }
+  }, [])
+
+  return (
+    <div class="choose-chips" role="group" aria-label={say('room')} ref={all}>
+      {[undefined, ...rooms].map((one) => (
+        <button
+          key={one ?? 'all'}
+          type="button"
+          data-still={one === undefined ? 'every room' : `room ${one}`}
+          aria-pressed={one === room}
+          onClick={() => onRoom(one)}
+        >
+          {one === undefined ? say('every_room') : one === '' ? say('no_room') : one}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 const Finding = ({
   here,

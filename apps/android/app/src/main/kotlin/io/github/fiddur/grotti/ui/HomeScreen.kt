@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +73,8 @@ private enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
 private val WIDE = 600.dp
 
 private val ABOVE_ACTION = 76.dp
+
+private val SMALLEST_TITLE = 16.sp
 
 /** Where the tabs lead. */
 class FromHome(
@@ -100,7 +103,13 @@ fun HomeScreen(phone: Phone, account: Account, address: String, lead: FromHome) 
     val header: @Composable (@Composable () -> Unit) -> Unit = { actions ->
         Header(account, { lead.openSettings(SettingsPage.MyAccount) }, actions) {
             val isTitled = tab == Tab.RECIPES || (tab == Tab.PANTRY && overview?.households.orEmpty().size < 2)
-            if (isTitled) Title(stringResource(tab.label)) else HouseholdTitle(account, overview, stringResource(tab.label))
+            val isBesideActions = tab == Tab.PANTRY
+
+            if (isTitled) {
+                Title(stringResource(tab.label), isOneLine = isBesideActions)
+            } else {
+                HouseholdTitle(account, overview, stringResource(tab.label), isBesideActions)
+            }
         }
     }
     val update = asked?.update ?: Update.None
@@ -257,8 +266,15 @@ private fun AccountButton(account: Account, onOpen: () -> Unit) {
 }
 
 @Composable
-fun Title(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.semantics { heading() }, style = Type.title)
+fun Title(text: String, modifier: Modifier = Modifier, isOneLine: Boolean = false) =
+    Text(
+        text,
+        modifier.semantics { heading() },
+        style = Type.title,
+        maxLines = if (isOneLine) 1 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = if (isOneLine) TextAutoSize.StepBased(SMALLEST_TITLE, Type.title.fontSize, 1.sp) else null,
+    )
 
 @Composable
 private fun BottomTabs(chosen: Tab, onPick: (Tab) -> Unit) =

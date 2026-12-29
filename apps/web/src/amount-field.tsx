@@ -12,6 +12,7 @@ export const AmountField = ({
   here: { say },
   label,
   now,
+  said,
   small = false,
   is_faint = false,
   onAmount,
@@ -20,6 +21,7 @@ export const AmountField = ({
   here: Here
   label: string
   now: string
+  said?: string
   small?: boolean
   is_faint?: boolean
   onAmount: (quantity: Quantity | null) => void
@@ -29,6 +31,7 @@ export const AmountField = ({
   const problem = useId()
   const { value, going, write, save } = useTyped({
     now,
+    said,
     send: (text) => {
       const quantity = text === '' ? null : readQuantity(text)
       setWrong(quantity === undefined)

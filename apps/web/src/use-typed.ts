@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Typing } from './typed.ts'
 
-import { afterChange, asSent, goingFrom, textIn, toSend, typedInto } from './typed.ts'
+import { afterChange, afterSaid, asSent, goingFrom, textIn, toSend, typedInto } from './typed.ts'
 
 export const useTyped = ({
   now,
+  said,
   send,
   onSame,
 }: {
   now: string
+  said?: string
   send: (text: string) => boolean
   onSame?: () => void
 }) => {
@@ -21,6 +23,7 @@ export const useTyped = ({
   }
 
   useEffect(() => put(afterChange(latest.current, now)), [now])
+  useEffect(() => put(afterSaid(latest.current)), [said])
 
   const save = () => {
     const text = toSend(latest.current, now)

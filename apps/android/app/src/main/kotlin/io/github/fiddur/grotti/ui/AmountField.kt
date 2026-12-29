@@ -75,12 +75,13 @@ class AmountHeld(state: MutableState<AmountWritten>, private val now: String, pr
 
 /** What is written is saved when someone is done with it, also by leaving the page. */
 @Composable
-fun holdingAmount(now: String, onAmount: (Quantity?) -> Unit): AmountHeld {
+fun holdingAmount(now: String, level: StockLevel? = null, onAmount: (Quantity?) -> Unit): AmountHeld {
     val state = rememberSaveable(stateSaver = inBundle) { mutableStateOf(AmountWritten(now)) }
     val held = AmountHeld(state, now, onAmount)
     val latest by rememberUpdatedState(held)
 
     LaunchedEffect(now) { state.value = state.value.follow(now) }
+    LaunchedEffect(level) { state.value = state.value.followLevel(now) }
     LifecycleStartEffect(Unit) { onStopOrDispose { latest.save() } }
 
     return held

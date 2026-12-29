@@ -480,11 +480,13 @@ private val ROOMY = 700.dp
 /** What someone does with the pantry as a whole. */
 @Composable
 private fun Actions(onCount: () -> Unit, onAdd: () -> Unit) {
-    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val density = LocalDensity.current
+    val width = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val isRoomy = width >= ROOMY * density.fontScale
 
     Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TopAction(Icons.count, stringResource(R.string.count_place), width >= ROOMY, onCount)
-        TopAction(Icons.plus, stringResource(R.string.add_to_pantry), width >= ROOMY, onAdd)
+        TopAction(Icons.count, stringResource(R.string.count_place), isRoomy, onCount)
+        TopAction(Icons.plus, stringResource(R.string.add_to_pantry), isRoomy, onAdd)
     }
 }
 

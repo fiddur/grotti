@@ -66,7 +66,7 @@ data class ToAdd(val name: String = "", val placeId: String? = null, val spot: S
 
 @Composable
 fun holdingStock(thingId: String, stock: Stock, showing: Showing, make: Make, onCount: () -> Unit = {}): AmountHeld =
-    holdingAmount(showQuantities(stock.amounts, showing)) { amount ->
+    holdingAmount(showQuantities(stock.amounts, showing), stock.level) { amount ->
         onCount()
         make { pantry.countIfThere(thingId, stock.placeId, countOf(amount)) }
     }

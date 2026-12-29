@@ -20,6 +20,9 @@ data class AmountWritten(
     /** When the amount becomes [now]. */
     fun follow(now: String): AmountWritten = if (text == settled || text.trim() == now) AmountWritten(now) else this
 
+    /** When the level becomes another. What was sent has done its work then, but what is being written stays. */
+    fun followLevel(now: String): AmountWritten = if (text == settled && isSent) AmountWritten(now) else this
+
     fun write(text: String): AmountWritten = copy(text = text)
 
     /** When they are done with it. What is to be sent comes with it, and is null when nothing is. */

@@ -212,23 +212,29 @@ const shop = async (page: Page) => {
     (await page.getByRole('checkbox', { checked: true }).count()) === 1,
     'only what is short is ticked from the start',
   )
+  const adding = page.locator('.add-to button[type=submit]')
+  const topOfAdding = async () => (await adding.boundingBox())?.y ?? 0
+  await adding.scrollIntoViewIfNeeded()
+  const first = await topOfAdding()
+  await page.getByLabel('Put them on').focus()
   await page.getByLabel('Put them on').selectOption({ label: 'New list' })
+  await page.getByLabel('Name of the new list').waitFor()
+  ok(
+    Math.abs((await topOfAdding()) - first) < 2,
+    `the button stays when another list is chosen (${first}, ${await topOfAdding()})`,
+  )
   await write(page, 'Name of the new list', 'Till gröten')
   const groups = await page.locator('.ingredients h3').allTextContents()
   ok(groups.join() === 'Short,You have these', `what is short comes first (${groups.join()})`)
-  const adding = page.locator('.add-to button[type=submit]')
-  const before = await adding.boundingBox()
+  const before = await topOfAdding()
   await press(page, 'Add 1 thing')
   await page.getByText('1 thing is now on Till gröten.').waitFor()
-  const [strip, after] = [await page.locator('.added').boundingBox(), await adding.boundingBox()]
+  const [strip, after] = [await page.locator('.added').boundingBox(), await topOfAdding()]
   ok(
-    strip !== null && strip.y >= 0 && strip.y + strip.height <= (after?.y ?? 0),
+    strip !== null && strip.y >= 0 && strip.y + strip.height <= after,
     'it says what was added above the button, where it shows',
   )
-  ok(
-    Math.abs((after?.y ?? 0) - (before?.y ?? 0)) < 2,
-    `the button stays under the finger (${before?.y}, ${after?.y})`,
-  )
+  ok(Math.abs(after - before) < 2, `the button stays under the finger (${before}, ${after})`)
   const link = await page.getByRole('link', { name: 'Open the list' }).getAttribute('href')
   await milkFor(page, link?.split('/').at(-1) ?? '')
 }

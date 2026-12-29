@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Counted } from './counting.ts'
 
-import { createCounting, levelShown } from './counting.ts'
+import { createCounting, isUnreadable, levelShown } from './counting.ts'
 
 const some = (...amounts: Quantity[]): Pick<Stock, 'level' | 'amounts'> => ({ level: 'some', amounts })
 
@@ -94,6 +94,12 @@ describe('the level that is shown', () => {
   it('stays as it is until something that can be read is written', () => {
     expect(levelShown('out', undefined)).toBe('out')
     expect(levelShown('out', { text: 'half a', over: 'out' })).toBe('out')
+  })
+
+  it('knows an amount that cannot be read, which stays in the field', () => {
+    expect(isUnreadable({ text: 'half a', over: 'out' })).toBe(true)
+    expect(isUnreadable({ text: '', over: 'out' })).toBe(false)
+    expect(isUnreadable(undefined)).toBe(false)
   })
 
   it('is what somebody has said since then', () => {

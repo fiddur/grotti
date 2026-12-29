@@ -14,7 +14,7 @@ import { amountIn } from '../lists/words.ts'
 import { Segmented } from '../segmented.tsx'
 import { placeOptions } from './add.tsx'
 import { amountInput, readAmount } from './amounts.ts'
-import { createCounting, levelShown } from './counting.ts'
+import { createCounting, isUnreadable, levelShown } from './counting.ts'
 import { SpotButton, SpotField } from './spots.tsx'
 import { placeName, whoDid } from './words.ts'
 
@@ -47,7 +47,7 @@ export const useCounting = ({
     write,
     choose: (wanted: Parameters<typeof choose>[0]): boolean => {
       const isChosen = choose(wanted, stock)
-      if (isChosen) setTimesChosen((times) => times + 1)
+      if (isChosen && (wanted !== 'some' || !isUnreadable(going))) setTimesChosen((times) => times + 1)
 
       return isChosen
     },
@@ -98,6 +98,7 @@ export const StockAmount = ({
     small={small}
     is_faint={counting.level === 'out'}
     now={amountIn(here, household_id, stock.amounts)}
+    said={stock.level}
     onAmount={(quantity) => {
       counting.write(quantity)
       onCounted?.()

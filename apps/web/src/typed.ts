@@ -17,6 +17,8 @@ export const textIn = (typing: Typing, now: string): string => typing?.text ?? n
 export const afterChange = (typing: Typing, now: string): Typing =>
   typing !== undefined && typing.is_sent && typing.before !== now ? undefined : typing
 
+export const afterSaid = (typing: Typing): Typing => (typing?.is_sent === true ? undefined : typing)
+
 export const toSend = (typing: Typing, now: string): string | undefined => {
   if (typing === undefined || typing.is_sent) return undefined
   const text = typing.text.trim()

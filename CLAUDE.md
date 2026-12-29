@@ -219,7 +219,7 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   meanwhile, and what asks whether it has moved asks for its place on the page, not on the screen.
 - Nothing may move just as someone taps it. What a button turns into has the same size and place, and what is folded out comes
   below what was pressed. `tryouts/pantry.ts` measures it.
-- What is chosen among several, such as a view, a room or how much there is, has the color `chip` with an edge of
+- What is chosen among buttons beside each other, such as a view, a room or how much there is, has the color `chip` with an edge of
   `control-on`, in both apps. `accent` is for the one button that matters most on a page.
 - What there is follows the amount as it is written, before it is saved: an amount means that there is some, and "Out"
   empties it (`levelShown` in `pantry/counting.ts`, `levelOver` in `core/Counting.kt`).
