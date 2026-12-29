@@ -6,6 +6,10 @@ const isTablet = navigator.userAgent.includes('Linux') && navigator.maxTouchPoin
 
 export const isAndroid = navigator.userAgent.includes('Android') || isTablet
 
+export const isIos =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
+
 export const OpenApp = ({
   say,
   server,

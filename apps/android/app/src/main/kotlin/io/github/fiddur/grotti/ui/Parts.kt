@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -91,6 +93,7 @@ fun PlainButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    edge: Color = colors.line,
 ) =
     OutlinedButton(
         onClick = onClick,
@@ -98,11 +101,26 @@ fun PlainButton(
         enabled = enabled,
         shape = buttonShape,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
-        border = BorderStroke(1.5.dp, colors.line),
+        border = BorderStroke(1.5.dp, edge),
     ) {
         if (icon != null) Drawing(icon, Modifier.padding(end = 8.dp))
         Text(text, style = Type.strong, textAlign = TextAlign.Center)
     }
+
+@Composable
+private fun DangerButton(text: String, onClick: () -> Unit, enabled: Boolean) =
+    Button(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 50.dp),
+        enabled = enabled,
+        shape = buttonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.danger,
+            contentColor = colors.onPerson,
+            disabledContainerColor = colors.sunken,
+            disabledContentColor = colors.textSoft,
+        ),
+    ) { Text(text, style = Type.strong, textAlign = TextAlign.Center) }
 
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
@@ -329,8 +347,16 @@ fun Ask(
             problem?.let { Problem(it) }
         }
     },
-    confirmButton = { PlainButton(yes, onYes, enabled = !isBusy) },
-    dismissButton = { MainButton(no, onNo, enabled = !isBusy) },
+    confirmButton = {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DangerButton(yes, onYes, enabled = !isBusy)
+            PlainButton(no, onNo, enabled = !isBusy, edge = colors.fieldBorder)
+        }
+    },
     shape = RoundedCornerShape(14.dp),
     containerColor = colors.surface,
     titleContentColor = colors.text,
