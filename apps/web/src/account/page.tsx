@@ -7,9 +7,11 @@ import type { Here } from '../here.ts'
 
 import { call } from '../api.ts'
 import { Button, Choice, Form, Problem, TextField } from '../form.tsx'
+import { Icon } from '../icons.tsx'
 import { knownLang, langOptions } from '../language.ts'
 import { Card, Page } from '../page.tsx'
 import { useSignOut } from '../sign-out.tsx'
+import { usePhone } from '../use-phone.ts'
 import { useDoing } from '../use.ts'
 import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
@@ -75,6 +77,7 @@ const You = ({ here }: { here: Here }) => {
 export const AccountPage = ({ here }: { here: Here }) => {
   const { say, me, state, live } = here
   const doing = useDoing(say)
+  const isPhone = usePhone()
   const { signOut, question } = useSignOut({ live, say, onOut: () => location.assign('/sign-in') })
 
   return (
@@ -82,22 +85,30 @@ export const AccountPage = ({ here }: { here: Here }) => {
       title={me.name}
       text={say('account_text')}
       actions={
-        <Button icon="leave" busy={doing.busy} onClick={() => void doing.run(signOut)}>
-          {say('sign_out')}
-        </Button>
+        <>
+          {isPhone && me.role !== 'user' ? (
+            <a class="button plain" href="/server">
+              <Icon name="server" />
+              {say('server')}
+            </a>
+          ) : null}
+          <Button icon="leave" busy={doing.busy} onClick={() => void doing.run(signOut)}>
+            {say('sign_out')}
+          </Button>
+        </>
       }
     >
       {doing.problem === undefined ? null : <Problem>{doing.problem}</Problem>}
       {question}
       <div class="columns">
         <div>
-          {state.offers_android_app ? <PhoneCard here={here} /> : null}
           <You here={here} />
-          <ByggvirCard lang={here.lang} say={say} />
-          <IcaCard here={here} />
+          <Ways here={here} />
+          {state.offers_android_app ? <PhoneCard here={here} /> : null}
         </div>
         <div>
-          <Ways here={here} />
+          <ByggvirCard lang={here.lang} say={say} />
+          <IcaCard here={here} />
           <ConnectedApps lang={here.lang} say={say} />
         </div>
       </div>

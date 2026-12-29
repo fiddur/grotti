@@ -61,7 +61,7 @@ const Source = ({
   const is_connected = state === 'connected'
 
   return (
-    <li class="source">
+    <li class="source" data-still={`source ${id}`}>
       <div class="row">
         <strong class="grow">{shortAddress(address)}</strong>
         <span class={is_connected ? 'chip' : 'chip warning'}>
@@ -164,7 +164,7 @@ export const ByggvirCard = ({ lang, say }: { lang: Lang; say: Say }) => {
   if (answer.state === 'waiting') return null
   if (answer.state === 'failed') {
     return (
-      <Card title="Byggvir">
+      <Card title="Byggvir" still="byggvir card">
         <Problem>{say('load_failed')}</Problem>
       </Card>
     )
@@ -173,7 +173,7 @@ export const ByggvirCard = ({ lang, say }: { lang: Lang; say: Say }) => {
   if (!can_connect && sources.length === 0) return null
 
   return (
-    <Card title="Byggvir" text={say('byggvir_text')}>
+    <Card still="byggvir card" title="Byggvir" text={say('byggvir_text')}>
       {answered === undefined ? null : <Answered answer={answered} say={say} />}
       {sources.length === 0 ? null : (
         <ul class="rows">

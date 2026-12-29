@@ -14,6 +14,7 @@ import { planMeals } from './needs.ts'
 import { loadsNewVersion } from './new-version.ts'
 import { lookAfterPantry } from './pantry.ts'
 import { choosePicture } from './picture.ts'
+import { untilStill } from './shopping.ts'
 
 export const ok = (held: boolean, what: string) => {
   if (!held) throw new Error(`Tryout failed: ${what}`)
@@ -67,6 +68,12 @@ export const heading = (page: Page, name: string | RegExp) =>
 
 export const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: true }).click()
+
+export const pressStill = async (page: Page, name: string) => {
+  await page.getByRole('button', { name, exact: true }).waitFor()
+  await untilStill(page)
+  await press(page, name)
+}
 
 export const write = (page: Page, label: string, text: string) =>
   page.getByLabel(label, { exact: true }).fill(text)
@@ -337,11 +344,13 @@ const letAppIn = async (page: Page, shoot: Walking['shoot'], { base }: Server) =
   })
   ok(tokens.ok(), 'the app is connected')
   await page.goto('/account')
+  await page.getByRole('link', { name: 'Change Byggvir' }).waitFor()
+  await untilStill(page)
   await page.getByRole('link', { name: 'Change Byggvir' }).click()
   await heading(page, 'Byggvir')
   await press(page, 'Save')
   await heading(page, 'Elin')
-  await press(page, 'Remove Byggvir')
+  await pressStill(page, 'Remove Byggvir')
   await press(page, 'Remove')
   await page.getByRole('link', { name: 'Change Byggvir' }).waitFor({ state: 'detached' })
   ok(true, 'the app can be changed and removed on the account page')
@@ -375,9 +384,28 @@ const getApp = async ({ shoot, open }: Walking, page: Page, { has_app }: Server)
   )
   await inPhone.context.close()
   await page.goto('/account')
-  await press(page, 'Show the code')
+  await pressStill(page, 'Show the code')
   await page.locator('.qr').waitFor()
   await shoot(page, 'phone-code', wideLight)
+  await onOnesOwnPhone(open, page)
+}
+
+const onOnesOwnPhone = async (open: Walking['open'], signedIn: Page) => {
+  const { context, page } = await open(phoneDark, await signedIn.context().storageState())
+  const offer = page.locator('main a[href="/app"].row')
+  await page.goto('/')
+  await offer.waitFor()
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Don’t suggest the app again' }).click()
+  await offer.waitFor({ state: 'detached' })
+  await page.reload()
+  await page.getByRole('link', { name: 'Deleted lists' }).waitFor()
+  ok((await offer.count()) === 0, 'the offer of the app stays closed')
+  await page.goto('/account')
+  await page.getByRole('link', { name: 'Server', exact: true }).click()
+  await heading(page, 'Users')
+  ok(true, 'the server is reached from the account page on a phone')
+  await context.close()
 }
 
 const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) => {
@@ -386,7 +414,7 @@ const recover = async ({ openWithPasskeys }: Walking, { newSetupCode }: Server) 
   await write(page, 'Setup code', newSetupCode())
   await press(page, 'Sign in with the code')
   await heading(page, 'Elin')
-  await press(page, 'Add a passkey here')
+  await pressStill(page, 'Add a passkey here')
   await page.getByRole('dialog').getByRole('button', { name: 'Add a passkey here' }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   ok(

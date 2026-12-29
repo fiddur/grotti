@@ -1,3 +1,6 @@
+import type { Say } from '@grotti/shared'
+import type { ComponentChildren } from 'preact'
+
 import { useLocation } from 'preact-iso'
 import { useState } from 'preact/hooks'
 
@@ -8,6 +11,7 @@ import type { IconName } from '../icons.tsx'
 import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Button } from '../form.tsx'
+import { hasHiddenAppOffer, hideAppOffer } from '../here.ts'
 import { WaysIn } from '../household/without.tsx'
 import { Icon } from '../icons.tsx'
 import { InviteDialog } from '../invite.tsx'
@@ -15,6 +19,7 @@ import { Dial } from '../lists/dial.tsx'
 import { listGroups } from '../lists/mine.ts'
 import { NewList, NewListDialog } from '../lists/new-list.tsx'
 import { statusOf } from '../lists/words.ts'
+import { isIos } from '../open-app.tsx'
 import { Card, Page } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 
@@ -28,12 +33,44 @@ const Row = ({ icon, title, text }: { icon: IconName; title: string; text: strin
   </>
 )
 
-const RowLink = ({ href, ...row }: Parameters<typeof Row>[0] & { href: string }) => (
-  <li>
+const RowLink = ({
+  href,
+  still,
+  children,
+  ...row
+}: Parameters<typeof Row>[0] & { href: string; still: string; children?: ComponentChildren }) => (
+  <li data-still={`next ${still}`}>
     <a class="row" href={href}>
       <Row {...row} />
     </a>
+    {children}
   </li>
+)
+
+const useAppOffer = (is_on_server: boolean) => {
+  const [isHidden, setHidden] = useState(hasHiddenAppOffer)
+
+  return {
+    is_offered: is_on_server && !isIos && !isHidden,
+    hide: () => {
+      hideAppOffer()
+      setHidden(true)
+    },
+  }
+}
+
+const AppOffer = ({ say, onHide }: { say: Say; onHide: () => void }) => (
+  <RowLink
+    still="app"
+    href="/app"
+    icon="phone"
+    title={say('get_android_app')}
+    text={say('get_android_app_text')}
+  >
+    <button type="button" class="round" aria-label={say('hide_app_offer')} onClick={onHide}>
+      <Icon name="cross" />
+    </button>
+  </RowLink>
 )
 
 const NextSteps = ({ here }: { here: Here }) => {
@@ -45,14 +82,14 @@ const NextSteps = ({ here }: { here: Here }) => {
   const hasNoPlaces =
     runsIt && copy.households.some(({ id, places }) => id === household.id && places.length === 0)
   const hasOneWay = answer.state === 'ready' && answer.value.sign_ins.filter(({ works }) => works).length < 2
-  const hasApp = state.offers_android_app
-  if (!isAlone && !hasNoPlaces && !hasOneWay && !hasApp) return null
+  const app = useAppOffer(state.offers_android_app)
+  if (!isAlone && !hasNoPlaces && !hasOneWay && !app.is_offered) return null
 
   return (
     <Card title={say('next_steps')}>
       <ul class="rows">
         {isAlone ? (
-          <li>
+          <li data-still="next invite">
             <button type="button" class="row" onClick={() => setInviting(true)}>
               <Row icon="household" title={say('invite_those')} text={say('invite_those_text')} />
             </button>
@@ -60,22 +97,22 @@ const NextSteps = ({ here }: { here: Here }) => {
         ) : null}
         {hasNoPlaces ? (
           <RowLink
+            still="places"
             href="/pantry"
             icon="pantry"
             title={say('set_up_places')}
             text={say('set_up_places_text')}
           />
         ) : null}
-        {hasApp ? (
-          <RowLink
-            href="/app"
-            icon="phone"
-            title={say('get_android_app')}
-            text={say('get_android_app_text')}
-          />
-        ) : null}
+        {app.is_offered ? <AppOffer say={say} onHide={app.hide} /> : null}
         {hasOneWay ? (
-          <RowLink href="/account" icon="key" title={say('second_way')} text={say('second_way_text')} />
+          <RowLink
+            still="second way"
+            href="/account"
+            icon="key"
+            title={say('second_way')}
+            text={say('second_way_text')}
+          />
         ) : null}
       </ul>
       {isInviting && household !== undefined ? (

@@ -31,7 +31,7 @@ export const PhoneCard = ({ here: { say, state } }: { here: Here }) => {
   const isShown = link !== undefined && !isOld
 
   return (
-    <section class="card">
+    <section class="card" data-still="phone card">
       <div class="scan">
         {isShown ? <Qr text={link.url} label={say('phone')} /> : null}
         <div class="stack">
