@@ -262,7 +262,7 @@ private fun NextTime(item: Item, isAway: Boolean, isAmongLater: Boolean, make: M
 @Composable
 private fun NextTimeMark() =
     Row(
-        Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+        Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 1.5.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -294,34 +294,29 @@ private fun NameAndMore(
     mark: (@Composable () -> Unit)? = null,
 ) {
     val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
-    val room = if (below == null && recipes.isEmpty()) lineItWouldHave / 2 else 0.dp
+    val room = if (below == null && recipes.isEmpty() && mark == null) lineItWouldHave / 2 else 0.dp
 
     Column(modifier.padding(vertical = room)) {
-        val name: @Composable (Modifier) -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 item.name,
-                it,
+                Modifier.weight(1f),
                 color = if (isSoft) colors.textSoft else colors.text,
                 style = if (item.isTicked) Type.strong.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
             )
+            HowMuch(amount)
         }
-        val apart = Arrangement.spacedBy(10.dp)
-        if (mark == null) {
-            Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
-                name(Modifier.weight(1f))
-                HowMuch(amount)
-            }
-        } else {
-            FlowRow(horizontalArrangement = apart, itemVerticalAlignment = Alignment.CenterVertically) {
-                name(Modifier.weight(1f))
-                Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
-                    mark()
-                    HowMuch(amount)
-                }
+        if (below != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                mark?.invoke()
+                Small(below.text, below.icon, below.lines)
             }
         }
-        below?.let { Small(it.text, it.icon, it.lines) }
-        if (recipes.isNotEmpty()) Recipes(recipes)
+        if (recipes.isNotEmpty()) {
+            Recipes(recipes, mark.takeIf { below == null })
+        } else if (below == null) {
+            mark?.invoke()
+        }
     }
 }
 
@@ -428,12 +423,14 @@ private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
 
 /** What it is for. */
 @Composable
-private fun Recipes(labels: List<String>) =
+private fun Recipes(labels: List<String>, mark: (@Composable () -> Unit)?) =
     FlowRow(
         Modifier.padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
+        mark?.invoke()
         labels.forEach {
             Text(it, Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
         }

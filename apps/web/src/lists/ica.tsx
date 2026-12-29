@@ -31,7 +31,7 @@ export const IcaAgain = ({ here: { say, me, contact }, list: { ica_state, ica_th
   const isMine = ica_through?.id === me.id
 
   return (
-    <section class="ica-again" role="status">
+    <section class="ica-again" role="status" data-still="ica again">
       <Icon name="sync" />
       <strong class="grow">{isMine ? say('ica_again') : waitsFor(say, ica_through?.name)}</strong>
       {isMine ? (

@@ -32,6 +32,7 @@ private const val CREAM = "Grädde"
 private const val BREAD = "Tunnbröd"
 private const val SALT = "Flingsalt"
 private const val CHEESE = "Getost"
+private const val OIL = "Rapsolja med smak av smör"
 private const val WAIT = 30_000L
 private const val JUST_LONGER = 700L
 
@@ -199,6 +200,20 @@ class TripTest {
         runBlocking { olle.items.updateItem(listId, item(CHEESE).id, UpdateItemInput(sectionId = item(CREAM).sectionId)) }
         waitFor(R.string.section)
         assertEquals(merge, rule.onNode(hasText(say(R.string.merge))).fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun tellsAtHomeWhatIsForNextTime(): Unit = with(hands) {
+        runBlocking { elin.items.addItems(listId, AddItemsInput(listOf(NewItem(OIL, amount = 2.0, unit = "dl")))) }
+        signIn(phoneLink())
+        press(LIST)
+        waitFor(row(OIL))
+        runBlocking { olle.items.putOffItem(listId, item(OIL).id) }
+        waitFor(R.string.next_time)
+        listOf(OIL, "2 dl", say(R.string.next_time)).forEach {
+            rule.onNode(hasText(it), useUnmergedTree = true).assertIsDisplayed()
+        }
+        picture("list-next-time")
     }
 
     private fun Hands.startsToShop() {
