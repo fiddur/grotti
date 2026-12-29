@@ -213,8 +213,8 @@ server decides:
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved. If somebody else then uses up what was there without a place, without knowing that, what
   was moved there is used up too.
-- One of two things that have become one is removed, somebody counts what is there without a place, and then a place is
-  taken away. If the one that was removed comes back, what it had in that place is not there.
+- One of two things that have become one is removed, somebody counts, uses up or moves what is there without a place, and
+  then a place is taken away. If the one that was removed comes back, what it had in that place is not there.
 - Two people put the same item away with different amounts or places. The first one counts.
 - Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
   again. What there is comes out the same, but the mark may be missing.
