@@ -87,6 +87,7 @@ export const createList = (
     created_at: doing.at,
     deleted_at: null,
     deleted_by: null,
+    shopped_at: null,
   }
   changingSight(db, everyoneOn(db, row), doing, () => {
     db.insert(list).values(row).run()
@@ -340,7 +341,10 @@ export const changingList = (
   call: SignedInCall,
   list_id: string,
   run: (seen: SeenList) => Change[],
-  whenDeleted: (seen: SeenList) => Change[] = () => [],
+  {
+    whenDeleted = () => [],
+    isWorthTelling = true,
+  }: { whenDeleted?: (seen: SeenList) => Change[]; isWorthTelling?: boolean } = {},
 ): Written => {
   const { deps, viewer, made } = call
   const { db } = deps
@@ -349,7 +353,7 @@ export const changingList = (
     return writtenOf(run(seen).map((one) => shownIn(viewer, seen, one)))
   }
   if (made.seen === 'everything') throw refused('deleted', 'The list has been deleted')
-  tellWhoDeleted(call, seen.list)
+  if (isWorthTelling) tellWhoDeleted(call, seen.list)
 
   return writtenOf([...whenDeleted(seen).map((one) => shownIn(viewer, seen, one)), goneFor(call, list_id)])
 }

@@ -67,7 +67,7 @@ fun ScrolledPage(
     below: String = "",
     bottom: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) = FullPage(bottom) {
+) = FullPage(bottom = bottom) {
     PageHeader(title, below, onBack)
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),

@@ -243,6 +243,10 @@
     "count",
     "list"
   ],
+  "put_off_by": [
+    "who",
+    "when"
+  ],
   "recipe_added": [
     "count",
     "list"

@@ -277,7 +277,7 @@ private fun Hint(added: String) = Text(
  */
 @Composable
 fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit, onBack: () -> Unit) {
-    val found by account.here(listId) { open(listId) }
+    val found by account.opened(listId)
     val open = found ?: return
     val shown = open.shown
     val make = making(account)
@@ -297,7 +297,7 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
         }
     }
 
-    FullPage {
+    FullPage(Modifier.touchesShopping(account, listId, open.beganAt)) {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
             Said(stringResource(R.string.list_gone_or_hidden))
@@ -330,16 +330,17 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
                             make,
                             isElsewhere = false,
                             covered = 0.dp,
-                            onClear = {},
+                            onClear = null,
                             onPutAway = {},
                             onItem,
                             ids,
-                        ) {
-                            Column {
-                                Hint(added)
-                                if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
-                            }
-                        }
+                            first = Message("first") {
+                                Column {
+                                    Hint(added)
+                                    if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
+                                }
+                            },
+                        )
                     } else {
                         Column(
                             Modifier

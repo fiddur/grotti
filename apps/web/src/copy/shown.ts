@@ -241,6 +241,10 @@ const deedOn = (waiting: Waiting): { item_id: string | undefined; deed: ItemDeed
       return { item_id: waiting.input.item_id, deed: { did: 'ticked' } }
     case 'untick_item':
       return { item_id: waiting.input.item_id, deed: { did: 'unticked' } }
+    case 'put_off_item':
+      return { item_id: waiting.input.item_id, deed: { did: 'put_off' } }
+    case 'bring_back_item':
+      return { item_id: waiting.input.item_id, deed: { did: 'brought_back' } }
     case 'remove_item':
       return { item_id: waiting.input.item_id, deed: { did: 'removed' } }
     case 'resolve_kept':
@@ -369,6 +373,15 @@ const withHome = (item: Item, list: ListSummary, pantry: InPantry | undefined): 
 
 const asShown = ({ name_here: _, ...item }: Item, name: string): Item => ({ ...item, name })
 
+const shoppedAt = (copy: Copy, { shopped_at, id }: ListSummary): Pick<ListSummary, 'shopped_at'> => {
+  const times = unsentIn(copy).flatMap(({ operation, input, made_at }) =>
+    operation === 'start_shopping' && input.list_id === id ? [made_at] : [],
+  )
+  const latest = [...(shopped_at === undefined ? [] : [shopped_at]), ...times].toSorted().at(-1)
+
+  return latest === undefined ? {} : { shopped_at: latest }
+}
+
 const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly InPantry[]): ShownList => {
   const pantry = pantryOf(pantries, held)
   const isOther = (item: Item): boolean =>
@@ -380,7 +393,12 @@ const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly 
     .toSorted(compareAdded)
 
   return {
-    list: { ...held.list, left: items.filter(isLeft).length, ticked: items.filter(isTicked).length },
+    list: {
+      ...held.list,
+      ...shoppedAt(copy, held.list),
+      left: items.filter(isLeft).length,
+      ticked: items.filter(isTicked).length,
+    },
     sections: sectionsOf(copy, held),
     items,
     unsent: new Set(unsent),

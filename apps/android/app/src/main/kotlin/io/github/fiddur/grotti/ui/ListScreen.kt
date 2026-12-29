@@ -1,7 +1,6 @@
 package io.github.fiddur.grotti.ui
 
 import android.os.SystemClock
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,29 +8,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,18 +38,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,41 +61,42 @@ import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.FeedingApp
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.core.AboutList
 import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ENOUGH_AT_HOME
-import io.github.fiddur.grotti.core.Figures
-import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.JUST_ADDED
 import io.github.fiddur.grotti.core.ListRow
-import io.github.fiddur.grotti.core.Lists
 import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.NEEDS_A_LOOK
+import io.github.fiddur.grotti.core.NEXT_TIME
 import io.github.fiddur.grotti.core.RowsNow
-import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.StillRows
 import io.github.fiddur.grotti.core.TICKED_OFF
 import io.github.fiddur.grotti.core.Things
-import io.github.fiddur.grotti.core.Turns
 import io.github.fiddur.grotti.core.aboutFor
-import io.github.fiddur.grotti.core.adderOn
 import io.github.fiddur.grotti.core.clearable
+import io.github.fiddur.grotti.core.countedWhile
 import io.github.fiddur.grotti.core.figures
+import io.github.fiddur.grotti.core.folded
 import io.github.fiddur.grotti.core.hasAnyLeft
 import io.github.fiddur.grotti.core.hasSamePlaces
 import io.github.fiddur.grotti.core.icaWaitsFor
 import io.github.fiddur.grotti.core.isNeeded
-import io.github.fiddur.grotti.core.isSamePersonAs
+import io.github.fiddur.grotti.core.isPutOff
 import io.github.fiddur.grotti.core.isTicked
+import io.github.fiddur.grotti.core.itemsIn
 import io.github.fiddur.grotti.core.language
-import io.github.fiddur.grotti.core.reasons
+import io.github.fiddur.grotti.core.lastPutOff
 import io.github.fiddur.grotti.core.rowToKeep
 import io.github.fiddur.grotti.core.rows
-import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.sorted
+import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 
+/** [beganAt] is when someone started to shop from it with this phone, and null when nobody does. */
 data class OpenList(
     val shown: ShownList?,
     val household: Household?,
@@ -114,6 +104,8 @@ data class OpenList(
     val things: Things?,
     val readAt: Instant?,
     val me: Author?,
+    val beganAt: String? = null,
+    val knowsShopping: Boolean = true,
 ) {
     val hasPantry = things != null
 }
@@ -124,7 +116,9 @@ fun Account.open(listId: String): OpenList {
 
     val things = household?.let { lists.pantry.of(it.id)?.known }
 
-    return OpenList(shown, household, copy.hasRead(listId), things, copy.readAt, me)
+    val beganAt = lists.trips.on(listId)?.beganAt
+
+    return OpenList(shown, household, copy.hasRead(listId), things, copy.readAt, me, beganAt, copy.knowsShopping)
 }
 
 enum class InMenu { MENU, CLEAR, DELETE, LEAVE }
@@ -144,9 +138,10 @@ fun ListScreen(
     onDeleted: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val found by account.here(listId) { open(listId) }
+    val found by account.opened(listId)
     val open = found ?: return
     val shown = open.shown
+    val beganAt = open.beganAt
     val make = making(account)
     val offersIca by phone.offersIca.collectAsStateWithLifecycle()
     var inMenu by rememberSaveable { mutableStateOf<InMenu?>(null) }
@@ -155,20 +150,51 @@ fun ListScreen(
         open.household?.let { account.chooseHousehold(it.id) }
     }
 
-    FullPage(bottom = if (shown == null || !open.hasRead) null else ({ AddButton(onAdd) })) {
+    val present by account.live.here.collectAsStateWithLifecycle()
+    val about = shown?.list?.aboutFor(
+        open.me?.id,
+        present.find { it.listId == listId },
+        shown.items.count { it.kept != null },
+        nowFor(open),
+        isShopping = beganAt != null,
+    )
+    val card = if (shown == null || !open.hasRead) null else cartCard(shown, beganAt, about is AboutList.ShoppingNow)
+    val turn = turningShopping(open, listId, make)
+
+    FullPage(
+        Modifier.touchesShopping(account, listId, beganAt),
+        bottom = if (shown == null || card == null) null else ({
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AddButton(Modifier.weight(1f), onAdd)
+                val isMain = if (beganAt == null) !card.isShown else shown.countedWhile(beganAt).left == 0
+                ShopButton(beganAt != null, isMain, turn)
+            }
+        }),
+        greenTop = if (shown == null || beganAt == null) null else ({
+            ShoppingHeader(shown, beganAt, textOf(about ?: AboutList.Nothing, nowFor(open)).orEmpty(), onBack)
+        }),
+    ) {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
             Said(stringResource(R.string.list_gone_or_hidden))
             return@FullPage
         }
-        Header(account, open, shown, onMenu = { inMenu = InMenu.MENU }, onBack)
+        if (beganAt == null) Header(account, open, shown, about, onMenu = { inMenu = InMenu.MENU }, onBack)
         val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
         val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits)))
         val covered = remember { Covered() }
         val lying = remember { Lying(SystemClock::elapsedRealtime) }
-        if (told.first.isNotEmpty()) AboveTheList { Messages(told.first) }
+        if (told.first.isNotEmpty()) AboveTheList(if (beganAt == null) 0.dp else 12.dp) { Messages(told.first) }
         Box(Modifier.weight(1f).missedWhenItMoves().missedWhereItLay(lying)) {
-            if (open.hasRead) {
+            if (card != null) {
+                val scope = LocalContext.current.scope
+                val clear = { inMenu = InMenu.CLEAR }
+                val inCart = card.told?.let {
+                    Message("in the cart") { InTheCart(it, clear, onPutAway.takeIf { open.hasPantry }, card.close) }
+                }
+                val hint = Message("hint") {
+                    ShoppingHint { scope.launch { account.save { account.copy.haveShownShopping() } } }
+                }
                 ItemsOnList(
                     account,
                     open,
@@ -176,9 +202,12 @@ fun ListScreen(
                     make,
                     isElsewhere = inMenu != null,
                     covered.height,
-                    onClear = { inMenu = InMenu.CLEAR },
+                    onClear = clear.takeIf { beganAt == null && !card.isShown },
                     onPutAway,
                     onItem = { onItem(ToOpen.OnList(listId, it)) },
+                    inCart = inCart,
+                    onCartGone = card.close,
+                    first = hint.takeIf { beganAt != null && !open.knowsShopping },
                 )
             } else {
                 Said(readingText(account))
@@ -195,7 +224,7 @@ fun ListScreen(
 
 /** No more than a part of the screen, so that the list is always there. */
 @Composable
-private fun ColumnScope.AboveTheList(content: @Composable () -> Unit) {
+private fun ColumnScope.AboveTheList(top: Dp, content: @Composable () -> Unit) {
     val most = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.45f).toDp() }
 
     Column(
@@ -204,24 +233,29 @@ private fun ColumnScope.AboveTheList(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .heightIn(max = most)
             .verticalScroll(rememberScrollState())
-            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            .padding(start = 12.dp, top = top, end = 12.dp, bottom = 12.dp),
     ) { content() }
 }
 
 @Composable
-private fun Header(account: Account, open: OpenList, shown: ShownList, onMenu: () -> Unit, onBack: () -> Unit) {
+private fun Header(
+    account: Account,
+    open: OpenList,
+    shown: ShownList,
+    about: AboutList?,
+    onMenu: () -> Unit,
+    onBack: () -> Unit,
+) {
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val here by account.live.here.collectAsStateWithLifecycle()
     val now = nowFor(open)
-    val (list, _, items) = shown
-    val personId = open.me?.id
-    val present = here.find { it.listId == list.id }
-    val others = present?.here.orEmpty().filter { it.id != personId }
+    val list = shown.list
+    val others = here.find { it.listId == list.id }?.here.orEmpty().filter { it.id != open.me?.id }
     val readAt = open.readAt
-    val about = if (contact.isCutOff && readAt != null) {
+    val text = if (contact.isCutOff && readAt != null) {
         stringResource(R.string.last_updated, momentText(readAt, now))
     } else {
-        textOf(list.aboutFor(personId, present, items.count { it.kept != null }), now).orEmpty()
+        about?.let { textOf(it, now) }.orEmpty()
     }
 
     PageHeader(
@@ -238,20 +272,19 @@ private fun Header(account: Account, open: OpenList, shown: ShownList, onMenu: (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (others.isNotEmpty()) Avatars(others)
-            Text(about, style = Type.small, color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, style = Type.small, color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun AddButton(onAdd: () -> Unit) =
+private fun AddButton(modifier: Modifier, onAdd: () -> Unit) =
     Row(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .clip(RoundedCornerShape(10.dp))
             .border(1.dp, colors.fieldBorder, RoundedCornerShape(10.dp))
             .clickable(role = Role.Button, onClick = onAdd)
-            .heightIn(min = 52.dp)
+            .heightIn(min = 54.dp)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -264,8 +297,9 @@ private fun AddButton(onAdd: () -> Unit) =
 fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.textSoft)
 
 /**
- * While someone adds things there are only the rows after what is [first], and those with [added] ids, the last one first,
- * are at the top of them.
+ * While someone adds things there are only rows after what is [first], and those with [added] ids, the last one first, are at the top of them.
+ * What is told of what is [inCart] goes when the rows in the cart do. They can only be seen to from the rows with an
+ * [onClear].
  */
 @Composable
 fun ItemsOnList(
@@ -275,16 +309,18 @@ fun ItemsOnList(
     make: Make,
     isElsewhere: Boolean,
     covered: Dp,
-    onClear: () -> Unit,
+    onClear: (() -> Unit)?,
     onPutAway: () -> Unit,
     onItem: (itemId: String) -> Unit,
     added: List<String>? = null,
-    first: (@Composable () -> Unit)? = null,
+    inCart: Message? = null,
+    onCartGone: () -> Unit = {},
+    first: Message? = null,
 ) {
     val isAdding = added != null
+    val beganAt = open.beganAt
     val isFed = remember(shown) { shown.items.any { it.isNeeded } }
     val feeding = if (isAdding) emptyList() else shown.list.fedBy
-    val above = listOf(first != null, feeding.isNotEmpty()).count { it }
     val showing = showing(open.household?.measures)
     val contact by account.live.contact.collectAsStateWithLifecycle()
     val isWaiting = contact != null && contact != Contact.GOOD
@@ -293,23 +329,36 @@ fun ItemsOnList(
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
     val sections = shownSections(shown.sections, shown.list.language)
-    val sorted = remember(shown, sections, added) { shown.copy(sections = sections).sorted(added.orEmpty()).rows() }
-    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), place, isElsewhere)
-    val rows = placed.rows
+    val sorted = remember(shown, sections, added, beganAt) {
+        shown.copy(sections = sections).sorted(added.orEmpty(), beganAt).rows()
+    }
+    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), beganAt, place, isElsewhere)
+    var isUnfolded by rememberSaveable(beganAt) { mutableStateOf(false) }
+    val rows = remember(placed, isUnfolded) { placed.rows.folded(isUnfolded) }
+    val nothingLeft = !isAdding && !rows.hasAnyLeft()
+    val isGot = beganAt != null && shown.items.any { it.isTicked || it.lastPutOff != null }
+    val hasCart = placed.rows.any { it.group == TICKED_OFF }
+    if (inCart != null && !hasCart) SideEffect(onCartGone)
+    val tops = listOfNotNull(
+        inCart.takeIf { hasCart },
+        first,
+        if (feeding.isEmpty()) null else Message("fed by") { FedBy(feeding) },
+        if (!nothingLeft || !isGot) null else Message("nothing left") { NothingToGet(shown, beganAt.orEmpty()) },
+    )
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
-            if (placed.hasLanded) {
+            if (placed.hasLanded || placed.hasTurned) {
                 place.requestScrollToItem(0)
             } else if (!hasSamePlaces(before, rows)) {
                 val touchedAt = touched[0].takeIf { it != NOT_TOUCHED }
                 rowToKeep(place.layoutInfo.spots(), before, rows, touchedAt)
-                    ?.let { place.requestScrollToItem(it.at + above, -it.top) }
+                    ?.let { place.requestScrollToItem(it.at + tops.size, -it.top) }
             }
             before = rows
         }
     }
-    val order = Triple(feeding.isEmpty(), rows.map { it.key to it.group }, rows.hasAnyLeft())
+    val order = Triple(tops.map { it.key }, rows.map { it.key to it.group }, nothingLeft)
     val touches = Modifier.missingWhatJustMoved(place, order) {
         touched[0] = it
         still.touch()
@@ -318,13 +367,27 @@ fun ItemsOnList(
     LazyColumn(
         touches,
         state = place,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp + covered),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            top = if (beganAt == null || (tops.isEmpty() && rows.firstOrNull() is ListRow.Heading)) 0.dp else 12.dp,
+            end = 12.dp,
+            bottom = 24.dp + covered,
+        ),
     ) {
-        if (first != null) item(key = "first") { first() }
-        if (feeding.isNotEmpty()) item(key = "fed by") { FedBy(feeding) }
+        items(tops, key = { it.key }, contentType = { it.key }) {
+            val isBeforeHeading = it === tops.last() && rows.firstOrNull() is ListRow.Heading
+            Box(Modifier.padding(bottom = if (isAdding || isBeforeHeading) 0.dp else 16.dp)) { it.show() }
+        }
         items(rows, key = { it.key }, contentType = { it::class }) { row ->
             when (row) {
-                is ListRow.Heading -> Heading(row, onClear.takeIf { !isAdding }, onPutAway.takeIf { open.hasPantry && !isAdding })
+                is ListRow.Heading -> {
+                    val items = placed.rows.itemsIn(row.group)
+                    if (row.group == NEXT_TIME) {
+                        Later(items.map { it.name }, isUnfolded) { isUnfolded = !isUnfolded }
+                    } else {
+                        Heading(row, items.size, onClear, onPutAway.takeIf { open.hasPantry })
+                    }
+                }
 
                 is ListRow.OfItem -> {
                     val item = row.item
@@ -335,6 +398,7 @@ fun ItemsOnList(
                             Modifier.neverLower(row.group),
                             row,
                             open,
+                            shown.list,
                             item.figures(open.things),
                             isFed,
                             showing,
@@ -351,8 +415,9 @@ fun ItemsOnList(
                 }
             }
         }
-        if (!isAdding && !rows.hasAnyLeft()) item(key = "nothing left") {
-            NothingLeft(account, open, shown, make, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
+        if (nothingLeft && !isGot) item(key = "all done") {
+            if (inCart == null) NothingLeft(shown, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
+            if (beganAt == null) OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
         }
     }
 }
@@ -366,6 +431,7 @@ private fun stillRows(
     next: List<ListRow>,
     items: List<Item>,
     added: List<String>,
+    beganAt: String?,
     place: LazyListState,
     isElsewhere: Boolean,
 ): RowsNow {
@@ -388,7 +454,7 @@ private fun stillRows(
         looks++
     }
 
-    return remember(next, looks) { still.show(next, items, added) }
+    return remember(next, looks) { still.show(next, items, added, beganAt) }
 }
 
 /** What stands under a row stays there when the row has less to say. */
@@ -401,7 +467,7 @@ private fun Modifier.neverLower(group: String): Modifier {
 
 @Composable
 private fun FedBy(feeding: List<FeedingApp>) =
-    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val pages = pages()
         feeding.forEach { app ->
             val address = app.address
@@ -434,7 +500,7 @@ private fun FedBy(feeding: List<FeedingApp>) =
 
 /** What people do most with an empty list is to start the next one. */
 @Composable
-private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make: Make, onPutAway: (() -> Unit)?) =
+private fun NothingLeft(shown: ShownList, onPutAway: (() -> Unit)?) =
     Column(Modifier.padding(top = 12.dp)) {
         val isNew = shown.items.isEmpty() && shown.list.latest == null
         Surface(Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), color = colors.chip, contentColor = colors.text) {
@@ -455,11 +521,64 @@ private fun NothingLeft(account: Account, open: OpenList, shown: ShownList, make
                 }
             }
         }
-        OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
     }
 
+/** To someone who is shopping, when all is in the cart or kept for next time. */
 @Composable
-private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
+private fun NothingToGet(shown: ShownList, beganAt: String) =
+    Surface(
+        Modifier.fillMaxWidth(),
+        RoundedCornerShape(14.dp),
+        color = colors.chip,
+        contentColor = colors.text,
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.nothing_left), Modifier.semantics { heading() }, style = Type.heading)
+            Text(leftText(shown) { it.isPutOff(beganAt) })
+        }
+    }
+
+/** What is out of the way until next time, in one row that can be unfolded. */
+@Composable
+private fun Later(names: List<String>, isUnfolded: Boolean, onFold: () -> Unit) {
+    val end = if (isUnfolded) 0.dp else 14.dp
+    val fold = { onFold().let { true } }
+
+    Surface(
+        Modifier.fillMaxWidth().padding(top = 16.dp),
+        RoundedCornerShape(14.dp, 14.dp, end, end),
+        color = colors.surface,
+        contentColor = colors.text,
+    ) {
+        Row(
+            Modifier
+                .clickable(role = Role.Button, onClick = onFold)
+                .semantics { if (isUnfolded) collapse(action = fold) else expand(action = fold) }
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Drawing(Icons.later, Modifier.padding(start = 2.dp), tint = colors.link)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.next_time_count, names.size), style = Type.strong)
+                if (!isUnfolded) {
+                    Text(
+                        names.joinToString(),
+                        style = Type.small,
+                        color = colors.textSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Drawing(if (isUnfolded) Icons.up else Icons.down, size = 20.dp, tint = colors.textSoft)
+        }
+    }
+}
+
+@Composable
+private fun Heading(row: ListRow.Heading, count: Int, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -470,198 +589,14 @@ private fun Heading(row: ListRow.Heading, onClear: (() -> Unit)?, onPutAway: (()
                 JUST_ADDED -> stringResource(R.string.just_added)
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
-                TICKED_OFF -> stringResource(R.string.in_the_cart)
+                TICKED_OFF -> stringResource(R.string.in_the_cart_count, count)
                 else -> row.name ?: stringResource(R.string.other_things)
             },
         )
-        if (row.group == TICKED_OFF && (onPutAway != null || onClear != null)) {
+        if (row.group == TICKED_OFF && onClear != null) {
             FlowRow(Modifier.padding(top = 8.dp)) {
                 if (onPutAway != null) TextAction(stringResource(R.string.put_away), onPutAway)
-                if (onClear != null) TextAction(stringResource(R.string.clear), onClear)
+                TextAction(stringResource(R.string.clear), onClear)
             }
         }
     }
-
-@Composable
-private fun ItemRow(
-    modifier: Modifier,
-    row: ListRow.OfItem,
-    open: OpenList,
-    figures: Figures?,
-    isFed: Boolean,
-    showing: Showing,
-    now: Instant,
-    isUnsent: Boolean,
-    onOpen: () -> Unit,
-    make: (Lists.() -> Unit) -> Unit,
-) {
-    val item = row.item
-    if (row.isGone) return GoneRow(modifier, row)
-    val isTicked = item.isTicked
-    val amount = when {
-        item.enough && figures != null && !isTicked -> emptyList()
-        item.enough || (isTicked && item.toBuy.isEmpty()) -> item.total
-        else -> item.toBuy
-    }.let { showQuantities(it, showing) }
-    val tickOff = stringResource(R.string.tick_off, item.name)
-    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isTicked) }
-    val below = below(item, open, figures, isFed, showing, now, isUnsent)
-    val showsRecipes = !isFed && !isTicked && !isUnsent && item.reasons.isNotEmpty()
-    val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
-    val room = if (below == null && !showsRecipes) lineItWouldHave / 2 else 0.dp
-    val top = if (row.isFirst) 14.dp else 0.dp
-    val bottom = if (row.isLast) 14.dp else 0.dp
-
-    Surface(modifier, RoundedCornerShape(top, top, bottom, bottom), color = colors.surface, contentColor = colors.text) {
-        Column {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 64.dp)) {
-                Box(
-                    Modifier
-                        .width(58.dp)
-                        .fillMaxHeight()
-                        .watchingTouches(turns) {
-                            when (it.type) {
-                                PointerEventType.Press -> turns.press()
-                                PointerEventType.Release -> turns.release()
-                            }
-                        }
-                        .toggleable(isTicked, role = Role.Checkbox) { wanted ->
-                            if (!turns.mayTurn()) return@toggleable
-                            make { if (wanted) tick(item.listId, item.id) else untick(item.listId, item.id) }
-                        }
-                        .semantics { contentDescription = tickOff },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Tick(isTicked)
-                }
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(role = Role.Button, onClick = onOpen)
-                        .padding(top = 9.dp, end = 10.dp, bottom = 9.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(vertical = room)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                item.name,
-                                Modifier.weight(1f),
-                                color = if (isTicked) colors.textSoft else colors.text,
-                                style = if (isTicked) Type.strong.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
-                            )
-                            if (amount.isNotEmpty()) {
-                                Text(
-                                    amount,
-                                    Modifier.widthIn(max = 130.dp),
-                                    style = Type.strong,
-                                    color = colors.textSoft,
-                                    textAlign = TextAlign.End,
-                                )
-                            }
-                        }
-                        below?.let { Small(it.text, it.icon, it.lines) }
-                        if (showsRecipes) Recipes(item.reasons)
-                    }
-                    Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
-                }
-            }
-            if (!row.isLast) HorizontalDivider(color = colors.line)
-        }
-    }
-}
-
-/** Somebody has removed it. The row stays for a while, so that the ones under it do not move. */
-@Composable
-private fun GoneRow(modifier: Modifier, row: ListRow.OfItem) =
-    InCard(row.isFirst, row.isLast, modifier.fillMaxWidth()) {
-        Column(
-            Modifier.heightIn(min = 64.dp).padding(start = 58.dp, top = 9.dp, end = 10.dp, bottom = 9.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(row.item.name, style = Type.strong, color = colors.textSoft)
-            Small(stringResource(R.string.item_gone))
-        }
-    }
-
-private data class About(val text: String, val icon: ImageVector? = null, val lines: Int = 1)
-
-/** The line under the name of an item. A row has room for one from the start, since what is ticked gets one. */
-@Composable
-private fun below(
-    item: Item,
-    open: OpenList,
-    figures: Figures?,
-    isFed: Boolean,
-    showing: Showing,
-    now: Instant,
-    isUnsent: Boolean,
-): About? {
-    val tick = item.ticks.firstOrNull()
-    val comment = item.comments.lastOrNull()
-    val me = open.me
-    val adder = open.shown?.list?.let(item::adderOn) ?: item.addedBy
-
-    return when {
-        isUnsent -> About(stringResource(R.string.not_sent_yet), Icons.clock)
-
-        tick != null -> momentText(tick.at, now).let { time ->
-            val isMine = me != null && tick.by.isSamePersonAs(me)
-            About(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
-        }
-
-        comment != null -> About("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
-
-        figures != null && !(item.enough && figures.home == null && figures.bought == null) ->
-            About(textOf(figures, item.reasons, showing), Icons.clock.takeIf { (figures.home as? InPantry.There)?.isNotCounted == true }, lines = 2)
-
-        item.enough -> showQuantities(item.total, showing).let { amount ->
-            About(if (amount.isEmpty()) stringResource(R.string.enough_text_plain) else stringResource(R.string.enough_text, amount))
-        }
-
-        isFed && item.reasons.isNotEmpty() -> About(item.reasons.joinToString())
-
-        isFed -> About(
-            if (adder.isMe(me)) stringResource(R.string.added_by_you) else stringResource(R.string.added_by, nameOf(adder)),
-        )
-
-        else -> null
-    }
-}
-
-@Composable
-private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Icon(icon, contentDescription = null, Modifier.size(15.dp), tint = colors.textSoft)
-        Text(text, style = Type.small, color = colors.textSoft, maxLines = lines, overflow = TextOverflow.Ellipsis)
-    }
-
-/** What it is for. */
-@Composable
-private fun Recipes(labels: List<String>) =
-    FlowRow(
-        Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        labels.forEach {
-            Text(it, Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
-        }
-    }
-
-@Composable
-private fun Tick(isTicked: Boolean) {
-    val round = Modifier.size(28.dp)
-
-    if (isTicked) {
-        Box(round.background(colors.accent, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.check, contentDescription = null, Modifier.size(18.dp), tint = colors.onAccent)
-        }
-    } else {
-        Box(round.border(2.dp, colors.control, CircleShape))
-    }
-}

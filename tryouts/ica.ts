@@ -86,6 +86,9 @@ const askIca = async (page: Page, menu: string) => {
   await page.getByRole('dialog').getByRole('button', { name: /^ICA/ }).click()
 }
 
+const closeIca = (page: Page) =>
+  page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+
 const signIn = async (page: Page, password: string) => {
   await write(page, 'Personnummer', ica.person.number)
   await write(page, 'ICA password', password)
@@ -173,7 +176,7 @@ try {
   await page.getByRole('radio', { name: /Handla/ }).check()
   await press(page, 'Link the lists')
   await page.getByRole('heading', { name: 'Goes with Handla in ICA' }).waitFor()
-  await press(page, 'Close')
+  await closeIca(page)
   await page.getByRole('button', { name: 'In step with ICA' }).waitFor()
   await page.getByText('Knäckebröd').waitFor()
   await until('what was on the list in Grotti is on the one in ICA', () =>
@@ -190,7 +193,7 @@ try {
   await askIca(page, 'More about the list')
   await press(page, 'Send and fetch now')
   await page.getByText(/Last sent .*, last fetched/).waitFor()
-  await press(page, 'Close')
+  await closeIca(page)
   await page.getByRole('checkbox', { name: 'Tick off Knäckebröd', checked: true }).waitFor()
   ok(true, 'what is ticked off in ICA is ticked off here')
 
@@ -331,7 +334,7 @@ try {
   await press(page, 'Sign in to ICA')
   await signIn(page, ica.person.password)
   await page.getByRole('button', { name: 'Send and fetch now' }).waitFor()
-  await press(page, 'Close')
+  await closeIca(page)
   await page.getByRole('button', { name: 'In step with ICA' }).waitFor()
   ok(true, 'it carries on after that')
 

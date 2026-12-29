@@ -1,12 +1,13 @@
 import { z } from 'zod'
 
-import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
+import { DoneSchema, IdSchema, NameSchema, sent } from '../schemas/common.ts'
 import {
   ListLangSchema,
   ListSortSchema,
   ListSummarySchema,
   ShoppingListSchema,
   ShoppingListsSchema,
+  WrittenSchema,
 } from '../schemas/lists.ts'
 import { area } from './define.ts'
 
@@ -61,6 +62,25 @@ export const lists = area({
       lang: ListLangSchema.optional(),
     }),
     output: ListSummarySchema,
+  },
+  start_shopping: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/start-shopping',
+    about:
+      'Say that the person starts to shop from a list. Others who see the list are told who is shopping, until stop_shopping or until the person has done nothing on the list for 3 hours. What was left for next time before this is to be shown again.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ list_id: IdSchema, ...sent }),
+    output: WrittenSchema,
+  },
+  stop_shopping: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/stop-shopping',
+    about: 'Say that the person is done shopping from a list. Nothing on the list changes.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ list_id: IdSchema, ...sent }),
+    output: WrittenSchema,
   },
   set_list_household: {
     method: 'PUT',

@@ -1,5 +1,5 @@
 import type { Say, WrittenItem } from '@grotti/shared'
-import type { RefObject } from 'preact'
+import type { ComponentChildren, RefObject } from 'preact'
 
 import { addUp, hasId, readItem } from '@grotti/shared'
 import { useState } from 'preact/hooks'
@@ -183,6 +183,7 @@ export const Add = ({
   isEmpty,
   onStart,
   onAdded,
+  children,
 }: {
   here: Here
   shown: ShownList
@@ -192,6 +193,7 @@ export const Add = ({
   isEmpty: boolean
   onStart: () => void
   onAdded: (id: string) => void
+  children: ComponentChildren
 }) => {
   const { say, live } = here
   const [text, setText] = useState('')
@@ -235,6 +237,7 @@ export const Add = ({
       >
         <label for="add-field">{say('add_to_list')}</label>
         <div class="beside">
+          <Icon name="plus" />
           <input
             id="add-field"
             ref={field}
@@ -250,9 +253,10 @@ export const Add = ({
               setPicking(false)
             }}
           />
-          <Button look="main" type="submit" icon="plus">
+          <Button look={isAdding ? 'main' : 'plain'} type="submit" icon="plus">
             {say('add')}
           </Button>
+          {children}
         </div>
       </form>
       <p class="hint" aria-live="polite">

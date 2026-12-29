@@ -111,6 +111,25 @@ export const items = area({
     input: z.object({ ...item, ...sent }),
     output: WrittenSchema,
   },
+  put_off_item: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/put-off',
+    about:
+      'Leave an item for next time: it was sold out, or it can wait. It stays on the list and is still left to buy, but it is out of the way for those who are shopping now. It is there again when somebody starts to shop the next time. Ticking it off, or adding more of it, takes that away.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, ...sent }),
+    output: WrittenSchema,
+  },
+  bring_back_item: {
+    method: 'POST',
+    path: '/api/lists/{list_id}/items/{item_id}/bring-back',
+    about: 'Get an item now after all, that was left for next time.',
+    needs: { all: ['lists:write'] },
+    reads: false,
+    input: z.object({ ...item, ...sent }),
+    output: WrittenSchema,
+  },
   remove_item: {
     method: 'POST',
     path: '/api/lists/{list_id}/items/{item_id}/remove',

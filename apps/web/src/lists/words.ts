@@ -1,4 +1,4 @@
-import type { Author, Kept, Person, Quantity, TextKey, Touch } from '@grotti/shared'
+import type { Author, Kept, ListSummary, Person, Quantity, TextKey, Touch } from '@grotti/shared'
 
 import { doerOf, isSamePerson, showQuantities } from '@grotti/shared'
 
@@ -8,6 +8,7 @@ import type { Did } from '../kept.tsx'
 
 import { authorOf } from '../copy/shown.ts'
 import { momentOf } from '../dates.ts'
+import { trips, UNTOUCHED } from './trips.ts'
 
 export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, authorOf(me))
 
@@ -44,14 +45,31 @@ const namesNow = (here: Here, { list }: ShownList): { others: Person[]; ticking:
   }
 }
 
+const shoppingLately = ({ shopping = [], shopped_at = '' }: ListSummary): Person[] =>
+  Date.now() - Date.parse(shopped_at) < UNTOUCHED ? shopping : []
+
+export const othersShopping = ({ me, present }: Here, { list }: ShownList): Person[] =>
+  (present.find(({ list_id }) => list_id === list.id)?.shopping ?? shoppingLately(list)).filter(
+    ({ id }) => id !== me.id,
+  )
+
+export const whoShops = (here: Here, shown: ShownList): string => {
+  const [other] = othersShopping(here, shown)
+
+  return other === undefined ? here.say('shopping') : here.say('shopping_too', { name: other.name })
+}
+
 export const isCutOff = ({ contact }: Here): boolean => contact !== 'good' && contact !== 'asking'
 
 export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): string => {
-  const { say, copy } = here
+  const { say, copy, me } = here
   const { list, items } = shown
+  if (where === 'card' && trips.on(list.id, me.id) !== undefined) return whoShops(here, shown)
   if (isCutOff(here) && where === 'page' && copy.read_at !== null) {
     return say('last_updated', { when: momentOf(copy.read_at, here) })
   }
+  const [shopper] = othersShopping(here, shown)
+  if (shopper !== undefined) return say('is_shopping', { name: shopper.name })
   const { others, ticking } = namesNow(here, shown)
   if (ticking !== undefined) return say('ticking_now', { name: ticking.name })
   const [other] = others

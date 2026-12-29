@@ -48,6 +48,8 @@ meanwhile is sent then.
   name, its rows at ICA follow. Only a list that shows names as someone wrote them keeps the old one at ICA too, when it is
   the main name that has changed.
 - Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
+- What is left for next time, and that somebody is shopping, stays in Grotti. In ICA such a row is still left to buy. If
+  someone ticks it off there, it is ticked off here too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
 - ICA has one amount for each thing. "2 dl" and "1 paket" of the same thing become `2 dl + 1 paket`.

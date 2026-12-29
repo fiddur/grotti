@@ -30,7 +30,7 @@ interface InDialog {
   onClose: () => void
 }
 
-const sorts = { store: 'sort_store', name: 'sort_name', added: 'sort_added' } as const
+const sorts = { store: 'sort_name', name: 'sort_name', added: 'sort_added' } as const
 
 const Line = ({
   icon,
@@ -169,6 +169,7 @@ const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
   const { say, live, contact, lang: spoken } = here
   const [before] = useState({ ...list, lang: list.lang ?? 'as_written' })
   const [name, setName] = useState(before.name)
+  const by_name = before.sort === 'name' ? 'name' : 'store'
   const [sort, setSort] = useState<ListSort>(before.sort)
   const [lang, setLang] = useState<ListLang>(before.lang)
   const doing = useDoing(say)
@@ -190,11 +191,10 @@ const Settings = ({ here, shown: { list }, onClose }: InDialog) => {
         <TextField label={say('list_name')} value={name} onValue={setName} required autocomplete="off" />
         <Choice
           label={say('sorting')}
-          {...(sort === 'store' && list.household_id !== null ? { hint: say('sort_store_text') } : {})}
+          {...(list.household_id !== null ? { hint: say('sort_store_text') } : {})}
           value={sort}
           options={[
-            { value: 'store', label: say('sort_store') },
-            { value: 'name', label: say('sort_name') },
+            { value: by_name, label: say('sort_name') },
             { value: 'added', label: say('sort_added') },
           ]}
           onValue={setSort}

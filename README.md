@@ -10,14 +10,15 @@ Self-hosted, on the web and Android, with the same functions for other apps and 
 > work on the web and in the Android app. Assistants and other apps can use all of it too.
 
 <p>
-  <img src="docs/images/list.png" alt="A shopping list in store order, with one thing open that shows its amount, recipe and comments" height="300">
-  <img src="docs/images/list-phone.png" alt="The same list on a phone without a connection, in dark mode" height="300">
+  <img src="docs/images/list.png" alt="A list while two people shop from it, section by section in store order, with one thing open" height="300">
+  <img src="docs/images/list-phone.png" alt="The same list in the store, on a phone in dark mode" height="300">
   <img src="docs/images/pantry.png" alt="The pantry by place, with how much there is on each shelf" height="300">
-  <img src="docs/images/list-android.png" alt="A shopping list in the Android app, with what each recipe needs" height="300">
+  <img src="docs/images/list-android.png" alt="A list in the Android app after shopping, with what is kept for next time and what each recipe needs" height="300">
   <img src="docs/images/recipe.png" alt="A recipe from Byggvir, with what is at home and what is short" height="300">
 </p>
 
 - Someone ticks a thing off, and it shows at once for the others.
+- In the store the list goes by section, in the order you walk. What is sold out is left for next time.
 - It works in a store without signal. Changes are merged when the connection is back.
 - The shopping goes from the list to its place in the pantry, and the pantry says where things are, down to the box.
 - What one removed and another changed stays, with a mark, until someone chooses.

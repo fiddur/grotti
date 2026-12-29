@@ -35,7 +35,7 @@ type Change = (
 ) => Promise<unknown>
 
 const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): Change => {
-  const [which, name, amount] = [random(13), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
+  const [which, name, amount] = [random(15), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
   const isElin = random(2) === 0
   const change = { id: crypto.randomUUID(), made_at: later(minutes) }
 
@@ -66,6 +66,8 @@ const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): C
       },
       () => ask(who, 'put_away', { ...on, items: [{ item_id, ...some }] }),
       () => ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...some }),
+      () => ask(who, 'put_off_item', on),
+      () => ask(who, 'bring_back_item', on),
     ]
 
     return all[which % all.length]?.()
@@ -124,6 +126,7 @@ it.each(ways)(
 
         return {
           amounts: (await shown()).map((one) => one.replace('Milk', 'Mjölk')),
+          put_off: (await items()).map(({ next_time = [] }) => next_time.length > 0),
           is_marked: marked || (await items()).some(({ kept }) => kept !== null),
           stock: (await things()).map((one) => stockOf(one)),
         }
@@ -236,6 +239,8 @@ const doingsOnList: Record<string, Doing<ListWorld>> = {
   tick: async (world, step) => world.ask(world[step.by], 'tick_item', onListIn(world, step)),
   untick: async (world, step) => world.ask(world[step.by], 'untick_item', onListIn(world, step)),
   remove: async (world, step) => world.ask(world[step.by], 'remove_item', onListIn(world, step)),
+  'put off': async (world, step) => world.ask(world[step.by], 'put_off_item', onListIn(world, step)),
+  'bring back': async (world, step) => world.ask(world[step.by], 'bring_back_item', onListIn(world, step)),
   write: async (world, step) =>
     world.ask(world[step.by], 'set_item_amount', { ...onListIn(world, step), ...litres(step.amount) }),
   comment: async (world, step) => {

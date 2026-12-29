@@ -46,11 +46,16 @@ export const openList = async (page: Page, name: string) => {
 export const thing = (page: Page, name: string) =>
   page.locator('.thing').filter({ has: page.getByRole('link', { name, exact: true }) })
 
-export const inGroup = (page: Page, group: string, name: string) =>
-  page
-    .getByRole('region', { name: group, exact: true })
+export const group = (page: Page, name: string) =>
+  page.getByRole('region', { name: new RegExp(`^${name}(, \\d+)?$`) })
+
+export const inGroup = (page: Page, name_of_group: string, name: string) =>
+  group(page, name_of_group)
     .locator('.thing')
     .filter({ has: page.getByRole('link', { name, exact: true }) })
+
+export const inSection = (page: Page, section: string, name: string) =>
+  thing(page, name).locator('.in-section').getByText(section, { exact: true })
 
 export const tick = async (page: Page, name: string) => {
   await untilStill(page)

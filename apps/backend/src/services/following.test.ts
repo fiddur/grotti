@@ -30,6 +30,7 @@ const plainItem = ({
   parts,
   bought,
   ticks,
+  next_time,
   comments,
   kept,
   thing_id,
@@ -44,6 +45,7 @@ const plainItem = ({
   parts,
   bought,
   ticks,
+  next_time,
   comments,
   kept,
   thing_id,
@@ -51,13 +53,25 @@ const plainItem = ({
   enough,
 })
 
-const plainList = ({ id, name, lang, seen_as, household_id, people, fed_by }: ListSummary) => ({
+const plainList = ({
   id,
   name,
   lang,
   seen_as,
   household_id,
   people,
+  fed_by,
+  shopping,
+  shopped_at,
+}: ListSummary) => ({
+  id,
+  name,
+  lang,
+  seen_as,
+  household_id,
+  people,
+  shopping,
+  shopped_at,
   fed_by: fed_by.map((app) => [app.name, app.address]),
 })
 
@@ -314,6 +328,8 @@ const play = async (seed: number) => {
       await pick([
         () => ask(who, 'tick_item', which),
         () => ask(who, 'untick_item', which),
+        () => ask(who, 'put_off_item', which),
+        () => ask(who, 'bring_back_item', which),
         () => ask(who, 'remove_item', which),
         () => ask(who, 'add_comment', { item_id, text: 'Hej', change: which.change }),
         () => ask(who, 'resolve_kept', { item_id, keep: pick([true, false]) }),

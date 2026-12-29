@@ -105,6 +105,19 @@ const drawings = {
   no_signal: (
     <path d="M4 4l16 16M2.5 9.5A14 14 0 0 1 7 6.6M10.5 5.6A14 14 0 0 1 21.5 9.5M5.8 13a9.3 9.3 0 0 1 4.2-2.3M14.5 11A9.3 9.3 0 0 1 18.2 13M9 16.3a4.5 4.5 0 0 1 5-.6M12 19.5h.01" />
   ),
+  later: (
+    <>
+      <path d="M3.5 14.5a8.3 8.3 0 0 1 15.7-1.8M20.7 7l-1.4 5.9-5.8-1.7" />
+      <circle cx="11.5" cy="18" r="1.3" fill="currentColor" />
+    </>
+  ),
+  cart: (
+    <>
+      <path d="M2.5 4H5l2.6 11.5h10.2L20.5 7.5H6" />
+      <circle cx="9" cy="19.5" r="1.4" />
+      <circle cx="16.5" cy="19.5" r="1.4" />
+    </>
+  ),
   back: <path d="M20 12H4.5M11 5.5L4.5 12l6.5 6.5" />,
   next: <path d="M9.5 6l6 6-6 6" />,
 } satisfies Record<string, ComponentChildren>

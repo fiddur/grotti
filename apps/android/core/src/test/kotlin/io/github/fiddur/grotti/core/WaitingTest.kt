@@ -2,8 +2,10 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.ChangeStamp
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.ShoppingList
+import io.github.fiddur.grotti.api.models.Tick
 import io.github.fiddur.grotti.api.models.Touch
 import io.github.fiddur.grotti.api.models.Written
 import kotlinx.serialization.json.JsonObject
@@ -64,6 +66,19 @@ class WaitingTest {
     }
 
     @Test
+    fun `nobody is told when the server would not hear who is shopping`() = inApp("0.7.0") { copy, waiting ->
+        copy.take(listOf(list("week")), emptyList())
+        val list = JsonObject(mapOf("list_id" to JsonPrimitive("week")))
+        val (start, stop) = listOf("start_shopping", "stop_shopping").map { waiting.add(it, list) }
+
+        waiting.refused(start, RefusalCode.NOT_FOUND)
+        waiting.sent(stop, Written(emptyList(), 9))
+
+        assertEquals(emptyList(), waiting.all())
+        assertEquals(0, copy.untold.count)
+    }
+
+    @Test
     fun `is written anew by the steps that came after the app that made it`() {
         inApp("0.4.0") { _, waiting -> waiting.add("tick_item", ticking("milk")) }
         fun step(version: String, operation: String = "tick_item") = InputStep(version, operation) { input ->
@@ -82,19 +97,22 @@ class WaitingTest {
 
     @Test
     fun `counts as done after what the person saw, also when another clock is a little ahead`() {
-        fun madeAt(touched: String) = TestSql(":memory:").use { sql ->
+        fun madeAt(seen: ShoppingList) = TestSql(":memory:").use { sql ->
             val copy = LocalCopy(sql, "0.3.0")
-            val touch = Touch(2, elin, touched, Deed.TICKED, null, null, null, null)
-            copy.take(ShoppingList(list("week"), emptyList(), listOf(item("milk").copy(touches = listOf(touch))), 2))
+            copy.take(seen)
             val waiting = Waiting(sql, copy, "0.3.0", { Instant.parse(NOON) }, { "change-${++made}" })
 
             List(2) { waiting.add("tick_item", ticking("milk")).stamp.madeAt }
         }
 
-        assertEquals(
-            listOf("2026-12-27T12:00:04.001Z", "2026-12-27T12:00:04.002Z"),
-            madeAt(touched = "2026-12-27T12:00:04.000Z"),
-        )
-        assertEquals(listOf(NOON, NOON), madeAt(touched = "2026-12-27T12:00:30.000Z"))
+        fun touched(at: String) = item("milk").copy(touches = listOf(Touch(2, elin, at, Deed.TICKED, null, null, null, null)))
+        fun week(vararg items: Item) = ShoppingList(list("week"), emptyList(), items.toList(), 2)
+        val ahead = "2026-12-27T12:00:04.000Z"
+        val after = listOf("2026-12-27T12:00:04.001Z", "2026-12-27T12:00:04.002Z")
+
+        assertEquals(after, madeAt(week(touched(ahead))))
+        assertEquals(after, madeAt(week(item("milk").copy(nextTime = listOf(Tick(2, elin, ahead))))))
+        assertEquals(after, madeAt(week(item("milk")).run { copy(list = list.copy(shoppedAt = ahead)) }))
+        assertEquals(listOf(NOON, NOON), madeAt(week(touched("2026-12-27T12:00:30.000Z"))))
     }
 }

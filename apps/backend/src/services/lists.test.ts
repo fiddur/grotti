@@ -212,12 +212,9 @@ describe('a deleted list', () => {
     const made = { at: now.toISOString(), seen: 0 }
     const call = { deps, now, viewer: elin.viewer(), made, acting_for: null }
     const other = { ...NOTHING, seq: 1, at: made.at, by: null, id: 'flour', household_id: 'h', list_id: null }
-    const { changes } = changingList(
-      call,
-      list_id,
-      () => [],
-      () => [{ ...other, kind: 'thing' }],
-    )
+    const { changes } = changingList(call, list_id, () => [], {
+      whenDeleted: () => [{ ...other, kind: 'thing' }],
+    })
 
     expect(changes.map(({ kind }) => kind)).toEqual(['thing', 'list_gone'])
   })

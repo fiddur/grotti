@@ -38,6 +38,7 @@ const ItemDeedSchema = z.discriminatedUnion('did', [
     section_id: z.string().nullable().optional(),
   }),
   z.strictObject({ did: z.enum(['ticked', 'unticked', 'kept', 'removed', 'cleared', 'put_away']) }),
+  z.strictObject({ did: z.enum(['put_off', 'brought_back']) }),
   commented,
   commentDeleted,
   z.strictObject({

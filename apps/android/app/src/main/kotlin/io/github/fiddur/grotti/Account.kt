@@ -110,7 +110,7 @@ class Account(
     private val clock = ServerClock(Instant::now, { copy.clock }, { copy.clock = it })
     private val calls = own.signedInWith(keeper).newBuilder().addInterceptor(clock).addInterceptor(::unlessLeaving).build()
     val waiting = Waiting(sql, copy, BuildConfig.VERSION_NAME, clock::now, { UUID.randomUUID().toString() })
-    val lists = Lists(copy, waiting)
+    val lists = Lists(copy, waiting, now = clock::now)
     val grotti = Grotti(address, BuildConfig.VERSION_NAME, { null }, calls)
     val sync = Sync(copy, waiting, grotti)
     val pictures = Pictures(own, address, folder)
@@ -146,8 +146,9 @@ class Account(
         val chosen = households.chosen(copy.chosenHousehold)
         val groups = overview(all.map { it.list }, households, chosen)
         val toLookAt = all.associate { it.list.id to it.toLookAt }
+        val trips = all.mapNotNull { (list) -> lists.trips.on(list.id)?.let { list.id to it } }.toMap()
 
-        return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id)
+        return Overview(chosen, households.inOrder(), groups, toLookAt, copy.isComplete, copy.person?.id, trips)
             .also { overview = it }
     }
 

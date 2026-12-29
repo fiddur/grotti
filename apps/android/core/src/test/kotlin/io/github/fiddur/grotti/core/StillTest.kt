@@ -44,6 +44,17 @@ class StillTest {
     }
 
     @Test
+    fun `moves all rows at once when someone starts to shop or is done`() {
+        fun turned(since: String?, vararg items: Item) =
+            still.show(sorted(*items), items.toList(), shoppingSince = since).run { hasTurned to rows.map { it.key } }
+        assertFalse(turned(null, milk, bread).first)
+        still.touch()
+        assertEquals(true to listOf("bread", "heading ticked", "milk"), turned(NOON, milk.ticked(), bread))
+        assertEquals(false to listOf("bread", "heading ticked", "milk"), turned(NOON, milk.ticked(), bread))
+        assertTrue(turned(null, milk.ticked(), bread).first)
+    }
+
+    @Test
     fun `lets a tick that was wrong be taken back where it was made`() {
         show(milk, bread)
         still.touch()

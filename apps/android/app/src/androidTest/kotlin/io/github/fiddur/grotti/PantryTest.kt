@@ -223,7 +223,7 @@ class PantryTest {
         }
         signIn(phoneLink())
         press(name)
-        waitFor(R.string.all_done)
+        waitFor(R.string.all_in_cart)
         pressIcon(R.string.list_menu)
         waitFor(R.string.put_away_line)
         picture("list-menu-pantry")

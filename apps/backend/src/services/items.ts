@@ -6,7 +6,17 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../db/client.ts'
 import type { FindAuthor } from './saved.ts'
 
-import { bought, item, itemAlias, itemPart, itemTick, list, needBought, notice } from '../db/schema.ts'
+import {
+  bought,
+  item,
+  itemAlias,
+  itemNextTime,
+  itemPart,
+  itemTick,
+  list,
+  needBought,
+  notice,
+} from '../db/schema.ts'
 import {
   asComment,
   asTouch,
@@ -52,6 +62,12 @@ const asPart = (row: PartRow, reader: string | null, find: FindAuthor): ItemPart
   return { id, seq, kind, by: added_by, at, amount, unit, label, url: isHidden ? null : url }
 }
 
+const asTick = ({ seq, by, at }: typeof itemTick.$inferSelect, find: FindAuthor): Tick => ({
+  seq,
+  by: find(by),
+  at,
+})
+
 type Named = Pick<Thing, 'name' | 'other_names' | 'lang_names' | 'former_names' | 'removed'>
 
 export const nameOn = ({ lang }: { lang: ListLang }, name: string, thing: Named | null | undefined): string =>
@@ -96,6 +112,12 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
     .where(inArray(itemTick.item_id, wanted))
     .orderBy(itemTick.at, itemTick.by)
     .all()
+  const nextTimes = db
+    .select()
+    .from(itemNextTime)
+    .where(inArray(itemNextTime.item_id, wanted))
+    .orderBy(itemNextTime.at, itemNextTime.by)
+    .all()
   const aliases = db
     .select()
     .from(itemAlias)
@@ -107,7 +129,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   const comments = commentsOn(db, 'item_id', wanted)
   const find = authorsById(db, [
     ...rows.map(({ added_by }) => added_by),
-    ...[...parts, ...ticks, ...boughtOnes, ...touches, ...comments].map(({ by }) => by),
+    ...[...parts, ...ticks, ...nextTimes, ...boughtOnes, ...touches, ...comments].map(({ by }) => by),
   ])
   const things = new Map(
     readThings(
@@ -118,6 +140,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
 
   const partsOf = groupBy(parts, ({ item_id }) => item_id)
   const ticksOf = groupBy(ticks, ({ item_id }) => item_id)
+  const nextTimesOf = groupBy(nextTimes, ({ item_id }) => item_id)
   const aliasesOf = groupBy(aliases, ({ item_id }) => item_id)
   const boughtOf = groupBy(boughtOnes, needOf)
   const touchesOf = groupBy(touches, ({ item_id }) => item_id)
@@ -139,7 +162,8 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
         bought: needs.flatMap((need) => boughtOf.get(need) ?? []).map((one) => asBought(one, find)),
         to_buy: [],
         enough: false,
-        ticks: (ticksOf.get(row.id) ?? []).map(({ seq, by, at }): Tick => ({ seq, by: find(by), at })),
+        ticks: (ticksOf.get(row.id) ?? []).map((one) => asTick(one, find)),
+        next_time: (nextTimesOf.get(row.id) ?? []).map((one) => asTick(one, find)),
         comments: (commentsOf.get(row.id) ?? []).map((one) => asComment(one, find)),
         also_ids: (aliasesOf.get(row.id) ?? []).map(({ id }) => id),
         touches: (touchesOf.get(row.id) ?? []).map((one) => asTouch(one, find)),
@@ -228,6 +252,16 @@ const saveParts = (db: Database, item_id: string, parts: readonly ItemPart[], ex
   }
 }
 
+const saveTicks = (
+  db: Database,
+  table: typeof itemTick | typeof itemNextTime,
+  item_id: string,
+  ticks: readonly Tick[],
+): void => {
+  db.delete(table).where(eq(table.item_id, item_id)).run()
+  for (const { by, at, seq } of ticks) db.insert(table).values({ item_id, by: by.id, at, seq }).run()
+}
+
 export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map()): void => {
   const { id, list_id, seq, name, thing_id, section_id, added_by, added_at, written } = saved
   const row = {
@@ -247,10 +281,8 @@ export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map
     .run()
 
   saveParts(db, id, saved.parts, extras)
-  db.delete(itemTick).where(eq(itemTick.item_id, id)).run()
-  for (const { by, at, seq: tick_seq } of saved.ticks) {
-    db.insert(itemTick).values({ item_id: id, by: by.id, at, seq: tick_seq }).run()
-  }
+  saveTicks(db, itemTick, id, saved.ticks)
+  saveTicks(db, itemNextTime, id, saved.next_time ?? [])
   for (const also_id of saved.also_ids) {
     db.insert(itemAlias).values({ id: also_id, item_id: id }).onConflictDoNothing().run()
   }

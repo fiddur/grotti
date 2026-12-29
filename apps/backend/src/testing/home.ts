@@ -1,5 +1,7 @@
 import type { InputOf, Item, NewItem, NewThing, Quantity, Thing } from '@grotti/shared'
 
+import type { Deps } from '../deps.ts'
+
 import { openHouse } from './house.ts'
 
 const amounts = (all: readonly Quantity[]) =>
@@ -12,8 +14,8 @@ export const only = <One>(all: readonly One[]): One => {
   return one
 }
 
-export const openHome = () => {
-  const house = openHouse()
+export const openHome = (overrides: Partial<Deps> = {}) => {
+  const house = openHouse(overrides)
   const { ask, elin, household_id, list_id } = house
   const items = async (who = elin) => (await ask(who, 'get_list', { list_id })).items
   const itemCalled = async (name: string, who = elin): Promise<Item> =>

@@ -123,7 +123,7 @@ class NeedsTest {
         goBack()
         val tick = hasContentDescription(say(R.string.tick_off, "Jasminris"))
         press(tick)
-        waitFor(R.string.in_the_cart)
+        waitFor(R.string.in_the_cart_count, 1)
         press(R.string.clear)
         confirm(R.string.clear)
         waitUntilGone("Jasminris")

@@ -5,17 +5,21 @@ import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.AddCommentInput
 import io.github.fiddur.grotti.api.models.AddItemsInput
 import io.github.fiddur.grotti.api.models.AddThingsInput
+import io.github.fiddur.grotti.api.models.BringBackItemInput
 import io.github.fiddur.grotti.api.models.ChangeStamp
 import io.github.fiddur.grotti.api.models.ClearTickedInput
 import io.github.fiddur.grotti.api.models.DeleteCommentInput
 import io.github.fiddur.grotti.api.models.MoveStockInput
 import io.github.fiddur.grotti.api.models.PutAwayInput
+import io.github.fiddur.grotti.api.models.PutOffItemInput
 import io.github.fiddur.grotti.api.models.RemoveItemInput
 import io.github.fiddur.grotti.api.models.RemoveThingInput
 import io.github.fiddur.grotti.api.models.ResolveKeptInput
 import io.github.fiddur.grotti.api.models.RestoreThingInput
 import io.github.fiddur.grotti.api.models.SetItemAmountInput
 import io.github.fiddur.grotti.api.models.SetStockInput
+import io.github.fiddur.grotti.api.models.StartShoppingInput
+import io.github.fiddur.grotti.api.models.StopShoppingInput
 import io.github.fiddur.grotti.api.models.TickItemInput
 import io.github.fiddur.grotti.api.models.UntickItemInput
 import io.github.fiddur.grotti.api.models.UpdateItemInput
@@ -54,6 +58,10 @@ suspend fun Grotti.send(change: WaitingChange): Written {
         "set_item_amount" -> items.setItemAmount(list(), item(), change.body<SetItemAmountInput>())
         "tick_item" -> items.tickItem(list(), item(), change.body<TickItemInput>())
         "untick_item" -> items.untickItem(list(), item(), change.body<UntickItemInput>())
+        "put_off_item" -> items.putOffItem(list(), item(), change.body<PutOffItemInput>())
+        "bring_back_item" -> items.bringBackItem(list(), item(), change.body<BringBackItemInput>())
+        "start_shopping" -> lists.startShopping(list(), change.body<StartShoppingInput>())
+        "stop_shopping" -> lists.stopShopping(list(), change.body<StopShoppingInput>())
         "remove_item" -> items.removeItem(list(), item(), change.body<RemoveItemInput>())
         "clear_ticked" -> items.clearTicked(list(), change.body<ClearTickedInput>())
         "put_away" -> items.putAway(list(), change.body<PutAwayInput>())

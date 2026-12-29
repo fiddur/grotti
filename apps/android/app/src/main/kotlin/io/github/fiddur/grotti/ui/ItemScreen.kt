@@ -56,7 +56,9 @@ import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.intoNewSection
 import io.github.fiddur.grotti.core.intoSection
 import io.github.fiddur.grotti.core.isNamedAsIca
+import io.github.fiddur.grotti.core.isPutOff
 import io.github.fiddur.grotti.core.language
+import io.github.fiddur.grotti.core.lastPutOff
 import io.github.fiddur.grotti.core.naming
 import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
@@ -74,7 +76,7 @@ fun ItemScreen(
     onThing: (thingId: String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val found by account.here(listId) { open(listId) }
+    val found by account.opened(listId)
     val open = found ?: return
     val shown = open.shown
     val item = shown?.item(itemId)
@@ -97,8 +99,9 @@ fun ItemScreen(
     val showing = showing(open.household?.measures)
     val now = nowFor(item)
     val kept = item.kept
+    val beganAt = open.beganAt
 
-    FullPage(bottom = { NewComment { text -> make { comment(listId, item.id, text) } } }) {
+    FullPage(Modifier.touchesShopping(account, listId, beganAt), bottom = { NewComment { text -> make { comment(listId, item.id, text) } } }) {
         PageHeader(item.name, whereIs(shown, item, open.me), onBack) {
             IconAction(
                 Icons.trash,
@@ -114,6 +117,24 @@ fun ItemScreen(
                 KeptOnList(item, kept, open.me, showing, now, onOpen = null) { keep ->
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
+            }
+            val couldWait = remember(item.id) { booleanArrayOf(false) }
+            if (item.canWait) couldWait[0] = true
+            if (beganAt != null && couldWait[0]) {
+                val isAway = item.isPutOff(beganAt)
+                val by = item.ticks.firstOrNull()?.let { tickedBy(it, open.me, now) }
+                    ?: item.lastPutOff?.let { putOffBy(it, open.me, now) }
+                val leaveAfter = { change: Lists.() -> Unit ->
+                    make(change)
+                    onBack()
+                }
+                NextTimeOrNow(
+                    by,
+                    isAway,
+                    item.canWait,
+                    onNextTime = { leaveAfter { if (isAway) bringBack(listId, item.id) else putOff(listId, item.id) } },
+                    onTick = { leaveAfter { tick(listId, item.id) } },
+                )
             }
             Name(
                 item,
