@@ -221,6 +221,8 @@ const keepsTheCard = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
 
 const keepsItsMeaning = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
   await shop(page)
+  await tick(page, 'thing 04')
+  await group(page, 'In the cart').waitFor({ state: 'detached' })
   await openItem(page, 'thing 06')
   await untilStill(page)
   const put_off = page.getByRole('button', { name: 'Get it next time', exact: true })
@@ -237,10 +239,19 @@ const keepsItsMeaning = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
     'a tap on what somebody else has just left for next time does not bring it back',
   )
   const amount = page.getByLabel('Amount', { exact: true })
-  const { y } = await boxOf(amount)
+  const comments = page.getByRole('heading', { name: 'Comments', exact: true })
+  const places = async () => [(await boxOf(amount)).y, (await boxOf(comments)).y].join()
+  const places_before = await places()
   await tick(olle.page, 'thing 06')
   await page.locator('.choosing').getByText('Ticked off by Olle').waitFor()
-  ok((await boxOf(amount)).y === y, 'the page of a thing stays as it is when somebody else ticks it off')
+  ok(
+    (await places()) === places_before,
+    'the page of a thing stays as it is when somebody else ticks it off, and nothing else is ticked',
+  )
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Merge with another', exact: true }).click()
+  await page.getByRole('dialog').getByText('There is nothing else to merge it with.').waitFor()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await done(page)
   await done(olle.page)
 }
