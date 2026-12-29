@@ -61,7 +61,7 @@ const Source = ({
   const is_connected = state === 'connected'
 
   return (
-    <li class="source">
+    <li class="source" data-still={`source ${id}`}>
       <div class="row">
         <strong class="grow">{shortAddress(address)}</strong>
         <span class={is_connected ? 'chip' : 'chip warning'}>

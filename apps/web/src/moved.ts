@@ -189,7 +189,11 @@ export const ignoreTapsOnMoved = (root: Element): void => {
     const key = dialog === null || dialog.contains(named) ? named?.dataset['still'] : undefined
     if (key !== undefined && moves.isJustMoved(key, state.pressed_at)) return true
 
-    return target.closest(ON_TOP) === null && moves.isJustUncovered(clientX, clientY, state.pressed_at)
+    return (
+      dialog === null &&
+      target.closest(ON_TOP) === null &&
+      moves.isJustUncovered(clientX, clientY, state.pressed_at)
+    )
   }
 
   window.addEventListener(

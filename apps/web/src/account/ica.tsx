@@ -19,7 +19,7 @@ const Pair = ({ here, link }: { here: Here; link: IcaLink }) => {
   if (list === undefined) return null
 
   return (
-    <li>
+    <li data-still={`ica ${list.id}`}>
       <span class="grow">
         <a href={`/lists/${list.id}`}>{say('ica_pair', { here: list.name, there: link.ica_name })}</a>
         <small>
@@ -121,7 +121,7 @@ const Buttons = ({
   const canLink = available && signed_in && lists.some(({ list }) => list.ica_name === null)
 
   return (
-    <div class="buttons">
+    <div class="buttons" data-still="ica buttons">
       {available && !signed_in ? (
         <Button look="main" off={isOff} onClick={() => onAsk('sign_in')}>
           {say('ica_sign_in')}

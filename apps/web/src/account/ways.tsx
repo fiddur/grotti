@@ -103,7 +103,7 @@ export const Ways = ({ here }: { here: Here }) => {
         {({ sign_ins }) => (
           <ul class="rows">
             {sign_ins.map((way) => (
-              <li key={way.id}>
+              <li key={way.id} data-still={`way ${way.id}`}>
                 <Icon name={way.kind === 'passkey' ? 'key' : 'household'} />
                 <span class="grow">
                   <strong>{way.name}</strong>
