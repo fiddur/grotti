@@ -233,10 +233,12 @@ const removalsOnto = (
   const [was, is, beside] = [before[changed], after[changed], after[besides[changed]]]
   const isAboutHalf = (removal: Removal): boolean =>
     isWhole(removal) && [was, is, beside].some(({ removals }) => isIn(removals, removal))
+  const isUsedUpInGone = (removal: Removal): boolean =>
+    !isWhole(removal) && [is, beside].some((half) => isGone(half) && isIn(half.removals, removal))
   const isBack = isGone(was)
 
   return [
-    ...usual.removals.filter((removal) => !isAboutHalf(removal)),
+    ...usual.removals.filter((removal) => !isAboutHalf(removal) && !isUsedUpInGone(removal)),
     ...marksOf(beside).filter((removal) => isIn(now.removals, removal)),
     ...marksOf(is).filter((removal) => isBack || isIn(now.removals, removal) || !isIn(was.removals, removal)),
   ]
@@ -484,21 +486,46 @@ export const halfSeen = (db: Database, item: Item, id: string, seen: number): It
   return half === undefined ? item : halfNow(item, half.row)
 }
 
-export const thingHalfOf = (
+type Goods = Pick<Item, 'name' | 'thing_id'>
+
+const thingHalfFor = (
   db: Database,
-  id: string,
-  { name, thing_id }: Pick<Item, 'name' | 'thing_id'>,
+  now: Thing,
+  { name, thing_id }: Goods,
   seen: number,
-): string => {
-  const halves = readThings(db, [id]).flatMap((now) => halvesOf(thingJoinsNow(db, now, seen)))
-  const half =
+): Half<Thing> | undefined => {
+  const halves = halvesOf(thingJoinsNow(db, now, seen))
+
+  return (
     halfOwning(halves, name) ??
-    halves.find(({ row }) => row.id === thing_id && row.id !== id) ??
+    halves.find(({ row }) => row.id === thing_id && row.id !== now.id) ??
     halves.find(({ row }) => hasName(row, name))
+  )
+}
+
+export const thingHalfOf = (db: Database, id: string, goods: Goods, seen: number): string => {
+  const [half] = readThings(db, [id]).flatMap((now) => thingHalfFor(db, now, goods, seen) ?? [])
   if (half !== undefined) return half.row.id
+  const { thing_id } = goods
 
   return thing_id !== null && thingIdOf(db, thing_id) === id ? thing_id : id
 }
+
+const goneAs = <One extends Row>(now: One, half: Half<One> | undefined): One => ({
+  ...now,
+  removed: half?.row.removed ?? now.removed,
+})
+
+export const thingGoneFor = (db: Database, now: Thing, goods: Goods, seen: number): Thing =>
+  isGone(now) ? goneAs(now, thingHalfFor(db, now, goods, seen)) : now
+
+type Added = Pick<Item, 'id' | 'name'>
+
+export const thingGoneForAdded = (db: Database, now: Thing, added: Added, seen: number): Thing =>
+  isGone(now) ? goneAs(now, halfFor(thingJoinsNow(db, now, seen), now, added)) : now
+
+export const itemGoneForAdded = (db: Database, now: Item, added: Added, seen: number): Item =>
+  isGone(now) ? goneAs(now, halfFor(itemJoinsNow(db, now, seen), now, added)) : now
 
 export interface Taken {
   item: Item

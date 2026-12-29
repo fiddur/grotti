@@ -167,6 +167,9 @@ was about, and passes on what that alters. The result is the same as if the chan
 - When both are gone, so is the row. A change that brings one of them back brings back only that one, not ticked and with a
   mark, and what an app needed of it is needed again. If somebody who knew brings the row back, it is the one that went
   last.
+- Adding or putting away one of them again goes by who removed that one, not by who removed the other. Whoever had not
+  removed it brings it back, and whoever had makes a new one.
+- That one of them is used up goes with it when it is removed, so what there is of the other stays.
 - A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone. When somebody who knew
   adds more to the row or takes away its tick, neither of the two counts as ticked any longer. It is the same with what is
@@ -193,7 +196,9 @@ plays random changes in random orders to check this. These are the exceptions, w
 server decides:
 
 - Someone removes a thing and adds the same thing again while offline, or adds it with one app and clears it with
-  another. It becomes a new item, or a part of the old one if that was kept meanwhile.
+  another. It becomes a new item, or a part of the old one if that was kept meanwhile. So it is with a thing in the
+  pantry too, and with one of two that have become one, where it becomes a part of the one that is left. What others then
+  do to the old one, such as counting it, may count beside the new or instead of it.
 - Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one

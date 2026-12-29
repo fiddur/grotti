@@ -410,6 +410,18 @@ describe('a change to one of two rows that have been made one meanwhile', () => 
     },
   )
 
+  it('brings back the one that somebody else removed, when it is added by its name', async () => {
+    const { ask, elin, maja, list_id, on, late, merge, items, shown } = await openList()
+    await merge(['Mjölk', 'Milk'])
+    await ask(elin, 'remove_item', { ...on('Mjölk'), ...late() })
+    await ask(maja, 'remove_item', { ...on('Milk'), ...late(later(1)) })
+    expect(await shown()).toEqual([])
+
+    await ask(maja, 'add_items', { list_id, items: [{ name: 'Mjölk', ...litres(3) }], ...late(later(2)) })
+    expect(await shown()).toEqual(['Mjölk 8 l'])
+    expect(only(await items()).kept?.removal.by.name).toBe('Elin Ek')
+  })
+
   it('keeps the links of recipes, and shows a private one only to whoever added it', async () => {
     const { ask, elin, maja, list_id, merge, on, late, itemCalled } = await openList()
     const from = (recipe: string) => ({
@@ -826,6 +838,38 @@ describe('a change to one of two things that have been made one meanwhile', () =
     expect(await left()).toEqual({ nowhere: '5 l' })
   })
 
+  it.each<[string, (pantry: OpenPantry) => Promise<unknown>]>([
+    [
+      'before it was removed',
+      async ({ ask, elin, maja, ids, late }) => {
+        await ask(maja, 'use_up', { thing_id: ids.Milk, ...nowhere, ...late(later(3)) })
+        await ask(elin, 'remove_thing', { thing_id: ids.Milk, ...late(later(4)) })
+      },
+    ],
+    [
+      'after it was removed',
+      async ({ ask, elin, maja, ids, late }) => {
+        await ask(elin, 'remove_thing', { thing_id: ids.Milk, ...late(later(3)) })
+        await ask(maja, 'use_up', { thing_id: ids.Milk, ...nowhere, ...late(later(4)) })
+      },
+    ],
+  ])('leaves the one that is left when somebody used up the other %s', async (_, change) => {
+    const pantry = await openPantry([litres(5)], [litres(1)])
+    const { ask, elin, maja, list_id, add, ids, itemCalled, late, left, mergeBoth, thingCalled } = pantry
+    await add({ name: 'Mjölk' })
+    const { id: item_id } = await itemCalled('Mjölk')
+    await mergeBoth()
+    const some = { ...nowhere, level: 'some' as const }
+    await ask(elin, 'set_stock', { thing_id: ids.Milk, ...some, ...litres(2), ...late(later(1)) })
+    await ask(maja, 'set_stock', { thing_id: ids.Mjölk, ...some, ...litres(7), ...late(later(2)) })
+    await change(pantry)
+    expect(await left()).toEqual({ nowhere: '7 l' })
+    expect((await thingCalled('Mjölk')).kept).toBe(null)
+
+    await ask(elin, 'put_away', { list_id, items: [{ item_id, ...litres(1) }], ...late(later(5)) })
+    expect(await left()).toEqual({ nowhere: '8 l' })
+  })
+
   it('keeps the thing with a mark when somebody who knew had wanted to keep it', async () => {
     const { ask, elin, maja, ids, late, left, mergeBoth, thingCalled } = await openPantry(
       [litres(5)],
@@ -946,6 +990,44 @@ describe('putting away one of two rows that have been made one meanwhile', () =>
       const thing = await thingCalled('Mjölk')
       expect(stockOf(thing)).toEqual({ [place_id]: '8 l' })
       expect(thing.stock.map(({ spot }) => spot)).toEqual(['A, B'])
+    },
+  )
+
+  it.each<[string, string, (pantry: OpenPantry, item_id: string) => Promise<unknown>]>([
+    [
+      'puts it away',
+      '8 l',
+      async ({ ask, maja, list_id, late }, item_id) =>
+        ask(maja, 'put_away', { list_id, items: [{ item_id, ...litres(3) }], ...late(later(2)) }),
+    ],
+    [
+      'adds it',
+      '3 l',
+      async ({ ask, maja, household_id, late }) =>
+        ask(maja, 'add_things', {
+          household_id,
+          things: [{ name: 'Mjölk', stock: [litres(3)] }],
+          ...late(later(2)),
+        }),
+    ],
+  ])(
+    'brings back the one that somebody else removed, when whoever removed the other %s',
+    async (_, expected, change) => {
+      const pantry = await openPantry([litres(5)], [litres(1)])
+      const { ask, elin, maja, add, ids, itemCalled, late, left, mergeBoth, things } = pantry
+      await add({ name: 'Mjölk' })
+      const { id: item_id } = await itemCalled('Mjölk')
+      await mergeBoth()
+      await ask(elin, 'remove_thing', { thing_id: ids.Mjölk, ...late() })
+      await ask(maja, 'remove_thing', { thing_id: ids.Milk, ...late(later(1)) })
+      expect(await things()).toEqual([])
+
+      await change(pantry, item_id)
+      expect(await left()).toEqual({ nowhere: expected })
+      expect(only(await things())).toMatchObject({
+        id: ids.Mjölk,
+        kept: { removal: { by: { name: 'Elin Ek' } } },
+      })
     },
   )
 
