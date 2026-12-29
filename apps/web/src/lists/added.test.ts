@@ -1,13 +1,13 @@
 import type { Author, Item, ListSummary, Me } from '@grotti/shared'
 
-import { mergeItem } from '@grotti/shared'
+import { mergeItem, sayIn } from '@grotti/shared'
 import { describe, expect, it } from 'vitest'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { AddedMeanwhile } from './added.ts'
 
 import { authorOf } from '../copy/shown.ts'
-import { addedMeanwhile } from './added.ts'
+import { addedMeanwhile, whoAdded } from './added.ts'
 
 const elin: Me = {
   id: 'elin',
@@ -101,6 +101,27 @@ describe('what others add while someone shops', () => {
   it('is told by its new id when two are merged, and what was known stays known', () => {
     expect(follow([], [bread], [{ ...milk, also_ids: ['bread'] }])?.untold).toEqual(['milk'])
     expect(follow([bread], [{ ...milk, also_ids: ['bread'] }])?.untold).toEqual([])
+  })
+
+  it('is also what was in the cart and is needed again, unless the person says so', () => {
+    const tick = { seq: 2, at: at(2), by: authorOf(elin) }
+    const inCart = { ...milk, ticks: [tick] }
+    const again = (by: Author): Item => ({
+      ...milk,
+      also_ids: ['more'],
+      parts: [...milk.parts, ...added('more', by).parts.map((part) => ({ ...part, at: at(3) }))],
+    })
+    expect(follow([inCart], [again(olle)])?.untold).toEqual(['milk'])
+    expect(follow([inCart], [again(authorOf(elin))])?.untold).toEqual([])
+    expect(follow([milk], [again(olle)])?.untold).toEqual([])
+    expect(follow([inCart], [milk])?.untold).toEqual([])
+  })
+
+  it('is what comes through an app that the person has connected', () => {
+    const eggs = added('eggs', { ...authorOf(elin), through: 'ICA' })
+    expect(follow([milk], [milk, eggs])?.untold).toEqual(['eggs'])
+    expect(whoAdded({ me: elin, say: sayIn('en') }, eggs, shown([eggs]))).toBe('ICA')
+    expect(whoAdded({ me: elin, say: sayIn('en') }, bread, shown([bread]))).toBe('Olle')
   })
 
   it('starts over with the next trip, and is nothing when nobody shops', () => {

@@ -144,7 +144,7 @@ fun ItemScreen(
             )
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
-            ToSection(item, shown, isInStore = beganAt != null && shown.list.householdId != null, onSection)
+            ToSection(item, shown, isInStore = beganAt != null && shown.sections.isNotEmpty(), onSection)
             PlainButton(stringResource(R.string.merge), onMerge)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }

@@ -1,7 +1,10 @@
 package io.github.fiddur.grotti.core
 
+import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPart
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Tick
@@ -57,5 +60,25 @@ class AddedMeanwhileTest {
         assertEquals(emptyList(), opened.with(byOlle("other", also = listOf("bread"))).untold)
         val now = opened.with(milk, byOlle("eggs"))
         assertEquals(listOf("other"), now.with(milk, byOlle("other", also = listOf("eggs"))).untold)
+    }
+
+    @Test
+    fun `tells of what was in the cart and is needed again, unless someone says so themself`() {
+        fun again(by: Author) = item("milk", also = listOf("more")).copy(
+            parts = listOf(
+                ItemPart("one", 1, ItemPartKind.ADDED, olle, NOON, null, null, null, null),
+                ItemPart("two", 2, ItemPartKind.ADDED, by, later, null, null, null, null),
+            ),
+        )
+        val inCart = shown(milk.ticked()).nothingAddedSince(NOON)
+        assertEquals(listOf("milk"), inCart.with(again(olle)).untold)
+        assertEquals(emptyList(), inCart.with(again(elin)).untold)
+        assertEquals(emptyList(), inCart.with(byOlle("milk")).untold)
+        assertEquals(emptyList(), opened.with(again(olle), byOlle("bread")).untold)
+    }
+
+    @Test
+    fun `tells of what comes through an app that someone has connected`() {
+        assertEquals(listOf("eggs"), opened.with(milk, item("eggs").copy(addedBy = elin.copy(through = "ICA"))).untold)
     }
 }

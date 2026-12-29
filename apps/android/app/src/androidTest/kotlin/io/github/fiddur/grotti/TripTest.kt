@@ -2,6 +2,7 @@ package io.github.fiddur.grotti
 
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
@@ -153,6 +154,28 @@ class TripTest {
         waitFor(hasText(say(R.string.clear)))
         val card = rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 1, 1)
         rule.onNode(hasText(card)).assertDoesNotExist()
+    }
+
+    /** What has just been ticked goes to the cart when the list goes to what was added, and must not stop it on its way. */
+    @Test
+    fun showsWhatIsAddedWhileATickedRowWaits(): Unit = with(hands) {
+        startsToShop()
+        val section = runBlocking { item(SALT) }.sectionId
+        val many = (10..39).map { NewItem("$SALT $it", sectionId = section) }
+        runBlocking { olle.items.addItems(listId, AddItemsInput(many)) }
+        waitFor(rule.activity.resources.getQuantityString(R.plurals.added_while_shopping_many, 30, 30))
+        pressIcon(R.string.close)
+        SystemClock.sleep(JUST_LONGER)
+        val last = "Örtsalt"
+        runBlocking { olle.items.addItems(listId, AddItemsInput(listOf(NewItem(last, sectionId = section)))) }
+        waitFor(R.string.added_while_shopping, "Olle Ek", last)
+        SystemClock.sleep(JUST_LONGER)
+        rule.onNode(row(last)).assertDoesNotExist()
+        press(row(CREAM))
+        waitFor(row(CREAM) and isOn())
+        press(R.string.show_added)
+        waitUntil("the row that was added is in sight") { rule.onAllNodes(row(last)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(row(last)).assertIsDisplayed()
     }
 
     @Test

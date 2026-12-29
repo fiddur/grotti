@@ -77,9 +77,12 @@ const putOffText = (here: Here, item: Item, { by, at }: Tick, began_at: string):
   const { say } = here
   const [when, shortly] = [momentOf(at, here), shortMomentOf(at, here)]
   if (isMe(here, by)) {
-    const text = isPutOff(item, began_at) ? say('next_time') : say('put_off_by_you', { when })
-
-    return { tight: text, roomy: text }
+    return isPutOff(item, began_at)
+      ? { tight: say('next_time'), roomy: say('next_time') }
+      : {
+          tight: say('next_time_by', { who: whoIs(here, by), when: shortly }),
+          roomy: say('put_off_by_you', { when }),
+        }
   }
   const who = nameOf(here, by)
 

@@ -100,7 +100,6 @@ import io.github.fiddur.grotti.core.sorted
 import io.github.fiddur.grotti.core.toGetIn
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -319,7 +318,7 @@ fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertica
 /**
  * While someone adds things there are only rows after what is [first], and those with [added] ids, the last one first, are at the top of them.
  * What is told of what is [inCart] goes when the rows in the cart do. They can only be seen to from the rows with an
- * [onClear]. The first row with an id [toShow] is brought into sight, and then [onShown] is told.
+ * [onClear]. The rows with ids [toShow] are lit up with the first of them in sight, and then [onShown] is told.
  */
 @Composable
 fun ItemsOnList(
@@ -372,15 +371,16 @@ fun ItemsOnList(
     val hasEnd = hasPinned && endOfStore < rows.size
     val placeOf = { at: Int -> tops.size + at + if (hasEnd && at >= endOfStore) 1 else 0 }
     val lit = remember { LitUp() }
-    val latest by rememberUpdatedState(rows to placeOf)
+    // Rows that go elsewhere stop a list that is scrolling, so they have to be there first.
+    val settled by rememberUpdatedState(rows.takeIf { placed.leaving.isEmpty() }.orEmpty() to placeOf)
     LaunchedEffect(toShow) {
         if (toShow.isEmpty()) return@LaunchedEffect
         try {
-            val (at, row) = withTimeoutOrNull(A_WHILE) {
-                snapshotFlow { latest.first.withIndex().find { (_, row) -> row.isAnyOf(toShow) } }.filterNotNull().first()
+            val at = withTimeoutOrNull(A_WHILE) {
+                snapshotFlow { settled.first.indexOfFirst { it.isAnyOf(toShow) } }.first { it >= 0 }
             } ?: return@LaunchedEffect
-            place.animateScrollToItem(latest.second(at), -place.layoutInfo.viewportSize.height / 3)
-            lit.show(row.key)
+            place.animateScrollToItem(settled.second(at), -place.layoutInfo.viewportSize.height / 3)
+            lit.show(settled.first.filter { it.isAnyOf(toShow) }.map { it.key }.toSet())
         } finally {
             onShown(toShow)
         }
@@ -467,7 +467,7 @@ fun ItemsOnList(
                             make,
                             cue = Modifier
                                 .then(if (row.key in placed.leaving) Modifier.waits(left) else Modifier)
-                                .then(if (row.key == lit.key) Modifier.isLitUp(lit) else Modifier),
+                                .then(if (row.key in lit.keys) Modifier.isLitUp(lit) else Modifier),
                         )
                     } else {
                         Box(isHeld.padding(bottom = if (apart > 0.dp) 0.dp else 10.dp)) {
@@ -511,7 +511,7 @@ private fun SectionName(name: String, toGet: Int) = Text(
         .semantics { heading() },
     style = Type.group,
     color = colors.textSoft,
-    maxLines = 1,
+    maxLines = 2,
     overflow = TextOverflow.Ellipsis,
 )
 

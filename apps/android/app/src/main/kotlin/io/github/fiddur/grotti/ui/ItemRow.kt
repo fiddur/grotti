@@ -349,8 +349,8 @@ fun putOffBy(put: Tick, me: Author?, now: Instant): String = momentText(put.at, 
 /** Who has done it is told by the row, so on a phone there is only who and when. */
 @Composable
 private fun doneTo(put: Tick?, tick: Tick?, me: Author?, now: Instant): String? = when {
-    put != null -> if (isNarrow() && !put.by.isMe(me)) {
-        stringResource(R.string.next_time_by, nameOf(put.by), shortMoment(put.at, now))
+    put != null -> if (isNarrow()) {
+        stringResource(R.string.next_time_by, whoIs(put.by, me), shortMoment(put.at, now))
     } else {
         putOffBy(put, me, now)
     }

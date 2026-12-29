@@ -1,6 +1,5 @@
 import type { Item } from '@grotti/shared'
 
-import { adderOf } from '@grotti/shared'
 import { createPortal } from 'preact/compat'
 import { useRef, useState } from 'preact/hooks'
 
@@ -9,8 +8,7 @@ import type { Here } from '../here.ts'
 import type { AddedMeanwhile } from './added.ts'
 
 import { Icon } from '../icons.tsx'
-import { addedMeanwhile } from './added.ts'
-import { nameOf } from './words.ts'
+import { addedMeanwhile, whoAdded } from './added.ts'
 
 export const useAddedMeanwhile = (
   here: Here,
@@ -32,8 +30,8 @@ export const useAddedMeanwhile = (
 }
 
 export const TellOfAdded = ({
-  here: { say },
-  shown: { list },
+  here,
+  shown,
   added,
   onShow,
   onClose,
@@ -44,6 +42,7 @@ export const TellOfAdded = ({
   onShow: () => void
   onClose: () => void
 }) => {
+  const { say } = here
   const [one] = added
   const room = document.querySelector('#on-top-of-page')
   if (one === undefined || room === null) return null
@@ -54,7 +53,7 @@ export const TellOfAdded = ({
       <p class="grow">
         {added.length === 1
           ? say('added_while_shopping', {
-              who: nameOf({ say }, adderOf(one.added_by, list.fed_by)),
+              who: whoAdded(here, one, shown),
               name: one.name,
             })
           : say('added_while_shopping_many', { count: added.length })}

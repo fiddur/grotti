@@ -331,16 +331,16 @@ fun Modifier.waits(left: FloatState): Modifier {
 
 /** Lights up what someone has asked to be shown, for a moment. */
 class LitUp {
-    var key by mutableStateOf<String?>(null)
+    var keys by mutableStateOf(emptySet<String>())
         private set
     val light = Animatable(0f)
 
-    suspend fun show(row: String) {
-        key = row
+    suspend fun show(rows: Set<String>) {
+        keys = rows
         light.snapTo(1f)
         delay(A_LOOK)
         light.animateTo(0f, tween(FADES))
-        key = null
+        keys = emptySet()
     }
 }
 

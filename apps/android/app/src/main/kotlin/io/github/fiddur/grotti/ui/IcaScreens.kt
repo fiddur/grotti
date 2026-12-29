@@ -113,9 +113,9 @@ fun IcaWaits(who: IcaWaitsFor, onSignIn: () -> Unit) =
                     is IcaWaitsFor.Other ->
                         who.name?.let { stringResource(R.string.ica_waits_for, it) } ?: stringResource(R.string.ica_again_other)
                 },
-                Modifier.weight(1f).padding(end = if (who is IcaWaitsFor.Other) 14.dp else 0.dp),
+                Modifier.weight(1f).padding(top = 6.dp, end = if (who is IcaWaitsFor.Other) 14.dp else 0.dp, bottom = 6.dp),
                 style = Type.small.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (who == IcaWaitsFor.You) {

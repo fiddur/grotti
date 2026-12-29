@@ -213,22 +213,24 @@ const useCards = (
 
 const LIT = 1600
 
-const lightUp = (item_id: string) => {
-  const row = document.getElementById(`thing-${item_id}`)
-  if (row === null) return
+const lightUp = (item_ids: readonly string[]) => {
+  const rows = item_ids.flatMap((id) => document.getElementById(`thing-${id}`) ?? [])
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  row.scrollIntoView({ block: 'center', behavior: isCalm ? 'auto' : 'smooth' })
-  row.animate({ background: ['var(--highlight)', 'var(--highlight)', 'transparent'] }, LIT)
+  rows[0]?.querySelector<HTMLElement>('.tick-off')?.focus({ preventScroll: true })
+  rows[0]?.scrollIntoView({ block: 'center', behavior: isCalm ? 'auto' : 'smooth' })
+  for (const row of rows) {
+    row.animate({ background: ['var(--highlight)', 'var(--highlight)', 'transparent'] }, LIT)
+  }
 }
 
 const useLitUp = () => {
-  const [wanted, setWanted] = useState<{ item_id: string }>()
+  const [wanted, setWanted] = useState<readonly string[]>([])
 
   useLayoutEffect(() => {
-    if (wanted !== undefined) lightUp(wanted.item_id)
+    if (wanted.length > 0) lightUp(wanted)
   }, [wanted])
 
-  return (item_id: string) => setWanted({ item_id })
+  return setWanted
 }
 
 const Cards = ({
@@ -342,13 +344,11 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
     },
   }
   const showAdded = () => {
-    const first = groups
-      .flatMap(({ rows }) => rows)
-      .find(({ item }) => added.some(({ id }) => id === item.id))
-    const item_id = first?.item.id ?? added[0]?.id
+    const ids = groups.flatMap(({ rows }) => rows.map(({ item }) => item.id))
+    const inOrder = added.map(({ id }) => id).toSorted((one, other) => ids.indexOf(one) - ids.indexOf(other))
     forget()
     settle()
-    if (item_id !== undefined) show(item_id)
+    show(inOrder)
   }
   const leave = () => (isNarrow() ? goBack() : route(at_list, true))
   const in_rows = {

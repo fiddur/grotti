@@ -51,7 +51,7 @@ import io.github.fiddur.grotti.core.AddedMeanwhile
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.Turns
-import io.github.fiddur.grotti.core.adderOn
+import io.github.fiddur.grotti.core.lastAdderOn
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.countedWhile
 import io.github.fiddur.grotti.core.isForNextTime
@@ -256,8 +256,10 @@ fun ShoppingHint(onClose: () -> Unit) = Highlighted {
 }
 
 private val meanwhileInBundle = listSaver<AddedMeanwhile, Any>(
-    save = { listOf(it.beganAt, it.known.toList(), it.untold) },
-    restore = { (beganAt, known, untold) -> AddedMeanwhile(beganAt as String, texts(known).toSet(), texts(untold)) },
+    save = { listOf(it.beganAt, it.known.toList(), it.left.toList(), it.untold) },
+    restore = { (beganAt, known, left, untold) ->
+        AddedMeanwhile(beganAt as String, texts(known).toSet(), texts(left).toSet(), texts(untold))
+    },
 )
 
 private fun texts(saved: Any) = (saved as List<*>).filterIsInstance<String>()
@@ -279,7 +281,7 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
             if (one == null) {
                 pluralStringResource(R.plurals.added_while_shopping_many, untold.size, untold.size)
             } else {
-                stringResource(R.string.added_while_shopping, nameOf(one.adderOn(shown.list)), one.name)
+                stringResource(R.string.added_while_shopping, whoAdded(one.lastAdderOn(shown), me), one.name)
             },
             onShow = {
                 close()
@@ -289,6 +291,10 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
         )
     }
 }
+
+/** What comes through an app that someone has connected themself, such as ICA, may be from anybody. */
+@Composable
+private fun whoAdded(by: Author, me: Author): String = by.through?.takeIf { by.isMe(me) } ?: nameOf(by)
 
 @Composable
 private fun AddedBySomeone(text: String, onShow: () -> Unit, onClose: () -> Unit) =
