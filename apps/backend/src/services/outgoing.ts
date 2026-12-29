@@ -8,6 +8,7 @@ import { BlockList, isIP } from 'node:net'
 export interface OutsideAnswer {
   status: number
   body: string
+  content?: Buffer | undefined
   location?: string | undefined
   cookies?: string[] | undefined
 }
@@ -127,14 +128,16 @@ export const askOutside: AskOutside = (
           if (size > limit) asked.destroy(new Error(`${url.host} answered with too much`))
           else parts.push(part)
         })
-        answer.on('end', () =>
+        answer.on('end', () => {
+          const content = Buffer.concat(parts)
           resolve({
             status: answer.statusCode ?? 0,
-            body: Buffer.concat(parts).toString('utf8'),
+            body: content.toString('utf8'),
+            content,
             location: answer.headers.location,
             cookies: answer.headers['set-cookie'],
-          }),
-        )
+          })
+        })
         answer.on('error', fail)
       },
     )

@@ -69,6 +69,11 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
 - An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
   the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
+- `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each
+  sign-in with Google. `routes/pictures.ts` gives one to whoever has its id, so an id is never reused or guessable. A new
+  picture gets a new one, and so does Google's when it is no longer the one that is shown. Whatever answers with a person
+  says `picture`, and an author has none: the apps look it up by `account_id` (`faces.ts` on the web, `core/Faces.kt` in the
+  Android app).
 - `apps/web/src/ica`: signing in to ICA, choosing a list there, how a link is doing and names to pick from (`goods.tsx`).
   The Android app has the same in `ui/IcaScreens.kt` and `ui/Goods.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files

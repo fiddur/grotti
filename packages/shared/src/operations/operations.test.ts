@@ -258,6 +258,7 @@ describe('rights', () => {
     expect(own.toSorted()).toEqual(
       [
         'accept_invite',
+        'choose_picture',
         'connect_ica',
         'connect_recipe_source',
         'create_api_key',
@@ -273,6 +274,7 @@ describe('rights', () => {
         'make_phone_link',
         'make_sign_in_link',
         'remove_sign_in',
+        'set_picture',
         'set_user_role',
         'update_connected_app',
         'update_me',

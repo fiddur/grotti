@@ -92,6 +92,88 @@
         }
       }
     },
+    "/api/me/picture": {
+      "put": {
+        "operationId": "set_picture",
+        "tags": [
+          "me"
+        ],
+        "summary": "Give the person a picture of their own, which others see beside their name",
+        "description": "Give the person a picture of their own, which others see beside their name.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPictureInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "choose_picture",
+        "tags": [
+          "me"
+        ],
+        "summary": "Show the picture from the person’s Google account, or none",
+        "description": "Show the picture from the person’s Google account, or none. A picture of their own is deleted.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoosePictureInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/apps": {
       "get": {
         "operationId": "list_connected_apps",
@@ -4724,6 +4806,17 @@
         ],
         "description": "What has changed"
       },
+      "ChoosePictureInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/PictureChoice"
+          }
+        },
+        "required": [
+          "from"
+        ]
+      },
       "ClearTickedInput": {
         "type": "object",
         "properties": {
@@ -6335,6 +6428,22 @@
             "items": {
               "$ref": "#/components/schemas/Right"
             }
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
+          },
+          "picture_from": {
+            "description": "Which picture the person wants. Left out for an app without the right account:write",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PictureFrom"
+              }
+            ]
+          },
+          "google_picture": {
+            "description": "The id of the picture from their Google account, also when another one is shown. Left out when there is none, and for an app without the right account:write",
+            "type": "string"
           }
         },
         "required": [
@@ -6910,6 +7019,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
           }
         },
         "required": [
@@ -6960,6 +7073,23 @@
           "name"
         ],
         "description": "A list or a household that an app may use"
+      },
+      "PictureChoice": {
+        "type": "string",
+        "enum": [
+          "google",
+          "letter"
+        ],
+        "description": "google: the picture of their Google account. letter: no picture"
+      },
+      "PictureFrom": {
+        "type": "string",
+        "enum": [
+          "own",
+          "google",
+          "letter"
+        ],
+        "description": "own: the person has chosen a picture. google: the one of their Google account, if they sign in with it. letter: no picture, only the first letter of the name"
       },
       "Place": {
         "type": "object",
@@ -7830,6 +7960,20 @@
         },
         "required": [
           "role"
+        ]
+      },
+      "SetPictureInput": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400000,
+            "description": "A JPEG or PNG in base64, of at most 1024 × 1024 pixels and 300 kB. It is shown as a circle"
+          }
+        },
+        "required": [
+          "image"
         ]
       },
       "SetStockInput": {
@@ -8997,6 +9141,10 @@
             "nullable": true,
             "type": "string",
             "format": "date-time"
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
           }
         },
         "required": [

@@ -35,6 +35,7 @@ private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
+private const val PERSON_PICTURE = "person_picture"
 private const val LANGUAGE = "language"
 private const val IS_OWN_LANGUAGE = "is_own_language"
 private const val YES = "yes"
@@ -71,7 +72,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     /** Saved as plain texts, so that every version of the app can tell whose the waiting changes are. */
     val person: Person?
-        get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty()) }
+        get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty(), fact(PERSON_PICTURE)?.ifEmpty { null }) }
 
     /** What the app speaks to them. Null when an older version of the app was told who they are. */
     val language: Language?
@@ -201,6 +202,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         val told = mapOf(
             PERSON_ID to me.id,
             PERSON_NAME to me.name,
+            PERSON_PICTURE to me.picture.orEmpty(),
             LANGUAGE to me.language.tag,
             IS_OWN_LANGUAGE to if (me.language.isTheirOwn) YES else "",
         )

@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-29',
     notes: [
       {
+        sv: 'Du kan ha en bild i stället för en bokstav i en cirkel. Välj en på din kontosida, på webben eller i Androidappen. Loggar du in med Google visas bilden därifrån från och med nästa gång du gör det, om du inte har valt något annat. Sidan ”Dina uppgifter” säger vad som sparas och vem som ser det',
+        en: 'You can have a picture instead of a letter in a circle. Choose one on your account page, on the web or in the Android app. If you sign in with Google, the picture from there is shown from the next time you do, unless you have chosen something else. The page “Privacy” tells what is saved and who sees it',
+      },
+      {
         sv: 'En lista som är kopplad till ICA blir lika på båda sidor, också när ICA har svarat dåligt flera gånger i rad eller när en vara ändras på båda håll samtidigt. Har du listan öppen ser du genast om kopplingen krånglar',
         en: 'A list that is linked to ICA ends up the same on both sides, also when ICA has answered badly several times in a row, or when a thing is changed on both at once. If you have the list open, you see at once when something is wrong with the link',
       },

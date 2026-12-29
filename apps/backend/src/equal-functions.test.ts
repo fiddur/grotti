@@ -102,7 +102,7 @@ it('has a reason for each built operation that neither app uses', () => {
 it('has a reason for each address that is not an operation and that only the web app asks', () => {
   const asked = [...web.matchAll(/['"`](\/(?:api|oauth)\/(?:[\w/-]|\$\{\w+\})*)/g)]
     .map(([, address = '']) => address.replaceAll(/\$\{\w+\}/g, '{}'))
-    .filter((address) => !android.includes(address))
+    .filter((address) => !android.replaceAll(/\$\w+/g, '{}').includes(address))
 
   expect([...new Set(asked)].toSorted()).toEqual(Object.keys(onlyBrowser).toSorted())
 })

@@ -45,7 +45,7 @@ private fun nameOf(role: ServerRole): String = roles[role]?.let { stringResource
 private fun textOf(role: ServerRole): String = roles[role]?.let { stringResource(it.text) }.orEmpty()
 
 private val User.asPerson: Person
-    get() = Person(id, name)
+    get() = Person(id, name, picture)
 
 @Composable
 private fun shortly(user: User): String = listOfNotNull(
