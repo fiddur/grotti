@@ -112,8 +112,8 @@ fun Modifier.missingWhatJustMoved(
 }
 
 /**
- * For half a second after all of it has moved, changed size or got something else to show, a finger that comes down here
- * was on its way elsewhere.
+ * For half a second after all of it has moved on its page, changed size or got something else to show, a finger that comes
+ * down here was on its way elsewhere.
  */
 @Composable
 fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
@@ -126,9 +126,10 @@ fun Modifier.missedWhenItMoves(shows: Any? = null): Modifier {
         }
     }
     val was = remember { arrayOfNulls<Rect>(1) }
+    val page = LocalSliding.current
 
     return onGloballyPositioned {
-        val now = it.boundsInWindow()
+        val now = if (page == null) it.boundsInWindow() else page.at?.localBoundingBoxOf(it)
         if (was[0] != null && was[0] != now) changed[0] = SystemClock.elapsedRealtime()
         was[0] = now
     }.watchingTouches(Unit) { event ->

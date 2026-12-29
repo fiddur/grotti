@@ -25,7 +25,11 @@ import org.junit.runner.RunWith
 
 private const val NEWS = """{"releases":[{"version":"9.9.0","date":"2027-12-27","notes":[
     {"sv":"Koppla en lista till din lista hos ICA","en":"Link a list to your ICA list"},
-    {"sv":"Kommentarer på saker i skafferiet","en":"Comments on things in the pantry"}]}]}"""
+    {"sv":"Kommentarer på saker i skafferiet","en":"Comments on things in the pantry"}]},
+    {"version":"9.8.0","date":"2027-11-27","notes":[
+    {"sv":"Bilder på varor","en":"Pictures of things"}]},
+    {"version":"0.0.1","date":"2026-11-27","notes":[
+    {"sv":"Den första versionen","en":"The first version"}]}]}"""
 
 /** Runs against a made-up server from the future. */
 @OptIn(ExperimentalTestApi::class)
@@ -72,6 +76,8 @@ class UpdateNoticeTest {
 
         press(R.string.update_app)
         waitFor(R.string.update_new_in, "9.9.0")
+        waitFor(R.string.update_new_in, "9.8.0")
+        rule.onAllNodesWithText(say(R.string.update_new_in, "0.0.1")).assertCountEquals(0)
         shoot("update")
 
         press(R.string.update_download)

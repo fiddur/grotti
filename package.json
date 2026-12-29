@@ -1,6 +1,6 @@
 {
   "name": "grotti",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "Shared shopping lists and a household pantry, self-hosted, with an API and MCP tools",
   "keywords": [

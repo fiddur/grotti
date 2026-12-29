@@ -50,7 +50,7 @@ import io.github.fiddur.grotti.UpdateProblem
 import io.github.fiddur.grotti.Updater
 import io.github.fiddur.grotti.Updating
 import io.github.fiddur.grotti.api.models.AndroidApp
-import io.github.fiddur.grotti.api.models.ReleaseNote
+import io.github.fiddur.grotti.api.models.Release
 import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.hostIn
@@ -136,16 +136,16 @@ private fun Reassurance(title: String, text: String) =
     }
 
 @Composable
-private fun News(version: String, notes: List<ReleaseNote>) {
+private fun News(release: Release) {
     val inSwedish = stringResource(R.string.language_tag) == "sv"
 
     Card {
         Text(
-            stringResource(R.string.update_new_in, version),
+            stringResource(R.string.update_new_in, release.version),
             Modifier.semantics { heading() },
             style = Type.heading,
         )
-        notes.forEach { note ->
+        release.notes.forEach { note ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Drawing(Icons.check, size = 20.dp)
                 Text(if (inSwedish) note.sv else note.en, Modifier.weight(1f))
@@ -261,7 +261,7 @@ fun UpdateScreen(phone: Phone, updater: Updater, address: String, onBack: () -> 
     val context = LocalContext.current
     val asked by phone.asked.collectAsStateWithLifecycle()
     val updating by updater.state.collectAsStateWithLifecycle()
-    val news by produceState<List<ReleaseNote>?>(null, address) { value = phone.news(address) }
+    val news by produceState<List<Release>?>(null, address) { value = phone.news(address) }
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
     var wanted by rememberSaveable { mutableStateOf(false) }
@@ -329,7 +329,7 @@ fun UpdateScreen(phone: Phone, updater: Updater, address: String, onBack: () -> 
         },
     ) {
         Card { Versions(onServer) }
-        news?.takeIf { it.isNotEmpty() }?.let { News(onServer.orEmpty(), it) }
+        news?.forEach { News(it) }
         Reassurance(stringResource(R.string.update_safe), stringResource(R.string.update_safe_text))
     }
 }
