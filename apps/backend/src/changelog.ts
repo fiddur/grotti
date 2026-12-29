@@ -25,6 +25,10 @@ export const releases: Release[] = [
         sv: 'I Androidappen kommer kortet om vad som ligger i vagnen också när du öppnar en lista som just håller på att hämtas',
         en: 'In the Android app the card about what is in the cart also comes when you open a list that is just being fetched',
       },
+      {
+        sv: 'När servern har varit borta en stund skickas det du har bockat av inom en kvarts minut efter att den är tillbaka. Förr kunde det ta en hel minut',
+        en: 'When the server has been away for a while, what you have ticked off is sent within a quarter of a minute after it is back. Before, it could take a whole minute',
+      },
     ],
   },
   {
