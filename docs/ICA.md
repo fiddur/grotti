@@ -23,8 +23,9 @@ is called and what ICA does not recognise. The one who linked it and those who m
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
 server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
-The key is renewed every few minutes, and ICA takes each one only once. ICA has no way to take a key back, so signing out
-of ICA deletes it here and nothing more.
+The key is renewed every few minutes, and ICA takes each one only once. So a server that is told to stop first waits for a
+new key that is on its way, eight seconds at most. ICA has no way to take a key back, so signing out of ICA deletes it here
+and nothing more.
 
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.
@@ -43,8 +44,9 @@ meanwhile is sent then.
 - ICA gets the Swedish name of a thing, when the [pantry has one](API.md#names-in-several-languages), so that its own app
   can sort it into the right department. A list in English can then follow an ICA list in Swedish. Write the Swedish name
   under Name and more on the page of the thing. When there is none, ICA gets what was written, or the main
-  name if that was written in another language. When a thing gets another name, its rows at ICA follow. Only a list that shows
-  names as someone wrote them keeps the old one at ICA too, when it is the main name that has changed.
+  name if that was written in another language. When a thing gets another name, or is merged with one that has a Swedish
+  name, its rows at ICA follow. Only a list that shows names as someone wrote them keeps the old one at ICA too, when it is
+  the main name that has changed.
 - Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - What is left for next time, and that somebody is shopping, stays in Grotti. In ICA such a row is still left to buy. If
   someone ticks it off there, it is ticked off here too.

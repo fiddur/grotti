@@ -12,7 +12,7 @@ import { LanguagePicker } from '../language-picker.tsx'
 import { Loaded, useTitle } from '../page.tsx'
 import { useAnswer } from '../use.ts'
 
-const LAST_CHANGED = '2026-12-28'
+const LAST_CHANGED = '2026-12-29'
 
 interface Section {
   title: TextKey

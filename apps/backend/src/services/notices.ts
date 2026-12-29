@@ -79,16 +79,17 @@ type About =
   | { item_id: string }
   | { thing_id: string }
   | { deleted_list_id: string }
-  | { app_stopped: string; account_id: string }
+  | { app_signed_out: string; account_id: string }
 
 const isAbout = (about: About) => {
   if ('item_id' in about) return eq(notice.item_id, about.item_id)
   if ('thing_id' in about) return eq(notice.thing_id, about.thing_id)
 
-  if ('app_stopped' in about) {
+  if ('app_signed_out' in about) {
     return and(
       eq(notice.kind, 'app_stopped'),
-      eq(notice.name, about.app_stopped),
+      eq(notice.name, about.app_signed_out),
+      isNull(notice.list_id),
       eq(notice.account_id, about.account_id),
     )
   }

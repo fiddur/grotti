@@ -24,5 +24,5 @@ export const ica = {
 
     return () => link
   }),
-  disconnect_ica: handleAsking(operations.disconnect_ica, async (call) => () => disconnectIca(call)),
+  disconnect_ica: handle(operations.disconnect_ica, disconnectIca),
 }

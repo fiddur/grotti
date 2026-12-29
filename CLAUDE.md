@@ -47,8 +47,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `bought.ts` notes what was bought for each need. An item with needs is kept after it is removed, so that it does
   not come back.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
-  Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
-  ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
+  Its refresh token changes each time it is used, so renew only through `deps.renewals`, which the server waits for when it
+  stops. `comparing.ts` finds ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
   to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
   `ica-accounts.ts` the sign-ins. `ica-names.ts` tells which name of an item ICA gets, and `ica-goods.ts` keeps what ICA
