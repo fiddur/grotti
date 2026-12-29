@@ -2,6 +2,28 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'På webben i telefonen visar listen överst din bild i stället för hjulet. Kör eller administrerar du servern finns knappen Server nu på din kontosida',
+        en: 'On the web on a phone, the top bar shows your picture instead of the wheel. If you run or administer the server, the Server button is now on your account page',
+      },
+      {
+        sv: 'Kontosidan på webben börjar med dig: bild, namn och språk, sedan hur du loggar in och sedan inloggningen på telefonen',
+        en: 'The account page on the web starts with you: picture, name and language, then how you sign in, and then signing in on your phone',
+      },
+      {
+        sv: 'Förslaget på startsidan att hämta Androidappen går att stänga, och visas inte på iPhone och iPad',
+        en: 'The offer of the Android app on the start page can be closed, and is not shown on an iPhone or iPad',
+      },
+      {
+        sv: 'När Androidappen frågar innan något tas bort är knappen som gör det röd, och Avbryt är inte längre den gula knappen',
+        en: 'When the Android app asks before something is removed, the button that does it is red, and Cancel is no longer the yellow one',
+      },
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-12-29',
     notes: [
