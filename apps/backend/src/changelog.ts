@@ -3,11 +3,15 @@ import type { Release } from '@grotti/shared'
 export const releases: Release[] = [
   {
     version: '0.7.0',
-    date: '2026-12-28',
+    date: '2026-12-29',
     notes: [
       {
         sv: 'Du kan ha en bild i stället för en bokstav i en cirkel. Välj en på din kontosida, på webben eller i Androidappen. Loggar du in med Google visas bilden därifrån från och med nästa gång du gör det, om du inte har valt något annat. Sidan ”Dina uppgifter” säger vad som sparas och vem som ser det',
         en: 'You can have a picture instead of a letter in a circle. Choose one on your account page, on the web or in the Android app. If you sign in with Google, the picture from there is shown from the next time you do, unless you have chosen something else. The page “Privacy” tells what is saved and who sees it',
+      },
+      {
+        sv: 'En lista som är kopplad till ICA blir lika på båda sidor, också när ICA har svarat dåligt flera gånger i rad eller när en vara ändras på båda håll samtidigt. Har du listan öppen ser du genast om kopplingen krånglar',
+        en: 'A list that is linked to ICA ends up the same on both sides, also when ICA has answered badly several times in a row, or when a thing is changed on both at once. If you have the list open, you see at once when something is wrong with the link',
       },
     ],
   },
@@ -34,6 +38,10 @@ export const releases: Release[] = [
       {
         sv: 'De vanliga avdelningarna, som Mejeri och ägg, visas på ditt språk, eller på listans om den har ett eget, även om hushållet skapades på ett annat. Avdelningar som ni själva har döpt heter som förut',
         en: 'The usual sections, such as Dairy and eggs, are shown in your language, or in that of the list if it has one, also when the household was made in another. Sections that you have named yourselves keep their names',
+      },
+      {
+        sv: 'Under ”Dina uppgifter” står det nu att ICA kan få en varas namn från skafferiet, att servern sparar vad ICA inte känner igen, vem som ser det och hur ICA:s varunamn hämtas',
+        en: 'Under “Privacy” it now says that ICA can get the name of a thing from the pantry, that the server saves what ICA does not recognise, who sees that, and how ICA’s names for goods are fetched',
       },
     ],
   },

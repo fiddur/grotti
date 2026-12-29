@@ -15,16 +15,17 @@ in Grotti then works as before, without the link.
    with ICA has to get a password there first.
 3. Choose which ICA list it goes with, or let Grotti make a new one.
 
-Anyone who sees a list may link it, through their own ICA account. The others see whose account it is and what the ICA list
-is called. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
+Anyone who sees a list may link it, through their own ICA account. The others see whose account it is, what the ICA list
+is called and what ICA does not recognise. The one who linked it and those who may manage the list can take the link away, and both lists then keep what they have.
 
 ## What is saved
 
 The password is sent to ICA once and never saved or logged. ICA answers with a key, which is encrypted with the
 server's own key before it is saved. After five wrong tries in fifteen minutes, one has to wait.
 
-The key is renewed every few minutes, and ICA takes each one only once. ICA has no way to take a key back, so signing out
-of ICA deletes it here and nothing more.
+The key is renewed every few minutes, and ICA takes each one only once. So a server that is told to stop first waits for a
+new key that is on its way, eight seconds at most. ICA has no way to take a key back, so signing out of ICA deletes it here
+and nothing more.
 
 When ICA no longer takes the key, the links wait and the person gets a notice that asks them to sign in again. What changed
 meanwhile is sent then.
@@ -43,8 +44,9 @@ meanwhile is sent then.
 - ICA gets the Swedish name of a thing, when the [pantry has one](API.md#names-in-several-languages), so that its own app
   can sort it into the right department. A list in English can then follow an ICA list in Swedish. Write the Swedish name
   under Name and more on the page of the thing. When there is none, ICA gets what was written, or the main
-  name if that was written in another language. When a thing gets another name, its rows at ICA follow. Only a list that shows
-  names as someone wrote them keeps the old one at ICA too, when it is the main name that has changed.
+  name if that was written in another language. When a thing gets another name, or is merged with one that has a Swedish
+  name, its rows at ICA follow. Only a list that shows names as someone wrote them keeps the old one at ICA too, when it is
+  the main name that has changed.
 - Two rows that somebody [makes one](MERGING.md#making-two-rows-one) here become one in ICA too.
 - When both sides changed the same thing, such as the amount, Grotti's change wins. Changes to different things about it
   are both kept.
@@ -74,7 +76,7 @@ As far as we have seen, ICA sorts a row into a department by its name alone, and
 - When something gets another name here, it gets a new row in ICA. What someone has done to the old row meanwhile in ICA's
   app without a connection is then lost, such as a tick in the store.
 - The page about the link tells what ICA has no department for, so that you can give it a name that ICA knows. When ICA got
-  the name from the pantry, as from a list in English, the page leads to the thing there, where its Swedish name is. Nothing
+  the name from the pantry, as from a list in English, the page leads those who see the pantry to the thing there, where its Swedish name is. Nothing
   is told when ICA has given no row a department.
 
 The server reads ICA's goods when the first list is linked, and then once a week. When that fails the lists still follow

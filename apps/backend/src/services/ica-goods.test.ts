@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { openHouse } from '../testing/house.ts'
 import { makeIca } from '../testing/ica.ts'
-import { makeList } from '../testing/people.ts'
+import { makeApp, makeList } from '../testing/people.ts'
 import { createIcaRounds } from './ica-rounds.ts'
 import { goodsAtIca } from './ica.ts'
 import { saveSettings } from './settings.ts'
@@ -215,6 +215,44 @@ describe('what ICA does not know', () => {
       )
     },
   )
+
+  it('is told with the thing in the pantry when ICA has the main name of one that was merged into it', async () => {
+    const { ask, elin, household_id, list_id, link, later } = openServer()
+    const { changes } = await ask(elin, 'add_things', {
+      household_id,
+      things: [{ name: 'Påse', lang_names: [{ lang: 'en', name: 'Cave bag' }] }, { name: 'Grottipåse' }],
+    })
+    const [thing_id = '', other_id = ''] = changes.map(({ id }) => id)
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Grottipåse' }, { name: 'Mjölk' }] })
+    await link()
+    await ask(elin, 'merge_things', { thing_id, other_id })
+    const unknown = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.not_placed
+
+    expect(await unknown()).toMatchObject([{ name: 'Cave bag', name_there: 'Grottipåse', thing_id }])
+    await ask(elin, 'update_thing', { thing_id, lang_names: [{ lang: 'sv', name: 'Bananer' }] })
+    await later(1000)
+    await later(5000)
+    expect(await unknown()).toEqual([])
+  })
+
+  it('is told without the thing in the pantry to a guest and an app that do not see the pantry', async () => {
+    const { ask, deps, elin, maja, nils, household_id, list_id, link } = openServer()
+    await ask(elin, 'add_things', {
+      household_id,
+      things: [{ name: 'Porridge rice', lang_names: [{ lang: 'sv', name: 'Grötris extra fin' }] }],
+    })
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Porridge rice' }, { name: 'Mjölk' }] })
+    await link()
+    const app = makeApp(deps, elin, { rights: ['lists:read', 'lists:write'], lists: [list_id] })
+    const unknown = async (who: typeof elin) => (await ask(who, 'get_ica_status', {})).links[0]?.not_placed
+
+    expect(await unknown(maja)).toMatchObject([{ name: 'Porridge rice', thing_id: expect.any(String) }])
+    expect(await unknown(nils)).toMatchObject([{ name: 'Porridge rice', thing_id: null }])
+    expect(await unknown(app)).toMatchObject([{ name: 'Porridge rice', thing_id: null }])
+    expect((await ask(nils, 'sync_ica_now', { list_id })).not_placed).toMatchObject([{ thing_id: null }])
+  })
 
   it('is changed on the list when it is written there with another name of the thing', async () => {
     const { ask, elin, household_id, list_id, link, later } = openServer()
