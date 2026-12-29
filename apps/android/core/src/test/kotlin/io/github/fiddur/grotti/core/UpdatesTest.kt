@@ -60,11 +60,13 @@ class UpdatesTest {
     }
 
     @Test
-    fun `tells what is new since the version on the phone`() {
-        val notes = listOf("1.5.0", "1.4.1", "1.4.0").map { ReleaseNote(sv = "Nytt i $it", en = "New in $it") }
-        val changelog = Changelog(notes.map { Release(it.en.removePrefix("New in "), "2026-12-27", listOf(it)) })
+    fun `tells what is new in each version since the one on the phone`() {
+        val releases = listOf("1.5.0", "1.4.1", "1.4.0").map {
+            Release(it, "2026-12-27", listOf(ReleaseNote(sv = "Nytt i $it", en = "New in $it")))
+        }
+        val changelog = Changelog(releases)
 
-        assertEquals(notes.take(2), newsSince("1.4.0", changelog))
+        assertEquals(releases.take(2), newsSince("1.4.0", changelog))
         assertEquals(emptyList(), newsSince("1.5.0", changelog))
     }
 }

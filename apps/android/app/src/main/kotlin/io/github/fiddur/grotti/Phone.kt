@@ -9,7 +9,7 @@ import io.github.fiddur.grotti.api.models.FinishRecipeSourceInput
 import io.github.fiddur.grotti.api.models.InviteOffer
 import io.github.fiddur.grotti.api.models.ReadInviteInput
 import io.github.fiddur.grotti.api.models.RefusalCode
-import io.github.fiddur.grotti.api.models.ReleaseNote
+import io.github.fiddur.grotti.api.models.Release
 import io.github.fiddur.grotti.api.models.VersionInfo
 import io.github.fiddur.grotti.api.refusalIn
 import io.github.fiddur.grotti.core.Answer
@@ -355,7 +355,7 @@ class Phone(
         icaOffered.value = isOffered
     }
 
-    suspend fun news(address: String): List<ReleaseNote>? = askNews(connect(address), BuildConfig.VERSION_NAME)
+    suspend fun news(address: String): List<Release>? = askNews(connect(address), BuildConfig.VERSION_NAME)
 
     fun waitWith(update: Update.Ready) {
         saved.edit { putString(NOT_NOW, update.app.sha256) }
