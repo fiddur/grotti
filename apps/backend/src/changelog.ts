@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.2',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'När du sveper bakåt i Androidappen följer hela sidan med fingret åt höger, och sidan du kom från syns under den. Förr låg den ena halvt genomskinlig ovanpå den andra. Pilen högst upp gör likadant, och en sida som öppnas kommer in från höger',
+        en: 'When you swipe back in the Android app, the whole page follows your finger to the right, with the page you came from under it. Before, one lay half transparent on top of the other. The arrow at the top does the same, and a page that opens comes in from the right',
+      },
+    ],
+  },
+  {
     version: '0.7.1',
     date: '2026-12-29',
     notes: [
