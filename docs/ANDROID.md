@@ -47,8 +47,8 @@ With `update` it instead installs an older build, signs in and ticks something w
 Then it updates the app from the server, looks for the tick on the server, stops the server and checks that the lists
 are still there. Last it disconnects, and checks that the updated app offers to sign in to the server it came from.
 
-CI does the same in an emulator with Android 8, and in one with Android 16 that also takes the pictures in dark and
-wide. They are saved with each run as `phone-26` and `phone-36`.
+CI does the same in an emulator with Android 8, and in three with Android 16: light with the update, dark, and wide. The
+pictures are saved with each run as `phone-26`, `phone-36-light`, `phone-36-dark` and `phone-36-wide`.
 
 ## How people sign in
 

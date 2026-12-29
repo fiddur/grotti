@@ -94,7 +94,7 @@ class EventStream(client: OkHttpClient, private val address: String, silence: Du
 
 data class Patience(
     val first: Duration = 2.seconds,
-    val longest: Duration = 1.minutes,
+    val longest: Duration = 15.seconds,
     val whenGood: Duration = 5.minutes,
 )
 

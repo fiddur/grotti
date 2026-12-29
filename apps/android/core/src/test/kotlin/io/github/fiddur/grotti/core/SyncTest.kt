@@ -533,6 +533,21 @@ class SyncTest {
     }
 
     @Test
+    fun `tells of a list together with what is on it whether that has come`() {
+        val shown = mutableListOf<ShownList?>()
+        answers.getValue("GET /api/lists/week").let { whole ->
+            answers["GET /api/lists/week"] = {
+                shown += Lists(copy, waiting).list("week")
+                whole(it)
+            }
+        }
+        catchUp()
+        shown += Lists(copy, waiting).list("week")
+
+        assertEquals(listOf(false to 0, true to 1), shown.map { it?.hasRead to it?.items?.size })
+    }
+
+    @Test
     fun `reads a list that was gone and came back while the first reading was cut off`() {
         answer("GET /api/lists", ShoppingLists(listOf(list("back"), list("week"))))
         val whole = answers.getValue("GET /api/lists/week")

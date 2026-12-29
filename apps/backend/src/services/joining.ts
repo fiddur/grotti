@@ -85,7 +85,7 @@ const lastDoneTo = (stocks: readonly Stock[]): Done | undefined =>
     .toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at))
     .at(-1)
 
-const withoutUsedUp =
+export const withoutUsedUp =
   (thing: Thing) =>
   (stock: Stock): Stock => {
     const used_up = usedUpIn(thing, stock.place_id)

@@ -40,10 +40,12 @@ import { itemIdsLike, itemIdsNamed, moveItemInto, readItems, saveItem } from './
 import {
   changeHalfOfItem,
   changeHalfOfThing,
-  forgetPlaceInHalves,
+  itemGoneForAdded,
   joinsSeen,
   noteJoinedItems,
   noteJoinedThings,
+  thingGoneFor,
+  thingGoneForAdded,
 } from './joined.ts'
 import { joinedItem, joinedThing } from './joining.ts'
 import { tellAboutKept } from './kept.ts'
@@ -304,6 +306,9 @@ export interface InList {
   household_id: string | null
 }
 
+const asGone = (db: Database, items: Item[], deed: ItemWrite['deed'], joins_seen: number): Item[] =>
+  deed.did === 'added' ? items.map((one) => itemGoneForAdded(db, one, deed, joins_seen)) : items
+
 export const takeItem = (
   db: Database,
   call: SignedInCall,
@@ -333,7 +338,7 @@ export const takeItem = (
   const joins_seen = joinsSeen(db, call)
   const made = startChange(db, call, by, about, whatWasDone(deed))
   const before = readItems(db, [...ids], call.viewer.account)
-  const usual = mergeItem(before, made, { ...wanted, list_id })
+  const usual = mergeItem(asGone(db, before, deed, joins_seen), made, { ...wanted, list_id })
   if (usual === null) throw refused('not_found')
 
   const earlier = before.find((one) => one.id === usual.id)
@@ -426,8 +431,12 @@ export const findThing = (
   { id, name, details }: NewNames,
 ): Thing | undefined => {
   const ids = thingIdsLike(db, household_id, { id, name, other_names: namesBeside(details ?? {}) })
+  const things = readThings(db, ids)
+  const joins_seen = joinsSeen(db, call)
+  const known = things.map((one) => thingGoneForAdded(db, one, { id, name }, joins_seen))
+  const found = thingToAddTo(known, madeNext(db, call), { id, name, details })
 
-  return thingToAddTo(readThings(db, ids), madeNext(db, call), { id, name, details })
+  return things.find((one) => one.id === found?.id)
 }
 
 export const findThingFor = (
@@ -437,8 +446,12 @@ export const findThingFor = (
   { id, name, thing_id }: Pick<Item, 'id' | 'name' | 'thing_id'>,
 ): Thing | undefined => {
   const ids = thingIdsLike(db, household_id, { id: thing_id ?? id, name })
+  const things = readThings(db, ids)
+  const joins_seen = joinsSeen(db, call)
+  const known = things.map((one) => thingGoneFor(db, one, { name, thing_id }, joins_seen))
+  const found = thingToPutIn(known, madeNext(db, call), { id, name, thing_id })
 
-  return thingToPutIn(readThings(db, ids), madeNext(db, call), { id, name, thing_id })
+  return things.find((one) => one.id === found?.id)
 }
 
 export const addThing = (
@@ -477,7 +490,6 @@ export const changeThing = (db: Database, call: SignedInCall, id: string, deed: 
 
   const checked = thingDeedChecked(deed, checkedIn(db, call, before.household_id))
   if (deed.did === 'comment_deleted') forgetComment(db, before.comments, deed.comment_id)
-  if (deed.did === 'place_removed') forgetPlaceInHalves(db, before.id, deed.place_id)
   const joins_seen = joinsSeen(db, call)
 
   return writeThing(db, call, before, whatWasDone(checked), (made) =>

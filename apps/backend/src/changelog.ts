@@ -2,6 +2,40 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.1',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'När två varor har slagits ihop medan någon annan var utan nät blir det rätt mängd på listan och i skafferiet, också om den personen tog bort en av dem eller markerade den som slut. Förr kunde varan som blev kvar visas som slut, eller så kom det som hade tagits bort tillbaka',
+        en: 'When two things have been merged while somebody else was without a connection, the amounts on the list and in the pantry come out right, also if that person removed one of the two or marked it as out. Before, the one that was left could be shown as out, or what had been removed could come back',
+      },
+      {
+        sv: 'På webben står ”Slå ihop med en annan” kvar på varans sida när någon annan bockar av den, så att inget flyttar sig under fingret',
+        en: 'On the web, “Merge with another” stays on the page of a thing when somebody else ticks it off, so that nothing moves under your finger',
+      },
+      {
+        sv: 'I Androidappen kan du inte längre bli kvar som halvt inloggad när du öppnar en länk till en annan server just som en inloggning blir klar',
+        en: 'In the Android app you can no longer end up half signed in when you open a link to another server just as a sign-in is finishing',
+      },
+      {
+        sv: 'När en plats i skafferiet tas bort följer det som någon hade räknat där med, också om någon annan utan nät tog bort varan',
+        en: 'When a place in the pantry is taken away, what somebody had counted there is kept, also if somebody else without a connection removed the thing',
+      },
+      {
+        sv: 'I Androidappen kommer kortet om vad som ligger i vagnen också när du öppnar en lista som just håller på att hämtas',
+        en: 'In the Android app the card about what is in the cart also comes when you open a list that is just being fetched',
+      },
+      {
+        sv: 'Om servern har varit borta en stund medan du har Grotti öppet skickas det du har bockat av inom en kvarts minut efter att den är tillbaka. Förr kunde det ta en hel minut',
+        en: 'If the server has been away for a while with Grotti open, what you have ticked off is sent within a quarter of a minute after it is back. Before, it could take a whole minute',
+      },
+      {
+        sv: 'Om två personer markerar samma vara som slut, och någon lägger in mer av den däremellan utan att den andra ser det, finns det som lades in kvar. Förr kunde det försvinna',
+        en: 'If two people mark the same thing as out, and somebody puts in more of it in between without the other seeing it, what was put in stays. Before, it could disappear',
+      },
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-29',
     notes: [

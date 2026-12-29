@@ -49,21 +49,21 @@ import io.github.fiddur.grotti.core.stockAt
 import io.github.fiddur.grotti.core.toPutAway
 import kotlinx.coroutines.launch
 
-private data class Shopping(val list: ShownList?, val pantry: ShownPantry?, val hasRead: Boolean)
+private data class Shopping(val list: ShownList?, val pantry: ShownPantry?)
 
 @Composable
 fun PutAwayScreen(account: Account, listId: String, onBack: () -> Unit) {
     val found by account.here(listId) {
         val list = lists.list(listId)
 
-        Shopping(list, list?.list?.householdId?.let { lists.pantry.of(it) }, copy.hasRead(listId))
+        Shopping(list, list?.list?.householdId?.let { lists.pantry.of(it) })
     }
-    val (list, pantry, hasRead) = found ?: return
+    val (list, pantry) = found ?: return
 
     when {
         list == null -> Nothing(stringResource(R.string.list_gone_or_hidden), onBack)
 
-        pantry == null || !hasRead ->
+        pantry == null || !list.hasRead ->
             Nothing(if (list.list.householdId == null) stringResource(R.string.put_away_not_here) else readingText(account), onBack)
 
         list.clearable.isEmpty() -> Nothing(stringResource(R.string.put_away_nothing, list.list.name), onBack)

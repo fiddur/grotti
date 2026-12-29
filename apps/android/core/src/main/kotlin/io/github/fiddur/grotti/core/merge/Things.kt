@@ -84,6 +84,17 @@ private fun Thing.touchedIn(made: Made, touch: Touch): Thing {
     return touched.with(over.fold(touched.stockIn(touch.placeId), Stock::emptied))
 }
 
+private fun Thing.keptIn(placeId: String?, made: Made): Thing {
+    val kept = held { withPlaceKept(made, placeId) }
+    val usedUp = asHeld().usedUpIn(placeId)
+    val isMarked = removals.any {
+        it.did == Deed.USED_UP && it.placeId == placeId && it.seq <= made.seen && !asHeld().isInForce(it)
+    }
+    if (usedUp == null || !isMarked || usedUp in kept.removals) return kept
+
+    return kept.with(kept.stockIn(placeId).emptied(usedUp))
+}
+
 private fun List<LangName>.with(new: LangName): List<LangName> =
     (filter { it.lang != new.lang } + listOf(new).filter { it.name.isNotEmpty() }).sortedBy { it.lang.value }
 
@@ -247,7 +258,7 @@ private fun Thing.changed(made: Made, deed: ThingDeed): Thing = when (deed) {
     is ThingDeed.UseUp ->
         with(stockIn(deed.placeId)).held { withRemoval(removalOf(made, Deed.USED_UP, deed.placeId)) }
 
-    is ThingDeed.KeepThere -> held { withPlaceKept(made, deed.placeId) }
+    is ThingDeed.KeepThere -> keptIn(deed.placeId, made)
 
     is ThingDeed.AddComment ->
         copy(comments = comments.with(made, deed.commentId, deed.text))

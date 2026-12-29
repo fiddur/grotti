@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti
 
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -20,14 +21,21 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fiddur.grotti.ui.GrottiScreens
 import io.github.fiddur.grotti.ui.GrottiTheme
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.coroutines.CoroutineContext
 
 private const val REFUSED = """{"error":"invalid_grant"}"""
 
@@ -46,6 +54,9 @@ class SignInTest {
 
     @get:Rule(order = 2)
     val madeUp = MadeUpServer()
+
+    @get:Rule(order = 3)
+    val another = MadeUpServer()
 
     private val here get() = madeUp.address.removePrefix("http://")
 
@@ -77,7 +88,11 @@ class SignInTest {
 
     /** Also when a test has failed, or the next ones find someone signed in. */
     @After
-    fun leave() = runBlocking { (cameWithServer ?: phone).leaveServer() }
+    fun leave() = runBlocking {
+        val used = cameWithServer ?: phone
+        used.forgetWanted()
+        used.leaveServer()
+    }
 
     @Test
     fun aCodeThatHasBeenUsedCanBeFollowedByTheBrowser() {
@@ -114,6 +129,40 @@ class SignInTest {
 
         waitFor(R.string.sign_in_again)
         shoot("sign-in-again")
+    }
+
+    /** As when "Open in the app" for another server is pressed just as the sign-in has been saved. */
+    @Test
+    fun leavesNobodySignedInWhenTheAttemptIsStopped() {
+        val phone = phone
+        val saved = rule.activity.getSharedPreferences("account", Context.MODE_PRIVATE)
+        val attempt = Job()
+        val stopsOnceSaved = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (saved.contains("access")) attempt.cancel()
+                Dispatchers.Default.dispatch(context, block)
+            }
+        }
+        runBlocking { launch(attempt + stopsOnceSaved) { phone.connectTo(madeUp.phoneLink) }.join() }
+
+        assertTrue(attempt.isCancelled)
+        assertNull(phone.server.value)
+        assertFalse(saved.contains("access"))
+        assertTrue("/oauth/revoke" in madeUp.asked)
+
+        runBlocking { phone.comeBack("grotti://connect?address=${Uri.encode(madeUp.address)}") }
+        waitFor(R.string.sign_in_text, here)
+    }
+
+    /** As when the browser has signed the person in while the other server was asked. */
+    @Test
+    fun staysWithTheServerThatSomeoneHasSignedInTo() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        assertEquals(Connecting.HasAnother, runBlocking { phone.connectTo(another.address, isFromPage = true) })
+        assertEquals(madeUp.address, phone.server.value)
+        assertEquals(SignIn.YES, phone.account.value?.signIn?.value)
     }
 
     @Test

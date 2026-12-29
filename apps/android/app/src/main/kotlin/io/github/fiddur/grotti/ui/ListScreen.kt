@@ -100,7 +100,6 @@ import java.time.Instant
 data class OpenList(
     val shown: ShownList?,
     val household: Household?,
-    val hasRead: Boolean,
     val things: Things?,
     val readAt: Instant?,
     val me: Author?,
@@ -118,7 +117,7 @@ fun Account.open(listId: String): OpenList {
 
     val beganAt = lists.trips.on(listId)?.beganAt
 
-    return OpenList(shown, household, copy.hasRead(listId), things, copy.readAt, me, beganAt, copy.knowsShopping)
+    return OpenList(shown, household, things, copy.readAt, me, beganAt, copy.knowsShopping)
 }
 
 enum class InMenu { MENU, CLEAR, DELETE, LEAVE }
@@ -158,7 +157,7 @@ fun ListScreen(
         nowFor(open),
         isShopping = beganAt != null,
     )
-    val card = if (shown == null || !open.hasRead) null else cartCard(shown, beganAt, about is AboutList.ShoppingNow)
+    val card = if (shown == null || !shown.hasRead) null else cartCard(shown, beganAt, about is AboutList.ShoppingNow)
     val turn = turningShopping(open, listId, make)
 
     FullPage(

@@ -106,9 +106,11 @@ Removing, clearing and putting away are the same here.
   given with the move, or else the one it had there.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
-  mark, and a later count settles it.
+  mark, and a later count settles it. If two people use it up, and the later one did not know of something that was put in
+  between, what was put in is there with the mark.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
-  it brings nothing back.
+  it brings nothing back. What someone did to the thing in that place still counts against a removal by someone who did
+  not know of it.
 - **Name, note and the other details:** each is by itself, and what was written last wins. So is the name in each
   language. An empty one that is written last takes it away.
 - **Every name that it was ever called** and is not called now is kept in `former_names`, also one that lost to a later one.
@@ -167,6 +169,11 @@ was about, and passes on what that alters. The result is the same as if the chan
 - When both are gone, so is the row. A change that brings one of them back brings back only that one, not ticked and with a
   mark, and what an app needed of it is needed again. If somebody who knew brings the row back, it is the one that went
   last.
+- Adding or putting away one of them again goes by who removed that one, not by who removed the other. Whoever did not
+  know that it was gone brings it back with a mark. Whoever had removed it themself only puts in what they add now, with
+  the other one if that is there, and else as a new one.
+- A mark that one of them was used up goes with it when it is removed, so what there is of the other stays. It is there
+  again if that one is brought back, unless somebody has counted since.
 - A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone. When somebody who knew
   adds more to the row or takes away its tick, neither of the two counts as ticked any longer. It is the same with what is
@@ -193,7 +200,9 @@ plays random changes in random orders to check this. These are the exceptions, w
 server decides:
 
 - Someone removes a thing and adds the same thing again while offline, or adds it with one app and clears it with
-  another. It becomes a new item, or a part of the old one if that was kept meanwhile.
+  another. It becomes a new item, or a part of the old one if that was kept meanwhile. So it is with a thing in the
+  pantry too, and with one of two that have become one, where it becomes a part of the one that is left. What others then
+  do to the old one without knowing that, such as counting or removing it, is then done to the new.
 - Someone changes the name of an item while somebody else adds more under the old name. It becomes a part of the
   item with the new name, or an item of its own.
 - Two people add the same thing with different sections, or as different things in the pantry. The first one
@@ -203,12 +212,18 @@ server decides:
 - Someone brings back what was taken away while somebody else, who does not know that it was gone, changes it. It
   is there either way, with or without a mark.
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
-  when the move came is moved.
+  when the move came is moved. If somebody else then uses up what was there without a place, without knowing that, what
+  was moved there is used up too.
+- One of two things that have become one is removed, somebody counts, uses up or moves what is there without a place, and
+  then a place is taken away. If the one that was removed comes back, what it had in that place is not there.
+- Somebody uses up what there is of two things that have become one, and somebody else, who does not know that they have,
+  moves everything of one of them. What they moved is in the new place.
 - Two people put the same item away with different amounts or places. The first one counts.
 - Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
   again. What there is comes out the same, but the mark may be missing.
 - Two rows become one while somebody else adds more under the name that is gone. It becomes a row of its own, unless the
-  name is remembered in the pantry. If they add it with the same id as before, it counts again.
+  name is remembered in the pantry. If they add it with the same id as before, it counts again. The same goes for either
+  name when both have been put away as different things.
 - Two things become one while somebody else buys one of them, and its name has been changed, or is only another name of
   both. What is put away may then be taken for the other one, so a later count of either comes out wrong.
 - Two rows become one, with their names remembered in the pantry, while somebody else buys one of them. What is at home

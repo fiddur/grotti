@@ -274,7 +274,7 @@ it('says that there is no connection first when it fails twice, and tries again 
   expect(live.now().contact).toBe('no_connection')
   expect(waits()).toEqual([2000])
   for (const _ of Array.from({ length: 10 })) await live.catchUp()
-  expect(waits()).toEqual([60_000])
+  expect(waits()).toEqual([15_000])
   state.contact = 'good'
   await live.catchUp()
   expect(live.now().contact).toBe('good')
