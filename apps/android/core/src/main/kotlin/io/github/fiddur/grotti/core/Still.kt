@@ -9,9 +9,15 @@ private const val ELSEWHERE = 1000L
 
 /**
  * The rows as they are to be shown now, whether something was just added, also when it was on the list already, and whether
- * the person has just started to shop or is done.
+ * the person has just started to shop or is done. The rows with keys in [leaving] only wait in their places, and go
+ * elsewhere when nobody has touched the rows for a while.
  */
-data class RowsNow(val rows: List<ListRow>, val hasLanded: Boolean, val hasTurned: Boolean = false)
+data class RowsNow(
+    val rows: List<ListRow>,
+    val hasLanded: Boolean,
+    val hasTurned: Boolean = false,
+    val leaving: Set<String> = emptySet(),
+)
 
 /**
  * Keeps the rows of a list where they are while someone uses them. What is ticked or removed, by anyone, shows in its
@@ -46,7 +52,7 @@ class StillRows(private val now: () -> Long) {
         isDue = false
         places = rows
 
-        return RowsNow(rows, hasLanded, hasTurned)
+        return RowsNow(rows, hasLanded, hasTurned, rows.leavingFor(next))
     }
 
     fun touch() {

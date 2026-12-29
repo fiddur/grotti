@@ -172,8 +172,8 @@ private val byName = compareBy<Item, String>(byAlphabet) { it.name }
 private fun ShownList.bySection(items: List<Item>): List<SectionOfItems> {
     val known = sections.map { it.id }.toSet()
 
-    return sections.map { section -> SectionOfItems(section, items.filter { it.sectionId == section.id }) } +
-        SectionOfItems(null, items.filter { it.sectionId !in known })
+    return listOf(SectionOfItems(null, items.filter { it.sectionId !in known })) +
+        sections.map { section -> SectionOfItems(section, items.filter { it.sectionId == section.id }) }
 }
 
 private fun ShownList.inOneCard(items: List<Item>): List<SectionOfItems> = listOf(
@@ -182,8 +182,9 @@ private fun ShownList.inOneCard(items: List<Item>): List<SectionOfItems> = listO
 
 /**
  * What someone has to choose about comes first, and then all by name or by age. For someone whose shopping [beganAt] a
- * time, it is in the order that the store is walked through. What was ticked last comes first of the ticked. While someone
- * adds things, those with [added] ids stay together before all of that. The web has the same in lists/groups.ts.
+ * time, it is in the order that the store is walked through, after what is in no section, so that nobody misses that at
+ * the end of the store. What was ticked last comes first of the ticked. While someone adds things, those with [added] ids
+ * stay together before all of that. The web has the same in lists/groups.ts.
  */
 fun ShownList.sorted(added: List<String> = emptyList(), beganAt: String? = null): SortedItems {
     fun isAway(item: Item) = beganAt != null && item.isPutOff(beganAt)
@@ -211,6 +212,9 @@ sealed interface ListRow {
     val key: String
     val group: String
 
+    /** Whether it is in a part of the store, where nothing more has been done with it. */
+    val isInSection get() = group.startsWith(IN_SECTION)
+
     /** Without a name for what is in no section. */
     data class Heading(override val group: String, val name: String?) : ListRow {
         override val key = "heading $group"
@@ -228,6 +232,8 @@ sealed interface ListRow {
     }
 }
 
+private const val IN_SECTION = "section "
+
 const val JUST_ADDED = "landed"
 const val NEEDS_A_LOOK = "kept"
 const val ENOUGH_AT_HOME = "enough"
@@ -243,7 +249,7 @@ fun SortedItems.rows(): List<ListRow> {
     fun rowsOf(group: String, items: List<Item>) = rowsOf(group, items, ListRow.Heading(group, null))
 
     val toFind = left.flatMap { (section, items) ->
-        val group = "section ${section?.id}"
+        val group = "$IN_SECTION${section?.id}"
         val hasHeading = section != null || hasSections
         rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
     }
@@ -259,3 +265,14 @@ fun List<ListRow>.folded(isUnfolded: Boolean): List<ListRow> =
 /** The items in a group, without those that somebody has just removed. */
 fun List<ListRow>.itemsIn(group: String): List<Item> =
     filterIsInstance<ListRow.OfItem>().filter { it.group == group && !it.isGone }.map { it.item }
+
+/** Where the first row after all parts of the store is. */
+fun List<ListRow>.endOfSections(): Int = indexOfLast { it.isInSection } + 1
+
+/** Whether all is taken care of, for someone who plans what to buy. */
+val ShownList.isAllDone: Boolean
+    get() = !sorted().rows().hasAnyLeft()
+
+/** How many are still to get among those in a [group], for someone whose shopping [beganAt] a time. */
+fun List<ListRow>.toGetIn(group: String, beganAt: String): Int =
+    itemsIn(group).count { it.isLeft && !it.isPutOff(beganAt) }

@@ -144,10 +144,29 @@ fun ItemScreen(
             )
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
-            PlainButton(stringResource(R.string.section), onSection)
+            ToSection(item, shown, isInStore = beganAt != null && shown.list.householdId != null, onSection)
             PlainButton(stringResource(R.string.merge), onMerge)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
+        }
+    }
+}
+
+/** When somebody else gives it a section meanwhile, what is under it stays where it is. */
+@Composable
+private fun ToSection(item: Item, shown: ShownList, isInStore: Boolean, onSection: () -> Unit) {
+    val hasNone = item.sectionId?.let(shown::section) == null
+    val hadNone = remember(item.id) { hasNone }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlainButton(stringResource(if (isInStore && hasNone) R.string.set_section else R.string.section), onSection)
+        if (isInStore && (hadNone || hasNone)) {
+            Text(
+                stringResource(R.string.set_section_text),
+                if (hasNone) Modifier else Modifier.onlyRoom(),
+                style = Type.small,
+                color = colors.textSoft,
+            )
         }
     }
 }

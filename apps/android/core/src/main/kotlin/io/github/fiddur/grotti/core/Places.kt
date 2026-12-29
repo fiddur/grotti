@@ -27,6 +27,14 @@ fun isMoved(before: List<ListRow>, after: List<ListRow>): Boolean {
     return after.places().filter(were.toSet()::contains) != were
 }
 
+/** The rows that belong to another group in [next], or are gone from there. */
+fun List<ListRow>.leavingFor(next: List<ListRow>): Set<String> {
+    if (this === next) return emptySet()
+    val stays = next.places().toSet()
+
+    return places().filterNot(stays::contains).map { (_, key) -> key }.toSet()
+}
+
 fun hasSamePlaces(one: List<ListRow>, other: List<ListRow>): Boolean = one.places() == other.places()
 
 private val outOfTheWay = setOf(ENOUGH_AT_HOME, NEXT_TIME, TICKED_OFF)
@@ -55,6 +63,9 @@ class SameOrder<One>(private val idsOf: (One) -> List<String>) {
 
 /** Where something is on the screen, from the top of the list. */
 data class Spot(val key: String, val top: Int, val height: Int)
+
+/** Without those that lie under a heading that ends at [end], which stays at the top of the list. */
+fun List<Spot>.below(end: Int): List<Spot> = filter { it.top + it.height > end }
 
 /** Which row to put how far down. */
 data class KeptRow(val at: Int, val top: Int)

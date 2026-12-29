@@ -1,6 +1,9 @@
 package io.github.fiddur.grotti.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -18,11 +21,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,8 +36,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -51,11 +60,28 @@ import io.github.fiddur.grotti.core.Area
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.JustMoved
 import io.github.fiddur.grotti.core.Lying
+import io.github.fiddur.grotti.core.STILL
 import io.github.fiddur.grotti.core.Spot
+import io.github.fiddur.grotti.core.StillRows
+import io.github.fiddur.grotti.core.below
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 
 private val FAR = 8.dp
 
-fun LazyListLayoutInfo.spots(): List<Spot> = visibleItemsInfo.map { Spot("${it.key}", it.offset, it.size) }
+/** What a heading that stays at the top is called, for [LazyListLayoutInfo.spots]. */
+const val PINNED = "pinned"
+
+/** Without the headings that stay at the top, which have not moved when the rows have been scrolled under them. */
+fun LazyListLayoutInfo.spots(): List<Spot> =
+    visibleItemsInfo.filter { it.contentType != PINNED }.map { Spot("${it.key}", it.offset, it.size) }
+
+/** The [spots] that are not hidden by a heading that stays at the top. */
+fun LazyListLayoutInfo.spotsInSight(): List<Spot> {
+    val pinned = visibleItemsInfo.filter { it.contentType == PINNED && it.offset <= 0 }
+
+    return spots().below(pinned.maxOfOrNull { it.offset + it.size } ?: Int.MIN_VALUE)
+}
 
 fun Modifier.watchingTouches(key: Any?, onTouch: (PointerEvent) -> Unit): Modifier = pointerInput(key) {
     awaitPointerEventScope { while (true) onTouch(awaitPointerEvent(PointerEventPass.Initial)) }
@@ -271,6 +297,60 @@ fun Modifier.missedWhenNew(what: Any?): Modifier {
         val isNew = SystemClock.elapsedRealtime() - since < JUST_NOW
         if (event.type == PointerEventType.Press && isNew) event.changes.forEach { it.consume() }
     }
+}
+
+private val LINE = 2.dp
+
+/** How much is left of the wait until the rows move, from 1 to 0. It is only to be read when something is drawn. */
+@Composable
+fun leftOfWait(still: StillRows, isWaiting: Boolean): FloatState {
+    val left = remember { mutableFloatStateOf(1f) }
+    if (isWaiting) {
+        LaunchedEffect(Unit) {
+            left.floatValue = 1f
+            if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+            while (true) withInfiniteAnimationFrameMillis { left.floatValue = still.left.toFloat() / STILL }
+        }
+    }
+
+    return left
+}
+
+/** Tells by a line that gets shorter that a row only waits in its place. */
+@Composable
+fun Modifier.waits(left: FloatState): Modifier {
+    val color = colors.controlOn
+
+    return drawWithContent {
+        drawContent()
+        val high = LINE.toPx()
+        drawRect(color, Offset(0f, size.height - high), Size(size.width * left.floatValue, high))
+    }
+}
+
+/** Lights up what someone has asked to be shown, for a moment. */
+class LitUp {
+    var key by mutableStateOf<String?>(null)
+        private set
+    val light = Animatable(0f)
+
+    suspend fun show(row: String) {
+        key = row
+        light.snapTo(1f)
+        delay(A_LOOK)
+        light.animateTo(0f, tween(FADES))
+        key = null
+    }
+}
+
+private const val A_LOOK = 900L
+private const val FADES = 700
+
+@Composable
+fun Modifier.isLitUp(by: LitUp): Modifier {
+    val color = colors.highlight
+
+    return drawBehind { drawRect(color, alpha = by.light.value) }
 }
 
 /** Neither seen nor pressed, but what is around it stays where it is. */

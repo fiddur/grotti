@@ -207,7 +207,7 @@ class IcaTest {
         goBack()
         waitFor(R.string.ica_again)
         picture("ica-again")
-        press(R.string.ica_sign_in)
+        pressIcon(R.string.ica_sign_in)
         signInToIca(PASSWORD)
         waitFor(R.string.ica_in_step)
         goBack()

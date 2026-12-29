@@ -1,30 +1,41 @@
 package io.github.fiddur.grotti.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
@@ -79,19 +90,41 @@ private fun lastTimes(link: IcaLink): String {
     return stringResource(R.string.ica_sent_fetched, momentText(sent, now), momentText(fetched, now))
 }
 
-/** Over a list whose changes do not reach ICA until someone has signed in there. */
+/** Over a list whose changes do not reach ICA until someone has signed in there. The page about ICA tells the rest. */
 @Composable
-fun IcaWaits(who: IcaWaitsFor, onSignIn: () -> Unit) = when (who) {
-    IcaWaitsFor.You -> Notice(Icons.sync, stringResource(R.string.ica_again), stringResource(R.string.ica_again_text)) {
-        PlainButton(stringResource(R.string.ica_sign_in), onSignIn, Modifier.fillMaxWidth())
+fun IcaWaits(who: IcaWaitsFor, onSignIn: () -> Unit) =
+    Surface(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        RoundedCornerShape(14.dp),
+        color = colors.surface,
+        contentColor = colors.warningText,
+        shadowElevation = if (LocalIsOnTop.current) 6.dp else 0.dp,
+        border = BorderStroke(1.dp, colors.line),
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(start = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Drawing(Icons.sync, size = 20.dp)
+            Text(
+                when (who) {
+                    IcaWaitsFor.You -> stringResource(R.string.ica_again)
+                    is IcaWaitsFor.Other -> stringResource(R.string.ica_waits_for, who.name ?: stringResource(R.string.someone))
+                },
+                Modifier.weight(1f).padding(end = if (who is IcaWaitsFor.Other) 14.dp else 0.dp),
+                style = Type.small.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (who == IcaWaitsFor.You) {
+                val said = stringResource(R.string.ica_sign_in)
+                TextButton(onSignIn, Modifier.heightIn(min = 48.dp).semantics { contentDescription = said }) {
+                    Text(stringResource(R.string.sign_in), style = Type.strong, color = colors.link)
+                }
+            }
+        }
     }
-
-    is IcaWaitsFor.Other -> Notice(
-        Icons.sync,
-        stringResource(R.string.ica_again_other),
-        stringResource(R.string.ica_again_other_text, who.name ?: stringResource(R.string.someone)),
-    ) {}
-}
 
 private class AboutIca(val list: ListSummary?, val personId: String?, val seesPantry: Boolean)
 
