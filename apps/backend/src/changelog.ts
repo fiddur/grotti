@@ -2,6 +2,24 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.1',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'När två varor i skafferiet har slagits ihop medan någon annan var utan nät blir det rätt hur mycket ni har hemma, också om den andra tog bort eller använde upp en av dem. Förr kunde den som var kvar visas som slut',
+        en: 'When two things in the pantry have been merged while somebody else was without a connection, what you have at home comes out right, also if they removed one of the two or used it up. Before, the one that was left could be shown as out',
+      },
+      {
+        sv: 'På webben står ”Slå ihop med en annan” kvar på varans sida när någon annan bockar av den, så att inget flyttar sig under fingret',
+        en: 'On the web, “Merge with another” stays on the page of a thing when somebody else ticks it off, so that nothing moves under your finger',
+      },
+      {
+        sv: 'I Androidappen kan du inte längre bli kvar som halvt inloggad när du öppnar en länk till en annan server just som en inloggning blir klar',
+        en: 'In the Android app you can no longer end up half signed in when you open a link to another server just as a sign-in is finishing',
+      },
+    ],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-29',
     notes: [

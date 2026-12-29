@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
