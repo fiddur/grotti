@@ -16,6 +16,7 @@ import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.Language
+import io.github.fiddur.grotti.core.PhoneLink
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.asPhone
 import io.github.fiddur.grotti.core.askNews
@@ -31,6 +32,7 @@ import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +43,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -100,6 +105,8 @@ class Phone(
     private val lookingElsewhere = MutableStateFlow(false)
 
     private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
+
+    private val oneAtATime = Mutex()
 
     val server: StateFlow<String?> = currentServer
     val asked: StateFlow<Asked?> = lastAsked
@@ -177,15 +184,45 @@ class Phone(
         val asked = ask(address)
         currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
-        val account = accountOn(address)
-        val signedIn = link?.let { account.signInWith(it) }
-        isNewServer = link == null && invitation == null && !isFromPage
-        useServer(address, account, asked)
-        lookElsewhere(false)
-        invitation?.let { keep(Invited(it)) }
-        lastSigningIn.value = signedIn
 
-        return Connecting.Connected
+        return oneAtATime.withLock {
+            val account = accountOn(address)
+            val signedIn = link?.let { signInTo(account, it) }
+            isNewServer = link == null && invitation == null && !isFromPage
+            useServer(address, account, asked)
+            lookElsewhere(false)
+            invitation?.let { keep(Invited(it)) }
+            lastSigningIn.value = signedIn
+
+            Connecting.Connected
+        }
+    }
+
+    /**
+     * A code only works once, so signing in with it is always done to its end. When the attempt was stopped meanwhile,
+     * nobody may stay signed in to a server that the phone is not connected to.
+     */
+    private suspend fun signInTo(account: Account, link: PhoneLink): SigningIn {
+        val attempt = currentCoroutineContext()
+
+        return withContext(NonCancellable) {
+            val signedIn = account.signInWith(link)
+            if (!attempt.isActive) {
+                leave(account)
+                attempt.ensureActive()
+            }
+
+            signedIn
+        }
+    }
+
+    private suspend fun leave(account: Account) {
+        val tokens = try {
+            account.signOut()
+        } catch (_: SQLException) {
+            null
+        }
+        if (tokens != null) account.giveBack(tokens)
     }
 
     /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
