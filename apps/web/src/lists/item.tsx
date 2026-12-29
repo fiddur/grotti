@@ -152,6 +152,16 @@ const Choosing = ({
       <div class="buttons" onPointerDown={turns.press} onPointerUp={turns.release}>
         <Button
           look="main"
+          icon="tick"
+          off={off}
+          onClick={() => {
+            void live.make({ operation: 'tick_item', input })
+            onLeave()
+          }}
+        >
+          {say('tick_it_off')}
+        </Button>
+        <Button
           icon={isAway ? 'cart' : 'later'}
           off={off}
           onClick={() => {
@@ -161,15 +171,6 @@ const Choosing = ({
           }}
         >
           {say(isAway ? 'get_now' : 'get_next_time')}
-        </Button>
-        <Button
-          off={off}
-          onClick={() => {
-            void live.make({ operation: 'tick_item', input })
-            onLeave()
-          }}
-        >
-          {say('tick_it_off')}
         </Button>
       </div>
       <p class="soft">{whatWasDone(here, item)}</p>
@@ -251,7 +252,7 @@ export const ItemPanel = ({
           ) : null}
         </p>
       )}
-      <SectionField here={here} shown={shown} item={item} />
+      <SectionField here={here} shown={shown} item={item} isShopping={began_at !== undefined} />
       <div class="buttons" data-still="merge the item">
         <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
       </div>

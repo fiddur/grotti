@@ -51,7 +51,8 @@ private const val ADDS_TO = "adds_to"
 private const val UNTOLD = "untold"
 private const val KNOWN = "known"
 private const val SHOPPING = "shopping"
-private const val HINTED = "shopping_hint"
+/** Another name than the first, since the hint now says more. */
+private const val HINTED = "shopping_hint_hold"
 
 private val often = Duration.ofSeconds(30)
 private const val MOST_RECIPES = 100

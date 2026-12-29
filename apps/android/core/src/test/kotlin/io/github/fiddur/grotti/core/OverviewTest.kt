@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OverviewTest {
     private fun changedAt(id: String, at: String, household: String? = "home") =
@@ -106,11 +107,11 @@ class OverviewTest {
     private fun List<ListRow>.keys() = map { it.key }
 
     @Test
-    fun `has a heading above each group that is not empty`() {
+    fun `has a heading above each group that is not empty, and first what is in no section`() {
         val loose = item("batteries")
 
         assertEquals(
-            listOf("heading section dairy", "milk", "heading section null", "batteries", "heading ticked", "apples"),
+            listOf("heading section null", "batteries", "heading section dairy", "milk", "heading ticked", "apples"),
             rows(milk, loose, apples.ticked()).keys(),
         )
         assertEquals(listOf("batteries"), rows(loose).keys())
@@ -158,6 +159,30 @@ class OverviewTest {
         )
         assertEquals(listOf(putOff), shown.sorted(beganAt = NOON).rows().itemsIn(NEXT_TIME))
         assertFalse(ShownList(inStore, sections, listOf(putOff)).sorted(beganAt = NOON).rows().hasAnyLeft())
+    }
+
+    @Test
+    fun `counts what is still to get in each part of the store, and knows where those parts end`() {
+        val later = "2026-12-27T13:00:00.000Z"
+        val butter = item("butter").copy(sectionId = "dairy")
+        val before = ShownList(inStore, sections, listOf(apples, milk, yoghurt, butter, item("rice").copy(enough = true)))
+        val rows = before.sorted(beganAt = NOON).rows()
+        fun counts(all: List<ListRow>) = listOf("section fruit", "section dairy").map { all.toGetIn(it, NOON) }
+
+        assertEquals(listOf(1, 3), counts(rows))
+        assertEquals(listOf(true, false), listOf("section dairy", ENOUGH_AT_HOME).map { group -> rows.first { it.group == group }.isInSection })
+        assertEquals("heading enough", rows[rows.endOfSections()].key)
+        val putOff = yoghurt.copy(nextTime = listOf(Tick(2, elin, later)))
+        assertEquals(listOf(0, 1), counts(rows.inTheirPlaces(listOf(milk.ticked(), putOff, butter))))
+    }
+
+    @Test
+    fun `is all done when nothing is left to get or to choose about`() {
+        fun isAllDone(vararg items: Item) = ShownList(inStore, sections, items.toList()).isAllDone
+
+        assertTrue(isAllDone(milk.ticked(), yoghurt.copy(enough = true)))
+        assertFalse(isAllDone(milk.ticked(), apples))
+        assertFalse(isAllDone(milk.copy(kept = Kept(Removal(3, 1, elin, NOON, Deed.REMOVED, null), emptyList()))))
     }
 
     @Test
@@ -237,7 +262,7 @@ class OverviewTest {
 
         for (sort in listOf(ListSort.STORE, ListSort.NAME, ListSort.ADDED)) {
             assertEquals(
-                listOf("fruit" to listOf("apples"), "dairy" to listOf("milk", "butter"), null to listOf("candles")),
+                listOf(null to listOf("candles"), "fruit" to listOf("apples"), "dairy" to listOf("milk", "butter")),
                 left(sort, NOON),
             )
         }

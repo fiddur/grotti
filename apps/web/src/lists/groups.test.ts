@@ -95,12 +95,12 @@ describe('the groups of a list', () => {
     expect(seenIn(shown([soap, apples, milk], 'added'))).toEqual([['all', ['Tvål', 'Äpplen', 'Mjölk']]])
   })
 
-  it('follow the way through the store while shopping, with what has no section last', () => {
+  it('follow the way through the store while shopping, with what has no section first', () => {
     for (const sort of ['store', 'name', 'added'] as const) {
       expect(seenIn(shown([soap, milk, apples], sort), BEGAN)).toEqual([
+        ['other', ['Tvål']],
         ['Frukt och grönt', ['Äpplen']],
         ['Mejeri och ägg', ['Mjölk']],
-        ['other', ['Tvål']],
       ])
     }
   })
@@ -109,10 +109,10 @@ describe('the groups of a list', () => {
     expect(seenIn(shown([soap]), BEGAN)).toEqual([['all', ['Tvål']]])
   })
 
-  it('put a section that is gone among the other things', () => {
+  it('put what is in a section that is gone with what has none', () => {
     expect(seenIn(shown([milk, added('Dill', 'gone', at(4))]), BEGAN)).toEqual([
-      ['Mejeri och ägg', ['Mjölk']],
       ['other', ['Dill']],
+      ['Mejeri och ägg', ['Mjölk']],
     ])
   })
 
@@ -128,8 +128,8 @@ describe('the groups of a list', () => {
       ['cart', ['Äpplen']],
     ])
     expect(seenIn(given, at(12).at)).toEqual([
-      ['Mejeri och ägg', ['Mjölk']],
       ['other', ['Tvål']],
+      ['Mejeri och ägg', ['Mjölk']],
       ['cart', ['Äpplen']],
     ])
     expect(seenIn(given)).toEqual([

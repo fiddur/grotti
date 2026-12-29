@@ -107,7 +107,7 @@ class FirstLookTest {
 
     private fun ticksTheTopRowAndStaysThere() {
         val rows = rule.onNode(hasScrollToIndexAction())
-        rows.performScrollToIndex(1)
+        rows.performScrollToIndex(0)
         val tick = hasContentDescription(say(R.string.tick_off, "Dill"))
         rule.onNode(tick).assertIsOff().performClick()
         rule.waitUntilExactlyOneExists(hasText("Gul lök"))

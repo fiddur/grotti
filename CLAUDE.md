@@ -76,8 +76,14 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   when a new trip begins. `lists/groups.ts` and `core/Overview.kt` sort the list, from A to Z when nobody shops with the
   device. The setting `store` is saved as before for older apps, but shown as A to Z.
 - A list page has its rows in `lists/rows.tsx`, its bar in `lists/head.tsx` and the card about what is in the cart in
-  `lists/cart-card.tsx`. In the Android app that is `ui/ItemRow.kt` and `ui/Shopping.kt`. `tryouts/trip.ts` and `TripTest.kt`
-  shop a whole trip.
+  `lists/cart-card.tsx`, which only comes when someone presses "Done". In the Android app that is `ui/ItemRow.kt` and
+  `ui/Shopping.kt`. `tryouts/trip.ts` and `TripTest.kt` shop a whole trip.
+- In the store the name of a section stays at the top while its rows pass, with how many are left, and what has no section
+  comes first. What somebody else adds meanwhile goes to its section, and a message at the end of the page tells of it with
+  "Show": `lists/added.ts` and `lists/added-meanwhile.tsx`, and `core/AddedMeanwhile.kt` in the Android app.
+- At home the ring ticks and the rest of the row opens the thing, with a thin line where the two meet. In the store the whole
+  row ticks. A row says who did what in few words when it is narrow (`Fitting` in `rows.tsx`, `shortMoment` in
+  `ui/Words.kt`).
 - `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each
   sign-in with Google. `routes/pictures.ts` gives one to whoever has its id, so an id is never reused or guessable. A new
   picture gets a new one, and so does Google's when it is no longer the one that is shown. Whatever answers with a person
@@ -170,7 +176,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - Nothing may move under a finger that is on its way down, whether someone else, the server or the app itself causes it:
   - Rows that are used keep their places. What is ticked or removed, by anyone, shows where the row is, and the rows
     only move when nobody has touched them for 4 seconds. Then the row nearest the last touch stays where it is on the
-    screen. Lists have it from `lists/still.ts` and `lists/places.ts`, and `core/Still.kt` and `core/Places.kt` in the
+    screen. A line under a row that is about to move tells how long is left (`leavingFor`), and stands still for who wants less
+    motion. Lists have it from `lists/still.ts` and `lists/places.ts`, and `core/Still.kt` and `core/Places.kt` in the
     Android app. What someone does beside the rows shows at once.
   - What was not there when the page opened goes last (`useInOrder`, `matchingAfter`, `oftenAfter`, and `SameOrder`,
     `matching` and `oftenBought` in the Android app).
