@@ -151,6 +151,7 @@ const Account = ({ here, status, load }: { here: Here; status: IcaStatus; load: 
 
   return (
     <Card
+      still="ica card"
       title="ICA"
       text={say('ica_account_text')}
       action={
@@ -190,7 +191,7 @@ export const IcaCard = ({ here }: { here: Here }) => {
   if (answer.state === 'waiting' || !state.offers_ica) return null
 
   return (
-    <Card title="ICA">
+    <Card title="ICA" still="ica card">
       <Problem>{say('load_failed')}</Problem>
     </Card>
   )

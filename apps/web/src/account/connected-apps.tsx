@@ -110,7 +110,7 @@ export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
   )
 
   return (
-    <section class="card">
+    <section class="card" data-still="apps card">
       <header>
         <div>
           <h2 tabIndex={-1} ref={title}>

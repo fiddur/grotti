@@ -184,7 +184,9 @@ export const ignoreTapsOnMoved = (root: Element): void => {
   )
 
   const isMeantForOther = (target: Element, { clientX, clientY }: MouseEvent): boolean => {
-    const key = target.closest<HTMLElement>(NAMED)?.dataset['still']
+    const named = target.closest<HTMLElement>(NAMED)
+    const dialog = target.closest('dialog')
+    const key = dialog === null || dialog.contains(named) ? named?.dataset['still'] : undefined
     if (key !== undefined && moves.isJustMoved(key, state.pressed_at)) return true
 
     return target.closest(ON_TOP) === null && moves.isJustUncovered(clientX, clientY, state.pressed_at)

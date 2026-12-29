@@ -92,7 +92,7 @@ export const Ways = ({ here }: { here: Here }) => {
     })
 
   return (
-    <Card title={say('ways')} text={say('ways_text')}>
+    <Card still="ways card" title={say('ways')} text={say('ways_text')}>
       {isLockedOut ? (
         <p class="told" role="status">
           {say('ways_add_now')}
@@ -117,7 +117,7 @@ export const Ways = ({ here }: { here: Here }) => {
           </ul>
         )}
       </Loaded>
-      <div class="buttons">
+      <div class="buttons" data-still="ways buttons">
         <Button
           look={isLockedOut ? 'main' : 'plain'}
           icon="plus"

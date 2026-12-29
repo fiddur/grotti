@@ -18,8 +18,8 @@ export const releases: Release[] = [
         en: 'The offer of the Android app on the start page can be closed, and is not shown on an iPhone or iPad',
       },
       {
-        sv: 'När Androidappen frågar innan något tas bort är knappen som gör det röd, och Avbryt är inte längre den gula knappen',
-        en: 'When the Android app asks before something is removed, the button that does it is red, and Cancel is no longer the yellow one',
+        sv: 'När Androidappen frågar innan något tas bort har knappen som gör det en varningsfärg, och Avbryt är inte längre den gula knappen',
+        en: 'When the Android app asks before something is removed, the button that does it has a warning color, and Cancel is no longer the yellow one',
       },
     ],
   },
