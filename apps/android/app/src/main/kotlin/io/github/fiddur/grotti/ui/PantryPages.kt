@@ -3,7 +3,6 @@ package io.github.fiddur.grotti.ui
 import androidx.compose.runtime.key
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.ToOpen
@@ -54,7 +53,7 @@ class PantryWays(
 )
 
 fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) -> PantryWays) {
-    composable<PantryPage.OneThing> {
+    page<PantryPage.OneThing> {
         val (thingId) = it.toRoute<PantryPage.OneThing>()
         val ways = waysFrom(it)
         key(thingId) {
@@ -70,23 +69,23 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
             )
         }
     }
-    composable<PantryPage.ThingDetails> {
+    page<PantryPage.ThingDetails> {
         ThingDetailsScreen(account, it.toRoute<PantryPage.ThingDetails>().thingId, waysFrom(it).back)
     }
-    composable<PantryPage.MergeThing> {
+    page<PantryPage.MergeThing> {
         MergeThingScreen(account, it.toRoute<PantryPage.MergeThing>().thingId, waysFrom(it).back)
     }
-    composable<PantryPage.CountWhich> {
+    page<PantryPage.CountWhich> {
         val (householdId) = it.toRoute<PantryPage.CountWhich>()
         val ways = waysFrom(it)
         CountWhichScreen(account, householdId, { placeId -> ways.open(PantryPage.CountPlace(householdId, placeId)) }, ways.back)
     }
-    composable<PantryPage.CountPlace> {
+    page<PantryPage.CountPlace> {
         val (householdId, placeId, spot) = it.toRoute<PantryPage.CountPlace>()
         val ways = waysFrom(it)
         CountScreen(account, householdId, placeId, spot, { id -> ways.open(PantryPage.OneThing(id)) }, ways.home, ways.back)
     }
-    composable<PantryPage.AlwaysAtHome> {
+    page<PantryPage.AlwaysAtHome> {
         val ways = waysFrom(it)
         AlwaysScreen(
             account,
@@ -95,8 +94,8 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
             ways.back,
         )
     }
-    composable<PantryPage.PutAway> { PutAwayScreen(account, it.toRoute<PantryPage.PutAway>().listId, waysFrom(it).back) }
-    composable<PantryPage.FindRecipe> {
+    page<PantryPage.PutAway> { PutAwayScreen(account, it.toRoute<PantryPage.PutAway>().listId, waysFrom(it).back) }
+    page<PantryPage.FindRecipe> {
         val (listId) = it.toRoute<PantryPage.FindRecipe>()
         val ways = waysFrom(it)
         FindRecipeScreen(
@@ -106,7 +105,7 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
             onBack = ways.back,
         )
     }
-    composable<PantryPage.OneRecipe> {
+    page<PantryPage.OneRecipe> {
         val (sourceId, recipeId, listId) = it.toRoute<PantryPage.OneRecipe>()
         val ways = waysFrom(it)
         RecipeScreen(account, sourceId, recipeId, listId, ways.openList, ways.back)

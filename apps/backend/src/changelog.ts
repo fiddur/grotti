@@ -6,6 +6,10 @@ export const releases: Release[] = [
     date: '2026-12-29',
     notes: [
       {
+        sv: 'När du går tillbaka i Androidappen glider hela sidan ut åt höger, och sidan du kom från ligger stilla under den. Från Android 16 följer den med fingret när du sveper. Förr låg den ena sidan halvt genomskinlig ovanpå den andra. En sida som öppnas kommer in från höger',
+        en: 'When you go back in the Android app, the whole page slides out to the right, and the page you came from lies still under it. From Android 16 on it follows your finger when you swipe. Before, one page lay half transparent on top of the other. A page that opens comes in from the right',
+      },
+      {
         sv: 'Uppdaterar du Androidappen flera versioner på en gång får varje versions nyheter en egen rubrik, med den senaste först. Det syns från och med nästa uppdatering. Förr stod allt under den senaste versionen',
         en: 'When you update the Android app several versions at once, the news of each version gets a heading of its own, newest first. You will see it from the next update on. Before, all of it stood under the latest version',
       },

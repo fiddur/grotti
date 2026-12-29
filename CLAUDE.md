@@ -214,6 +214,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
 - `ui/PantryPages.kt` has the pages of the pantry and recipes, and `ui/Screens.kt` the ways between them. Decisions about
   what is shown or sent are made in `core` (`PantryRows.kt`, `Counting.kt`, `PuttingAway.kt`, `Recipes.kt`), where they
   are tested without a phone.
+- Pages of the Android app are made with `page` and shown by `SlidingPages` (`ui/Sliding.kt`), never with `composable` and
+  `NavHost`. A page covers the one under it and slides to the right when someone goes back. Nothing can be pressed
+  meanwhile, and what asks whether it has moved asks for its place on the page, not on the screen.
 - Nothing may move just as someone taps it. What a button turns into has the same size and place, and what is folded out comes
   below what was pressed. `tryouts/pantry.ts` measures it.
 - No text calls a spot a box, since it may as well be a shelf or a drawer.
