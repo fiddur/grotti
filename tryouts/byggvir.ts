@@ -212,10 +212,30 @@ const shop = async (page: Page) => {
     (await page.getByRole('checkbox', { checked: true }).count()) === 1,
     'only what is short is ticked from the start',
   )
+  const adding = page.locator('.add-to button[type=submit]')
+  const topOfAdding = async () => (await adding.boundingBox())?.y ?? 0
+  await adding.scrollIntoViewIfNeeded()
+  const first = await topOfAdding()
+  await page.getByLabel('Put them on').focus()
   await page.getByLabel('Put them on').selectOption({ label: 'New list' })
+  await page.getByLabel('Name of the new list').waitFor()
+  ok(
+    Math.abs((await topOfAdding()) - first) < 2,
+    `the button stays when another list is chosen (${first}, ${await topOfAdding()})`,
+  )
   await write(page, 'Name of the new list', 'Till gröten')
+  const groups = await page.locator('.ingredients h3').allTextContents()
+  ok(groups.join() === 'Short,You have these', `what is short comes first (${groups.join()})`)
+  await untilStill(page)
+  const before = await topOfAdding()
   await press(page, 'Add 1 thing')
   await page.getByText('1 thing is now on Till gröten.').waitFor()
+  const [strip, after] = [await page.locator('.added').boundingBox(), await topOfAdding()]
+  ok(
+    strip !== null && strip.y >= 0 && strip.y + strip.height <= after,
+    'it says what was added above the button, where it shows',
+  )
+  ok(Math.abs(after - before) < 2, `the button stays under the finger (${before}, ${after})`)
   const link = await page.getByRole('link', { name: 'Open the list' }).getAttribute('href')
   await milkFor(page, link?.split('/').at(-1) ?? '')
 }
@@ -224,7 +244,7 @@ const rememberName = async (page: Page) => {
   await page.goto('/recipes')
   await page.getByRole('link', { name: /Glutenfria mandelscones/ }).click()
   await page.getByText('Short by 100 g, 100 g in Skafferiet').waitFor()
-  await press(page, 'We have skirat smör')
+  await pressStill(page, 'We have skirat smör')
   await page.getByRole('dialog').getByLabel('Find in the pantry').fill('smör')
   await page.getByRole('dialog').getByRole('button', { name: 'Smör', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })

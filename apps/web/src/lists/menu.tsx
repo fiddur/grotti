@@ -7,7 +7,6 @@ import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { IconName } from '../icons.tsx'
 
 import { call } from '../api.ts'
 import { clearable } from '../copy/shown.ts'
@@ -16,7 +15,7 @@ import { Button, Choice, Form, TextField } from '../form.tsx'
 import { howManyPeople } from '../household/counts.ts'
 import { IcaDialog } from '../ica/dialog.tsx'
 import { states } from '../ica/words.ts'
-import { Icon } from '../icons.tsx'
+import { Line } from '../line.tsx'
 import { langOptions } from '../names-in.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { useDoing } from '../use.ts'
@@ -31,37 +30,6 @@ interface InDialog {
 }
 
 const sorts = { store: 'sort_name', name: 'sort_name', added: 'sort_added' } as const
-
-const Line = ({
-  icon,
-  title,
-  text,
-  off = false,
-  onClick,
-}: {
-  icon: IconName
-  title: string
-  text: string
-  off?: boolean
-  onClick: () => void
-}) => (
-  <li>
-    <button
-      type="button"
-      class="row"
-      aria-disabled={off || undefined}
-      onClick={() => {
-        if (!off) onClick()
-      }}
-    >
-      <Icon name={icon} />
-      <span class="grow">
-        <strong>{title}</strong>
-        <small>{text}</small>
-      </span>
-    </button>
-  </li>
-)
 
 const seenBy = ({ say, households }: Here, { list }: ShownList): string => {
   const household = households.find(({ id }) => id === list.household_id)

@@ -2,7 +2,7 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
-import { add, openList, thing, untilStill } from './shopping.ts'
+import { add, inThingMenu, openList, thing, untilStill } from './shopping.ts'
 import { seenAtOnce } from './still.ts'
 
 type Ok = (held: boolean, what: string) => void
@@ -66,7 +66,7 @@ const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
 
   await olle.getByRole('link').filter({ hasText: 'apple sauce' }).first().click()
   const goal = await spotOf(page, 'pasta')
-  await olle.getByRole('button', { name: 'Remove apple sauce from the pantry' }).click()
+  await inThingMenu(olle, 'Remove apple sauce from the pantry')
   await seenAtOnce(row(page, 'apple sauce'), false)
   await page.mouse.click(goal.x, goal.y)
   await page.waitForTimeout(300)
@@ -81,7 +81,8 @@ const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
   await row(page, 'rye flakes').waitFor()
   await untilStill(olle)
   await olle.getByRole('link').filter({ hasText: 'rye flakes' }).first().click()
-  const remove = olle.getByRole('button', { name: 'Remove rye flakes from the pantry' })
+  await olle.getByRole('button', { name: 'More about rye flakes' }).click()
+  const remove = olle.getByRole('dialog').getByRole('button', { name: /^Remove rye flakes from the pantry/ })
   await remove.waitFor()
   await page.setViewportSize({ width: 700, height: 900 })
   await untilStill(page)
@@ -100,7 +101,7 @@ const rowsOfOthers = async (ok: Ok, { page }: Shopper, olle: Page) => {
 const scrolledDialog = async (ok: Ok, { page }: Shopper, olle: Page) => {
   const before = page.viewportSize()
   await page.setViewportSize({ width: 390, height: 420 })
-  await page.getByRole('button', { name: 'Merge with another' }).click()
+  await inThingMenu(page, 'Merge with another')
   const rows = page.getByRole('dialog').locator('[data-still^="merge with"]')
   await rows.first().waitFor()
   await untilStill(page)

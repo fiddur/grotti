@@ -116,7 +116,17 @@ export interface Stamp {
 
 const A_LITTLE = 10 * 1000
 
-const afterWhatIsShown = ({ lists, pantries, waiting }: Copy, { input }: Making, at: number): number => {
+const afterWhatIsShown = (
+  { lists, pantries, waiting }: Copy,
+  { input }: Making,
+  asked_at: number,
+  earlier: Copy['waiting'],
+): number => {
+  const soon = (one: number) => one < asked_at + A_LITTLE
+  const at = earlier
+    .map(({ made_at }) => Date.parse(made_at))
+    .filter((one) => one >= asked_at && soon(one))
+    .reduce((latest, one) => Math.max(latest, one + 1), asked_at)
   const list_id = 'list_id' in input ? input.list_id : undefined
   const about = lists.filter(({ list }) => list_id === undefined || list.id === list_id)
   const items = about.flatMap((held) => held.items)
@@ -131,18 +141,23 @@ const afterWhatIsShown = ({ lists, pantries, waiting }: Copy, { input }: Making,
 
   return shown
     .map((one) => Date.parse(one))
-    .filter((one) => one > at && one < at + A_LITTLE)
+    .filter((one) => one > at && soon(one))
     .reduce((latest, one) => Math.max(latest, one + 1), at)
 }
 
-export const withWaiting = (copy: Copy, { id, at, version }: Stamp, made: Making): Copy => ({
+export const withWaiting = (
+  copy: Copy,
+  { id, at, version }: Stamp,
+  made: Making,
+  earlier: Copy['waiting'],
+): Copy => ({
   ...copy,
   waiting: [
     ...copy.waiting,
     {
       ...made,
       id,
-      made_at: new Date(afterWhatIsShown(copy, made, at + copy.clock)).toISOString(),
+      made_at: new Date(afterWhatIsShown(copy, made, at + copy.clock, earlier)).toISOString(),
       seen: copy.seen,
       version,
       refused: null,

@@ -276,7 +276,7 @@ class ShoppingTest {
         enter("2 l")
         val jam = waitForItem(listId, "sylt") { item -> item.total.any { it.amount == 2.0 } }
         write(R.string.amount, "2 l ")
-        enter("2 l ")
+        rule.onNode(field(R.string.amount)).performImeAction()
         onServer { items.setItemAmount(listId, jam.id, SetItemAmountInput(5.0, "l")) }
         waitFor(field(R.string.amount) and hasText("5 l"))
 

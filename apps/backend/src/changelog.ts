@@ -34,6 +34,30 @@ export const releases: Release[] = [
         en: 'When ICA wants you to sign in again, it says so on one thin row on the list, with “Sign in” beside it. The others see who it is that has to sign in',
       },
       {
+        sv: 'På telefonen får skafferiet mer plats: knapparna för att inventera och lägga till står högst upp, sökfältet ligger under dem, och vyn och rummen delar på en rad. I Androidappen täcker ingen knapp raderna längre',
+        en: 'On the phone the pantry gets more room: the buttons to count and to add are at the top, the search field is right below them, and the view and the rooms share one row. In the Android app no button covers the rows any more',
+      },
+      {
+        sv: 'På en varas sida i skafferiet ligger ”Slå ihop med en annan” och ”Ta bort” nu under de tre prickarna högst upp, så att du inte kommer åt dem av misstag',
+        en: 'On the page of a thing in the pantry, “Merge with another” and “Remove” are now under the three dots at the top, so that you do not press them by mistake',
+      },
+      {
+        sv: 'Skriver du en mängd på något som är slut visas det direkt att det finns. När något är slut är fältet för mängden nedtonat',
+        en: 'When you write an amount for something that is out, it shows at once that there is some. While something is out, the field for the amount is dimmed',
+      },
+      {
+        sv: 'Det du har valt, till exempel en vy, ett rum eller hur mycket det finns, är grönt med en kant både i Androidappen och på webben. Det gula är kvar för det viktigaste på sidan',
+        en: 'What you have chosen, such as a view, a room or how much there is, is green with an edge both in the Android app and on the web. The yellow is kept for what matters most on the page',
+      },
+      {
+        sv: 'När du lägger varor i skafferiet i telefonens webbläsare står mängden bredvid namnet, med platsen under, som i Androidappen',
+        en: 'When you put things in the pantry in the browser of a phone, the amount is beside the name and the place below, as in the Android app',
+      },
+      {
+        sv: 'På webben visar ett recept först det som saknas och sedan det ni har, och när du har lagt till något står det ovanför knappen, där det syns',
+        en: 'On the web a recipe first shows what is short and then what you have, and when you have added something it says so above the button, where you see it',
+      },
+      {
         sv: 'På webben i telefonen visar listen överst din bild i stället för hjulet. Kör eller administrerar du servern finns knappen Server nu på din kontosida',
         en: 'On the web on a phone, the top bar shows your picture instead of the wheel. If you run or administer the server, the Server button is now on your account page',
       },

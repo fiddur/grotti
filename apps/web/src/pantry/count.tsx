@@ -79,7 +79,7 @@ const Row = ({
         counting={counting}
         onCounted={onCounted}
       />
-      <StockLevel here={here} stock={stock} label={thing.name} counting={counting} onCounted={onCounted} />
+      <StockLevel here={here} label={thing.name} counting={counting} onCounted={onCounted} />
     </li>
   )
 }

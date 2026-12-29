@@ -3,11 +3,16 @@ package io.github.fiddur.grotti.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -113,14 +118,11 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
     val now = nowFor(thing)
     val kept = thing.kept
     var isAdding by rememberSaveable { mutableStateOf(false) }
+    var isAskingMore by rememberSaveable { mutableStateOf(false) }
 
     FullPage(bottom = { NewComment { text -> make { pantry.comment(thing.id, text) } } }) {
         PageHeader(thing.name, howItIs(shown, thing, showing), lead.onBack) {
-            IconAction(
-                Icons.trash,
-                stringResource(R.string.remove_thing, thing.name),
-                { make { pantry.remove(thing.id) } },
-            )
+            IconAction(Icons.more, stringResource(R.string.more_about_thing, thing.name), { isAskingMore = true })
         }
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -137,13 +139,16 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
                 }
             }
             About(thing)
-            Row(Modifier.missedWhenPushed(isLate), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PlainButton(stringResource(R.string.name_and_more), lead.onDetails, Modifier.weight(1f))
+            Row(
+                Modifier.missedWhenPushed(isLate).height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val tall = Modifier.fillMaxHeight()
+                PlainButton(stringResource(R.string.name_and_more), lead.onDetails, tall.weight(1f).heightIn(min = 54.dp))
                 if (open.lists.isNotEmpty()) {
-                    PlainButton(stringResource(R.string.add_to_a_list), { isAdding = true }, Modifier.weight(1f), icon = Icons.plus)
+                    MainButton(stringResource(R.string.add_to_a_list), { isAdding = true }, tall.weight(1.25f), icon = Icons.plus)
                 }
             }
-            PlainButton(stringResource(R.string.merge), lead.onMerge, Modifier.fillMaxWidth().missedWhenPushed(isLate))
             if (open.onLists.isNotEmpty()) {
                 Box(Modifier.missedWhenPushed(isLate)) {
                     ChangingRows(open.onLists, { it.item.id }) { (list, item) ->
@@ -161,6 +166,23 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
             }
         }
     }
+    if (isAskingMore) {
+        val close = { isAskingMore = false }
+
+        Sheet(close) {
+            More(
+                thing,
+                onMerge = {
+                    close()
+                    lead.onMerge()
+                },
+                onRemove = {
+                    close()
+                    make { pantry.remove(thing.id) }
+                },
+            )
+        }
+    }
     if (isAdding && open.lists.isNotEmpty()) {
         ToList(
             open.lists,
@@ -174,6 +196,20 @@ fun ThingScreen(account: Account, thingId: String, lead: FromThing) {
             onClose = { isAdding = false },
         )
     }
+}
+
+@Composable
+private fun More(thing: Thing, onMerge: () -> Unit, onRemove: () -> Unit) = Column {
+    Title(thing.name, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
+    GoTo(Icons.merge, stringResource(R.string.merge), stringResource(R.string.merge_thing_text), onMerge)
+    HorizontalDivider(color = colors.line)
+    Line(
+        Icons.trash,
+        stringResource(R.string.remove_thing, thing.name),
+        stringResource(R.string.remove_thing_text),
+        isWarning = true,
+        onClick = onRemove,
+    )
 }
 
 @Composable

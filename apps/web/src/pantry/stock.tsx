@@ -5,7 +5,7 @@ import { useMemo, useState } from 'preact/hooks'
 
 import type { ShownPantry } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { Counting } from './counting.ts'
+import type { Going } from './counting.ts'
 
 import { AmountField } from '../amount-field.tsx'
 import { Dialog } from '../dialog.tsx'
@@ -14,7 +14,7 @@ import { amountIn } from '../lists/words.ts'
 import { Segmented } from '../segmented.tsx'
 import { placeOptions } from './add.tsx'
 import { amountInput, readAmount } from './amounts.ts'
-import { createCounting } from './counting.ts'
+import { createCounting, isUnreadable, levelShown } from './counting.ts'
 import { SpotButton, SpotField } from './spots.tsx'
 import { placeName, whoDid } from './words.ts'
 
@@ -28,9 +28,12 @@ export interface InPlace {
 export const useCounting = ({
   here: { live },
   thing: { id: thing_id },
-  stock: { place_id },
-}: Pick<InPlace, 'here' | 'thing' | 'stock'>): Counting =>
-  useMemo(
+  stock,
+}: Pick<InPlace, 'here' | 'thing' | 'stock'>) => {
+  const { place_id, level } = stock
+  const [going, setGoing] = useState<Going>()
+  const [times_chosen, setTimesChosen] = useState(0)
+  const { write, choose } = useMemo(
     () =>
       createCounting((counted) =>
         live.make({ operation: 'set_stock', input: { thing_id, place_id, ...counted } }),
@@ -38,14 +41,30 @@ export const useCounting = ({
     [live, thing_id, place_id],
   )
 
+  return {
+    level: levelShown(level, going),
+    times_chosen,
+    write,
+    choose: (wanted: Parameters<typeof choose>[0]): boolean => {
+      const isChosen = choose(wanted, stock)
+      if (isChosen && (wanted !== 'some' || !isUnreadable(going))) setTimesChosen((times) => times + 1)
+
+      return isChosen
+    },
+    onGoing: (text: string | undefined) => setGoing(text === undefined ? undefined : { text, over: level }),
+  }
+}
+
+type Counting = ReturnType<typeof useCounting>
+
 type InField = Pick<InPlace, 'here' | 'stock'> & {
   label: string
   counting: Counting
   onCounted?: () => void
 }
 
-export const StockLevel = ({ here: { say }, stock, label, counting, onCounted }: InField) => {
-  const { level } = stock
+export const StockLevel = ({ here: { say }, label, counting, onCounted }: Omit<InField, 'stock'>) => {
+  const { level } = counting
 
   return (
     <Segmented
@@ -57,7 +76,7 @@ export const StockLevel = ({ here: { say }, stock, label, counting, onCounted }:
         { value: 'out', label: say('level_out') },
       ]}
       onValue={(wanted) => {
-        if (counting.choose(wanted, stock)) onCounted?.()
+        if (counting.choose(wanted)) onCounted?.()
       }}
     />
   )
@@ -73,14 +92,18 @@ export const StockAmount = ({
   onCounted,
 }: InField & Pick<InPlace, 'pantry'> & { small?: boolean }) => (
   <AmountField
+    key={counting.times_chosen}
     here={here}
     label={label}
     small={small}
+    is_faint={counting.level === 'out'}
     now={amountIn(here, household_id, stock.amounts)}
+    said={stock.level}
     onAmount={(quantity) => {
       counting.write(quantity)
       onCounted?.()
     }}
+    onGoing={counting.onGoing}
   />
 )
 
@@ -208,7 +231,6 @@ export const StockCard = (all: InPlace) => {
       </header>
       <StockLevel
         here={here}
-        stock={stock}
         label={place_id === null ? say('how_much_without_place') : say('how_much_in', { place })}
         counting={counting}
       />

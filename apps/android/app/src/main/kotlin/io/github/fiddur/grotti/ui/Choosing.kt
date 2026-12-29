@@ -38,10 +38,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.R
 
 private val round = RoundedCornerShape(10.dp)
+
+/** How wide the edge is around what is chosen. */
+val CHOSEN = 1.5.dp
 
 /** A few beside each other, where one or none is chosen. [about] is what they are for, which is only read aloud. */
 @Composable
@@ -61,7 +65,8 @@ fun <One> Segments(
             Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isChosen) colors.highlight else Color.Transparent)
+                .background(if (isChosen) colors.chip else Color.Transparent)
+                .border(CHOSEN, if (isChosen) colors.controlOn else Color.Transparent, RoundedCornerShape(8.dp))
                 .selectable(isChosen, role = Role.RadioButton, onClick = { onChoose(one) })
                 .then(if (about == null) Modifier else Modifier.semantics { contentDescription = "$about: $name" })
                 .heightIn(min = 48.dp)
@@ -75,7 +80,7 @@ fun <One> Segments(
 
 /**
  * One of several to look at, which may be more than there is room for. Those in [done] have a check on the corner, which
- * takes no room and is read aloud so.
+ * takes no room and is read aloud so. The last one can be pulled in from [end].
  */
 @Composable
 fun <One> Chips(
@@ -83,12 +88,13 @@ fun <One> Chips(
     chosen: One,
     modifier: Modifier = Modifier,
     done: Map<One, String> = emptyMap(),
+    end: Dp = 0.dp,
     onChoose: (One) -> Unit,
 ) {
     val isLate = isDrawn()
 
     Row(
-        modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+        modifier.horizontalScroll(rememberScrollState()).padding(end = end).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (one, name) ->
@@ -104,8 +110,8 @@ private fun BoxScope.Chip(name: String, isChosen: Boolean, said: String?, onChoo
     Box(
         Modifier
             .clip(CircleShape)
-            .background(if (isChosen) colors.highlight else colors.surface)
-            .border(1.dp, if (isChosen) colors.highlight else colors.line, CircleShape)
+            .background(if (isChosen) colors.chip else colors.surface)
+            .border(if (isChosen) CHOSEN else 1.dp, if (isChosen) colors.controlOn else colors.line, CircleShape)
             .selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
             .then(if (said == null) Modifier else Modifier.semantics { contentDescription = said })
             .heightIn(min = 48.dp)

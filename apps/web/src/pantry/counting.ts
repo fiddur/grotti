@@ -1,6 +1,6 @@
 import type { Quantity, Stock } from '@grotti/shared'
 
-import { amountInput, countInput } from './amounts.ts'
+import { amountInput, countInput, readAmount } from './amounts.ts'
 
 type Level = 'plenty' | 'some' | 'out'
 
@@ -13,6 +13,20 @@ export const countAgain = ({ level, amounts }: Shown) => {
 }
 
 export type Counted = NonNullable<ReturnType<typeof countAgain>> | { level: Level }
+
+export interface Going {
+  text: string
+  over: Stock['level']
+}
+
+export const levelShown = (level: Stock['level'], going: Going | undefined): Stock['level'] => {
+  const quantity = going?.over === level ? readAmount(going.text) : undefined
+
+  return quantity === undefined ? level : countInput(quantity).level
+}
+
+export const isUnreadable = (going: Going | undefined): boolean =>
+  going !== undefined && readAmount(going.text) === undefined
 
 export const createCounting = (save: (counted: Counted) => Promise<void>) => {
   const state: { saving: { counted: Counted } | undefined } = { saving: undefined }
@@ -41,5 +55,3 @@ export const createCounting = (save: (counted: Counted) => Promise<void>) => {
     },
   }
 }
-
-export type Counting = ReturnType<typeof createCounting>

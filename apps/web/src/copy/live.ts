@@ -202,7 +202,7 @@ export const createLive = ({
     const withAll = (copy: Copy) =>
       stamps
         .filter(({ stamped }) => !copy.waiting.some(({ id }) => id === stamped.id))
-        .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made), copy)
+        .reduce((changed, { made, stamped }) => withWaiting(changed, stamped, made, copy.waiting), copy)
     notes.write(
       withAll(store.now())
         .waiting.filter(({ id }) => ids.includes(id))

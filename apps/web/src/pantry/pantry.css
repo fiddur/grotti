@@ -23,9 +23,23 @@
   color: var(--text);
 }
 
-.segmented button[aria-pressed='true'] {
-  background: var(--surface);
+.segmented button[aria-pressed='true'],
+.choose-chips button[aria-pressed='true'],
+.spot-choice[aria-pressed='true'] {
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1.5px var(--control-on);
   color: var(--text);
+}
+
+.what-to-show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.what-to-show:empty {
+  display: none;
 }
 
 .find-in-pantry {
@@ -60,15 +74,13 @@
   cursor: pointer;
 }
 
-.choose-chips button:hover {
+.choose-chips button:hover:not([aria-pressed='true']) {
   background: var(--hover);
 }
 
 .choose-chips button[aria-pressed='true'],
 .spot-choice[aria-pressed='true'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--surface);
+  border-color: transparent;
 }
 
 .choose-chips .icon {
@@ -681,6 +693,11 @@ main > .kept-choice {
   font-size: 14px;
 }
 
+.faint input:not(:focus) {
+  border-color: var(--line);
+  background: var(--page);
+}
+
 .to-count .segmented {
   flex: none;
   width: 270px;
@@ -723,11 +740,11 @@ main > .kept-choice {
 
 .to-put .spot-button {
   flex: none;
-  width: 100px;
+  width: 118px;
 }
 
 .to-put:not(:has(.spot-button)) select {
-  width: 326px;
+  width: 344px;
 }
 
 .to-put .goes-in {
@@ -895,6 +912,78 @@ main > .kept-choice {
 }
 
 @media (max-width: 1000px) {
+  .page-head:has(+ .find-in-pantry) {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .page-head:has(+ .find-in-pantry) > .buttons {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .page-head:has(+ .find-in-pantry) .button {
+    gap: 5px;
+    padding-inline: 11px;
+  }
+
+  .page-head:has(+ .find-in-pantry) .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .find-in-pantry {
+    gap: 10px;
+    margin-top: -8px;
+  }
+
+  .where-is-it {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .where-is-it label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .what-to-show {
+    flex: 1 1 100%;
+  }
+
+  .what-to-show .segmented {
+    flex: none;
+  }
+
+  .what-to-show .segmented button {
+    min-height: 40px;
+    padding-inline: 11px;
+    font-size: 15px;
+  }
+
+  .what-to-show .choose-chips {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    align-items: center;
+    padding: 3px 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .what-to-show .choose-chips button {
+    flex: none;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .with-back {
     flex-wrap: wrap;
     gap: 8px;
@@ -905,15 +994,18 @@ main > .kept-choice {
   }
 
   .with-back > div:nth-child(2) {
-    flex-basis: calc(100% - 50px);
-  }
-
-  .count-page > .with-back > div:nth-child(2) {
     flex-basis: 0;
   }
 
   .with-back > .buttons {
+    order: 1;
+    flex-basis: 100%;
     gap: 6px;
+    margin-top: 6px;
+  }
+
+  .with-back > .round ~ .round {
+    margin-inline: 0 -10px;
   }
 
   .with-back > .buttons .button {
@@ -935,26 +1027,26 @@ main > .kept-choice {
   }
 
   .rows > .to-put {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(118px, 36%, 210px);
     gap: 10px;
     padding: 14px 0;
   }
 
-  .to-put .grow {
-    flex-basis: 100%;
+  .rows > .to-put > :is(.bought, select, .spot-button) {
+    width: 100%;
+    min-width: 0;
   }
 
-  .rows > .to-put select {
-    flex: 1;
-    width: auto;
-    min-width: 0;
+  .to-put:not(:has(.spot-button)) select,
+  .to-put .wrong {
+    grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 760px) {
-  .where-is-it {
-    flex-basis: 100%;
-    max-width: none;
+  .with-back > .buttons .button {
+    flex: 1 0 auto;
   }
 
   .choose-chips {
@@ -972,6 +1064,11 @@ main > .kept-choice {
     overflow-wrap: normal;
   }
 
+  .what-to-show .choose-chips {
+    margin-inline: 0 -16px;
+    padding-inline: 2px 16px;
+  }
+
   .in-place .spots {
     display: block;
     columns: auto;
@@ -985,17 +1082,6 @@ main > .kept-choice {
     border-top: 1px solid var(--line);
   }
 
-  .to-put .bought {
-    width: 92px;
-  }
-
-  .to-put .spot-button {
-    width: 84px;
-  }
-
-  .to-put .spot-button.unknown {
-    width: 114px;
-  }
   .more-things .hint {
     min-height: 3em;
   }
@@ -1006,10 +1092,6 @@ main > .kept-choice {
     height: auto;
     overflow: visible;
     clip-path: none;
-  }
-
-  .page-head .segmented {
-    flex-basis: 100%;
   }
 
   #app:has(.put-away-page) nav,
@@ -1037,6 +1119,18 @@ main > .kept-choice {
 }
 
 @media (max-width: 359px) {
+  .page-head:has(+ .find-in-pantry) h1 {
+    font-size: 28px;
+  }
+
+  .page-head:has(+ .find-in-pantry) .button {
+    padding-inline: 9px;
+  }
+
+  .page-head:has(+ .find-in-pantry) .icon {
+    display: none;
+  }
+
   .table-tools {
     flex-wrap: wrap;
   }

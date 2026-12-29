@@ -116,6 +116,7 @@ class MergingTest {
         press(R.string.pantry)
         write(R.string.where_is_it, CORDIAL)
         press(SYRUP)
+        pressIcon(R.string.more_about_thing, SYRUP)
         press(R.string.merge)
         waitFor(CONCENTRATE)
         picture("merge-which")
