@@ -3,7 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.Grotti
 import io.github.fiddur.grotti.api.models.AndroidApp
 import io.github.fiddur.grotti.api.models.Changelog
-import io.github.fiddur.grotti.api.models.ReleaseNote
+import io.github.fiddur.grotti.api.models.Release
 import io.github.fiddur.grotti.api.models.VersionInfo
 import kotlinx.coroutines.CancellationException
 
@@ -38,12 +38,12 @@ fun updateFor(installed: InstalledApp, server: VersionInfo): Update {
     }
 }
 
-/** What is new on the server since the version on this phone, newest first. */
-fun newsSince(version: String, changelog: Changelog): List<ReleaseNote> =
-    changelog.releases.filter { isOlder(version, it.version) }.flatMap { it.notes }
+/** The releases on the server since the version on this phone, newest first. */
+fun newsSince(version: String, changelog: Changelog): List<Release> =
+    changelog.releases.filter { isOlder(version, it.version) }
 
 /** What is new on the server, or null when it does not tell. */
-suspend fun askNews(grotti: Grotti, version: String): List<ReleaseNote>? = try {
+suspend fun askNews(grotti: Grotti, version: String): List<Release>? = try {
     newsSince(version, grotti.versions.getChangelog())
 } catch (stopped: CancellationException) {
     throw stopped
