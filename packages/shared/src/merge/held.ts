@@ -260,7 +260,6 @@ export const withCounts = <One extends Held>(
 export const withoutPlace = <One extends Held>(held: One, place_id: string): One =>
   marked({
     ...held,
-    touches: held.touches.filter((touch) => touch.place_id !== place_id),
     removals: held.removals.filter((removal) => removal.place_id !== place_id),
   })
 

@@ -415,9 +415,7 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
         </div>
         <div class="buttons" data-still="about the thing">
           <Button onClick={() => setAsked('details')}>{say('name_and_more')}</Button>
-          {pantry.things.length > 1 ? (
-            <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
-          ) : null}
+          <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
           {hasLists ? (
             <Button look="main" icon="plus" onClick={() => setAsked('list')}>
               {say('add_to_a_list')}

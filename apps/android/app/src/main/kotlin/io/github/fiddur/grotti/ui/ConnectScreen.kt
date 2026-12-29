@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 private fun problemWith(result: Connecting?): String? = when (result) {
-    null, Connecting.Connected -> null
+    null, Connecting.Connected, Connecting.HasAnother -> null
 
     Connecting.NotAnAddress -> stringResource(R.string.not_an_address)
 

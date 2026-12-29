@@ -5,6 +5,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.rules.ExternalResource
+import java.util.concurrent.CopyOnWriteArraySet
 
 class MadeUpServer : ExternalResource() {
     private val server = MockWebServer()
@@ -16,6 +17,9 @@ class MadeUpServer : ExternalResource() {
             """{"id":"elin","name":"Elin","email":null,"lang":"en","role":null,"app":null,"rights":[]}""",
         ),
     )
+
+    /** The paths that have been asked for. */
+    val asked = CopyOnWriteArraySet<String>()
 
     val address: String
         get() = "http://localhost:${server.port}"
@@ -33,8 +37,11 @@ class MadeUpServer : ExternalResource() {
 
     override fun before() {
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest) =
-                answers[request.target] ?: json("""{"error":"not_built"}""", status = 501)
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                asked += request.target
+
+                return answers[request.target] ?: json("""{"error":"not_built"}""", status = 501)
+            }
         }
         server.start()
     }

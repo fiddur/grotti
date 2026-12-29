@@ -28,18 +28,20 @@ const randomFrom = (seed: number) => {
   }
 }
 
-type Change = (
-  home: ReturnType<typeof openHome>,
-  seen: number,
-  ids: Record<string, string>,
-) => Promise<unknown>
+interface Change {
+  of: string
+  is_removal: boolean
+  is_new: boolean
+  make: (home: Home, seen: number, ids: Record<string, string>) => Promise<unknown>
+}
 
 const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): Change => {
-  const [which, name, amount] = [random(15), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
+  const [which, name, amount] = [random(17), random(2) === 0 ? 'Mjölk' : 'Milk', random(9) + 1]
   const isElin = random(2) === 0
   const change = { id: crypto.randomUUID(), made_at: later(minutes) }
 
-  return async ({ ask, elin, maja, list_id }, seen, ids) => {
+  const make: Change['make'] = async (home, seen, ids) => {
+    const { ask, elin, maja, household_id, list_id } = home
     const who = isElin ? elin : maja
     const [item_id = '', thing_id = ''] = [ids[name], ids[`${name} at home`]]
     const [on, there] = [
@@ -68,11 +70,20 @@ const randomChange = (random: ReturnType<typeof randomFrom>, minutes: number): C
       () => ask(who, 'set_stock', { ...there, ...nowhere, level: 'some', ...some }),
       () => ask(who, 'put_off_item', on),
       () => ask(who, 'bring_back_item', on),
+      () => ask(who, 'add_things', { household_id, things: [{ name, stock: [some] }], change: on.change }),
+      () => ask(who, 'restore_thing', there),
     ]
 
-    return all[which % all.length]?.()
+    return all[which]?.()
   }
+
+  return { of: `${isElin} ${name}`, is_removal: which === 7, is_new: which === 11 || which === 15, make }
 }
+
+const withoutNewThings = (changes: readonly Change[]): Change[] =>
+  changes.filter(
+    ({ of, is_new }, at) => !is_new || !changes.slice(0, at).some((one) => one.is_removal && one.of === of),
+  )
 
 const ways = ['rows before things', 'things before rows', 'rows and things'] as const
 
@@ -99,7 +110,7 @@ it.each(ways)(
   async (way) => {
     for (const seed of Array.from({ length: 40 }, (_, at) => at + 1)) {
       const random = randomFrom(seed)
-      const changes = Array.from({ length: 6 }, (_, at) => randomChange(random, at + 1))
+      const changes = withoutNewThings(Array.from({ length: 6 }, (_, at) => randomChange(random, at + 1)))
       const [mjolk, milk] = [random(9) + 1, random(9) + 1]
 
       const after = async (order: 'merged first' | 'merged last') => {
@@ -117,7 +128,7 @@ it.each(ways)(
         )
         const { seen } = await ask(maja, 'get_list', { list_id })
         const run = async () => {
-          for (const change of changes) await change(home, seen, ids)
+          for (const { make } of changes) await make(home, seen, ids)
         }
         if (order === 'merged last') await run()
         const marked = (await items()).some(({ kept }) => kept !== null)
@@ -345,7 +356,7 @@ const doingsInPantry: Record<string, Doing<World>> = {
     }
   },
   'restore, knowing': async ({ ask, db, elin, ids, is_merged, things }) => {
-    if ((await things()).some(({ name }) => name !== 'Grädde')) return
+    if ((await things()).some(({ id }) => Object.values(ids).includes(id))) return
     const [last] = readThings(db, Object.values(ids)).toSorted(
       (one, other) => goneSince(other) - goneSince(one),
     )

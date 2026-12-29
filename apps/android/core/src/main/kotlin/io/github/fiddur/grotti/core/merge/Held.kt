@@ -190,10 +190,8 @@ internal fun Held.withCounts(countedAt: (placeId: String?) -> String?): Held {
     ).marked()
 }
 
-internal fun Held.withoutPlace(placeId: String): Held = copy(
-    touches = touches.filter { it.placeId != placeId },
-    removals = removals.filter { it.placeId != placeId },
-).marked()
+internal fun Held.withoutPlace(placeId: String): Held =
+    copy(removals = removals.filter { it.placeId != placeId }).marked()
 
 internal fun Held.withoutText(seq: Long): Held =
     copy(touches = touches.map { if (it.seq == seq) it.copy(text = null) else it }).marked()

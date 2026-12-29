@@ -16,6 +16,8 @@ import io.github.fiddur.grotti.core.Answer
 import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.Language
+import io.github.fiddur.grotti.core.PhoneLink
+import io.github.fiddur.grotti.core.Tokens
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.asPhone
 import io.github.fiddur.grotti.core.askNews
@@ -31,6 +33,7 @@ import io.github.fiddur.grotti.core.updateFor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +44,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -64,6 +70,9 @@ sealed interface Connecting {
     data class Failed(val address: String, val answer: Answer) : Connecting
 
     data object Connected : Connecting
+
+    /** The person signed in to the server that the phone has before this one was reached, so they are asked first. */
+    data object HasAnother : Connecting
 }
 
 /**
@@ -100,6 +109,8 @@ class Phone(
     private val lookingElsewhere = MutableStateFlow(false)
 
     private val byThing = MutableStateFlow(saved.getBoolean(PANTRY_BY_THING, false))
+
+    private val oneAtATime = Mutex()
 
     val server: StateFlow<String?> = currentServer
     val asked: StateFlow<Asked?> = lastAsked
@@ -177,15 +188,48 @@ class Phone(
         val asked = ask(address)
         currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
-        val account = accountOn(address)
-        val signedIn = link?.let { account.signInWith(it) }
-        isNewServer = link == null && invitation == null && !isFromPage
-        useServer(address, account, asked)
-        lookElsewhere(false)
-        invitation?.let { keep(Invited(it)) }
-        lastSigningIn.value = signedIn
 
-        return Connecting.Connected
+        var giveBack: suspend () -> Unit = {}
+        try {
+            return oneAtATime.withLock {
+                if (address != currentServer.value && isSomeoneHere()) return@withLock Connecting.HasAnother
+                val account = accountOn(address)
+                val signedIn = link?.let { signInTo(account, it) { tokens -> giveBack = { account.giveBack(tokens) } } }
+                isNewServer = link == null && invitation == null && !isFromPage
+                useServer(address, account, asked)
+                lookElsewhere(false)
+                invitation?.let { keep(Invited(it)) }
+                lastSigningIn.value = signedIn
+
+                Connecting.Connected
+            }
+        } finally {
+            withContext(NonCancellable) { giveBack() }
+        }
+    }
+
+    private fun isSomeoneHere() = (currentAccount.value?.signIn?.value ?: SignIn.NO) != SignIn.NO
+
+    /**
+     * A code only works once, so signing in with it is always done to its end. When the attempt was stopped meanwhile,
+     * nobody may stay signed in to a server that the phone is not connected to.
+     */
+    private suspend fun signInTo(account: Account, link: PhoneLink, toGiveBack: (Tokens) -> Unit): SigningIn {
+        val attempt = currentCoroutineContext()
+
+        return withContext(NonCancellable) {
+            val signedIn = account.signInWith(link)
+            if (!attempt.isActive) {
+                try {
+                    account.signOut()?.let(toGiveBack)
+                } catch (_: SQLException) {
+                    // There was no room to sign out, and the next one who signs in takes over what is left.
+                }
+                attempt.ensureActive()
+            }
+
+            signedIn
+        }
     }
 
     /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
@@ -274,10 +318,10 @@ class Phone(
         if (lastInvited.value?.by?.address != currentServer.value) forgetInvitation()
     }
 
-    private suspend fun finishSignIn(back: String) {
-        val account = currentAccount.value ?: return
+    private suspend fun finishSignIn(back: String) = oneAtATime.withLock {
+        val account = currentAccount.value ?: return@withLock
         val result = account.finishSignIn(back)
-        if (currentAccount.value !== account) return
+        if (currentAccount.value !== account) return@withLock
         if (result != SigningIn.NOT_OURS || account.signIn.value != SignIn.YES) lastSigningIn.value = result
     }
 

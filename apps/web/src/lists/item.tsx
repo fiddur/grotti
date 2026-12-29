@@ -252,11 +252,9 @@ export const ItemPanel = ({
         </p>
       )}
       <SectionField here={here} shown={shown} item={item} />
-      {mergeable(shown, item).length > 1 ? (
-        <div class="buttons" data-still="merge the item">
-          <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
-        </div>
-      ) : null}
+      <div class="buttons" data-still="merge the item">
+        <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
+      </div>
       <Parts here={here} shown={shown} item={item} />
       <section class="comments">
         <h3>{say('comments')}</h3>
