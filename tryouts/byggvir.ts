@@ -244,7 +244,7 @@ const rememberName = async (page: Page) => {
   await page.goto('/recipes')
   await page.getByRole('link', { name: /Glutenfria mandelscones/ }).click()
   await page.getByText('Short by 100 g, 100 g in Skafferiet').waitFor()
-  await press(page, 'We have skirat smör')
+  await pressStill(page, 'We have skirat smör')
   await page.getByRole('dialog').getByLabel('Find in the pantry').fill('smör')
   await page.getByRole('dialog').getByRole('button', { name: 'Smör', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
