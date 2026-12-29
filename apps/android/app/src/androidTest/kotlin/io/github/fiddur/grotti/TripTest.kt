@@ -33,6 +33,9 @@ private const val BREAD = "Tunnbröd"
 private const val SALT = "Flingsalt"
 private const val CHEESE = "Getost"
 private const val OIL = "Rapsolja med smak av smör"
+private const val RICE = "Rundkornigt ris"
+private const val PORRIDGE = "Risgrynsgröt i slökokare"
+private const val STEW = "Kycklinggryta med ris"
 private const val WAIT = 30_000L
 private const val JUST_LONGER = 700L
 
@@ -204,15 +207,20 @@ class TripTest {
 
     @Test
     fun tellsAtHomeWhatIsForNextTime(): Unit = with(hands) {
-        runBlocking { elin.items.addItems(listId, AddItemsInput(listOf(NewItem(OIL, amount = 2.0, unit = "dl")))) }
+        runBlocking {
+            val things = listOf(NewItem(OIL, amount = 2.0, unit = "dl")) + listOf(PORRIDGE, STEW).map { NewItem(RICE, recipeName = it) }
+            elin.items.addItems(listId, AddItemsInput(things))
+        }
         signIn(phoneLink())
         press(LIST)
         waitFor(row(OIL))
-        runBlocking { olle.items.putOffItem(listId, item(OIL).id) }
-        waitFor(R.string.next_time)
-        listOf(OIL, "2 dl", say(R.string.next_time)).forEach {
+        runBlocking { listOf(OIL, RICE).forEach { olle.items.putOffItem(listId, item(it).id) } }
+        val marks = rule.onAllNodes(hasText(say(R.string.next_time)), useUnmergedTree = true)
+        rule.waitUntil("both have the mark", WAIT) { marks.fetchSemanticsNodes().size == 2 }
+        listOf(OIL, "2 dl", RICE, PORRIDGE, STEW).forEach {
             rule.onNode(hasText(it), useUnmergedTree = true).assertIsDisplayed()
         }
+        repeat(2) { marks[it].assertIsDisplayed() }
         picture("list-next-time")
     }
 

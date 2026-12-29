@@ -421,7 +421,7 @@ private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1) =
         Text(text, style = Type.small, color = colors.textSoft, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 
-/** What it is for. */
+/** What it is for. Each has its full width, since a row as low as it can be otherwise has no room for the last ones. */
 @Composable
 private fun Recipes(labels: List<String>, mark: (@Composable () -> Unit)?) =
     FlowRow(
@@ -430,9 +430,13 @@ private fun Recipes(labels: List<String>, mark: (@Composable () -> Unit)?) =
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        mark?.invoke()
+        if (mark != null) Box(Modifier.width(IntrinsicSize.Max)) { mark() }
         labels.forEach {
-            Text(it, Modifier.background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
+            Text(
+                it,
+                Modifier.width(IntrinsicSize.Max).background(colors.chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp),
+                style = Type.small,
+            )
         }
     }
 

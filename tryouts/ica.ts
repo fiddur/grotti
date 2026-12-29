@@ -329,7 +329,7 @@ try {
 
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
   await page.reload()
-  await press(page, 'Sign in to ICA')
+  await pressStill(page, 'Sign in to ICA')
   await signIn(page, ica.person.password)
   await page.getByRole('button', { name: 'Send and fetch now' }).waitFor()
   await closeIca(page)
