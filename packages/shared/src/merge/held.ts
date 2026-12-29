@@ -131,12 +131,17 @@ const removalOfAll = (held: Removed): Removal | null => {
   return whole.some((removal) => isUnhindered(held, removal)) ? lastOf(whole) : null
 }
 
+const isUnhinderedAfter = ({ touches }: Removed, last: Removal | null, removal: Removal): boolean =>
+  clashing(touches, removal).every(({ at }) => last !== null && compareTimes(at, last.at) <= 0)
+
 export const usedUpIn = (held: Removed, place_id: string | null): Removal | null =>
-  lastOf(
-    held.removals.filter(
-      (removal) => !isWhole(removal) && removal.place_id === place_id && isUnhindered(held, removal),
-    ),
-  )
+  held.removals
+    .filter((removal) => !isWhole(removal) && removal.place_id === place_id)
+    .toSorted(compareDone)
+    .reduce<Removal | null>(
+      (last, removal) => (isUnhinderedAfter(held, last, removal) ? removal : last),
+      null,
+    )
 
 export const goneSince = (held: Removed): number =>
   Math.min(
@@ -147,11 +152,8 @@ export const goneSince = (held: Removed): number =>
 
 export const isInForce = (held: Removed, removal: Removal): boolean => {
   if (isWhole(removal)) return removalOfAll(held) !== null
-  const used_up = usedUpIn(held, removal.place_id)
 
-  return (
-    used_up !== null && clashing(held.touches, removal).every(({ at }) => compareTimes(at, used_up.at) <= 0)
-  )
+  return isUnhinderedAfter(held, usedUpIn(held, removal.place_id), removal)
 }
 
 export const removalOf = (made: Made, did: Deed, place_id: string | null = null): Removal => ({
@@ -197,6 +199,7 @@ const isSettledBy = (held: Removed, made: Made & { did: Deed }, removal: Removal
   if (!knows(made, removal)) return false
   if (isByNeeds(made) && isByNeeds(removal)) return true
   if (removal.seq > made.seen) return isWhole(removal)
+  if (!isWhole(removal) && !isInForce(held, removal)) return false
 
   return held.removals.some(
     (other) => isSameScope(other, removal) && knows(made, other) && isUnhindered(held, other),

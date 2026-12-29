@@ -497,6 +497,16 @@ describe.each<[string, (home: WithPlace, clock: { at: number }) => Promise<unkno
     expect(await home.mark()).toBe(null)
   })
 
+  it('is there with the mark but for the one that somebody had used up, who also counted the other', async () => {
+    const { ask, elin, late, left, mark, on } = await usedUp()
+    await ask(elin, 'use_up', { ...on('Milk'), ...nowhere, ...late(1.5) })
+    expect(await left()).toBe('10 l')
+
+    await ask(elin, 'set_stock', { ...on('Mjölk'), ...nowhere, level: 'some', ...litres(50), ...late(2) })
+    expect(await left()).toBe('60 l')
+    expect(await mark()).toBe('Olle Ek')
+  })
+
   it('is there with the mark, when somebody had counted one of the two before that', async () => {
     const { ask, elin, late, left, mark, on } = await usedUp()
     await ask(elin, 'set_stock', { ...on('Milk'), ...nowhere, level: 'some', ...litres(3), ...late(2) })

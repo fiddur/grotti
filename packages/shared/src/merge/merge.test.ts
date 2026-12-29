@@ -476,6 +476,65 @@ describe('changes made without knowing of each other', () => {
   })
 })
 
+const deedInShelf = (random: Random, added_id: string): ThingDeed => {
+  const place_id = 'shelf'
+  const amount = 1 + random.upTo(9)
+
+  return random.oneOf<ThingDeed>([
+    { did: 'put_away', place_id, added_id, amount, unit: 'dl' },
+    { did: 'counted', place_id, level: 'some', amount: amount * 10, unit: 'dl' },
+    { did: 'used_up', place_id },
+    { did: 'used_up', place_id },
+  ])
+}
+
+const changedByMany = (random: Random): { thing: Thing; seen: number; told: string } => {
+  const last = new Map<string, number>()
+  const seqs = Array.from({ length: 3 + random.upTo(4) }, (_, at) => at + 2)
+  const made = seqs.map((seq) => {
+    const by = random.oneOf(people)
+    const seen = 1 + random.upTo(seq - 1)
+    const minute = Math.max(last.get(by.id) ?? 0, 5 * seen) + 1 + random.upTo(12)
+    last.set(by.id, minute)
+
+    return { seq, seen, by, at: timeOf(minute), deed: deedInShelf(random, `added-${seq}`) }
+  })
+  const start = { seq: 1, seen: 0, by: account('anna'), at: timeOf(0) }
+
+  return {
+    thing: made.reduce(
+      (thing, { deed, ...one }) => mergeThing(thing, one, deed),
+      newThing('household', start, { id: 'rice', name: 'Grötris' }),
+    ),
+    seen: seqs.length + 1,
+    told: made
+      .map(({ by, seq, seen, at, deed }) => `${seq} ${by.id} ${at} seen ${seen} ${JSON.stringify(deed)}`)
+      .join('\n'),
+  }
+}
+
+const inAll = ({ stock }: Thing): number =>
+  stock.flatMap(({ amounts }) => amounts).reduce((sum, { amount }) => sum + amount, 0)
+
+it('changes only what it says, when it is made by someone who has seen everything', () => {
+  const random = randomOf(4)
+  const place_id = 'shelf'
+
+  for (let time = 0; time < 5000; time += 1) {
+    const { thing, seen, told } = changedByMany(random)
+    const after = (deed: ThingDeed): Thing =>
+      mergeThing(thing, { seq: seen + 1, seen, by: account('elin'), at: timeOf(200) }, deed)
+    const there = inAll(thing)
+
+    expect(
+      inAll(after({ did: 'put_away', place_id, added_id: 'last', amount: 1000, unit: 'dl' })),
+      told,
+    ).toBe(there + 1000)
+    expect(after({ did: 'used_up', place_id }), told).toMatchObject({ kept: null, stock: [{ level: 'out' }] })
+    if (thing.kept !== null) expect(inAll(after({ did: 'kept_there', place_id })), told).toBe(there)
+  }
+})
+
 interface Sent {
   made: Made
   change: ItemChange

@@ -1019,6 +1019,237 @@
       }
     },
     {
+      "about": "used up by two who did not know what was put in between, and then filled by someone who knew",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 6,
+          "by": "olle",
+          "at": "2026-12-27T12:25:00.000Z",
+          "seen": 5,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a2",
+            "amount": 200,
+            "unit": "g"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 700,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "kept": {
+          "removal": {
+            "by": {
+              "id": "anna"
+            },
+            "place_id": "shelf"
+          },
+          "because": [
+            {
+              "by": {
+                "id": "maja"
+              },
+              "did": "put_away"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "about": "used up by two who did not know what was put in between, and then kept",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "anna",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 6,
+          "by": "olle",
+          "at": "2026-12-27T12:25:00.000Z",
+          "seen": 5,
+          "deed": {
+            "did": "kept_there",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "some",
+            "amounts": [
+              {
+                "amount": 500,
+                "unit": "g"
+              }
+            ]
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
+      "about": "used up by someone who put it in after another had used up what was there",
+      "changes": [
+        {
+          "seq": 2,
+          "by": "anna",
+          "at": "2026-12-27T12:10:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "counted",
+            "place_id": "shelf",
+            "level": "some",
+            "amount": 1,
+            "unit": "kg"
+          }
+        },
+        {
+          "seq": 3,
+          "by": "olle",
+          "at": "2026-12-27T12:12:00.000Z",
+          "seen": 2,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        },
+        {
+          "seq": 4,
+          "by": "maja",
+          "at": "2026-12-27T12:15:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "put_away",
+            "place_id": "shelf",
+            "added_id": "a1",
+            "amount": 500,
+            "unit": "g"
+          }
+        },
+        {
+          "seq": 5,
+          "by": "maja",
+          "at": "2026-12-27T12:20:00.000Z",
+          "seen": 1,
+          "deed": {
+            "did": "used_up",
+            "place_id": "shelf"
+          }
+        }
+      ],
+      "thing": {
+        "stock": [
+          {
+            "place_id": "shelf",
+            "level": "out",
+            "amounts": []
+          }
+        ],
+        "kept": null
+      }
+    },
+    {
       "about": "used up in one place while another is counted",
       "changes": [
         {

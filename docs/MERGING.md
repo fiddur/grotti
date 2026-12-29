@@ -216,6 +216,8 @@ server decides:
   was moved there is used up too.
 - One of two things that have become one is removed, somebody counts, uses up or moves what is there without a place, and
   then a place is taken away. If the one that was removed comes back, what it had in that place is not there.
+- Somebody uses up what there is of two things that have become one, and somebody else, who does not know that they have,
+  moves everything of one of them. What they moved is in the new place.
 - Two people put the same item away with different amounts or places. The first one counts.
 - Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
   again. What there is comes out the same, but the mark may be missing.

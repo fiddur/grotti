@@ -113,15 +113,16 @@ private fun Held.isUnhindered(removal: Removal): Boolean = clashingWith(removal)
 private fun Held.removalOfAll(): Removal? =
     removals.filter { it.isWhole }.let { whole -> if (whole.any(::isUnhindered)) lastOf(whole) else null }
 
+private fun Held.isUnhinderedAfter(last: Removal?, removal: Removal): Boolean =
+    clashingWith(removal).all { last != null && compareTimes(it.at, last.at) <= 0 }
+
 internal fun Held.usedUpIn(placeId: String?): Removal? =
-    lastOf(removals.filter { !it.isWhole && it.placeId == placeId && isUnhindered(it) })
+    removals.filter { !it.isWhole && it.placeId == placeId }
+        .sortedWith(lastRemoval)
+        .fold(null) { last: Removal?, removal -> if (isUnhinderedAfter(last, removal)) removal else last }
 
-private fun Held.isInForce(removal: Removal): Boolean {
-    if (removal.isWhole) return removalOfAll() != null
-    val usedUp = usedUpIn(removal.placeId) ?: return false
-
-    return clashingWith(removal).all { compareTimes(it.at, usedUp.at) <= 0 }
-}
+internal fun Held.isInForce(removal: Removal): Boolean =
+    if (removal.isWhole) removalOfAll() != null else isUnhinderedAfter(usedUpIn(removal.placeId), removal)
 
 internal fun removalOf(made: Made, did: Deed, placeId: String? = null) =
     Removal(made.seq, made.seen, made.by, made.at, did, placeId)
@@ -152,6 +153,7 @@ private fun Held.isSettledBy(made: Made, removal: Removal, forNeeds: Boolean): B
     !made.knows(removal, forNeeds) -> false
     forNeeds && removal.doer.forNeeds -> true
     removal.seq > made.seen -> removal.isWhole
+    !removal.isWhole && !isInForce(removal) -> false
     else -> removals.any { it.hasSameScope(removal) && made.knows(it, forNeeds) && isUnhindered(it) }
 }
 

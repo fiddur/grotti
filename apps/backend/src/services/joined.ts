@@ -332,18 +332,14 @@ const isSameStock = (one: Stock, other: Stock): boolean =>
 const isCountedAs = (before: Stock, now: Thing): boolean =>
   countOf(before) === countOf(stockIn(now.stock, before.place_id))
 
-const isCountedSince = (before: Stock, now: Thing, usual = now): boolean => {
-  const { place_id } = before
-  const isBack =
-    usedUpIn(usual, place_id) === null &&
-    usual.removals.some((removal) => removal.did === 'used_up' && removal.place_id === place_id)
+const isUsedUpBefore = (now: Thing, made: Made, place_id: string | null): boolean => {
+  const used_up = usedUpIn(now, place_id)
 
-  return (
-    !isCountedAs(before, now) ||
-    stockIn(now.stock, place_id).used_up !== null ||
-    (usedUpIn(now, place_id) !== null && !isBack)
-  )
+  return used_up !== null && compareTimes(used_up.at, made.at) < 0
 }
+
+const isCountedSince = (before: Stock, now: Thing, made: Made): boolean =>
+  !isCountedAs(before, now) || isUsedUpBefore(now, made, before.place_id)
 
 type Where = Pick<Stock, 'spot' | 'spot_at'>
 
@@ -357,6 +353,7 @@ const stockOnto = (
   { was, is }: { was: readonly Stock[]; is: readonly Stock[] },
   now: Thing,
   usual: Thing,
+  made: Made,
   deed: ThingDeed,
 ): Stock[] =>
   [...new Set([...now.stock, ...is].map(({ place_id }) => place_id))].flatMap((place_id) => {
@@ -365,8 +362,10 @@ const stockOnto = (
     const whole = stockIn(usual.stock, place_id)
     const isLeft = is.some((one) => one.place_id === place_id)
     const { spot, spot_at } = isLeft && current.spot === before.spot ? after : whole
-    if (isCountedSince(before, now, usual)) {
-      return [whenCountedSince(deed, withoutUsedUp(now)(current), whole, { spot, spot_at })]
+    if (isCountedSince(before, now, made)) {
+      const there = isUsedUpBefore(now, made, place_id) ? withoutUsedUp(now)(current) : current
+
+      return [whenCountedSince(deed, there, whole, { spot, spot_at })]
     }
     if (isSameStock(before, after)) return [{ ...current, spot, spot_at }]
     const since = current.added.filter(({ id }) => !before.added.some((one) => one.id === id))
@@ -374,8 +373,8 @@ const stockOnto = (
     return isLeft || since.length > 0 ? [{ ...after, spot, spot_at, added: [...after.added, ...since] }] : []
   })
 
-const isStillAsJoined = (was: readonly Stock[], now: Thing, place_id: string | null): boolean =>
-  !isCountedSince(stockIn(was, place_id), now)
+const isStillAsJoined = (was: readonly Stock[], now: Thing, made: Made, place_id: string | null): boolean =>
+  !isCountedSince(stockIn(was, place_id), now, made)
 
 const isBeside = (half: Thing, side: Side, shown: Side | null): boolean => isGone(half) && side !== shown
 
@@ -415,12 +414,12 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
           : deed.did === 'removed' && (isTakenIn(side, made) || (isGone(side) && !areGone))
       const told = isHalf ? now : usual
       const isNotSettled = (removal: Removal): boolean =>
-        isWhole(removal) || isIn(told.removals, removal) || isStillAsJoined(was, now, removal.place_id)
+        isWhole(removal) || isIn(told.removals, removal) || isStillAsJoined(was, now, made, removal.place_id)
       const changedThing = {
         ...told,
         seq: made.seq,
         other_names: deed.did === 'details' ? withNames(now, told.other_names) : told.other_names,
-        stock: stockOnto({ was, is }, now, usual, deed),
+        stock: stockOnto({ was, is }, now, usual, made, deed),
       }
 
       return withLevels(
@@ -814,7 +813,7 @@ const withoutPlace = (
     if (within === undefined) return []
     const last = isGoneFromBoth(joined) ? lastThere(joined) : null
     const was = last === null ? stockOfBoth(joined) : stockWith(joined, last)
-    const isCounted = within.isCounted || !isStillAsJoined(was, within.row, place_id)
+    const isCounted = within.isCounted || !isStillAsJoined(was, within.row, made, place_id)
     const without = (name: Side): Thing => {
       const { [name]: row, seq } = joined
       const added_id = name === last ? within.added_id : movedFrom(place_id, `${seq}-${name}`)
