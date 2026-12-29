@@ -2,12 +2,14 @@ import type { Lang, Say } from '@grotti/shared'
 
 import { localeOf } from '@grotti/shared'
 
-export const dayOf = (time: string, lang: Lang): string => {
+const inWords = (time: string, lang: Lang, month: 'long' | 'short'): string => {
   const day = new Date(time)
   const year = day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
 
-  return new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month: 'long', ...year }).format(day)
+  return new Intl.DateTimeFormat(localeOf(lang), { day: 'numeric', month, ...year }).format(day)
 }
+
+export const dayOf = (time: string, lang: Lang): string => inWords(time, lang, 'long')
 
 export const clockOf = (time: string, lang: Lang): string =>
   new Intl.DateTimeFormat(localeOf(lang), { hour: '2-digit', minute: '2-digit' }).format(new Date(time))
@@ -20,6 +22,13 @@ export const momentOf = (time: string, { lang, say }: { lang: Lang; say: Say }):
   if (then.toDateString() === now.toDateString()) return clockOf(time, lang)
 
   return isYesterday(then, now) ? say('yesterday_at', { time: clockOf(time, lang) }) : dayOf(time, lang)
+}
+
+export const shortMomentOf = (time: string, { lang, say }: { lang: Lang; say: Say }): string => {
+  const [then, now] = [new Date(time), new Date()]
+  if (then.toDateString() === now.toDateString()) return clockOf(time, lang)
+
+  return isYesterday(then, now) ? say('yesterday_short') : inWords(time, lang, 'short')
 }
 
 const A_WHILE = 10 * 60 * 1000

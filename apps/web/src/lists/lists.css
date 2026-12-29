@@ -440,6 +440,40 @@ nav a[aria-current] .count {
   border-top: 0;
 }
 
+.thing.leaving::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--control-on);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thing.leaving::after {
+    transform-origin: left;
+    animation: leaving 4s linear both;
+  }
+}
+
+@keyframes leaving {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.part-of-store {
+  position: sticky;
+  z-index: 1;
+  top: env(safe-area-inset-top);
+  min-height: 28px;
+  background: var(--page);
+}
+
+.is-shopping .thing {
+  scroll-margin-top: 40px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .landed .thing {
     animation: landed 1.6s ease-out;
@@ -469,6 +503,29 @@ nav a[aria-current] .count {
 .thing.ticked strong {
   color: var(--text-soft);
   text-decoration: line-through;
+}
+
+.list-page:not(.is-shopping) .tick-off::after,
+button.next-time::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 12px);
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.list-page:not(.is-shopping) .tick-off {
+  margin-inline-end: 6px;
+}
+
+.list-page:not(.is-shopping) .tick-off::after {
+  left: 56px;
+}
+
+button.next-time::before {
+  left: 0;
 }
 
 .no-tick {
@@ -520,8 +577,7 @@ nav a[aria-current] .count {
   align-items: center;
   align-self: stretch;
   justify-content: center;
-  gap: 7px;
-  width: 124px;
+  width: 148px;
   margin-block: -9px;
   padding: 0;
   border: 0;
@@ -535,8 +591,25 @@ button.next-time {
   cursor: pointer;
 }
 
+.pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: calc(100% - 16px);
+  min-height: 38px;
+  border: 1px solid var(--field-border);
+  border-radius: 19px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+
 button.next-time:hover {
   color: var(--text);
+}
+
+button.next-time:hover > .pill {
+  background: var(--hover);
 }
 
 .next-time.takes-back {
@@ -658,6 +731,38 @@ button.next-time:hover {
   padding-block: 0;
 }
 
+.ica-again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--warning-text);
+}
+
+.ica-again > .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.ica-again strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ica-again .button {
+  flex: none;
+  color: var(--link);
+  text-decoration: underline;
+}
+
 .cart-card,
 .shopping-hint {
   display: flex;
@@ -755,6 +860,10 @@ button.next-time:hover {
 .sub .icon {
   width: 15px;
   height: 15px;
+}
+
+.roomy {
+  display: none;
 }
 
 .one-line {
@@ -897,8 +1006,13 @@ button.next-time:hover {
     display: inline;
   }
 
-  .without-columns {
+  .without-columns,
+  .tight {
     display: none;
+  }
+
+  .roomy {
+    display: inline;
   }
 
   .figure.with-columns {
@@ -1241,13 +1355,13 @@ button.next-time:hover {
   }
 
   .next-time {
-    width: 62px;
-    margin-inline-start: -10px;
+    width: 72px;
+    margin-inline-start: -6px;
     font-size: 14px;
   }
 
   .later .next-time {
-    width: 100px;
+    width: 108px;
   }
 
   .is-green {
@@ -1310,7 +1424,7 @@ button.next-time:hover {
 
   .list-page:not(.is-adding) .add form {
     position: fixed;
-    z-index: 1;
+    z-index: 2;
     inset: auto 0 0;
     padding: 12px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
       calc(12px + env(safe-area-inset-left));

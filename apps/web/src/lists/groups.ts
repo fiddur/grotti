@@ -34,13 +34,13 @@ const bySection = (shown: ShownList, items: Item[], lang: Lang): Group[] => {
   const hasSections = !shown.items.every(isElsewhere)
 
   return [
+    { id: list.id, kind: hasSections ? 'other' : 'all', name: '', items: items.filter(isElsewhere) },
     ...sectionsOn(list, sections, lang).map(({ id, name }) => ({
       id,
       kind: 'section' as const,
       name,
       items: items.filter(({ section_id }) => section_id === id),
     })),
-    { id: list.id, kind: hasSections ? 'other' : 'all', name: '', items: items.filter(isElsewhere) },
   ]
 }
 

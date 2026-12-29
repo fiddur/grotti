@@ -318,15 +318,13 @@ try {
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
   await page.getByText('ICA wants you to sign in again').waitFor({ timeout: 45_000 })
   ok(true, 'the list says when ICA wants a new sign-in')
-  await inEveryLook('ica-again', at_list, (own) =>
-    own.locator('.notice .button').filter({ visible: true }).waitFor(),
-  )
+  await inEveryLook('ica-again', at_list, (own) => own.locator('.ica-again .button').waitFor())
   await inEveryLook('ica-again-start', '/', (own) => own.locator('.notice').waitFor())
   await inEveryLook('ica-again-account', '/account', (own) => own.getByText(/Handla/).waitFor())
   const maja = await signedIn(first, people.maja.token)
   await maja.page.goto(at_list)
-  await maja.page.locator('.notice', { hasText: 'Elin' }).waitFor()
-  ok((await maja.page.locator('.notice .button').count()) === 0, 'only Elin can sign in again')
+  await maja.page.locator('.ica-again', { hasText: 'Elin' }).waitFor()
+  ok((await maja.page.locator('.ica-again .button').count()) === 0, 'only Elin can sign in again')
   await maja.context.close()
 
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })

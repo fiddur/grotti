@@ -8,7 +8,7 @@ import type { ShownList } from '../copy/shown.ts'
 import type { PlacedGroup } from './places.ts'
 
 import { groupsOf } from './groups.ts'
-import { inTheirPlaces, isMoved, isSame, placed } from './places.ts'
+import { inTheirPlaces, isMoved, isSame, leavingFor, placed } from './places.ts'
 
 export const STILL = 4000
 
@@ -38,7 +38,13 @@ export const createStill = (now: () => number) => {
       lang: Lang,
       landed: readonly string[] = [],
       began_at?: string,
-    ): { groups: PlacedGroup[]; has_moved: boolean; has_landed: boolean; has_turned: boolean } => {
+    ): {
+      groups: PlacedGroup[]
+      leaving: ReadonlySet<string>
+      has_moved: boolean
+      has_landed: boolean
+      has_turned: boolean
+    } => {
       const next = placed(groupsOf(shown, lang, landed, began_at))
       const { places } = state
       const there = landed.filter(
@@ -61,7 +67,13 @@ export const createStill = (now: () => number) => {
       state.is_due = false
       state.places = groups
 
-      return { groups, has_moved: places !== undefined && !isSame(places, groups), has_landed, has_turned }
+      return {
+        groups,
+        leaving: leavingFor(groups, next),
+        has_moved: places !== undefined && !isSame(places, groups),
+        has_landed,
+        has_turned,
+      }
     },
     touch: () => {
       state.until = now() + STILL
@@ -125,6 +137,14 @@ const farFrom =
   ({ top, left, width }: Spot): number =>
     Math.abs(top - y) + (x >= left && x <= left + width ? 0 : innerHeight)
 
+const LEAVING = 'leaving'
+
+const showTimeLeft = (page: HTMLElement | null, left: number) => {
+  for (const cue of page?.getAnimations({ subtree: true }) ?? []) {
+    if (cue instanceof CSSAnimation && cue.animationName === LEAVING) cue.currentTime = STILL - left
+  }
+}
+
 const inSight = ({ top, height }: Spot): boolean => height > 0 && top + height > 0 && top < innerHeight
 
 export const useStill = (
@@ -132,12 +152,19 @@ export const useStill = (
   lang: Lang,
   landed: readonly string[],
   began_at: string | undefined,
-): { groups: PlacedGroup[]; page: RefObject<HTMLDivElement> } => {
+): {
+  groups: PlacedGroup[]
+  leaving: ReadonlySet<string>
+  page: RefObject<HTMLDivElement>
+  settle: () => void
+} => {
   const [still] = useState(() => createStill(() => performance.now()))
   const [, look] = useState(0)
   const page = useRef<HTMLDivElement>(null)
   const touched_at = useRef<Point>()
-  const { groups, has_moved, has_landed, has_turned } = still.show(shown, lang, landed, began_at)
+  const { groups, leaving, has_moved, has_landed, has_turned } = still.show(shown, lang, landed, began_at)
+  const isLeaving = useRef(false)
+  isLeaving.current = leaving.size > 0
   const isKept = has_moved && !has_landed && !has_turned
   const before = isKept ? spotsIn(page.current).filter(inSight) : []
 
@@ -155,6 +182,11 @@ export const useStill = (
     const kept = nearest.find(({ key }) => after.has(key))
     if (kept !== undefined) scrollBy(0, (after.get(kept.key) ?? kept.top) - kept.top)
   })
+
+  const tellTimeLeft = () => {
+    if (isLeaving.current) showTimeLeft(page.current, still.left())
+  }
+  useLayoutEffect(tellTimeLeft)
 
   useEffect(() => {
     const wait = still.left()
@@ -185,21 +217,34 @@ export const useStill = (
       }
       if (event instanceof PointerEvent) touched_at.current = { x: event.clientX, y: event.clientY }
       still.touch()
+      tellTimeLeft()
+    }
+    const scroll = () => {
+      still.scroll()
+      tellTimeLeft()
     }
     const hide = () => {
       if (document.visibilityState === 'hidden') leave()
     }
     const kinds = ['pointerdown', 'pointermove', 'keydown', 'click']
     for (const kind of kinds) document.addEventListener(kind, use, { capture: true, passive: true })
-    document.addEventListener('scroll', still.scroll, { passive: true })
+    document.addEventListener('scroll', scroll, { passive: true })
     document.addEventListener('visibilitychange', hide)
 
     return () => {
       for (const kind of kinds) document.removeEventListener(kind, use, { capture: true })
-      document.removeEventListener('scroll', still.scroll)
+      document.removeEventListener('scroll', scroll)
       document.removeEventListener('visibilitychange', hide)
     }
   }, [])
 
-  return { groups, page }
+  return {
+    groups,
+    leaving,
+    page,
+    settle: () => {
+      still.settle()
+      look((times) => times + 1)
+    },
+  }
 }

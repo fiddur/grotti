@@ -8,8 +8,8 @@ import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
 import type { PlacedGroup } from './places.ts'
 
-import { isTicked } from '../copy/shown.ts'
-import { momentOf } from '../dates.ts'
+import { isLeft, isTicked } from '../copy/shown.ts'
+import { momentOf, shortMomentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
@@ -17,7 +17,7 @@ import { isForNextTime, isPutOff, lastPutOff } from './later.ts'
 import { NextTime } from './next-time.tsx'
 import { isOutOfTheWay } from './places.ts'
 import { TickOff } from './tick-off.tsx'
-import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
+import { amountOf, isCutOff, isMe, keptBetween, nameOf, whoIs } from './words.ts'
 
 export interface Opening {
   isOpen: (item: Item) => boolean
@@ -61,12 +61,41 @@ const WhyThere = ({ here, shown, item, inColumns }: Omit<InRow, 'began_at'>) => 
   return <span class="sub">{reasonsOf(item).join(', ') || by_whom}</span>
 }
 
-const putOffText = (here: Here, item: Item, { by, at }: Tick, began_at: string): string => {
+interface InRoom {
+  tight: string
+  roomy: string
+}
+
+const Fitting = ({ tight, roomy }: InRoom) => (
+  <span class="sub">
+    <span class="one-line tight">{tight}</span>
+    <span class="one-line roomy">{roomy}</span>
+  </span>
+)
+
+const putOffText = (here: Here, item: Item, { by, at }: Tick, began_at: string): InRoom => {
+  const { say } = here
+  const [when, shortly] = [momentOf(at, here), shortMomentOf(at, here)]
+  if (isMe(here, by)) {
+    const text = isPutOff(item, began_at) ? say('next_time') : say('put_off_by_you', { when })
+
+    return { tight: text, roomy: text }
+  }
+  const who = nameOf(here, by)
+
+  return { tight: say('next_time_by', { who, when: shortly }), roomy: say('put_off_by', { who, when }) }
+}
+
+const tickedText = (here: Here, { by, at }: Tick): InRoom => {
   const { say } = here
   const when = momentOf(at, here)
-  if (isMe(here, by)) return isPutOff(item, began_at) ? say('next_time') : say('put_off_by_you', { when })
 
-  return say('put_off_by', { who: nameOf(here, by), when })
+  return {
+    tight: say('who_when', { who: whoIs(here, by), when: shortMomentOf(at, here) }),
+    roomy: isMe(here, by)
+      ? say('ticked_by_you', { when })
+      : say('ticked_by', { who: nameOf(here, by), when }),
+  }
 }
 
 const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
@@ -74,11 +103,7 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
   if (item.kept !== null) return <span class="sub">{keptBetween(here, item.kept)}</span>
   const put_off = lastPutOff(item)
   if (began_at !== undefined && put_off !== undefined && !isTicked(item)) {
-    return (
-      <span class="sub">
-        <span class="one-line">{putOffText(here, item, put_off, began_at)}</span>
-      </span>
-    )
+    return <Fitting {...putOffText(here, item, put_off, began_at)} />
   }
   if (shown.unsent.has(item.id) && isCutOff(here)) {
     return (
@@ -89,19 +114,7 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
     )
   }
   const [tick] = item.ticks
-  if (tick !== undefined) {
-    const when = momentOf(tick.at, here)
-
-    return (
-      <span class="sub">
-        <span class="one-line">
-          {isMe(here, tick.by)
-            ? say('ticked_by_you', { when })
-            : say('ticked_by', { who: nameOf(here, tick.by), when })}
-        </span>
-      </span>
-    )
-  }
+  if (tick !== undefined) return <Fitting {...tickedText(here, tick)} />
   const comment = item.comments.at(-1)
   if (comment !== undefined) {
     return (
@@ -285,11 +298,18 @@ const Gone = ({ here: { say }, item }: { here: Here; item: Item }) => (
   </>
 )
 
-const lookOf = (item: Item, is_gone: boolean, isOpen: boolean, began_at: string | undefined): string => {
-  if (is_gone) return ' gone'
+const lookOf = (
+  item: Item,
+  is_gone: boolean,
+  isLeaving: boolean,
+  isOpen: boolean,
+  began_at: string | undefined,
+): string => {
+  const leaves = isLeaving ? ' leaving' : ''
+  if (is_gone) return ` gone${leaves}`
   const isAway = began_at !== undefined && isPutOff(item, began_at)
 
-  return `${isTicked(item) ? ' ticked' : ''}${isAway ? ' away' : ''}${isOpen ? ' open' : ''}`
+  return `${isTicked(item) ? ' ticked' : ''}${isAway ? ' away' : ''}${isOpen ? ' open' : ''}${leaves}`
 }
 
 const howMany = ({ rows }: PlacedGroup): number => rows.filter(({ is_gone }) => !is_gone).length
@@ -303,7 +323,7 @@ const titleOf = ({ say }: Here, group: PlacedGroup): string | undefined => {
     case 'section':
       return group.name
     case 'other':
-      return say('other_things')
+      return say('no_section')
     case 'enough':
       return say('enough_at_home')
     case 'later':
@@ -315,16 +335,46 @@ const titleOf = ({ say }: Here, group: PlacedGroup): string | undefined => {
   }
 }
 
+const leftIn = ({ rows }: PlacedGroup, began_at: string): number =>
+  rows.filter(({ item, is_gone }) => !is_gone && isLeft(item) && !isPutOff(item, began_at)).length
+
+const isPartOfStore = ({ kind }: PlacedGroup): boolean => kind === 'section' || kind === 'other'
+
+const Heading = ({
+  here,
+  group,
+  title,
+  began_at,
+  children,
+}: {
+  here: Here
+  group: PlacedGroup
+  title: string
+  began_at: string | undefined
+  children: ComponentChildren
+}) =>
+  began_at !== undefined && isPartOfStore(group) ? (
+    <header class="part-of-store">
+      <h2>{here.say('section_count', { name: title, count: leftIn(group, began_at) })}</h2>
+    </header>
+  ) : (
+    <header data-still={`heading ${group.id}`}>
+      <h2>{title}</h2>
+      {children}
+    </header>
+  )
+
 interface InGroup {
   here: Here
   shown: ShownList
   group: PlacedGroup
   began_at: string | undefined
   inColumns: boolean
+  leaving: ReadonlySet<string>
   opening: Opening
 }
 
-const Lines = ({ here, group, opening, ...others }: InGroup) => {
+const Lines = ({ here, group, leaving, opening, ...others }: InGroup) => {
   const { began_at } = others
   const place = began_at === undefined ? 'planned' : group.kind === 'later' ? 'left_for_later' : 'shopped'
 
@@ -334,7 +384,7 @@ const Lines = ({ here, group, opening, ...others }: InGroup) => {
         <Line
           key={item.id}
           id={`thing-${item.id}`}
-          look={lookOf(item, is_gone, opening.isOpen(item), began_at)}
+          look={lookOf(item, is_gone, leaving.has(item.id), opening.isOpen(item), began_at)}
           place={`${group.id} ${item.id}`}
         >
           {is_gone ? (
@@ -390,6 +440,7 @@ export const Rows = ({
   here,
   shown,
   groups,
+  leaving,
   began_at,
   hasLinks,
   opening,
@@ -398,6 +449,7 @@ export const Rows = ({
   here: Here
   shown: ShownList
   groups: readonly PlacedGroup[]
+  leaving: ReadonlySet<string>
   began_at: string | undefined
   hasLinks: boolean
   opening: Opening
@@ -408,18 +460,17 @@ export const Rows = ({
 
   return groups.map((group) => {
     const title = titleOf(here, group)
-    const all = { here, shown, group, began_at, inColumns, opening }
+    const all = { here, shown, group, began_at, inColumns, leaving, opening }
     if (group.kind === 'later' && title !== undefined) return <Later key={group.id} title={title} {...all} />
 
     return (
       <section key={group.id} class={`things ${group.kind}`} aria-label={title ?? here.say('left_to_buy')}>
         {title === undefined ? null : (
-          <header data-still={`heading ${group.id}`}>
-            <h2>{title}</h2>
+          <Heading here={here} group={group} title={title} began_at={began_at}>
             {group.kind === 'cart' && hasLinks ? (
               <CartLinks here={here} shown={shown} onClear={onClear} />
             ) : null}
-          </header>
+          </Heading>
         )}
         {inColumns && group === first ? <Columns {...here} /> : null}
         <Lines {...all} />

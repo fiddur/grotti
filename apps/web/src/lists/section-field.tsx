@@ -34,7 +34,17 @@ const NewSection = ({ here: { say }, onName }: { here: Here; onName: (name: stri
   )
 }
 
-export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownList; item: Item }) => {
+export const SectionField = ({
+  here,
+  shown,
+  item,
+  isShopping,
+}: {
+  here: Here
+  shown: ShownList
+  item: Item
+  isShopping: boolean
+}) => {
   const { say, live, households } = here
   const { sections, list } = shown
   const [isNaming, setNaming] = useState(false)
@@ -42,6 +52,8 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
   const mayMake = households.some(({ id, role }) => id === list.household_id && role === 'runs')
 
   const current = sections.find(({ id }) => id === item.section_id)
+  const wasWithout = useRef(false)
+  if (isShopping && sections.length > 0 && current === undefined) wasWithout.current = true
   const picked = (section: Section | undefined) =>
     section === undefined ? { section_id: NONE } : pickSection(sections, section)
 
@@ -61,7 +73,10 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
         label={say('section')}
         value={isNaming ? NEW : (current?.id ?? NONE)}
         options={[
-          { value: NONE, label: say('no_section') },
+          {
+            value: NONE,
+            label: say(wasWithout.current && current === undefined ? 'set_section' : 'no_section'),
+          },
           ...sectionsOn(list, sections, here.lang).map(({ id, name }) => ({ value: id, label: name })),
           ...(mayMake ? [{ value: NEW, label: say('new_section') }] : []),
         ]}
@@ -78,6 +93,9 @@ export const SectionField = ({ here, shown, item }: { here: Here; shown: ShownLi
             put({ id: NEW, name })
           }}
         />
+      ) : null}
+      {wasWithout.current ? (
+        <p class={`soft${current === undefined ? '' : ' only-room'}`}>{say('set_section_text')}</p>
       ) : null}
     </div>
   )

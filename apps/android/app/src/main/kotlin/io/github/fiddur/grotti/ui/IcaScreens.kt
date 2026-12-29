@@ -110,7 +110,8 @@ fun IcaWaits(who: IcaWaitsFor, onSignIn: () -> Unit) =
             Text(
                 when (who) {
                     IcaWaitsFor.You -> stringResource(R.string.ica_again)
-                    is IcaWaitsFor.Other -> stringResource(R.string.ica_waits_for, who.name ?: stringResource(R.string.someone))
+                    is IcaWaitsFor.Other ->
+                        who.name?.let { stringResource(R.string.ica_waits_for, it) } ?: stringResource(R.string.ica_again_other)
                 },
                 Modifier.weight(1f).padding(end = if (who is IcaWaitsFor.Other) 14.dp else 0.dp),
                 style = Type.small.copy(fontWeight = FontWeight.SemiBold),

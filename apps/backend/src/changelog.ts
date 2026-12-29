@@ -2,6 +2,40 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'Kortet om vad som ligger i vagnen kommer när du trycker på ”Klar”, inte varje gång du öppnar listan. ”Handla” är den gula knappen på listan igen',
+        en: 'The card about what is in the cart comes when you press “Done”, not every time you open the list. “Shop” is the yellow button on the list again',
+      },
+      {
+        sv: 'I butiken står avdelningens namn kvar högst upp medan du bläddrar, med hur många varor som är kvar i den. Det som inte har någon avdelning står först, så att du inte går förbi det',
+        en: 'In the store the name of the section stays at the top while you scroll, with how many things are left in it. What has no section comes first, so that you do not walk past it',
+      },
+      {
+        sv: 'Lägger någon till något medan du handlar får du veta det längst ner på sidan. Tryck på ”Visa”, så ser du var på listan det står',
+        en: 'When somebody adds something while you shop, you are told at the end of the page. Press “Show” to see where on the list it is',
+      },
+      {
+        sv: 'När du har bockat av något eller sparat det till nästa gång visar en linje under raden hur länge den står kvar, och på samma plats finns ”Ångra” för det du sparade',
+        en: 'When you have ticked something off or left it for next time, a line under the row shows how long it stays there, and “Undo” is in the same place for what you left',
+      },
+      {
+        sv: 'En tunn linje på varje rad visar var du bockar av och var du öppnar varan. Knappen för nästa gång syns tydligare i butiken',
+        en: 'A thin line on each row shows where you tick it off and where you open the thing. The button for next time is easier to see in the store',
+      },
+      {
+        sv: 'På telefonen står det kortare vem som gjorde vad och när, så att det får plats på raden. På varans sida är ”Bocka av” den gula knappen medan du handlar',
+        en: 'On the phone it says in fewer words who did what and when, so that it fits on the row. On the page of a thing, “Tick it off” is the yellow button while you shop',
+      },
+      {
+        sv: 'När ICA vill att du loggar in igen står det på en smal rad på listan, med ”Logga in” bredvid. De andra ser vem det är som behöver logga in',
+        en: 'When ICA wants you to sign in again, it says so on one thin row on the list, with “Sign in” beside it. The others see who it is that has to sign in',
+      },
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-12-29',
     notes: [

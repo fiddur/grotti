@@ -372,7 +372,7 @@ footer {
 
 nav {
   position: sticky;
-  z-index: 1;
+  z-index: 3;
   top: 0;
   flex: none;
   display: flex;
@@ -445,7 +445,7 @@ nav .brand:hover {
 
 .on-top {
   position: sticky;
-  z-index: 1;
+  z-index: 2;
   bottom: 24px;
   min-height: 72px;
   margin-top: auto;
@@ -468,6 +468,16 @@ footer + .on-top {
   overflow-y: auto;
   border-radius: 14px;
   pointer-events: auto;
+}
+
+#on-top-of-page {
+  display: contents;
+}
+
+.show-added {
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 700;
 }
 
 .on-top section {

@@ -25,6 +25,7 @@ import {
   setAmount,
   thing,
   tick,
+  tickedBy,
   untilStill,
 } from './shopping.ts'
 import { rowsStay } from './still.ts'
@@ -50,7 +51,7 @@ const tickedAtOnce = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   const started = Date.now()
   await tick(olle.page, 'flour')
-  await thing(elin.page, 'flour').getByText('Ticked off by Olle').waitFor()
+  await tickedBy(thing(elin.page, 'flour'), 'Olle').waitFor()
   const took = Date.now() - started
   ok(took < 2000, `a tick shows in the other browser at once, after ${took} ms`)
   await elin.page.getByText('Olle is ticking things off right now').waitFor()
@@ -92,8 +93,8 @@ const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
 
   await connect(elin)
   const both = [elin, olle]
-  await inGroup(olle.page, 'In the cart', 'apples').getByText('Ticked off by Elin').waitFor()
-  await inGroup(elin.page, 'In the cart', 'apples').getByText('Ticked off by you').waitFor()
+  await tickedBy(inGroup(olle.page, 'In the cart', 'apples'), 'Elin').waitFor()
+  await tickedBy(inGroup(elin.page, 'In the cart', 'apples'), 'you').waitFor()
   ok(true, 'two who ticked the same: it is ticked, by the first of them')
 
   await seesOnBoth(both, (page) => inGroup(page, 'In the cart', 'milk').getByText('2 l').waitFor())
