@@ -356,7 +356,7 @@ const doingsInPantry: Record<string, Doing<World>> = {
     }
   },
   'restore, knowing': async ({ ask, db, elin, ids, is_merged, things }) => {
-    if ((await things()).some(({ name }) => name !== 'Grädde')) return
+    if ((await things()).some(({ id }) => Object.values(ids).includes(id))) return
     const [last] = readThings(db, Object.values(ids)).toSorted(
       (one, other) => goneSince(other) - goneSince(one),
     )
