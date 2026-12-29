@@ -62,7 +62,7 @@ const added = (name: string, section_id: string | null, made: Made): Item => {
   return item
 }
 
-const after = (item: Item, made: Made, did: 'ticked' | 'removed'): Item => {
+const after = (item: Item, made: Made, did: 'ticked' | 'removed' | 'put_off' | 'brought_back'): Item => {
   const changed = mergeItem([item], made, { list_id: 'list', item_id: item.id, deed: { did } })
   if (changed === null) throw new Error(`${item.name} is not there`)
 
@@ -76,36 +76,93 @@ const shown = (items: Item[], sort: ListSummary['sort'] = 'store'): ShownList =>
   unsent: new Set(),
 })
 
-const seenIn = (given: ShownList) =>
-  groupsOf(given, 'sv').map(({ kind, name, items }) => [name || kind, items.map((item) => item.name)])
+const seenIn = (given: ShownList, began_at?: string, landed: string[] = []) =>
+  groupsOf(given, 'sv', landed, began_at).map(({ kind, name, items }) => [
+    name || kind,
+    items.map((item) => item.name),
+  ])
+
+const BEGAN = at(10).at
 
 describe('the groups of a list', () => {
   const milk = added('Mjölk', 'dairy', at(1))
   const apples = added('Äpplen', 'fruit', at(2))
   const soap = added('Tvål', null, at(3))
 
-  it('follow the way through the store, with what has no section last', () => {
-    expect(seenIn(shown([soap, milk, apples]))).toEqual([
-      ['Frukt och grönt', ['Äpplen']],
-      ['Mejeri och ägg', ['Mjölk']],
-      ['other', ['Tvål']],
-    ])
+  it('are one when nobody shops, by name or in the order things were added', () => {
+    expect(seenIn(shown([soap, apples, milk]))).toEqual([['all', ['Mjölk', 'Tvål', 'Äpplen']]])
+    expect(seenIn(shown([soap, apples, milk], 'name'))).toEqual([['all', ['Mjölk', 'Tvål', 'Äpplen']]])
+    expect(seenIn(shown([soap, apples, milk], 'added'))).toEqual([['all', ['Tvål', 'Äpplen', 'Mjölk']]])
+  })
+
+  it('follow the way through the store while shopping, with what has no section last', () => {
+    for (const sort of ['store', 'name', 'added'] as const) {
+      expect(seenIn(shown([soap, milk, apples], sort), BEGAN)).toEqual([
+        ['Frukt och grönt', ['Äpplen']],
+        ['Mejeri och ägg', ['Mjölk']],
+        ['other', ['Tvål']],
+      ])
+    }
   })
 
   it('have no name when nothing has a section', () => {
-    expect(seenIn(shown([soap]))).toEqual([['all', ['Tvål']]])
+    expect(seenIn(shown([soap]), BEGAN)).toEqual([['all', ['Tvål']]])
   })
 
   it('put a section that is gone among the other things', () => {
-    expect(seenIn(shown([milk, added('Dill', 'gone', at(4))]))).toEqual([
+    expect(seenIn(shown([milk, added('Dill', 'gone', at(4))]), BEGAN)).toEqual([
       ['Mejeri och ägg', ['Mjölk']],
       ['other', ['Dill']],
     ])
   })
 
-  it('are one, by name or in the order things were added', () => {
-    expect(seenIn(shown([soap, apples, milk], 'name'))).toEqual([['all', ['Mjölk', 'Tvål', 'Äpplen']]])
-    expect(seenIn(shown([soap, apples, milk], 'added'))).toEqual([['all', ['Tvål', 'Äpplen', 'Mjölk']]])
+  it('have what was put off since the shopping began by itself, before the cart', () => {
+    const given = shown([
+      after(milk, at(11), 'put_off'),
+      after(soap, at(9), 'put_off'),
+      after(apples, at(12), 'ticked'),
+    ])
+    expect(seenIn(given, BEGAN)).toEqual([
+      ['other', ['Tvål']],
+      ['later', ['Mjölk']],
+      ['cart', ['Äpplen']],
+    ])
+    expect(seenIn(given, at(12).at)).toEqual([
+      ['Mejeri och ägg', ['Mjölk']],
+      ['other', ['Tvål']],
+      ['cart', ['Äpplen']],
+    ])
+    expect(seenIn(given)).toEqual([
+      ['all', ['Mjölk', 'Tvål']],
+      ['cart', ['Äpplen']],
+    ])
+  })
+
+  it('have what was put off back in its section when somebody wants it now', () => {
+    const milk_off = after(milk, at(11), 'put_off')
+    expect(seenIn(shown([after(milk_off, at(12), 'brought_back')]), BEGAN)).toEqual([
+      ['Mejeri och ägg', ['Mjölk']],
+    ])
+    expect(seenIn(shown([after(milk_off, at(12), 'ticked')]), BEGAN)).toEqual([['cart', ['Mjölk']]])
+  })
+
+  it('do not keep what was put off by the field, though it was just added', () => {
+    expect(seenIn(shown([after(milk, at(11), 'put_off'), soap]), BEGAN, ['Mjölk', 'Tvål'])).toEqual([
+      ['landed', ['Tvål']],
+      ['later', ['Mjölk']],
+    ])
+  })
+
+  it('leave what is enough at home, and what needs a look, where they are when put off', () => {
+    const kept = after(after(milk, at(11, gun), 'ticked'), at(12, elin, 4), 'removed')
+    const given = shown([
+      { ...after(soap, at(13), 'put_off'), enough: true },
+      { ...kept, ticks: [], next_time: [{ seq: 13, at: at(13).at, by: elin }] },
+    ])
+    expect(seenIn(given, BEGAN)).toEqual([
+      ['kept', ['Mjölk']],
+      ['enough', ['Tvål']],
+    ])
   })
 
   it('have the cart last, with the latest tick first', () => {
@@ -117,11 +174,7 @@ describe('the groups of a list', () => {
 
   it('have what was just added first, the latest at the top, until it is ticked', () => {
     const given = shown([milk, apples, soap])
-    const names = (landed: string[], items = given) =>
-      groupsOf(items, 'sv', landed).map(({ kind, name, items: all }) => [
-        name || kind,
-        all.map((one) => one.name),
-      ])
+    const names = (landed: string[], items = given) => seenIn(items, BEGAN, landed)
 
     expect(names(['Tvål', 'Mjölk'])).toEqual([
       ['landed', ['Tvål', 'Mjölk']],
@@ -139,7 +192,7 @@ describe('the groups of a list', () => {
   it('have what was kept first, also when it is ticked', () => {
     const kept = after(after(milk, at(5, gun), 'ticked'), at(6, elin, 4), 'removed')
     expect(kept.kept).not.toBeNull()
-    expect(seenIn(shown([apples, kept]))).toEqual([
+    expect(seenIn(shown([apples, kept]), BEGAN)).toEqual([
       ['kept', ['Mjölk']],
       ['Frukt och grönt', ['Äpplen']],
     ])

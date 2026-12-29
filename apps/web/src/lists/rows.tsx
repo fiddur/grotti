@@ -1,7 +1,7 @@
-import type { Item } from '@grotti/shared'
+import type { Item, Tick } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
-import { adderOf } from '@grotti/shared'
+import { adderOf, sectionsOn } from '@grotti/shared'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -13,22 +13,30 @@ import { momentOf } from '../dates.ts'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
-import { createTurns } from './turns.ts'
+import { isForNextTime, isPutOff, lastPutOff } from './later.ts'
+import { NextTime } from './next-time.tsx'
+import { isOutOfTheWay } from './places.ts'
+import { TickOff } from './tick-off.tsx'
 import { amountOf, isCutOff, isMe, keptBetween, nameOf } from './words.ts'
 
-export type OpenItem = (event: MouseEvent, item_id: string) => void
+export interface Opening {
+  isOpen: (item: Item) => boolean
+  onLink: (event: MouseEvent, item_id: string) => void
+  onHold: (item_id: string) => void
+}
 
 interface InRow {
   here: Here
   shown: ShownList
   item: Item
   inColumns: boolean
+  began_at: string | undefined
 }
 
 const enoughText = ({ say }: Here, needed: string): string =>
   needed === '' ? say('enough_text_plain') : say('enough_text', { amount: needed })
 
-const WhyThere = ({ here, shown, item, inColumns }: InRow) => {
+const WhyThere = ({ here, shown, item, inColumns }: Omit<InRow, 'began_at'>) => {
   const { say } = here
   const figures = figuresOf(here, shown, item)
   if (figures !== undefined) {
@@ -53,9 +61,25 @@ const WhyThere = ({ here, shown, item, inColumns }: InRow) => {
   return <span class="sub">{reasonsOf(item).join(', ') || by_whom}</span>
 }
 
-const Sub = ({ here, shown, item, inColumns }: InRow) => {
+const putOffText = (here: Here, item: Item, { by, at }: Tick, began_at: string): string => {
+  const { say } = here
+  const when = momentOf(at, here)
+  if (isMe(here, by)) return isPutOff(item, began_at) ? say('next_time') : say('put_off_by_you', { when })
+
+  return say('put_off_by', { who: nameOf(here, by), when })
+}
+
+const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
   const { say } = here
   if (item.kept !== null) return <span class="sub">{keptBetween(here, item.kept)}</span>
+  const put_off = lastPutOff(item)
+  if (began_at !== undefined && put_off !== undefined && !isTicked(item)) {
+    return (
+      <span class="sub">
+        <span class="one-line">{putOffText(here, item, put_off, began_at)}</span>
+      </span>
+    )
+  }
   if (shown.unsent.has(item.id) && isCutOff(here)) {
     return (
       <span class="sub">
@@ -161,25 +185,41 @@ const Line = ({
   )
 }
 
-const TickOff = ({ name, isOn, onTurn }: { name: string; isOn: boolean; onTurn: () => void }) => {
-  const [turns] = useState(() => createTurns(() => performance.now()))
-  turns.shows(isOn)
+type Place = 'planned' | 'shopped' | 'left_for_later'
+
+const Reasons = ({ item }: { item: Item }) =>
+  reasonsOf(item).map((label) => (
+    <span key={label} class="chip reason">
+      {label}
+    </span>
+  ))
+
+const Planned = ({ here: { say, lang }, shown: { list, sections }, item }: Omit<InRow, 'inColumns'>) => (
+  <>
+    {isForNextTime(item, list) && !item.enough ? (
+      <span class="chip for-next-time">
+        <Icon name="later" />
+        {say('next_time')}
+      </span>
+    ) : null}
+    {list.household_id === null ? null : (
+      <span class="in-section">
+        {sectionsOn(list, sections, lang).find(({ id }) => id === item.section_id)?.name ?? say('no_section')}
+      </span>
+    )}
+  </>
+)
+
+const HowMuch = ({ here, shown, item }: Pick<InRow, 'here' | 'shown' | 'item'>) => {
+  const ticked = isTicked(item)
+  const isAllThere = item.enough || (ticked && item.to_buy.length === 0)
 
   return (
-    <button
-      type="button"
-      class="tick-off"
-      role="checkbox"
-      aria-checked={isOn}
-      aria-label={name}
-      onPointerDown={turns.press}
-      onPointerUp={turns.release}
-      onClick={() => {
-        if (turns.mayTurn()) onTurn()
-      }}
-    >
-      <span>{isOn ? <Icon name="tick" /> : null}</span>
-    </button>
+    <span class="how-much">
+      {isAllThere && isNeeded(item) && !ticked
+        ? null
+        : amountOf(here, shown, isAllThere ? item.total : item.to_buy)}
+    </span>
   )
 }
 
@@ -188,19 +228,12 @@ const Row = ({
   shown,
   item,
   inColumns,
-  isOpen,
-  onOpen,
-}: {
-  here: Here
-  shown: ShownList
-  item: Item
-  inColumns: boolean
-  isOpen: boolean
-  onOpen: OpenItem
-}) => {
+  began_at,
+  place,
+  opening: { isOpen, onLink, onHold },
+}: InRow & { place: Place; opening: Opening }) => {
   const { say, live } = here
   const ticked = isTicked(item)
-  const isAllThere = item.enough || (ticked && item.to_buy.length === 0)
   const tick = () => {
     const input = { list_id: item.list_id, item_id: item.id }
     void live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
@@ -208,30 +241,31 @@ const Row = ({
 
   return (
     <>
-      <TickOff name={say('tick_off', { name: item.name })} isOn={ticked} onTurn={tick} />
+      <TickOff
+        name={say('tick_off', { name: item.name })}
+        isOn={ticked}
+        onTurn={tick}
+        onHold={place === 'planned' ? undefined : () => onHold(item.id)}
+      />
       <div class="grow">
         <strong>{item.name}</strong>
-        <Sub here={here} shown={shown} item={item} inColumns={inColumns} />
+        {place === 'left_for_later' ? null : (
+          <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
+        )}
       </div>
-      {inColumns
-        ? null
-        : reasonsOf(item).map((label) => (
-            <span key={label} class="chip reason">
-              {label}
-            </span>
-          ))}
+      {inColumns ? null : <Reasons item={item} />}
+      {place === 'planned' ? <Planned here={here} shown={shown} item={item} began_at={began_at} /> : null}
       {inColumns && !ticked && !item.enough ? <Figures here={here} shown={shown} item={item} /> : null}
-      <span class="how-much">
-        {isAllThere && isNeeded(item) && !ticked
-          ? null
-          : amountOf(here, shown, isAllThere ? item.total : item.to_buy)}
-      </span>
+      <HowMuch here={here} shown={shown} item={item} />
+      {began_at === undefined ? null : (
+        <NextTime here={here} item={item} began_at={began_at} isAmongThem={place === 'left_for_later'} />
+      )}
       <a
         class="open-it"
         href={`/lists/${item.list_id}/${item.id}`}
         aria-label={item.name}
-        aria-current={isOpen ? 'true' : undefined}
-        onClick={(event) => onOpen(event, item.id)}
+        aria-current={isOpen(item) ? 'true' : undefined}
+        onClick={(event) => onLink(event, item.id)}
       >
         <Icon name="next" />
       </a>
@@ -251,97 +285,144 @@ const Gone = ({ here: { say }, item }: { here: Here; item: Item }) => (
   </>
 )
 
-const lookOf = (item: Item, is_gone: boolean, isOpen: boolean): string => {
+const lookOf = (item: Item, is_gone: boolean, isOpen: boolean, began_at: string | undefined): string => {
   if (is_gone) return ' gone'
+  const isAway = began_at !== undefined && isPutOff(item, began_at)
 
-  return `${isTicked(item) ? ' ticked' : ''}${isOpen ? ' open' : ''}`
+  return `${isTicked(item) ? ' ticked' : ''}${isAway ? ' away' : ''}${isOpen ? ' open' : ''}`
 }
 
-const titleOf = ({ say }: Here, { kind, name }: PlacedGroup): string | undefined => {
-  switch (kind) {
+const howMany = ({ rows }: PlacedGroup): number => rows.filter(({ is_gone }) => !is_gone).length
+
+const titleOf = ({ say }: Here, group: PlacedGroup): string | undefined => {
+  switch (group.kind) {
     case 'landed':
       return say('just_added')
     case 'kept':
       return say('needs_a_look')
     case 'section':
-      return name
+      return group.name
     case 'other':
       return say('other_things')
     case 'enough':
       return say('enough_at_home')
+    case 'later':
+      return say('next_time_count', { count: howMany(group) })
     case 'cart':
-      return say('in_the_cart')
+      return say('in_the_cart_count', { count: howMany(group) })
     case 'all':
       return undefined
   }
 }
 
+interface InGroup {
+  here: Here
+  shown: ShownList
+  group: PlacedGroup
+  began_at: string | undefined
+  inColumns: boolean
+  opening: Opening
+}
+
+const Lines = ({ here, group, opening, ...others }: InGroup) => {
+  const { began_at } = others
+  const place = began_at === undefined ? 'planned' : group.kind === 'later' ? 'left_for_later' : 'shopped'
+
+  return (
+    <ul>
+      {group.rows.map(({ item, is_gone }) => (
+        <Line
+          key={item.id}
+          id={`thing-${item.id}`}
+          look={lookOf(item, is_gone, opening.isOpen(item), began_at)}
+          place={`${group.id} ${item.id}`}
+        >
+          {is_gone ? (
+            <Gone here={here} item={item} />
+          ) : (
+            <Row {...others} here={here} item={item} place={place} opening={opening} />
+          )}
+        </Line>
+      ))}
+    </ul>
+  )
+}
+
+const Later = ({ title, ...all }: InGroup & { title: string }) => {
+  const [isUnfolded, setUnfolded] = useState(false)
+  const names = all.group.rows.filter(({ is_gone }) => !is_gone).map(({ item }) => item.name)
+
+  return (
+    <section class="things later" aria-label={title}>
+      <div>
+        <button
+          type="button"
+          class="fold"
+          aria-expanded={isUnfolded}
+          data-still="heading later"
+          onClick={() => setUnfolded(!isUnfolded)}
+        >
+          <Icon name="later" />
+          <span class="grow">
+            <strong>{title}</strong>
+            {isUnfolded ? null : <span class="one-line">{names.join(', ')}</span>}
+          </span>
+          <Icon name="down" />
+        </button>
+        {isUnfolded ? <Lines {...all} /> : null}
+      </div>
+    </section>
+  )
+}
+
+const CartLinks = ({ here, shown, onClear }: { here: Here; shown: ShownList; onClear: () => void }) => (
+  <div class="buttons">
+    {pantryOf(here, shown.list.household_id) === undefined ? null : (
+      <a href={`/lists/${shown.list.id}/put-away`}>{here.say('put_away')}</a>
+    )}
+    <button type="button" class="as-link" onClick={onClear}>
+      {here.say('clear')}
+    </button>
+  </div>
+)
+
 export const Rows = ({
   here,
   shown,
   groups,
-  open,
-  onOpen,
+  began_at,
+  hasLinks,
+  opening,
   onClear,
 }: {
   here: Here
   shown: ShownList
   groups: readonly PlacedGroup[]
-  open: string | undefined
-  onOpen: OpenItem
+  began_at: string | undefined
+  hasLinks: boolean
+  opening: Opening
   onClear: () => void
 }) => {
-  const inColumns = shown.items.some((item) => isNeeded(item))
-  const first = groups.find(({ kind }) => kind !== 'enough' && kind !== 'cart')
+  const inColumns = began_at === undefined && shown.items.some((item) => isNeeded(item))
+  const first = groups.find((group) => !isOutOfTheWay(group))
 
   return groups.map((group) => {
     const title = titleOf(here, group)
+    const all = { here, shown, group, began_at, inColumns, opening }
+    if (group.kind === 'later' && title !== undefined) return <Later key={group.id} title={title} {...all} />
 
     return (
       <section key={group.id} class={`things ${group.kind}`} aria-label={title ?? here.say('left_to_buy')}>
         {title === undefined ? null : (
           <header data-still={`heading ${group.id}`}>
             <h2>{title}</h2>
-            {group.kind === 'cart' ? (
-              <div class="buttons">
-                {pantryOf(here, shown.list.household_id) === undefined ? null : (
-                  <a href={`/lists/${shown.list.id}/put-away`}>{here.say('put_away')}</a>
-                )}
-                <button type="button" class="as-link" onClick={onClear}>
-                  {here.say('clear')}
-                </button>
-              </div>
+            {group.kind === 'cart' && hasLinks ? (
+              <CartLinks here={here} shown={shown} onClear={onClear} />
             ) : null}
           </header>
         )}
         {inColumns && group === first ? <Columns {...here} /> : null}
-        <ul>
-          {group.rows.map(({ item, is_gone }) => {
-            const isOpen = item.id === open || item.also_ids.some((id) => id === open)
-
-            return (
-              <Line
-                key={item.id}
-                id={`thing-${item.id}`}
-                look={lookOf(item, is_gone, isOpen)}
-                place={`${group.id} ${item.id}`}
-              >
-                {is_gone ? (
-                  <Gone here={here} item={item} />
-                ) : (
-                  <Row
-                    here={here}
-                    shown={shown}
-                    item={item}
-                    inColumns={inColumns}
-                    isOpen={isOpen}
-                    onOpen={onOpen}
-                  />
-                )}
-              </Line>
-            )
-          })}
-        </ul>
+        <Lines {...all} />
       </section>
     )
   })

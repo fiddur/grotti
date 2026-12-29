@@ -86,7 +86,13 @@ fun ListsOverview(
                 Text(it, Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }, style = Type.group, color = colors.textSoft)
             }
             group.lists.forEach { list ->
-                val about = list.aboutFor(found.personId, here.find { it.listId == list.id }, found.toLookAt[list.id] ?: 0)
+                val about = list.aboutFor(
+                    found.personId,
+                    here.find { it.listId == list.id },
+                    found.toLookAt[list.id] ?: 0,
+                    now,
+                    isShopping = found.trips[list.id]?.let(account.lists.trips::left)?.isZero == false,
+                )
                 ListCard(list, textOf(about, now), onClick = { onOpen(list.id) })
             }
         }

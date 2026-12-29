@@ -388,3 +388,107 @@ describe('a new section', () => {
     expect(pickSection(sections, { id: 'bread', name: 'Bröd' })).toEqual({ section_id: 'bread' })
   })
 })
+
+describe('shopping without a connection', () => {
+  const leave = ({ on }: Two): Making => ({ operation: 'put_off_item', input: on })
+  const isLater = (browser: Browser) => (browser.item('Mjölk')?.next_time ?? []).length > 0
+  const sentTo = (browser: Browser) =>
+    browser.state.asked.filter((question) => question.startsWith('POST')).map((one) => one.split('/').at(-1))
+
+  it('leaves a thing for next time at once, and for everyone when the connection is back', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [leave(two)],
+      majas: () => [{ operation: 'set_item_amount', input: { ...two.on, amount: 2, unit: 'l' } }],
+    })
+
+    for (const item of both(two, 'Mjölk')) {
+      expect(item).toMatchObject({ next_time: [{ by: { name: 'Elin Ek' }, at: minute(1) }], kept: null })
+    }
+    expectNothingWaits(two.elin, two.maja)
+  })
+
+  it('is taken back, also before it was sent', async () => {
+    const two = await startTwo()
+    const { elin, on } = two
+    elin.state.is_online = false
+    await elin.make(leave(two))
+    expect(isLater(elin)).toBe(true)
+    expect(elin.shown(on.list_id)?.unsent.has(on.item_id)).toBe(true)
+    await elin.make({ operation: 'bring_back_item', input: on })
+    expect(isLater(elin)).toBe(false)
+  })
+
+  it('is over when somebody else puts it in the cart', async () => {
+    const two = await startTwo()
+    await whileElinIsAway(two, {
+      elins: () => [leave(two)],
+      majas: () => [{ operation: 'tick_item', input: two.on }],
+    })
+
+    for (const item of both(two, 'Mjölk')) expect(item?.ticks).toHaveLength(1)
+  })
+
+  it('knows when somebody last began, also from what waits to be sent', async () => {
+    const { elin, maja, house, on } = await startTwo()
+    const { list_id } = on
+    const shoppedAt = (browser: Browser) => browser.shown(list_id)?.list.shopped_at
+    expect(shoppedAt(elin)).toBeUndefined()
+    await maja.make({ operation: 'start_shopping', input: { list_id } })
+    await maja.catchUp()
+    await elin.catchUp()
+    expect(shoppedAt(elin)).toBe(minute(0))
+
+    elin.state.is_online = false
+    house.pass(5)
+    await elin.make({ operation: 'start_shopping', input: { list_id } })
+    expect(shoppedAt(elin)).toBe(minute(5))
+    expect(shoppedAt(maja)).toBe(minute(0))
+  })
+
+  it('begins after what was put off before it, and before what is put off then, also by a slow clock', async () => {
+    const two = await startTwo()
+    const { elin, maja, on } = two
+    const lastPutOffAt = () => elin.item('Mjölk')?.next_time?.at(-1)?.at ?? ''
+    const shoppedAt = () => elin.shown(on.list_id)?.list.shopped_at ?? ''
+    await maja.make(leave(two))
+    await maja.catchUp()
+    await elin.catchUp()
+
+    elin.state.late = 3000
+    await elin.make({ operation: 'start_shopping', input: { list_id: on.list_id } })
+    expect(shoppedAt() > lastPutOffAt()).toBe(true)
+    await elin.make(leave(two))
+    expect(lastPutOffAt() > shoppedAt()).toBe(true)
+  })
+
+  it('does not count starting and stopping as changes', async () => {
+    const two = await startTwo()
+    const { list_id } = two.on
+    const outcome = await whileElinIsAway(two, {
+      elins: () => [
+        { operation: 'start_shopping', input: { list_id } },
+        leave(two),
+        { operation: 'stop_shopping', input: { list_id } },
+      ],
+      majas: () => [],
+    })
+
+    expect(outcome.sent).toEqual({ count: 1, kept: [], lists_gone: [] })
+    expect(sentTo(two.elin).slice(-3)).toEqual(['start-shopping', 'put-off', 'stop-shopping'])
+  })
+
+  it('says nothing when the list is gone for whoever shopped', async () => {
+    const two = await startTwo()
+    const { elin, house, on } = two
+    elin.state.is_online = false
+    await elin.make({ operation: 'start_shopping', input: { list_id: 'not there' } })
+    house.pass(1)
+    elin.state.is_online = true
+    const { sent } = await elin.catchUp()
+
+    expect(sent.lists_gone).toEqual([])
+    expectNothingWaits(elin)
+    expect(elin.shown(on.list_id)).toBeDefined()
+  })
+})

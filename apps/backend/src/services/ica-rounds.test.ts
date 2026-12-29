@@ -8,7 +8,10 @@ import { refusalIn } from '../refusal.ts'
 import { openHouse, whoMay } from '../testing/house.ts'
 import { makeIca } from '../testing/ica.ts'
 import { makeApp } from '../testing/people.ts'
+import { askerFor } from './ica-accounts.ts'
 import { createIcaRounds } from './ica-rounds.ts'
+import { listsAtIca } from './ica.ts'
+import { createRenewals } from './renewals.ts'
 import { saveSettings } from './settings.ts'
 
 const MINUTE = 60_000
@@ -44,7 +47,7 @@ const openServer = () => {
     (await ask(elin, 'get_list', { list_id })).items.map(({ name }) => name).toSorted()
   const state = async () => (await ask(elin, 'get_ica_status', {})).links[0]?.state
 
-  return { ...house, ica, clock, person, failures, wait, signIn, link, names, state }
+  return { ...house, ica, clock, person, failures, rounds, wait, signIn, link, names, state }
 }
 
 const nameOf = (row: Record<string, unknown>) => String(row['productName'])
@@ -487,6 +490,26 @@ describe('keeping in step', () => {
     expect(db.select().from(icaLink).all()).toEqual([])
   })
 
+  it.each([
+    ['ICA does not answer', false],
+    ['that person is paused', true],
+  ])('lets go of a link when that person no longer sees the list, also while %s', async (_, is_paused) => {
+    const { db, ask, sten, elin, maja, household_id, list_id, person, wait, ica } = openServer()
+    const there = ica.add('Hemma')
+    await ask(maja, 'connect_ica', person)
+    await ask(maja, 'link_ica_list', { list_id, ica_list_id: there.offlineId })
+    await wait(5000)
+    if (is_paused) await ask(sten, 'pause_user', { account_id: maja.id })
+    else ica.held.is_down = true
+    await wait(10 * MINUTE)
+    const before = db.select().from(icaLink).all().length
+    await ask(elin, 'remove_member', { household_id, account_id: maja.id })
+    await wait(60 * MINUTE)
+
+    expect(before).toBe(1)
+    expect(db.select().from(icaLink).all()).toEqual([])
+  })
+
   it('tells the person once when ICA wants them to sign in again, and leaves ICA alone until then', async () => {
     const { db, ask, elin, maja, ica, link, wait, state, signIn, list_id } = openServer()
     const there = await link()
@@ -582,6 +605,49 @@ describe('keeping in step', () => {
     await signIn()
     expect(await news()).toEqual([['Hemma', 'waiting', elin.id]])
   })
+
+  it('shows at once in an open list that it is in step, and that ICA wants them to sign in again', async () => {
+    const { deps, maja, list_id, link, wait, ica, state } = openServer()
+    const states: Promise<unknown>[] = []
+    deps.live.join({
+      id: null,
+      account_id: maja.id,
+      list_id,
+      look: () => states.push(state()),
+      end: () => undefined,
+    })
+    const shown = async () => {
+      await new Promise(setImmediate)
+
+      return (await Promise.all(states)).at(-1)
+    }
+    await link()
+    await wait(5000)
+    const first = await shown()
+    ica.refresh.clear()
+    ica.access.clear()
+    await wait(MINUTE)
+
+    expect([first, await shown()]).toEqual(['in_step', 'sign_in_again'])
+  })
+
+  it('has saved a key that is being renewed once the server may stop', async () => {
+    const { deps, db, elin, link, wait, clock, ica, rounds } = openServer()
+    await link()
+    await wait(5000)
+    const saved = () => db.select().from(icaConnection).get()?.refresh_secret
+    const [before, spent] = [saved(), [...ica.refresh.keys()]]
+    clock.at += 20 * MINUTE
+    void rounds.tick()
+    const meanwhile = saved()
+    await deps.renewals.stop()
+
+    expect(meanwhile).toBe(before)
+    expect([...ica.refresh.keys()]).not.toEqual(spent)
+    expect(saved()).not.toBe(before)
+    const later = { ...deps, renewals: createRenewals() }
+    expect((await listsAtIca(askerFor(later, elin.id))).map(({ name }) => name)).toEqual(['Hemma'])
+  })
 })
 
 describe('signing out of ICA', () => {
@@ -600,6 +666,19 @@ describe('signing out of ICA', () => {
     expect(await names()).toEqual(['Bröd', 'Mjölk'])
     expect(there.rows.map(nameOf)).toEqual(['Mjölk'])
     expect(ica.seen).toHaveLength(asked)
+  })
+
+  it('leaves what is told about a list, also one that is called ICA', async () => {
+    const { ask, elin, ica, link, wait } = openServer()
+    await link('ICA')
+    await wait(5000)
+    ica.lists.length = 0
+    await wait(75 * MINUTE)
+    await ask(elin, 'disconnect_ica', {})
+
+    expect((await ask(elin, 'list_notices', {})).notices).toMatchObject([
+      { kind: 'app_stopped', name: 'ICA' },
+    ])
   })
 
   it('goes on with the new key when the person signs in once more', async () => {

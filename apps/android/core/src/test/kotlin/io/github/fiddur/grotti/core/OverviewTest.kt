@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class OverviewTest {
@@ -98,7 +99,7 @@ class OverviewTest {
     private val milk = item("milk").copy(sectionId = "dairy")
     private val yoghurt = item("yoghurt").copy(sectionId = "dairy")
 
-    private fun rows(vararg items: Item) = ShownList(inStore, sections, items.toList()).sorted().rows()
+    private fun rows(vararg items: Item) = ShownList(inStore, sections, items.toList()).sorted(beganAt = NOON).rows()
 
     private fun Item.ticked() = copy(ticks = listOf(Tick(1, elin, NOON)))
 
@@ -113,6 +114,7 @@ class OverviewTest {
             rows(milk, loose, apples.ticked()).keys(),
         )
         assertEquals(listOf("batteries"), rows(loose).keys())
+        assertEquals(listOf("heading section null", "batteries", "heading ticked", "milk"), rows(loose, milk.ticked()).keys())
     }
 
     @Test
@@ -132,12 +134,47 @@ class OverviewTest {
 
         assertEquals(
             listOf("heading landed", "yoghurt", "milk", "heading section fruit", "apples"),
-            shown.sorted(listOf("yoghurt", "milk", "yoghurt")).rows().keys(),
+            shown.sorted(listOf("yoghurt", "milk", "yoghurt"), NOON).rows().keys(),
         )
         assertEquals(
             listOf("heading section fruit", "apples", "heading ticked", "milk"),
-            ShownList(inStore, sections, listOf(apples, milk.ticked())).sorted(listOf("milk")).rows().keys(),
+            ShownList(inStore, sections, listOf(apples, milk.ticked())).sorted(listOf("milk"), NOON).rows().keys(),
         )
+    }
+
+    @Test
+    fun `has what is left for next time in one row before the cart, only for those who had started to shop`() {
+        val later = "2026-12-27T13:00:00.000Z"
+        val putOff = apples.copy(nextTime = listOf(Tick(2, elin, later)))
+        val shown = ShownList(inStore, sections, listOf(putOff, milk, yoghurt.ticked()))
+        fun keys(beganAt: String?, isUnfolded: Boolean) = shown.sorted(listOf("apples"), beganAt).rows().folded(isUnfolded).keys()
+        val first = listOf("heading section dairy", "milk", "heading later")
+
+        assertEquals(first + listOf("heading ticked", "yoghurt"), keys(NOON, isUnfolded = false))
+        assertEquals(first + listOf("apples", "heading ticked", "yoghurt"), keys(NOON, isUnfolded = true))
+        assertEquals(
+            listOf("heading landed", "apples", "heading section dairy", "milk", "heading ticked", "yoghurt"),
+            keys("2026-12-27T13:00:00.001Z", isUnfolded = false),
+        )
+        assertEquals(listOf(putOff), shown.sorted(beganAt = NOON).rows().itemsIn(NEXT_TIME))
+        assertFalse(ShownList(inStore, sections, listOf(putOff)).sorted(beganAt = NOON).rows().hasAnyLeft())
+    }
+
+    @Test
+    fun `says first who is shopping, also when they do not have the list open`() {
+        val (me, olle) = listOf("elin", "olle").map { Person(it, it) }
+        val now = Instant.parse("2026-12-27T14:00:00.000Z")
+        fun about(list: ListSummary, present: ListPresence? = null, isShopping: Boolean = false) =
+            list.aboutFor("elin", present, now = now, isShopping = isShopping)
+        val shopped = list("week").copy(people = listOf(me, olle), shopping = listOf(me, olle), shoppedAt = NOON)
+        fun present(vararg shopping: Person) = ListPresence("week", listOf(me, olle), olle, shopping.toList())
+
+        assertEquals(AboutList.ShoppingNow("olle"), about(shopped))
+        assertEquals(AboutList.ShoppingNow("olle"), about(shopped, present(olle)))
+        assertEquals(AboutList.TickingNow("olle"), about(shopped, present(me)))
+        assertEquals(AboutList.Shopping("olle"), about(shopped, isShopping = true))
+        assertEquals(AboutList.Shopping(null), about(shopped, present(me), isShopping = true))
+        assertEquals(AboutList.Nothing, about(shopped.copy(shoppedAt = "2026-12-27T11:00:00.000Z")))
     }
 
     @Test
@@ -181,7 +218,7 @@ class OverviewTest {
     }
 
     @Test
-    fun `sorts by the store, by name or by when it was added, with what is done last`() {
+    fun `sorts by name or by when it was added, and by the store while someone shops, with what is done last`() {
         fun ticked(id: String, at: String) = item(id).copy(ticks = listOf(Tick(1, elin, at)))
         val items = listOf(
             item("milk").copy(sectionId = "dairy", addedAt = "2026-12-27T10:00:00.000Z"),
@@ -192,14 +229,19 @@ class OverviewTest {
             ticked("coffee", "2026-12-27T10:00:00.000Z"),
             ticked("bananas", "2026-12-27T11:00:00.000Z"),
         )
-        fun sorted(sort: ListSort) =
-            ShownList(list("week").copy(sort = sort), listOf("fruit", "dairy", "frozen").map { Section(it, it) }, items).sorted()
-        fun left(sort: ListSort) = sorted(sort).left.map { group -> group.section?.id to group.items.map { it.id } }
+        fun sorted(sort: ListSort, beganAt: String? = null) =
+            ShownList(list("week").copy(sort = sort), listOf("fruit", "dairy", "frozen").map { Section(it, it) }, items)
+                .sorted(beganAt = beganAt)
+        fun left(sort: ListSort, beganAt: String? = null) =
+            sorted(sort, beganAt).left.map { group -> group.section?.id to group.items.map { it.id } }
 
-        assertEquals(
-            listOf("fruit" to listOf("apples"), "dairy" to listOf("butter", "milk"), null to listOf("candles")),
-            left(ListSort.STORE),
-        )
+        for (sort in listOf(ListSort.STORE, ListSort.NAME, ListSort.ADDED)) {
+            assertEquals(
+                listOf("fruit" to listOf("apples"), "dairy" to listOf("milk", "butter"), null to listOf("candles")),
+                left(sort, NOON),
+            )
+        }
+        assertEquals(listOf(null to listOf("apples", "butter", "candles", "milk")), left(ListSort.STORE))
         assertEquals(listOf(null to listOf("apples", "butter", "candles", "milk")), left(ListSort.NAME))
         assertEquals(listOf(null to listOf("candles", "milk", "butter", "apples")), left(ListSort.ADDED))
         assertEquals(listOf("rice"), sorted(ListSort.STORE).enough.map { it.id })

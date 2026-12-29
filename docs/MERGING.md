@@ -25,6 +25,13 @@ same person can use several apps. `isSamePerson` tells.
 - **Ticks:** every person has their own tick. Taking ticks away only takes those that the person knew of, so a
   tick made meanwhile still counts. Adding more of something that is ticked puts it back among what is left, if
   the tick was known.
+- **Left for next time:** every person has their own mark, as with ticks. Bringing an item back only takes the marks
+  that the person knew of. Ticking it off, adding more of it, needing more of it or wanting it back after it was cleared
+  takes the marks that were known too. Leaving something for next time does not count as doing something to it, so it
+  does not keep an item that somebody else removed.
+- **Shopping:** the last of the marks counts. An item is out of the way for those who had started to shop before it was
+  left, and it is there for those who start later. So nothing has to be sent when a new trip begins, and it works
+  without a connection.
 - **Amounts:** everything that is added is kept as its own part and added up. Writing the whole amount replaces
   the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
   one wins. It also goes before what another app needs.
@@ -132,6 +139,7 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
   that is something else in the pantry, or they would find out how much of that there is.
 - It is ticked if both were. The apps only offer to merge what is ticked with what is ticked, and what is left with what
   is left.
+- It is left for next time if both were.
 - The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
   of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
@@ -161,7 +169,8 @@ was about, and passes on what that alters. The result is the same as if the chan
   last.
 - A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone. When somebody who knew
-  adds more to the row or takes away its tick, neither of the two counts as ticked any longer.
+  adds more to the row or takes away its tick, neither of the two counts as ticked any longer. It is the same with what is
+  left for next time.
 - When somebody who knew wants to keep the row, the one that the mark was about is kept.
 - What an app needs is about the one it needs it of. When it needs more of one that was ticked or bought, that one is left to
   buy again, whatever happens to the other.

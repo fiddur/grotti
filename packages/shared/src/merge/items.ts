@@ -1,5 +1,5 @@
 import type { AtHome, Density } from '../amounts.ts'
-import type { Comment, Deed, Item, ItemPart } from '../types.ts'
+import type { Comment, Deed, Item, ItemPart, Tick } from '../types.ts'
 import type { Held, Made } from './held.ts'
 
 import { addUp, whatToBuy } from '../amounts.ts'
@@ -30,7 +30,12 @@ export interface AddedItem {
   part: Pick<ItemPart, 'id' | 'amount' | 'unit' | 'label' | 'url'> & { kind: 'added' | 'recipe' | 'need' }
 }
 
+interface NextTimeDeed {
+  did: 'put_off' | 'brought_back'
+}
+
 export type ItemDeed =
+  | NextTimeDeed
   | { did: 'amount'; part_id: string; amount: number | null; unit: string | null }
   | { did: 'details'; name?: string; section_id?: string | null }
   | { did: 'ticked' | 'unticked' | 'kept' | 'removed' | 'cleared' | 'put_away' }
@@ -48,14 +53,25 @@ const withoutKnownTicks = (item: Item, made: Made & { did?: Deed }): Item => ({
   ticks: item.ticks.filter((tick) => !knows(made, tick)),
 })
 
-const tick = (item: Item, made: Made): Item => ({
+const withoutKnownNextTimes = (item: Item, made: Made & { did?: Deed }): Item => ({
   ...item,
-  ticks: inOrder(
+  next_time: (item.next_time ?? []).filter((one) => !knows(made, one)),
+})
+
+const asLeftToGet = (item: Item, made: Made & { did?: Deed }): Item =>
+  withoutKnownNextTimes(withoutKnownTicks(item, made), made)
+
+const withTick = (ticks: readonly Tick[], made: Made): Tick[] =>
+  inOrder(
     [
-      ...item.ticks.filter(({ by }) => !isSamePerson(by, made.by)),
+      ...ticks.filter(({ by }) => !isSamePerson(by, made.by)),
       { seq: made.seq, by: made.by, at: made.at },
     ].map((one) => ({ ...one, id: one.by.id })),
-  ).map(({ id: _, ...one }) => one),
+  ).map(({ id: _, ...one }) => one)
+
+const tick = (item: Item, made: Made): Item => ({
+  ...withoutKnownNextTimes(item, made),
+  ticks: withTick(item.ticks, made),
 })
 
 const isTotal = ({ kind }: ItemPart): boolean => kind === 'total'
@@ -121,7 +137,7 @@ const keep = (item: Item, made: Made): Item => {
     (removal) => (removal.did === 'cleared' || removal.did === 'put_away') && knows(made, removal),
   )
 
-  return withKept(wasBought ? withoutKnownTicks(item, made) : item, made)
+  return withKept(wasBought ? asLeftToGet(item, made) : item, made)
 }
 
 const changeNeeds = (item: Item, made: Made, deed: ItemDeed & { did: 'needs' }): Item => {
@@ -129,12 +145,20 @@ const changeNeeds = (item: Item, made: Made, deed: ItemDeed & { did: 'needs' }):
   const gone = new Set([...drops, ...parts.map(({ id }) => id)])
   const changed = { ...item, parts: inOrder([...item.parts.filter(({ id }) => !gone.has(id)), ...parts]) }
 
-  return needs_more
-    ? withTouch(withoutKnownTicks(changed, { ...made, did }), made, touchOf(made, did))
-    : changed
+  return needs_more ? withTouch(asLeftToGet(changed, { ...made, did }), made, touchOf(made, did)) : changed
 }
 
+const isAboutNextTime = (deed: ItemDeed): deed is NextTimeDeed =>
+  deed.did === 'put_off' || deed.did === 'brought_back'
+
+const changeNextTime = (item: Item, made: Made, { did }: NextTimeDeed): Item =>
+  did === 'put_off'
+    ? { ...item, next_time: withTick(item.next_time ?? [], made) }
+    : withoutKnownNextTimes(item, made)
+
 const changeItem = (item: Item, made: Made, deed: ItemDeed): Item => {
+  if (isAboutNextTime(deed)) return changeNextTime(item, made, deed)
+
   switch (deed.did) {
     case 'amount': {
       const { amount, unit } = deed
@@ -183,6 +207,7 @@ const newItem = (list_id: string, made: Made, { id, name, thing_id, section_id }
   to_buy: [],
   enough: false,
   ticks: [],
+  next_time: [],
   comments: [],
   kept: null,
   removed: null,
@@ -200,7 +225,7 @@ const add = (item: Item, made: Made, { id, thing_id, section_id, part }: AddedIt
     { ...part, seq: made.seq, by: made.by, at: made.at },
   ])
   const added = {
-    ...withoutKnownTicks(item, { ...made, did }),
+    ...asLeftToGet(item, { ...made, did }),
     parts,
     thing_id: item.thing_id ?? thing_id,
     section_id: item.written['section_id'] === undefined ? (item.section_id ?? section_id) : item.section_id,

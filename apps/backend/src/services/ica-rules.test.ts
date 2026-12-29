@@ -128,11 +128,24 @@ describe('a row that is added to a thing that has a row already', () => {
     })
   })
 
-  it('takes its place when the other one is gone', () => {
-    expect(withAdded(agreed, added, { item_id: 'milk', theirs: [added] })).toMatchObject({
-      leaving: [],
-      pairs: [{ item_id: 'milk', row_id: 'new', ours: face, theirs: { quantity: { amount: 2 } } }],
-    })
+  it('takes its place when the other one is gone, and what is agreed is what it says', () => {
+    const { quantity } = added
+    const ticked = { ...agreed, pairs: [{ ...pair, ours: { ...face, is_ticked: true }, theirs: null }] }
+    const other = { ...added, name: 'mjölk' }
+
+    for (const before of [agreed, ticked]) {
+      expect(withAdded(before, other, { item_id: 'milk', theirs: [other] })).toMatchObject({
+        leaving: [],
+        pairs: [
+          {
+            item_id: 'milk',
+            row_id: 'new',
+            ours: { ...face, quantity },
+            theirs: { ...face, name: 'mjölk', quantity },
+          },
+        ],
+      })
+    }
   })
 })
 

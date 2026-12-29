@@ -15,7 +15,7 @@ import { dropNotices, giveNotice } from './notices.ts'
 import { seal, unseal } from './secrets.ts'
 import { settingsOf } from './settings.ts'
 
-type Asker = Pick<Deps, 'db' | 'key' | 'now' | 'ask_outside' | 'renewals'>
+type Asker = Pick<Deps, 'db' | 'key' | 'now' | 'ask_outside' | 'renewals' | 'live'>
 
 const ICA = 'ICA'
 
@@ -75,6 +75,7 @@ const renew = async (deps: Asker, account_id: string): Promise<void> => {
     },
     { behavior: 'immediate' },
   )
+  if (renewed === 'sign_in_again') deps.live.wake()
 }
 
 const accessFor = async (deps: Asker, account_id: string, tried?: string): Promise<string> => {
@@ -125,7 +126,7 @@ export const connectIca = async (
       .onConflictDoUpdate({ target: icaConnection.account_id, set: held })
       .run()
     markLinks(db, { account_id, state: 'waiting' }, { by: null, at })
-    dropNotices(db, { app_stopped: ICA, account_id }, { by: null, at })
+    dropNotices(db, { app_signed_out: ICA, account_id }, { by: null, at })
 
     return icaStatus(db, viewer)
   }
@@ -138,7 +139,7 @@ export const disconnectIca = ({ deps, viewer, now }: SignedInCall): { done: true
   const links = db.select().from(icaLink).where(eq(icaLink.account_id, account_id)).all()
   for (const { list_id } of links) stopLink(db, list_id, doing)
   db.delete(icaConnection).where(eq(icaConnection.account_id, account_id)).run()
-  dropNotices(db, { app_stopped: ICA, account_id }, doing)
+  dropNotices(db, { app_signed_out: ICA, account_id }, doing)
 
   return { done: true }
 }

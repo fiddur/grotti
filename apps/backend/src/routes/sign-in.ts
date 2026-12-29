@@ -334,6 +334,9 @@ export const registerSignInRoutes = (app: FastifyInstance, deps: Deps): void => 
         `${page}?${new URLSearchParams({ problem, ...(next === undefined ? {} : { next }) }).toString()}`,
       )
     }
+    if (outcome.picture_failure !== undefined) {
+      request.log.info({ err: outcome.picture_failure }, 'could not get the picture')
+    }
     if (outcome.starts_session) giveSession(deps, request, reply, outcome.account_id, now)
 
     return reply.redirect(localPath(outcome.next))

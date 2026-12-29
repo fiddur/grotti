@@ -31,7 +31,7 @@ fun Context.whenConnected(onConnected: () -> Unit, onLost: () -> Unit): () -> Un
 }
 
 suspend fun Context.sendLater(account: Account) {
-    val isWaiting = withContext(Dispatchers.IO) { account.lists.waitingCount() > 0 }
+    val isWaiting = withContext(Dispatchers.IO) { account.lists.hasUnsent }
     if (!isWaiting) return
 
     account.save { account.copy.known = newsIn(account).ids }

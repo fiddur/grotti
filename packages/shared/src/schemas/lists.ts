@@ -9,7 +9,7 @@ import { named } from './named.ts'
 
 export const ListSortSchema = named(
   'ListSort',
-  'store: by the order you walk through the store. added: in the order things were added',
+  'How the list is sorted when nobody is shopping. added: in the order things were added. store and name: by name. While someone shops, it is always in the order you walk through the store. Older apps show store in that order all the time',
   z.enum(['store', 'name', 'added']),
 )
 
@@ -67,6 +67,10 @@ const summary = {
   fed_by: z.array(FeedingAppSchema).describe('The other apps that keep the list up to date'),
   here: z.array(PersonSchema).describe('Who has it open now'),
   ticking: PersonSchema.nullable().describe('Who is ticking things off right now'),
+  shopping: z.array(PersonSchema).optional().describe('Who has said that they are shopping from it now'),
+  shopped_at: TimeSchema.optional().describe(
+    'When somebody last started to shop from it. What was left for next time after this is still to be marked so. Left out when nobody has',
+  ),
   latest: LatestSchema.nullable(),
   ica_name: z.string().nullable().describe('The ICA list it goes with'),
   ica_state: IcaLinkStateSchema.optional().describe(
@@ -78,7 +82,7 @@ const summary = {
 
 export const ListSummarySchema = named(
   'ListSummary',
-  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, made_by, ticking and latest are null, and ica_through is left out',
+  'A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here, shopping and fed_by are empty, made_by, ticking and latest are null, and ica_through and shopped_at are left out',
   z.object(summary),
 )
 
@@ -230,12 +234,20 @@ export const StreamSeenSchema = named(
 
 export const ListPresenceSchema = named(
   'ListPresence',
-  'Who has a list open now, and who is ticking things off on it',
-  z.object({ list_id: z.string(), here: z.array(PersonSchema), ticking: PersonSchema.nullable() }),
+  'Who has a list open now, who is ticking things off on it, and who is shopping from it',
+  z.object({
+    list_id: z.string(),
+    here: z.array(PersonSchema),
+    ticking: PersonSchema.nullable(),
+    shopping: z
+      .array(PersonSchema)
+      .optional()
+      .describe('Who has said that they are shopping. They need not have the list open'),
+  }),
 )
 
 export const StreamHereSchema = named(
   'StreamHere',
-  'Every list that someone has open now. Nobody is on the lists that are not here',
+  'Every list that someone has open now or is shopping from. Nobody is on the lists that are not here',
   z.object({ lists: z.array(ListPresenceSchema) }),
 )

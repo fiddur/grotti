@@ -15,6 +15,7 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.time.Instant
 import java.util.UUID
 
 /** [toLookAt] counts the things that someone removed and someone else changed, until one of them chooses. */
@@ -43,8 +44,11 @@ data class NewDetails(val name: String? = null, val sectionId: String? = null, v
 class Lists(
     private val copy: LocalCopy,
     private val waiting: Waiting,
+    now: () -> Instant = Instant::now,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) {
+    val trips = Trips(copy, now)
+
     val pantry = Pantries(copy, waiting, newId)
 
     private val onTop = OnTop(copy, waiting)
@@ -82,7 +86,10 @@ class Lists(
         return shown.item(itemId)?.kept != null
     }
 
-    fun waitingCount(): Int = waiting.unsent().size
+    fun waitingCount(): Int = waiting.unsent().count { it.changesSomething }
+
+    val hasUnsent: Boolean
+        get() = waiting.unsent().isNotEmpty()
 
     /** Whether something about any of them waits on this phone. */
     fun isWaiting(ids: Set<String>): Boolean = copy.together {
@@ -128,6 +135,22 @@ class Lists(
     fun tick(listId: String, itemId: String) = make("tick_item") { on(listId, itemId) }
 
     fun untick(listId: String, itemId: String) = make("untick_item") { on(listId, itemId) }
+
+    fun putOff(listId: String, itemId: String) = make("put_off_item") { on(listId, itemId) }
+
+    fun bringBack(listId: String, itemId: String) = make("bring_back_item") { on(listId, itemId) }
+
+    /** What was left for next time is on the list again, and others see who is shopping. */
+    fun startShopping(listId: String) = copy.write {
+        trips.begin(listId, list(listId)?.items.orEmpty())
+        make("start_shopping") { put("list_id", listId) }
+    }
+
+    fun stopShopping(listId: String) = copy.write {
+        trips.end(listId)
+        copy.haveShownShopping()
+        make("stop_shopping") { put("list_id", listId) }
+    }
 
     fun remove(listId: String, itemId: String) = make("remove_item") { on(listId, itemId) }
 
@@ -187,7 +210,14 @@ class Lists(
             left = there.count { it.isLeft },
             ticked = there.count { it.isTicked },
             latest = latestIn(list, items),
+            shoppedAt = shoppedAt(list),
         )
+    }
+
+    private fun shoppedAt(list: ListSummary): String? {
+        val starts = waiting.unsent().filter { it.operation == "start_shopping" && it.text("list_id") == list.id }
+
+        return (listOfNotNull(list.shoppedAt) + starts.map { it.stamp.madeAt }).maxWithOrNull(::compareTimes)
     }
 
     /** The server sends what was done to an item without the list that it is on. */

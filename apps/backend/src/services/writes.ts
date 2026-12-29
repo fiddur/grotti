@@ -118,7 +118,12 @@ const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
   return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text: label }
 }
 
-type PlainDeed = Exclude<AnyDeed['did'], 'comment_deleted' | 'spot'>
+type QuietDeed = AnyDeed & { did: 'comment_deleted' | 'put_off' | 'brought_back' }
+
+const isQuiet = (deed: AnyDeed): deed is QuietDeed =>
+  deed.did === 'comment_deleted' || deed.did === 'put_off' || deed.did === 'brought_back'
+
+type PlainDeed = Exclude<AnyDeed['did'], QuietDeed['did'] | 'spot'>
 
 const loggedAs = (did: PlainDeed): Deed => {
   if (did === 'place_removed') return 'moved'
@@ -127,6 +132,8 @@ const loggedAs = (did: PlainDeed): Deed => {
 }
 
 const whatWasDone = (deed: AnyDeed): Logged => {
+  if (isQuiet(deed)) return {}
+
   switch (deed.did) {
     case 'added':
       return whatWasAdded(deed)
@@ -149,8 +156,6 @@ const whatWasDone = (deed: AnyDeed): Logged => {
       return { did: deed.did, place_id: deed.place_id }
     case 'spot':
       return { did: 'details', place_id: deed.place_id }
-    case 'comment_deleted':
-      return {}
     default:
       return { did: loggedAs(deed.did) }
   }

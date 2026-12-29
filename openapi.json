@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grotti",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Shared shopping lists and a household pantry. Every operation is also an MCP tool with the same name, input and answer, at /mcp.\n\nWhen something is not done, the answer has a status and an error: 400 bad_request, 401 not_signed_in, 403 not_allowed, 404 not_found, 409 conflict, 410 deleted, 413 too_large, 426 app_too_old, 429 too_many, 500 failed, 501 not_built, 502 other_server_failed. What the caller may not see gives not_found, as if it did not exist.\n\nTimes are in UTC. Fields that this document does not mention may be added, so ignore those you do not know.",
     "license": {
       "name": "AGPL-3.0-or-later",
@@ -64,6 +64,88 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateMeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/picture": {
+      "put": {
+        "operationId": "set_picture",
+        "tags": [
+          "me"
+        ],
+        "summary": "Give the person a picture of their own, which others see beside their name",
+        "description": "Give the person a picture of their own, which others see beside their name.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPictureInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "choose_picture",
+        "tags": [
+          "me"
+        ],
+        "summary": "Show the picture from the person’s Google account, or none",
+        "description": "Show the picture from the person’s Google account, or none. A picture of their own is deleted.\n\nNeeds the right account:write.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoosePictureInput"
               }
             }
           }
@@ -1363,6 +1445,112 @@
         }
       }
     },
+    "/api/lists/{list_id}/start-shopping": {
+      "post": {
+        "operationId": "start_shopping",
+        "tags": [
+          "lists"
+        ],
+        "summary": "Say that the person starts to shop from a list",
+        "description": "Say that the person starts to shop from a list. Others who see the list are told who is shopping, until stop_shopping or until the person has done nothing on the list for 3 hours. What was left for next time before this is to be shown again.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartShoppingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lists/{list_id}/stop-shopping": {
+      "post": {
+        "operationId": "stop_shopping",
+        "tags": [
+          "lists"
+        ],
+        "summary": "Say that the person is done shopping from a list",
+        "description": "Say that the person is done shopping from a list. Nothing on the list changes.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopShoppingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/lists/{list_id}/household": {
       "put": {
         "operationId": "set_list_household",
@@ -1880,6 +2068,130 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UntickItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lists/{list_id}/items/{item_id}/put-off": {
+      "post": {
+        "operationId": "put_off_item",
+        "tags": [
+          "items"
+        ],
+        "summary": "Leave an item for next time: it was sold out, or it can wait",
+        "description": "Leave an item for next time: it was sold out, or it can wait. It stays on the list and is still left to buy, but it is out of the way for those who are shopping now. It is there again when somebody starts to shop the next time. Ticking it off, or adding more of it, takes that away.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutOffItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/lists/{list_id}/items/{item_id}/bring-back": {
+      "post": {
+        "operationId": "bring_back_item",
+        "tags": [
+          "items"
+        ],
+        "summary": "Get an item now after all, that was left for next time",
+        "description": "Get an item now after all, that was left for next time.\n\nNeeds the right lists:write.",
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BringBackItemInput"
               }
             }
           }
@@ -4544,6 +4856,27 @@
         ],
         "description": "What has been bought of something that another app needs. It stays when the item is cleared, so that it is not bought again. Nothing is noted here when it is put in the pantry with an amount that counts for what is needed, since it is then at home"
       },
+      "BringBackItemInput": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        }
+      },
       "Change": {
         "type": "object",
         "properties": {
@@ -4723,6 +5056,17 @@
           "start_over"
         ],
         "description": "What has changed"
+      },
+      "ChoosePictureInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/PictureChoice"
+          }
+        },
+        "required": [
+          "from"
+        ]
       },
       "ClearTickedInput": {
         "type": "object",
@@ -5800,6 +6144,13 @@
               "$ref": "#/components/schemas/Tick"
             }
           },
+          "next_time": {
+            "description": "Who left it for next time, and when. The last of them counts. It is out of the way for everyone who had started to shop before then, and is to be shown again the next time somebody starts to shop. It is still left to buy",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tick"
+            }
+          },
           "comments": {
             "type": "array",
             "items": {
@@ -6122,6 +6473,13 @@
                 "$ref": "#/components/schemas/Person"
               }
             ]
+          },
+          "shopping": {
+            "description": "Who has said that they are shopping. They need not have the list open",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
           }
         },
         "required": [
@@ -6129,7 +6487,7 @@
           "here",
           "ticking"
         ],
-        "description": "Who has a list open now, and who is ticking things off on it"
+        "description": "Who has a list open now, who is ticking things off on it, and who is shopping from it"
       },
       "ListSort": {
         "type": "string",
@@ -6138,7 +6496,7 @@
           "name",
           "added"
         ],
-        "description": "store: by the order you walk through the store. added: in the order things were added"
+        "description": "How the list is sorted when nobody is shopping. added: in the order things were added. store and name: by name. While someone shops, it is always in the order you walk through the store. Older apps show store in that order all the time"
       },
       "ListSummary": {
         "type": "object",
@@ -6229,6 +6587,18 @@
               }
             ]
           },
+          "shopping": {
+            "description": "Who has said that they are shopping from it now",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            }
+          },
+          "shopped_at": {
+            "description": "When somebody last started to shop from it. What was left for next time after this is still to be marked so. Left out when nobody has",
+            "type": "string",
+            "format": "date-time"
+          },
           "latest": {
             "nullable": true,
             "allOf": [
@@ -6284,7 +6654,7 @@
           "ica_name",
           "deleted_at"
         ],
-        "description": "A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here and fed_by are empty, made_by, ticking and latest are null, and ica_through is left out"
+        "description": "A list, without what is on it. An app that may only add to lists gets no people and nothing about what has happened: people, guests, here, shopping and fed_by are empty, made_by, ticking and latest are null, and ica_through and shopped_at are left out"
       },
       "Me": {
         "type": "object",
@@ -6335,6 +6705,22 @@
             "items": {
               "$ref": "#/components/schemas/Right"
             }
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
+          },
+          "picture_from": {
+            "description": "Which picture the person wants. Left out for an app without the right account:write",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PictureFrom"
+              }
+            ]
+          },
+          "google_picture": {
+            "description": "The id of the picture from their Google account, also when another one is shown. Left out when there is none, and for an app without the right account:write",
+            "type": "string"
           }
         },
         "required": [
@@ -6910,6 +7296,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
           }
         },
         "required": [
@@ -6960,6 +7350,23 @@
           "name"
         ],
         "description": "A list or a household that an app may use"
+      },
+      "PictureChoice": {
+        "type": "string",
+        "enum": [
+          "google",
+          "letter"
+        ],
+        "description": "google: the picture of their Google account. letter: no picture"
+      },
+      "PictureFrom": {
+        "type": "string",
+        "enum": [
+          "own",
+          "google",
+          "letter"
+        ],
+        "description": "own: the person has chosen a picture. google: the one of their Google account, if they sign in with it. letter: no picture, only the first letter of the name"
       },
       "Place": {
         "type": "object",
@@ -7059,6 +7466,27 @@
         "required": [
           "items"
         ]
+      },
+      "PutOffItemInput": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        }
       },
       "Quantity": {
         "type": "object",
@@ -7832,6 +8260,20 @@
           "role"
         ]
       },
+      "SetPictureInput": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400000,
+            "description": "A JPEG or PNG in base64, of at most 1024 × 1024 pixels and 300 kB. It is shown as a circle"
+          }
+        },
+        "required": [
+          "image"
+        ]
+      },
       "SetStockInput": {
         "type": "object",
         "properties": {
@@ -8022,6 +8464,27 @@
         ],
         "description": "The person’s ways to sign in"
       },
+      "StartShoppingInput": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        }
+      },
       "Stock": {
         "type": "object",
         "properties": {
@@ -8145,6 +8608,27 @@
         ],
         "description": "plenty: nothing needs to be bought. some: there may be an amount. out: none left. not_counted: nobody knows"
       },
+      "StopShoppingInput": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChangeStamp"
+              }
+            ]
+          },
+          "acting_for": {
+            "description": "Who did it, when it is not the person that the caller acts for. Needs the right people:act too",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActingFor"
+              }
+            ]
+          }
+        }
+      },
       "StreamHello": {
         "type": "object",
         "properties": {
@@ -8178,7 +8662,7 @@
         "required": [
           "lists"
         ],
-        "description": "Every list that someone has open now. Nobody is on the lists that are not here"
+        "description": "Every list that someone has open now or is shopping from. Nobody is on the lists that are not here"
       },
       "StreamSeen": {
         "type": "object",
@@ -8497,7 +8981,7 @@
           "by",
           "at"
         ],
-        "description": "Who ticked an item off, and when"
+        "description": "Who ticked an item off or left it for next time, and when"
       },
       "TickItemInput": {
         "type": "object",
@@ -8997,6 +9481,10 @@
             "nullable": true,
             "type": "string",
             "format": "date-time"
+          },
+          "picture": {
+            "description": "The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none",
+            "type": "string"
           }
         },
         "required": [

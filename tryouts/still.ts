@@ -78,7 +78,7 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await untilStill(page)
   const goal = await tickAt(page, 'thing 06')
   await staysWhile(ok, page, 'an item opens beside the list', async () => {
-    await thing(page, 'thing 09').getByRole('link', { name: 'thing 09', exact: true }).click()
+    await thing(page, 'thing 04').getByRole('link', { name: 'thing 04', exact: true }).click()
     await page.locator('.panel').waitFor()
   })
   await page.mouse.click(goal.x, goal.y)

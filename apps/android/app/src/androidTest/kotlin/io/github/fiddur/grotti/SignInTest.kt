@@ -51,6 +51,8 @@ class SignInTest {
 
     private val phone get() = rule.activity.phone
 
+    private var cameWithServer: Phone? = null
+
     private fun say(id: Int, vararg given: Any) = rule.activity.getString(id, *given)
 
     private fun waitFor(id: Int, vararg given: Any) =
@@ -73,8 +75,9 @@ class SignInTest {
     @Before
     fun startWithoutServer() = runBlocking { phone.leaveServer() }
 
+    /** Also when a test has failed, or the next ones find someone signed in. */
     @After
-    fun leave() = startWithoutServer()
+    fun leave() = runBlocking { (cameWithServer ?: phone).leaveServer() }
 
     @Test
     fun aCodeThatHasBeenUsedCanBeFollowedByTheBrowser() {
@@ -138,6 +141,7 @@ class SignInTest {
     private fun openAsDownloadedFrom(address: String): Phone {
         val app = rule.activity.application as GrottiApp
         val phone = app.phoneFrom(address)
+        cameWithServer = phone
         rule.runOnUiThread {
             rule.activity.viewModelStore.clear()
             rule.activity.setContent { GrottiTheme { GrottiScreens(phone, app.updater) } }
@@ -181,8 +185,8 @@ class SignInTest {
 
         press(R.string.other_server)
         signInByLink()
-        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
-        assertEquals(madeUp.address, phone.server.value)
+        rule.waitUntil(20_000) { phone.server.value == madeUp.address }
+        assertEquals(SignIn.YES, phone.account.value?.signIn?.value)
 
         runBlocking { phone.leaveServer() }
         waitFor(R.string.sign_in_text, "other.invalid")

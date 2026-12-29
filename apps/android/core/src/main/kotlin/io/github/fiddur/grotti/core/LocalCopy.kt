@@ -35,6 +35,7 @@ private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
+private const val PERSON_PICTURE = "person_picture"
 private const val LANGUAGE = "language"
 private const val IS_OWN_LANGUAGE = "is_own_language"
 private const val YES = "yes"
@@ -49,6 +50,8 @@ private const val CHOSEN = "chosen_household"
 private const val ADDS_TO = "adds_to"
 private const val UNTOLD = "untold"
 private const val KNOWN = "known"
+private const val SHOPPING = "shopping"
+private const val HINTED = "shopping_hint"
 
 private val often = Duration.ofSeconds(30)
 private const val MOST_RECIPES = 100
@@ -71,7 +74,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
 
     /** Saved as plain texts, so that every version of the app can tell whose the waiting changes are. */
     val person: Person?
-        get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty()) }
+        get() = fact(PERSON_ID)?.let { Person(it, fact(PERSON_NAME).orEmpty(), fact(PERSON_PICTURE)?.ifEmpty { null }) }
 
     /** What the app speaks to them. Null when an older version of the app was told who they are. */
     val language: Language?
@@ -196,11 +199,32 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         if (listToAddTo(householdId) != listId) write { setFact("$ADDS_TO $householdId", listId) }
     }
 
+    internal fun trip(listId: String): Trip? = fact("$SHOPPING $listId")?.let { decoded(Trip.serializer(), it) }
+
+    internal fun keepTrip(listId: String, trip: Trip?) = write { saveTrip(listId, trip) }
+
+    /** No screen shows when a list was touched. */
+    internal fun keepTouched(listId: String, trip: Trip) = together { saveTrip(listId, trip) }
+
+    private fun saveTrip(listId: String, trip: Trip?) {
+        val name = "$SHOPPING $listId"
+        if (trip == null) forgetFact(name) else setFact(name, json.encodeToString(Trip.serializer(), trip))
+    }
+
+    /** Whether the person has seen how shopping works. */
+    val knowsShopping: Boolean
+        get() = fact(HINTED) == YES
+
+    fun haveShownShopping() {
+        if (!knowsShopping) write { setFact(HINTED, YES) }
+    }
+
     /** Written down only when it is new, since that has every screen read again. */
     fun belongsTo(me: Me) {
         val told = mapOf(
             PERSON_ID to me.id,
             PERSON_NAME to me.name,
+            PERSON_PICTURE to me.picture.orEmpty(),
             LANGUAGE to me.language.tag,
             IS_OWN_LANGUAGE to if (me.language.isTheirOwn) YES else "",
         )

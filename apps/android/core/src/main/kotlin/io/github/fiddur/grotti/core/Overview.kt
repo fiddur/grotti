@@ -5,9 +5,11 @@ import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.ListPresence
 import io.github.fiddur.grotti.api.models.ListSort
 import io.github.fiddur.grotti.api.models.ListSummary
+import io.github.fiddur.grotti.api.models.Person
 import io.github.fiddur.grotti.api.models.Section
 import io.github.fiddur.grotti.api.models.SeenAs
 import java.text.Collator
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,6 +38,7 @@ data class Overview(
     val toLookAt: Map<String, Int>,
     val isComplete: Boolean,
     val personId: String?,
+    val trips: Map<String, Trip> = emptyMap(),
 )
 
 /** By name, as they are shown. */
@@ -77,6 +80,11 @@ internal val byAlphabet: Comparator<String> = Collator.getInstance(Locale.forLan
 }
 
 sealed interface AboutList {
+    /** The person themself, and perhaps [other] too. */
+    data class Shopping(val other: String?) : AboutList
+
+    data class ShoppingNow(val name: String) : AboutList
+
     data class TickingNow(val name: String) : AboutList
 
     data class HereNow(val names: List<String>) : AboutList
@@ -93,13 +101,30 @@ sealed interface AboutList {
     data object Nothing : AboutList
 }
 
-fun ListSummary.aboutFor(personId: String?, present: ListPresence? = null, toLookAt: Int = 0): AboutList {
+/** Who is shopping. Without a connection it is who was, but not for longer than they would be without touching the list. */
+fun ListSummary.othersShopping(personId: String?, present: ListPresence?, now: Instant): List<Person> {
+    val isLately = shoppedAt?.let { Duration.between(instantOf(it), now) < UNTOUCHED } == true
+    val all = present?.shopping ?: shopping.takeIf { isLately }
+
+    return all.orEmpty().filter { it.id != personId }
+}
+
+fun ListSummary.aboutFor(
+    personId: String?,
+    present: ListPresence? = null,
+    toLookAt: Int = 0,
+    now: Instant = Instant.now(),
+    isShopping: Boolean = false,
+): AboutList {
+    val shopper = othersShopping(personId, present, now).firstOrNull()?.name
     val ticking = present?.ticking?.takeIf { it.id != personId }
     val here = present?.here.orEmpty().filter { it.id != personId }
     val others = people.filter { it.id != personId }
     val named = if (seenAs == SeenAs.GUEST) others else guests.map { it.person }.filter { it.id != personId }
 
     return when {
+        isShopping -> AboutList.Shopping(shopper)
+        shopper != null -> AboutList.ShoppingNow(shopper)
         ticking != null -> AboutList.TickingNow(ticking.name)
         here.isNotEmpty() -> AboutList.HereNow(here.map { it.name })
         toLookAt > 0 -> AboutList.ToLookAt(toLookAt)
@@ -131,45 +156,54 @@ fun lastChanged(at: String, now: Instant, zone: ZoneId): LastChanged {
 
 data class SectionOfItems(val section: Section?, val items: List<Item>)
 
+/** [later] is what has been left for next time while someone shops, and is out of the way for them. */
 data class SortedItems(
     val landed: List<Item>,
     val kept: List<Item>,
     val left: List<SectionOfItems>,
     val enough: List<Item>,
+    val later: List<Item>,
     val ticked: List<Item>,
+    val hasSections: Boolean = false,
 )
 
 private val byName = compareBy<Item, String>(byAlphabet) { it.name }
 
+private fun ShownList.bySection(items: List<Item>): List<SectionOfItems> {
+    val known = sections.map { it.id }.toSet()
+
+    return sections.map { section -> SectionOfItems(section, items.filter { it.sectionId == section.id }) } +
+        SectionOfItems(null, items.filter { it.sectionId !in known })
+}
+
+private fun ShownList.inOneCard(items: List<Item>): List<SectionOfItems> = listOf(
+    SectionOfItems(null, if (list.sort == ListSort.ADDED) items else items.sortedWith(byName)),
+)
+
 /**
- * What someone has to choose about comes first, and then all in the order that the list is walked through, or by name or
- * age. What was ticked last comes first of the ticked. While someone adds things, those with [added] ids stay together
- * before all of that.
+ * What someone has to choose about comes first, and then all by name or by age. For someone whose shopping [beganAt] a
+ * time, it is in the order that the store is walked through. What was ticked last comes first of the ticked. While someone
+ * adds things, those with [added] ids stay together before all of that. The web has the same in lists/groups.ts.
  */
-fun ShownList.sorted(added: List<String> = emptyList()): SortedItems {
-    val landed = added.mapNotNull(::item).distinctBy { it.id }.filter { it.kept == null && !it.isTicked }
+fun ShownList.sorted(added: List<String> = emptyList(), beganAt: String? = null): SortedItems {
+    fun isAway(item: Item) = beganAt != null && item.isPutOff(beganAt)
+    val landed = added.mapNotNull(::item).distinctBy { it.id }.filter { it.kept == null && !it.isTicked && !isAway(it) }
     val (kept, others) = (items - landed.toSet()).partition { it.kept != null }
     val (ticked, rest) = others.partition { it.isTicked }
     val (left, enough) = rest.partition { it.isLeft }
-    val ordered = when (list.sort) {
-        ListSort.ADDED -> left.sortedBy { it.addedAt }
-        else -> left.sortedWith(byName)
-    }
+    val (later, wanted) = left.partition(::isAway)
+    val inOrder = wanted.sortedBy { it.addedAt }
+    val toFind = if (beganAt == null) inOneCard(inOrder) else bySection(inOrder)
     val known = sections.map { it.id }.toSet()
-    val bySection =
-        if (list.sort == ListSort.STORE) {
-            sections.map { section -> SectionOfItems(section, ordered.filter { it.sectionId == section.id }) } +
-                SectionOfItems(null, ordered.filter { it.sectionId !in known })
-        } else {
-            listOf(SectionOfItems(null, ordered))
-        }
 
     return SortedItems(
         landed,
         kept.sortedWith(byName),
-        bySection.filter { it.items.isNotEmpty() },
+        toFind.filter { it.items.isNotEmpty() },
         enough.sortedWith(byName),
+        later,
         ticked.sortedByDescending { item -> item.ticks.maxOf { it.at } },
+        hasSections = beganAt != null && items.any { it.sectionId in known },
     )
 }
 
@@ -197,6 +231,7 @@ sealed interface ListRow {
 const val JUST_ADDED = "landed"
 const val NEEDS_A_LOOK = "kept"
 const val ENOUGH_AT_HOME = "enough"
+const val NEXT_TIME = "later"
 const val TICKED_OFF = "ticked"
 
 fun SortedItems.rows(): List<ListRow> {
@@ -209,10 +244,18 @@ fun SortedItems.rows(): List<ListRow> {
 
     val toFind = left.flatMap { (section, items) ->
         val group = "section ${section?.id}"
-        val hasHeading = section != null || left.size > 1
+        val hasHeading = section != null || hasSections
         rowsOf(group, items, if (hasHeading) ListRow.Heading(group, section?.name) else null)
     }
 
     return rowsOf(JUST_ADDED, landed) + rowsOf(NEEDS_A_LOOK, kept) + toFind + rowsOf(ENOUGH_AT_HOME, enough) +
-        rowsOf(TICKED_OFF, ticked)
+        rowsOf(NEXT_TIME, later) + rowsOf(TICKED_OFF, ticked)
 }
+
+/** What was left for next time is one row, until someone wants to see it. */
+fun List<ListRow>.folded(isUnfolded: Boolean): List<ListRow> =
+    if (isUnfolded) this else filterNot { it is ListRow.OfItem && it.group == NEXT_TIME }
+
+/** The items in a group, without those that somebody has just removed. */
+fun List<ListRow>.itemsIn(group: String): List<Item> =
+    filterIsInstance<ListRow.OfItem>().filter { it.group == group && !it.isGone }.map { it.item }

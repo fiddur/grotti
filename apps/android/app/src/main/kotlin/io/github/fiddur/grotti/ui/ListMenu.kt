@@ -18,8 +18,11 @@ import io.github.fiddur.grotti.core.Contact
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.clearable
 
+/** An older app could also choose the order in the store, which is by name here until someone shops. */
+val ListSort.shown: ListSort
+    get() = if (this == ListSort.STORE) ListSort.NAME else this
+
 val sorts = listOf(
-    ListSort.STORE to R.string.sort_store,
     ListSort.NAME to R.string.sort_name,
     ListSort.ADDED to R.string.sort_added,
 )
@@ -131,7 +134,7 @@ private fun Menu(
     val isOn = contact == Contact.GOOD
     val waits = stringResource(R.string.needs_connection)
     val list = shown.list
-    val sort = sorts.firstOrNull { it.first == list.sort }?.let { stringResource(it.second) }
+    val sort = sorts.firstOrNull { it.first == list.sort.shown }?.let { stringResource(it.second) }
 
     Column {
         Title(list.name, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))

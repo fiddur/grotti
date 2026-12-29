@@ -37,7 +37,7 @@ import io.github.fiddur.grotti.R
 
 /** The top of the screen is dark in both looks, so the clock above it has to be light. */
 @Composable
-private fun LightClock() {
+fun LightClock() {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
 

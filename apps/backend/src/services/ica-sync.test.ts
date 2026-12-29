@@ -178,6 +178,22 @@ describe('the first time', () => {
     expect(there.shown()).toEqual(['Mjölk'])
   })
 
+  it('keeps the Swedish name at ICA when the thing is merged into one with another main name', async () => {
+    const { add, ask, elin, household_id, list_id, there, sync } = openLink()
+    const { changes } = await ask(elin, 'add_things', {
+      household_id,
+      things: [{ name: 'Whole milk' }, { name: 'Milk', lang_names: [{ lang: 'sv', name: 'Mjölk' }] }],
+    })
+    const [thing_id = '', other_id = ''] = changes.map(({ id }) => id)
+    await ask(elin, 'update_list', { list_id, lang: 'en' })
+    await add(elin, 'Milk')
+    await sync()
+    await ask(elin, 'merge_things', { thing_id, other_id })
+
+    expect(await sync()).toMatchObject({ is_in_step: true, has_sent: false })
+    expect(there.shown()).toEqual(['Mjölk'])
+  })
+
   it('leaves what was written on a list as it is at ICA too when the thing is called something else', async () => {
     const { add, ask, elin, household_id, list_id, there, sync } = openLink()
     const { changes } = await ask(elin, 'add_things', { household_id, things: [{ name: 'Ost' }] })
@@ -427,6 +443,19 @@ describe('later', () => {
     expect(there.shown()).toEqual(['Bröd', 'Mjölk 4 l'])
   })
 
+  it('brings a thing that was ticked back as it is at ICA, when it was both unticked and changed there', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    await ask(elin, 'tick_item', on('Mjölk'))
+    await sync()
+    await ask(elin, 'remove_item', on('Mjölk'))
+    there.change(there.idOf('Mjölk'), { amount: 3, is_ticked: false })
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 3 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
   it('does not bring a thing back because it was ticked at ICA', async () => {
     const { ask, maja, on, there, sync, shown } = await linked()
     await ask(maja, 'remove_item', on('Mjölk'))
@@ -648,6 +677,108 @@ describe('later', () => {
     expect(shown()).toEqual(there.shown())
   })
 
+  it('sends what is taken back here after two answers in a row were lost', async () => {
+    const { add, ask, elin, on, there, sync, shown } = await linked()
+    const { send } = there.ica
+    there.ica.send = async (sending) => {
+      await send(sending)
+      throw new Error('The line broke')
+    }
+    await ask(elin, 'tick_item', on('Mjölk'))
+    await expect(sync()).rejects.toThrow('The line broke')
+    await add(elin, 'Ost')
+    await expect(sync()).rejects.toThrow('The line broke')
+    there.ica.send = send
+    await ask(elin, 'untick_item', on('Mjölk'))
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l', 'Ost'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it.each([
+    ['taken back', { is_ticked: false }, ['Bröd', 'Mjölk 2 l', 'Ost']],
+    ['taken off', null, ['Bröd', 'Ost']],
+  ])('takes over what is %s at ICA after two answers in a row were lost', async (_, to, both) => {
+    const { add, ask, elin, maja, on, there, sync, syncFor, shown } = await linked()
+    const { send } = there.ica
+    there.ica.send = async (sending) => {
+      await send(sending)
+      throw new Error('The line broke')
+    }
+    await ask(maja, 'tick_item', on('Mjölk'))
+    await expect(sync()).rejects.toThrow('The line broke')
+    await add(elin, 'Ost')
+    await expect(sync()).rejects.toThrow('The line broke')
+    there.ica.send = send
+    const id = there.idOf('Mjölk')
+    if (to === null) there.remove(id)
+    else there.change(id, to)
+    await syncFor(5)
+
+    expect(shown()).toEqual(both)
+    expect(there.shown()).toEqual(shown())
+  })
+
+  it('sends an amount that is taken back here, after another was lost and ICA has got one of its own', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    const { send } = there.ica
+    const amount = (to: number | null) =>
+      ask(elin, 'set_item_amount', { ...on('Bröd'), amount: to, unit: to === null ? null : 'st' })
+    there.ica.send = () => Promise.reject(new Error('The line broke'))
+    await amount(1)
+    there.change(there.idOf('Bröd'), { amount: 2, unit: 'st' })
+    await expect(sync()).rejects.toThrow('The line broke')
+    await amount(null)
+    there.ica.send = send
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it('sends an amount that is taken back here, after somebody at ICA wrote over the one that was sent', async () => {
+    const { ask, elin, on, there, sync, shown } = await linked()
+    const amount = (to: number | null) =>
+      ask(elin, 'set_item_amount', { ...on('Bröd'), amount: to, unit: to === null ? null : 'st' })
+    await amount(1)
+    there.between.push(
+      () => undefined,
+      () => undefined,
+      () => there.change(there.idOf('Bröd'), { amount: 2, unit: 'st' }),
+    )
+    await sync()
+    await amount(null)
+    await sync()
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(there.shown()).toEqual(['Bröd', 'Mjölk 2 l'])
+    expect(shown()).toEqual(there.shown())
+  })
+
+  it('ticks off at ICA what was added there after ours never came', async () => {
+    const { add, ask, elin, on, there, sync, shown } = await linked()
+    const { send } = there.ica
+    const isLost = () => expect(sync()).rejects.toThrow('The line broke')
+    there.ica.send = () => Promise.reject(new Error('The line broke'))
+    await add(elin, 'Ost')
+    await isLost()
+    await ask(elin, 'tick_item', on('Ost'))
+    await isLost()
+    there.add('Ost', { amount: 2, unit: 'st' })
+    await add(elin, 'Te')
+    await isLost()
+    const meanwhile = shown()
+    await ask(elin, 'tick_item', on('Ost'))
+    there.ica.send = send
+
+    expect(await sync()).toMatchObject({ is_in_step: true })
+    expect(meanwhile).toContain('Ost 2 st')
+    expect(shown()).toContain('x Ost 2 st')
+    expect(there.shown()).toEqual(shown())
+  })
+
   it('sends again when somebody changes the same at ICA while it is sent', async () => {
     const { ask, maja, on, there, sync, shown } = await linked()
     await ask(maja, 'set_item_amount', { ...on('Mjölk'), amount: 4, unit: 'l' })
@@ -708,13 +839,41 @@ const randomFrom = (seed: number) => {
 const NAMES = ['Mjölk', 'Bröd', 'Smör', 'Ost', 'Kaffe', 'Te', 'Ägg', 'Lök']
 const UNITS = ['l', 'st', 'g', 'paket', undefined]
 
+const losing = ({ ica }: ReturnType<typeof openLink>['there'], random: (below: number) => number) => {
+  const { read, send } = ica
+  const line = { is_bad: true, has_sent: false }
+  const isLost = () => line.is_bad && random(4) === 0
+
+  ica.send = async (sending) => {
+    if (isLost()) throw new Error('It was never sent')
+    await send(sending)
+    line.has_sent = true
+    if (isLost()) throw new Error('The answer was lost')
+  }
+  ica.read = async () => {
+    const reading = await read()
+    const is_lost = line.has_sent && isLost()
+    line.has_sent = false
+    if (is_lost) throw new Error('It could not be read again')
+
+    return reading
+  }
+
+  return line
+}
+
 describe('whatever happens', () => {
-  it.each(Array.from({ length: 40 }, (_, at) => at + 1))(
-    'ends with the same on both sides (%i)',
-    async (seed) => {
+  it.each(
+    [false, true].flatMap((is_bad) =>
+      Array.from({ length: is_bad ? 20 : 40 }, (_, at) => ({ seed: at + 1, is_bad })),
+    ),
+  )(
+    'ends with the same on both sides, also when answers are lost ($seed, $is_bad)',
+    async ({ seed, is_bad }) => {
       const link = openLink()
       const { there, sync, items, shown, ask, elin, maja, nils, list_id, add } = link
       const random = randomFrom(seed)
+      const line = is_bad ? losing(there, randomFrom(seed + 1000)) : undefined
       const oneOf = <One>(all: readonly One[]): One | undefined => all[random(all.length)]
 
       const actHere = async () => {
@@ -770,8 +929,11 @@ describe('whatever happens', () => {
         there.between.push(
           ...[random(3), random(3), random(3)].map((one) => (one === 0 ? act : () => undefined)),
         )
-        await sync()
+        await sync().catch((failure: unknown) => {
+          if (line === undefined) throw failure
+        })
       }
+      if (line !== undefined) line.is_bad = false
       there.between.length = 0
       await link.syncFor(12)
 

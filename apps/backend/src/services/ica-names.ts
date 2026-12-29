@@ -18,8 +18,14 @@ const nameAtIca = (lang: ListLang | undefined, written: string, thing: Thing | u
       : thing,
   )
 
-const isNamedInPantry = ({ name, lang_names = [], removed }: Thing, name_there: string): boolean =>
-  removed === null && [name, ...lang_names.map((one) => one.name)].some((one) => isSameName(one, name_there))
+const mainAndInLangs = ({ name, lang_names = [], former_names = [] }: Thing): string[] => [
+  name,
+  ...lang_names.map((one) => one.name),
+  ...former_names.filter(({ lang }) => lang === undefined).map((one) => one.name),
+]
+
+const isNamedInPantry = (thing: Thing, name_there: string): boolean =>
+  thing.removed === null && mainAndInLangs(thing).some((one) => isSameName(one, name_there))
 
 export const namedForIca = (db: Database, list_id: string, items: readonly Item[]) => {
   const lang = db.select({ lang: list.lang }).from(list).where(eq(list.id, list_id)).get()?.lang

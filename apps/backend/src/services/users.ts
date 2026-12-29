@@ -27,7 +27,7 @@ export const mustBeSuperadmin = ({ account: { role } }: Viewer): void => {
 
 const describing =
   (db: Database, settings: Settings) =>
-  ({ id, name, email, role, paused_at, created_at, last_here_at }: AccountRow): User => ({
+  ({ id, name, email, role, paused_at, created_at, last_here_at, picture }: AccountRow): User => ({
     id,
     name,
     email,
@@ -50,6 +50,7 @@ const describing =
       .map((one) => one.name),
     joined_at: created_at,
     last_here_at,
+    picture: picture ?? undefined,
   })
 
 const mustBeAdmin = ({ account: { role } }: Viewer): void => {

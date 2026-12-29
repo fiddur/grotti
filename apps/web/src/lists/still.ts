@@ -18,12 +18,14 @@ export const createStill = (now: () => number) => {
   const state: {
     places: PlacedGroup[] | undefined
     landed: readonly string[]
+    began_at: string | undefined
     until: number
     free_until: number
     is_due: boolean
   } = {
     places: undefined,
     landed: [],
+    began_at: undefined,
     until: 0,
     free_until: 0,
     is_due: false,
@@ -35,19 +37,22 @@ export const createStill = (now: () => number) => {
       shown: ShownList,
       lang: Lang,
       landed: readonly string[] = [],
-    ): { groups: PlacedGroup[]; has_moved: boolean; has_landed: boolean } => {
-      const next = placed(groupsOf(shown, lang, landed))
+      began_at?: string,
+    ): { groups: PlacedGroup[]; has_moved: boolean; has_landed: boolean; has_turned: boolean } => {
+      const next = placed(groupsOf(shown, lang, landed, began_at))
       const { places } = state
       const there = landed.filter(
         (id) => state.landed.includes(id) || shown.items.some((item) => hasId(item, id)),
       )
       const has_landed = there.some((id) => !state.landed.includes(id))
       const is_done = there.length === 0 && state.landed.length > 0
-      if (has_landed || is_done) {
+      const has_turned = places !== undefined && began_at !== state.began_at
+      if (has_landed || is_done || has_turned) {
         state.until = 0
         state.is_due = true
       }
       state.landed = there
+      state.began_at = began_at
       if (places !== undefined && now() >= state.until && !isFree() && isMoved(places, next)) {
         state.until = now() + STILL
       }
@@ -56,7 +61,7 @@ export const createStill = (now: () => number) => {
       state.is_due = false
       state.places = groups
 
-      return { groups, has_moved: places !== undefined && !isSame(places, groups), has_landed }
+      return { groups, has_moved: places !== undefined && !isSame(places, groups), has_landed, has_turned }
     },
     touch: () => {
       state.until = now() + STILL
@@ -83,23 +88,42 @@ export const createStill = (now: () => number) => {
 interface Spot {
   key: string
   top: number
+  left: number
+  width: number
   height: number
 }
 
-const spotsIn = (rows: HTMLElement | null): Spot[] =>
-  [...(rows?.querySelectorAll<HTMLElement>('.thing') ?? [])].map((row) => {
-    const { top, height } = row.getBoundingClientRect()
+const ROWS = '.all-rows'
 
-    return { key: row.dataset['still'] ?? '', top, height }
+const spotsIn = (page: HTMLElement | null): Spot[] =>
+  [...(page?.querySelectorAll<HTMLElement>(`${ROWS} .thing`) ?? [])].map((row) => {
+    const { top, left, width, height } = row.getBoundingClientRect()
+
+    return { key: row.dataset['still'] ?? '', top, left, width, height }
   })
 
-const focusedIn = (rows: HTMLElement | null): string | undefined => {
+const isInRows = (page: HTMLElement | null, target: EventTarget | null): boolean =>
+  target instanceof Element && page?.contains(target) === true && target.closest(ROWS) !== null
+
+const parts = ['.open-it', '.next-time'] as const
+
+const focusedIn = (page: HTMLElement | null): string | undefined => {
   const { activeElement } = document
-  const row = rows?.contains(activeElement) === true ? activeElement?.closest('.thing') : undefined
+  const row = isInRows(page, activeElement) ? activeElement?.closest('.thing') : undefined
   if (row === undefined || row === null) return undefined
 
-  return `#${row.id} ${activeElement?.matches('.open-it') === true ? '.open-it' : '.tick-off'}`
+  return `#${row.id} ${parts.find((part) => activeElement?.matches(part)) ?? '.tick-off'}`
 }
+
+interface Point {
+  x: number
+  y: number
+}
+
+const farFrom =
+  ({ x, y }: Point) =>
+  ({ top, left, width }: Spot): number =>
+    Math.abs(top - y) + (x >= left && x <= left + width ? 0 : innerHeight)
 
 const inSight = ({ top, height }: Spot): boolean => height > 0 && top + height > 0 && top < innerHeight
 
@@ -107,27 +131,27 @@ export const useStill = (
   shown: ShownList,
   lang: Lang,
   landed: readonly string[],
-): { groups: PlacedGroup[]; rows: RefObject<HTMLDivElement> } => {
+  began_at: string | undefined,
+): { groups: PlacedGroup[]; page: RefObject<HTMLDivElement> } => {
   const [still] = useState(() => createStill(() => performance.now()))
   const [, look] = useState(0)
-  const rows = useRef<HTMLDivElement>(null)
-  const touched_at = useRef<number>()
-  const { groups, has_moved, has_landed } = still.show(shown, lang, landed)
-  const before = has_moved && !has_landed ? spotsIn(rows.current).filter(inSight) : []
+  const page = useRef<HTMLDivElement>(null)
+  const touched_at = useRef<Point>()
+  const { groups, has_moved, has_landed, has_turned } = still.show(shown, lang, landed, began_at)
+  const isKept = has_moved && !has_landed && !has_turned
+  const before = isKept ? spotsIn(page.current).filter(inSight) : []
 
-  const focused = has_moved ? focusedIn(rows.current) : undefined
+  const focused = has_moved ? focusedIn(page.current) : undefined
 
   useLayoutEffect(() => {
     if (focused !== undefined && document.activeElement === document.body) {
       document.querySelector<HTMLElement>(focused)?.focus({ preventScroll: true })
     }
     if (before.length === 0) return
-    const { current: y } = touched_at
-    const after = new Map(spotsIn(rows.current).map(({ key, top }) => [key, top]))
-    const nearest =
-      y === undefined
-        ? before
-        : before.toSorted((one, other) => Math.abs(one.top - y) - Math.abs(other.top - y))
+    const { current: at } = touched_at
+    const after = new Map(spotsIn(page.current).map(({ key, top }) => [key, top]))
+    const far = at === undefined ? () => 0 : farFrom(at)
+    const nearest = before.toSorted((one, other) => far(one) - far(other))
     const kept = nearest.find(({ key }) => after.has(key))
     if (kept !== undefined) scrollBy(0, (after.get(kept.key) ?? kept.top) - kept.top)
   })
@@ -154,13 +178,12 @@ export const useStill = (
       if (still.leave()) look((times) => times + 1)
     }
     const use = (event: Event) => {
-      const isInRows = event.target instanceof Node && rows.current?.contains(event.target)
-      if (isInRows !== true) {
+      if (!isInRows(page.current, event.target)) {
         if (event.type === 'click' || event.type === 'keydown') setTimeout(leave)
 
         return
       }
-      if (event instanceof PointerEvent) touched_at.current = event.clientY
+      if (event instanceof PointerEvent) touched_at.current = { x: event.clientX, y: event.clientY }
       still.touch()
     }
     const hide = () => {
@@ -178,5 +201,5 @@ export const useStill = (
     }
   }, [])
 
-  return { groups, rows }
+  return { groups, page }
 }

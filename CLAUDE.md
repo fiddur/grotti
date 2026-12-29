@@ -47,8 +47,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   `bought.ts` notes what was bought for each need. An item with needs is kept after it is removed, so that it does
   not come back.
 - `apps/backend/src/services/byggvir.ts` speaks with a Byggvir, and `recipe-sources.ts` keeps each person's connection.
-  Its refresh token changes each time it is used, so renew only through `deps.renewals`. `comparing.ts` finds
-  ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
+  Its refresh token changes each time it is used, so renew only through `deps.renewals`, which the server waits for when it
+  stops. `comparing.ts` finds ingredients in the pantry. `testing/byggvir.ts` is a Byggvir for tests.
 - `apps/backend/src/services/ica.ts` speaks with ICA, which has no official API, and `ica-rules.ts` alone decides what goes
   to and from a linked list. `ica-sync.ts` does one round, `ica-rounds.ts` says when, `ica-links.ts` keeps the links and
   `ica-accounts.ts` the sign-ins. `ica-names.ts` tells which name of an item ICA gets, and `ica-goods.ts` keeps what ICA
@@ -69,6 +69,20 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   its section. In the Android app that is `ids` in `ui/AddScreen.kt` and `sorted(added)` in `core/Overview.kt`.
 - An item can be put in a section that does not exist yet, with `section_name` in `update_item`. Until the server has made it,
   the apps show it with an id made of its name (`pickSection` in `copy/shown.ts`, `core/Sections.kt`).
+- Shopping mode: `services/shopping.ts` on the server saves who shops and when a list was last shopped from (`shopped_at`),
+  and `presence.ts` tells the others. Each app decides itself what it shows: `lists/trips.ts` and `use-shopping.ts` on the
+  web and `core/Trips.kt` in the Android app keep on the device when the shopping began, and `lists/later.ts` and
+  `core/Later.kt` tell from that what is left for next time. Only `next_time` is saved on an item, so nothing is cleaned up
+  when a new trip begins. `lists/groups.ts` and `core/Overview.kt` sort the list, from A to Z when nobody shops with the
+  device. The setting `store` is saved as before for older apps, but shown as A to Z.
+- A list page has its rows in `lists/rows.tsx`, its bar in `lists/head.tsx` and the card about what is in the cart in
+  `lists/cart-card.tsx`. In the Android app that is `ui/ItemRow.kt` and `ui/Shopping.kt`. `tryouts/trip.ts` and `TripTest.kt`
+  shop a whole trip.
+- `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each
+  sign-in with Google. `routes/pictures.ts` gives one to whoever has its id, so an id is never reused or guessable. A new
+  picture gets a new one, and so does Google's when it is no longer the one that is shown. Whatever answers with a person
+  says `picture`, and an author has none: the apps look it up by `account_id` (`faces.ts` on the web, `core/Faces.kt` in the
+  Android app).
 - `apps/web/src/ica`: signing in to ICA, choosing a list there, how a link is doing and names to pick from (`goods.tsx`).
   The Android app has the same in `ui/IcaScreens.kt` and `ui/Goods.kt`, with what is decided in `core/Ica.kt`.
 - `apps/web/worker`: the service worker, which lets Grotti open without a connection. `vite.config.ts` puts the files

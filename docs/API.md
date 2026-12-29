@@ -13,6 +13,7 @@ The examples use `https://grotti.example.org`. Change it to your server.
 - [What each right gives](#what-each-right-gives)
 - [Reading and writing](#reading-and-writing)
 - [Following what happens](#following-what-happens)
+- [Pictures of people](#pictures-of-people)
 - [Keeping a list up to date](#keeping-a-list-up-to-date)
 - [Acting for people without an account](#acting-for-people-without-an-account)
 
@@ -206,7 +207,7 @@ curl -N -H "Authorization: Bearer grotti_key_…" "https://grotti.example.org/ap
 | ------------ | ------------------------------------------------------------------------------------------------------------ |
 | `hello`      | Comes first. `version` of the server, and `seen`: what comes after that number is sent                       |
 | `change`     | One change, as in `/api/changes`, with the item, thing, list, household or notice as it is now               |
-| `here`       | `lists`: every list that someone has open in Grotti’s own apps, with who is `here` and who is `ticking`      |
+| `here`       | `lists`: every list that someone has open or shops from, with who is `here`, `ticking` and `shopping`        |
 | `seen`       | How far the stream has come. Sent every 5 seconds, so if nothing comes for 20 seconds the connection is gone |
 | `start_over` | The number was too old or unknown. Read every list and pantry again, and go on from `seen`                   |
 
@@ -236,6 +237,21 @@ Grotti’s own apps add `open=` with the id of the list on the screen, so that o
 
 A proxy may not notice at once that an app has gone. An app that opens and leaves many streams can give each one an id
 of its own with `stream=`, and end it with `POST /api/events/end?stream=<the id>`. The web app does.
+
+## Shopping from a list
+
+`start_shopping` tells the others on a list that the person is in the store, and `stop_shopping` that they are done. A
+person who does nothing on the list for 3 hours is no longer shopping. Grotti's own apps show the list by section
+meanwhile, and otherwise from A to Z, also when its `sort` is `store`.
+
+`put_off_item` leaves something for next time, when it is sold out or can wait, and `bring_back_item` takes that back. The
+item is still on the list and still left to buy, so an app that knows nothing of this shows it as any other. `next_time` in
+the item says who left it, and when. An app that shows a list to somebody who shops leaves out what has a last `next_time`
+after they started. For everyone else, an item is marked as left for next time until `shopped_at` of the list is later
+than that.
+
+An app that acts for people without an account here can leave things for next time for them, but nobody is told that
+those people are shopping.
 
 ## A whole pantry at once
 
@@ -298,6 +314,16 @@ thing in the pantry.
 
 Two things can have the same name in one language. `suggest_things` then tells them apart by `thing_name`, what the pantry
 calls each of them, which is left out when it is the same as `name`. Send its `thing_id` with what you add.
+
+## Pictures of people
+
+A person has `picture`, the id of their picture, and it is left out when they have none. Get it from `/api/pictures/{id}`, a JPEG or
+PNG of at most 1024 × 1024 pixels. That address needs no token, so treat it like the picture itself. A new picture gets a new
+id, and the old one answers 404. So keep a picture for as long as somebody has it, and never ask for it twice.
+
+People are in the households, the lists and `GET /api/me`. When someone changes their picture, their households and lists come
+as changes. An author, who did something, has no picture. Look for the person whose `id` is the author's `account_id`. Show a
+letter when nobody has it.
 
 ## Recipes
 

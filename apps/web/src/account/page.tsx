@@ -15,6 +15,7 @@ import { ByggvirCard } from './byggvir.tsx'
 import { ConnectedApps } from './connected-apps.tsx'
 import { IcaCard } from './ica.tsx'
 import { PhoneCard } from './phone.tsx'
+import { Picture } from './picture.tsx'
 import { Ways } from './ways.tsx'
 
 const notChosen = ({ default_lang }: SignInState, say: Say): string => {
@@ -28,7 +29,8 @@ const notChosen = ({ default_lang }: SignInState, say: Say): string => {
 const ownLang = ({ lang, lang_from }: Me): LangChoice =>
   lang_from === 'server' || lang_from === 'device' ? 'auto' : (knownLang(lang) ?? 'auto')
 
-const You = ({ here: { say, me, state, refresh } }: { here: Here }) => {
+const You = ({ here }: { here: Here }) => {
+  const { say, me, state, refresh } = here
   const [name, setName] = useState(me.name)
   const isSame = name.trim() === me.name
   const doing = useDoing(say)
@@ -40,6 +42,7 @@ const You = ({ here: { say, me, state, refresh } }: { here: Here }) => {
 
   return (
     <Card title={say('you')}>
+      <Picture here={here} />
       <Form doing={doing} onSubmit={() => isSame || update({ name })}>
         <TextField
           label={say('name')}

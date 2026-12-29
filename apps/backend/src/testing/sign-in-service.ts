@@ -6,6 +6,7 @@ export interface Claims {
   email_verified?: boolean
   name?: string
   preferred_username?: string
+  picture?: string
 }
 
 const pack = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')

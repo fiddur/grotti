@@ -11,7 +11,9 @@ import type { Here, Outer } from './here.ts'
 
 import { AccountPage } from './account/page.tsx'
 import { call } from './api.ts'
+import { KnownFaces } from './avatar.tsx'
 import { shownIn } from './copy/shown.ts'
+import { facesIn } from './faces.ts'
 import { Button, Problem } from './form.tsx'
 import { keepHousehold, keptHousehold } from './here.ts'
 import { HouseholdPage } from './household/page.tsx'
@@ -181,6 +183,8 @@ const useChosen = (households: readonly HouseholdSummary[]) => {
 const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; outer: Outer }) => {
   const { copy, contact, here: present, sent } = now
   const { lists, pantries } = useMemo(() => shownIn(copy), [copy])
+  const has_contact = contact === 'good'
+  const faces = useMemo(() => ({ known: facesIn(copy), has_contact }), [copy, has_contact])
   const households = (copy.known?.households ?? []).map((one) => ({
     ...one,
     list_count: lists.filter(({ list }) => list.household_id === one.id).length,
@@ -189,22 +193,24 @@ const SignedIn = ({ now, live, me, outer }: { now: LiveNow; live: Live; me: Me; 
   const { refresh } = live
 
   return (
-    <Inside
-      here={{
-        ...outer,
-        ...chosen,
-        me,
-        households,
-        refresh,
-        live,
-        copy,
-        lists,
-        pantries,
-        contact,
-        present,
-        sent,
-      }}
-    />
+    <KnownFaces.Provider value={faces}>
+      <Inside
+        here={{
+          ...outer,
+          ...chosen,
+          me,
+          households,
+          refresh,
+          live,
+          copy,
+          lists,
+          pantries,
+          contact,
+          present,
+          sent,
+        }}
+      />
+    </KnownFaces.Provider>
   )
 }
 

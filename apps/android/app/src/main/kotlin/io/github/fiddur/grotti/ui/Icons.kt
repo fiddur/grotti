@@ -14,7 +14,8 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private fun drawing(name: String, lines: String, width: Float = 2f): ImageVector =
+/** What is in [filled] has no hole in it. */
+private fun drawing(name: String, lines: String, width: Float = 2f, filled: String = ""): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
         .addPath(
             pathData = addPathNodes(lines),
@@ -23,6 +24,7 @@ private fun drawing(name: String, lines: String, width: Float = 2f): ImageVector
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         )
+        .addPath(addPathNodes(filled), fill = SolidColor(Color.Black))
         .build()
 
 /** The same drawings as in the web app's icons.tsx. */
@@ -66,6 +68,15 @@ object Icons {
     val trash = drawing("trash", "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5")
     val comment = drawing("comment", "M4 5h16v11h-9l-4 4v-4H4z")
     val clock = drawing("clock", circle(12f, 12f, 8.5f) + "M12 7v5.3l3.3 2")
+    val later = drawing(
+        "later",
+        "M3.5 14.5a8.3 8.3 0 0 1 15.7-1.8M20.7 7l-1.4 5.900-5.8-1.700",
+        filled = circle(11.5f, 18f, 2.3f),
+    )
+    val cart = drawing(
+        "cart",
+        "M2.5 4H5l2.6 11.500h10.200L20.500 7.500H6" + circle(9f, 19.5f, 1.4f) + circle(16.5f, 19.5f, 1.4f),
+    )
     val noSignal = drawing(
         "no_signal",
         "M4 4l16 16M2.5 9.5A14 14 0 0 1 7 6.6M10.5 5.6A14 14 0 0 1 21.5 9.5M5.8 13a9.3 9.3 0 0 1 4.2-2.3" +

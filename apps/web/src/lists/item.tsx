@@ -10,6 +10,8 @@ import { AmountField } from '../amount-field.tsx'
 import { call } from '../api.ts'
 import { Avatar } from '../avatar.tsx'
 import { Comments } from '../comments.tsx'
+import { isTicked } from '../copy/shown.ts'
+import { momentOf } from '../dates.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
@@ -17,8 +19,10 @@ import { MergeDialog } from '../merge.tsx'
 import { canRemember, leftOfBoth, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
+import { isPutOff, lastPutOff } from './later.ts'
 import { NameField } from './name-field.tsx'
 import { SectionField } from './section-field.tsx'
+import { createTurns } from './turns.ts'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
 interface InItem {
@@ -115,7 +119,71 @@ const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void })
 export const findItem = ({ items }: ShownList, id: string): Item | undefined =>
   items.find((item) => hasId(item, id))
 
-export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: () => void }) => {
+const whatWasDone = (here: Here, item: Item): string | null => {
+  const [tick] = item.ticks
+  const last = tick ?? lastPutOff(item)
+  if (last === undefined) return null
+  const { say } = here
+  const when = momentOf(last.at, here)
+  const who = nameOf(here, last.by)
+  if (isMe(here, last.by)) return say(tick === undefined ? 'put_off_by_you' : 'ticked_by_you', { when })
+
+  return say(tick === undefined ? 'put_off_by' : 'ticked_by', { who, when })
+}
+
+const Choosing = ({
+  here,
+  item,
+  began_at,
+  onLeave,
+}: Omit<InItem, 'shown'> & { began_at: string; onLeave: () => void }) => {
+  const { say, live } = here
+  const input = { list_id: item.list_id, item_id: item.id }
+  const [turns] = useState(() => createTurns(() => performance.now()))
+  const hasBeen = useRef(false)
+  const off = isTicked(item) || item.enough || item.kept !== null
+  if (!off) hasBeen.current = true
+  if (!hasBeen.current) return null
+  const isAway = isPutOff(item, began_at)
+  if (!off) turns.shows(isAway)
+
+  return (
+    <section class="choosing" data-still={`choosing ${item.id}`}>
+      <div class="buttons" onPointerDown={turns.press} onPointerUp={turns.release}>
+        <Button
+          look="main"
+          icon={isAway ? 'cart' : 'later'}
+          off={off}
+          onClick={() => {
+            if (!turns.mayTurn()) return
+            void live.make({ operation: isAway ? 'bring_back_item' : 'put_off_item', input })
+            onLeave()
+          }}
+        >
+          {say(isAway ? 'get_now' : 'get_next_time')}
+        </Button>
+        <Button
+          off={off}
+          onClick={() => {
+            void live.make({ operation: 'tick_item', input })
+            onLeave()
+          }}
+        >
+          {say('tick_it_off')}
+        </Button>
+      </div>
+      <p class="soft">{whatWasDone(here, item)}</p>
+    </section>
+  )
+}
+
+export const ItemPanel = ({
+  here,
+  shown,
+  item,
+  began_at,
+  onLeave,
+}: InItem & { began_at: string | undefined; onLeave: () => void }) => {
   const { say, live } = here
   const [isMerging, setMerging] = useState(false)
   const removed = useRef(false)
@@ -166,6 +234,9 @@ export const ItemPanel = ({ here, shown, item, onLeave }: InItem & { onLeave: ()
           who_sees={say('kept_everyone')}
           onRemoved={leaveRemoved}
         />
+      )}
+      {began_at === undefined ? null : (
+        <Choosing here={here} item={item} began_at={began_at} onLeave={onLeave} />
       )}
       <NameField here={here} shown={shown} item={item} removed={removed} />
       <Amount here={here} shown={shown} item={item} />

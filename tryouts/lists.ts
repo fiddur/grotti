@@ -11,7 +11,9 @@ import {
   comment,
   connect,
   cut,
+  group,
   inGroup,
+  inSection,
   makeList,
   merge,
   nameField,
@@ -26,6 +28,7 @@ import {
   untilStill,
 } from './shopping.ts'
 import { rowsStay } from './still.ts'
+import { shopsTogether } from './trip.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -197,7 +200,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await openItem(page, 'coffee')
   await rename(page, 'dark coffee')
   await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
-  await inGroup(page, 'Drinks', 'dark coffee').waitFor()
+  await inSection(page, 'Drinks', 'dark coffee').waitFor({ state: 'attached' })
   ok(true, 'a thing gets another name and section')
 
   await openItem(page, 'rice')
@@ -205,7 +208,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await page.keyboard.type('Local farm')
   await shoot(page, 'new-section')
   await page.keyboard.press('Enter')
-  await inGroup(page, 'Local farm', 'rice').waitFor()
+  await inSection(page, 'Local farm', 'rice').waitFor({ state: 'attached' })
   const chosen = page.getByLabel('Section', { exact: true }).locator('option:checked')
   ok((await chosen.textContent()) === 'Local farm', 'a new section is made and chosen in one go')
   await backToList(page)
@@ -220,7 +223,8 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await shoot(page, 'merge')
   await merge(page)
   await backToList(page)
-  await inGroup(page, 'Drinks', 'dark coffee').getByText('4 packets').waitFor()
+  await thing(page, 'dark coffee').getByText('4 packets').waitFor()
+  await inSection(page, 'Drinks', 'dark coffee').waitFor({ state: 'attached' })
   await thing(page, 'coffee').waitFor({ state: 'detached' })
   ok(true, 'two rows that are the same thing are made one, with the amounts added up')
   ok(
@@ -234,17 +238,26 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   ok(new URL(page.url()).searchParams.has('list'), 'the menu of a list leads to the recipes, with the list')
   await openList(page, FOOD)
 
-  await chooseInMenu(page, 'Name, sorting and language')
-  await page.getByRole('dialog').getByLabel('Sort by').selectOption({ label: 'Name' })
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-  await page.getByRole('region', { name: 'Left to buy' }).waitFor()
-  const names = await page.getByRole('region', { name: 'Left to buy' }).locator('strong').allTextContents()
-  ok(names.join() === names.toSorted((one, other) => one.localeCompare(other)).join(), 'a list sorts by name')
+  const names = () => group(page, 'Left to buy').locator('strong').allTextContents()
+  const sortBy = async (label: string) => {
+    await chooseInMenu(page, 'Name, sorting and language')
+    await page.getByRole('dialog').getByLabel('Sort by').selectOption({ label })
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  const by_name = (await names()).toSorted((one, other) => one.localeCompare(other)).join()
+  ok((await names()).join() === by_name, 'a list is in the order of the alphabet')
+  await sortBy('The order things were added')
+  await openList(page, FOOD)
+  ok((await names()).join() !== by_name, 'or in the order that things were added')
+  await sortBy('A to Z')
+  await openList(page, FOOD)
+  ok((await names()).join() === by_name, 'and back')
 
   await untilStill(page)
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
-  await page.getByRole('region', { name: 'In the cart' }).waitFor({ state: 'detached' })
+  await group(page, 'In the cart').waitFor({ state: 'detached' })
   ok(true, 'what is ticked is cleared')
   await add(page, '2 l milk')
   await page.getByLabel('Add to the list', { exact: true }).fill('3 packets ri')
@@ -326,7 +339,7 @@ const renamedMeanwhile = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await nameField(elin.page).fill('tea')
   await elin.page.getByLabel('Section', { exact: true }).selectOption({ label: 'Drinks' })
   await backToList(olle.page)
-  await inGroup(olle.page, 'Drinks', 'green tea').waitFor()
+  await inSection(olle.page, 'Drinks', 'green tea').waitFor({ state: 'attached' })
   ok(true, 'one renames while another picks a section: both count')
 }
 
@@ -386,6 +399,7 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await renamedAndLeft(ok, people[0])
   await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
+  await shopsTogether(ok, shoot, ...people)
   await rowsStay(ok, ...people)
   await seesItLand(ok, shoot, people[0])
 }

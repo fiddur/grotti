@@ -6,11 +6,15 @@ export type Sendable =
   | 'set_item_amount'
   | 'tick_item'
   | 'untick_item'
+  | 'put_off_item'
+  | 'bring_back_item'
   | 'remove_item'
   | 'resolve_kept'
   | 'clear_ticked'
   | 'add_comment'
   | 'delete_comment'
+  | 'start_shopping'
+  | 'stop_shopping'
   | 'put_away'
   | 'add_things'
   | 'update_thing'
@@ -31,6 +35,11 @@ export type Waiting = Making & {
   version: string
   refused: RefusalCode | null
 }
+
+const tellingOthers: readonly Sendable[] = ['start_shopping', 'stop_shopping']
+
+export const changesSomething = ({ operation }: Pick<Waiting, 'operation'>): boolean =>
+  !tellingOthers.includes(operation)
 
 export interface InputStep {
   version: string

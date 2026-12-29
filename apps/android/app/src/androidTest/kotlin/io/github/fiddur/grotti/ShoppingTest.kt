@@ -200,7 +200,7 @@ class ShoppingTest {
         onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("Kaffe", amount = 2.0, unit = "pkt")))) }
         waitFor("Kaffe")
         pressIcon(R.string.tick_off, "sylt")
-        waitFor(R.string.in_the_cart)
+        waitFor(R.string.in_the_cart_count, 1)
         picture("list-live")
 
         looksAfter(listId)
@@ -298,7 +298,7 @@ class ShoppingTest {
         waitFor(R.string.who_sees_it)
         picture("list-menu")
         press(R.string.name_and_sorting)
-        press(R.string.sort_name)
+        press(R.string.sort_added)
         picture("list-settings")
         press(R.string.save)
 
@@ -343,7 +343,7 @@ class ShoppingTest {
         waitFor(R.string.item_gone)
         assertEquals(before, topOf("ost"))
         picture("list-still")
-        waitFor(R.string.in_the_cart)
+        waitFor(R.string.in_the_cart_count, 1)
         rule.waitUntilDoesNotExist(hasText("mjölk"), WAIT)
 
         runBlocking { elin.lists.deleteList(listId) }

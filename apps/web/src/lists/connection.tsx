@@ -6,7 +6,7 @@ import type { KeptAnyway } from '../copy/sync.ts'
 import type { Waiting } from '../copy/waiting.ts'
 import type { Here } from '../here.ts'
 
-import { refusedIn, unsentIn } from '../copy/copy.ts'
+import { refusedIn, unsentChangesIn } from '../copy/copy.ts'
 import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { isCutOff } from './words.ts'
@@ -14,7 +14,7 @@ import { isCutOff } from './words.ts'
 const A_MOMENT = 10 * 1000
 
 const CutOff = ({ here: { say, copy, contact, live } }: { here: Here }) => {
-  const count = unsentIn(copy).length
+  const count = unsentChangesIn(copy).length
   const [isShort, setShort] = useState(false)
 
   useEffect(() => {

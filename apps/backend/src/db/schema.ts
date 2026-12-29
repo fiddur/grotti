@@ -1,8 +1,9 @@
 import type { FormerName, Item, Kept, LangName, Removal, Right, Thing } from '@grotti/shared'
 
-import { deeds, langs, listLangs } from '@grotti/shared'
+import { deeds, langs, listLangs, pictureFrom } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
+  blob,
   check,
   foreignKey,
   index,
@@ -33,7 +34,23 @@ export const account = sqliteTable('account', {
   created_at: text('created_at').notNull(),
   last_here_at: text('last_here_at'),
   paused_at: text('paused_at'),
+  picture: text('picture'),
+  picture_from: text('picture_from', { enum: pictureFrom }).notNull().default('google'),
 })
+
+export const picture = sqliteTable(
+  'picture',
+  {
+    id: text('id').primaryKey(),
+    account_id: text('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    from: text('from', { enum: ['own', 'google'] }).notNull(),
+    type: text('type', { enum: ['image/jpeg', 'image/png'] }).notNull(),
+    content: blob('content', { mode: 'buffer' }).notNull(),
+  },
+  (table) => [uniqueIndex('picture_account_idx').on(table.account_id, table.from)],
+)
 
 export const session = sqliteTable(
   'session',
@@ -180,6 +197,7 @@ export const list = sqliteTable(
     created_at: text('created_at').notNull(),
     deleted_at: text('deleted_at'),
     deleted_by: text('deleted_by').references(() => account.id, { onDelete: 'set null' }),
+    shopped_at: text('shopped_at'),
   },
   (table) => [
     index('list_household_idx').on(table.household_id),
@@ -452,6 +470,20 @@ export const stockAdded = sqliteTable(
   (table) => [index('stock_added_idx').on(table.stock_id)],
 )
 
+export const shopping = sqliteTable(
+  'shopping',
+  {
+    list_id: text('list_id')
+      .notNull()
+      .references(() => list.id, { onDelete: 'cascade' }),
+    account_id: text('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    began_at: text('began_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.list_id, table.account_id] })],
+)
+
 export const item = sqliteTable(
   'item',
   {
@@ -578,6 +610,19 @@ export const itemPart = sqliteTable(
 
 export const itemTick = sqliteTable(
   'item_tick',
+  {
+    item_id: text('item_id')
+      .notNull()
+      .references(() => item.id, { onDelete: 'cascade' }),
+    by: authorId('by'),
+    at: text('at').notNull(),
+    seq: integer('seq').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.item_id, table.by] })],
+)
+
+export const itemNextTime = sqliteTable(
+  'item_next_time',
   {
     item_id: text('item_id')
       .notNull()

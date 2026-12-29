@@ -63,6 +63,11 @@ const added = (name: string): Item =>
 
 const ticked = (item: Item): Item => ({ ...item, ticks: [{ seq: 2, at: made(2).at, by: olle }] })
 
+const forNextTime = (item: Item): Item => ({
+  ...item,
+  next_time: [{ seq: 2, at: made(2).at, by: olle }],
+})
+
 const shownWith = (...items: Item[]): ShownList => ({ list, items, sections: [], unsent: new Set() })
 
 const [milk, bread, eggs] = [added('milk'), added('bread'), added('eggs')]
@@ -197,6 +202,37 @@ describe('rows that stay where they are', () => {
     wait(STILL)
     still.settle()
     expect(landing(['more eggs', 'milk', 'eggs'], milk, again)).toEqual(['landed: eggs milk', false])
+  })
+
+  it('keeps what is put off in its place first, with time to take it back', () => {
+    const { still, wait } = stillAt()
+    const show = (...items: Item[]) => written(still.show(shownWith(...items), 'en', [], made(1).at).groups)
+    show(milk, bread)
+    still.touch()
+    expect(show(forNextTime(milk), bread)).toBe('all: milk bread')
+    expect(show(milk, bread)).toBe('all: milk bread')
+    show(forNextTime(milk), bread)
+    wait(STILL)
+    still.settle()
+    expect(show(forNextTime(milk), bread)).toBe('all: bread, later: milk')
+    still.touch()
+    expect(show(milk, bread)).toBe('all: bread, later: milk')
+    wait(STILL)
+    still.settle()
+    expect(show(milk, bread)).toBe('all: milk bread')
+  })
+
+  it('sorts at once when somebody starts to shop, and when they are done', () => {
+    const { still } = stillAt()
+    const all = shownWith(forNextTime(milk), bread)
+    still.show(all, 'en')
+    still.touch()
+    const shopping = still.show(all, 'en', [], made(1).at)
+    expect([written(shopping.groups), shopping.has_turned]).toEqual(['all: bread, later: milk', true])
+    still.touch()
+    const done = still.show(all, 'en')
+    expect([written(done.groups), done.has_turned]).toEqual(['all: milk bread', true])
+    expect(still.show(all, 'en').has_turned).toBe(false)
   })
 
   it('does not say that all is done before the last row has moved', () => {

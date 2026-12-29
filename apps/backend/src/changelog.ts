@@ -2,6 +2,40 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'Tryck på ”Handla” i butiken, så visas listan avdelning för avdelning i er butiksordning. Då räcker det att trycka var som helst på raden för att bocka av, och håller du på en rad öppnas varan. När du trycker på ”Klar” kan du lägga det som ligger i vagnen i skafferiet',
+        en: 'Press “Shop” in the store, and the list is shown section by section in your store order. Then you can press anywhere on a row to tick it off, and hold a row to open it. When you press “Done” you can put what is in the cart in the pantry',
+      },
+      {
+        sv: 'Är något slut, eller kan det vänta, trycker du på pilen på raden. Varan läggs undan till nästa gång någon handlar, men står kvar på listan',
+        en: 'If something is sold out, or can wait, press the arrow on the row. It is put aside until the next time somebody shops, but stays on the list',
+      },
+      {
+        sv: 'De andra ser att du handlar just nu. Det de lägger till medan du är i butiken hamnar i sin avdelning hos dig',
+        en: 'The others see that you are shopping. What they add while you are in the store turns up in its section on your screen',
+      },
+      {
+        sv: 'När du inte handlar står listan i bokstavsordning, så att det är lätt att se om något redan finns där. Vill du hellre ha den i den ordning varorna lades till väljer du det i listans meny',
+        en: 'When you are not shopping the list is in alphabetical order, so that it is easy to see if something is on it already. If you would rather have it in the order things were added, choose that in the list’s menu',
+      },
+      {
+        sv: 'Under ”Dina uppgifter” står det nu att andra på listan ser när du handlar från den, och hur länge det sparas',
+        en: 'Under “Privacy” it now says that others on the list see when you shop from it, and how long that is kept',
+      },
+      {
+        sv: 'Du kan ha en bild i stället för en bokstav i en cirkel. Välj en på din kontosida, på webben eller i Androidappen. Loggar du in med Google visas bilden därifrån från och med nästa gång du gör det, om du inte har valt något annat. Sidan ”Dina uppgifter” säger vad som sparas och vem som ser det',
+        en: 'You can have a picture instead of a letter in a circle. Choose one on your account page, on the web or in the Android app. If you sign in with Google, the picture from there is shown from the next time you do, unless you have chosen something else. The page “Privacy” tells what is saved and who sees it',
+      },
+      {
+        sv: 'En lista som är kopplad till ICA blir lika på båda sidor, också när ICA har svarat dåligt flera gånger i rad eller när en vara ändras på båda håll samtidigt. Har du listan öppen ser du genast om kopplingen krånglar',
+        en: 'A list that is linked to ICA ends up the same on both sides, also when ICA has answered badly several times in a row, or when a thing is changed on both at once. If you have the list open, you see at once when something is wrong with the link',
+      },
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-28',
     notes: [

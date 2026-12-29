@@ -212,7 +212,7 @@
     "shown": "mjölk"
   },
   {
-    "about": "a replaced main name that is kept as another name stays as it was written",
+    "about": "a replaced main name that is kept as another name, where the language has none, stays as it was written",
     "lang": "sv",
     "name": "mellanmjölk",
     "lang_names": [

@@ -13,14 +13,22 @@ import java.time.format.DateTimeFormatterBuilder
 
 private val time = DateTimeFormatterBuilder().appendInstant(3).toFormatter()
 
+internal fun timeText(at: Instant): String = time.format(at)
+
 private const val A_LITTLE = 10_000L
+
+/** Others see who is shopping by these, but nothing on the list changes. */
+private val tellingOthers = setOf("start_shopping", "stop_shopping")
 
 data class WaitingChange(
     val operation: String,
     val input: JsonObject,
     val stamp: ChangeStamp,
     val refused: RefusalCode?,
-)
+) {
+    val changesSomething: Boolean
+        get() = operation !in tellingOthers
+}
 
 /** Changes the input of [operation] as apps older than [version] wrote it. A step stays for good. */
 data class InputStep(val version: String, val operation: String, val change: (JsonObject) -> JsonObject)
@@ -41,7 +49,7 @@ class Waiting(
     fun unsent(): List<WaitingChange> = all().filter { it.refused == null }
 
     fun add(operation: String, input: JsonObject): WaitingChange = copy.write {
-        val stamp = ChangeStamp(newId(), time.format(afterWhatIsShown(operation, input, now())), copy.seen)
+        val stamp = ChangeStamp(newId(), timeText(afterWhatIsShown(operation, input, now())), copy.seen)
         sql.run(
             "insert into waiting (id, operation, input, app, made_at, seen) values (?, ?, ?, ?, ?, ?)",
             stamp.id,
@@ -57,13 +65,19 @@ class Waiting(
 
     /** What came of it is saved with the answer, since the app may be stopped right after. */
     fun sent(change: WaitingChange, answer: Written) = copy.write {
-        copy.addUntold(sentWith(change, answer.changes, copy.person?.let(::authorOf)) { copy.list(it)?.name })
+        if (change.changesSomething) {
+            copy.addUntold(sentWith(change, answer.changes, copy.person?.let(::authorOf)) { copy.list(it)?.name })
+        }
         copy.take(answer.changes)
         drop(change)
     }
 
     fun refused(change: WaitingChange, code: RefusalCode) = copy.write {
-        sql.run("update waiting set refused = ? where id = ?", code.value, change.stamp.id)
+        if (change.changesSomething) {
+            sql.run("update waiting set refused = ? where id = ?", code.value, change.stamp.id)
+        } else {
+            drop(change)
+        }
     }
 
     fun drop(vararg changes: WaitingChange) = copy.write {
@@ -80,8 +94,11 @@ class Waiting(
         val things = (id("household_id") ?: list?.takeIf { operation == "put_away" }?.let(copy::list)?.householdId)
             ?.let(copy::things)?.all
             ?: id("thing_id")?.let { listOfNotNull(copy.thing(it)) }
-        val touches = list?.let(copy::items).orEmpty().flatMap { it.touches } + things.orEmpty().flatMap { it.touches }
-        val shown = (touches.map { it.at } + all().map { it.stamp.madeAt }).map(::instantOf)
+        val items = list?.let(copy::items).orEmpty()
+        val touches = items.flatMap { it.touches } + things.orEmpty().flatMap { it.touches }
+        val times = touches.map { it.at } + items.flatMap { it.nextTime.orEmpty() }.map { it.at } +
+            listOfNotNull(list?.let(copy::list)?.shoppedAt)
+        val shown = (times + all().map { it.stamp.madeAt }).map(::instantOf)
 
         return shown.filter { it > now && it < now.plusMillis(A_LITTLE) }.maxOrNull()?.plusMillis(1) ?: now
     }
