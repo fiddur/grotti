@@ -192,17 +192,18 @@ const useTop = (began_at: string | undefined) => {
   }, [began_at])
 }
 
-const useCards = (here: Here, shown: ShownList, began_at: string | undefined) => {
-  const { isShown: hasCard, close: closeCard } = useCartCard(
+const useCards = (here: Here, shown: ShownList, began_at: string | undefined, hasCart: boolean) => {
+  const { told: carted, close: closeCard } = useCartCard(
+    shown,
     began_at,
-    clearable(shown.items).length > 0,
+    hasCart,
     (when) => when === 'done' || othersShopping(here, shown).length === 0,
   )
 
   return {
-    hasCard,
+    carted,
     closeCard,
-    isShopMain: began_at === undefined ? !hasCard : countedWhile(shown, began_at).left === 0,
+    isShopMain: began_at === undefined ? carted === undefined : countedWhile(shown, began_at).left === 0,
   }
 }
 
@@ -211,7 +212,7 @@ const Cards = ({
   shown,
   shopping: { began_at, isHinting, closeHint },
   hasLeft,
-  hasCard,
+  carted,
   closeCard,
   onAsk,
 }: {
@@ -219,7 +220,7 @@ const Cards = ({
   shown: ShownList
   shopping: Shopping
   hasLeft: boolean
-  hasCard: boolean
+  carted: ShownList | undefined
   closeCard: () => void
   onAsk: (what: Asked) => void
 }) => {
@@ -228,13 +229,13 @@ const Cards = ({
 
   return (
     <>
-      {hasCard ? (
-        <CartCard here={here} shown={shown} onClear={() => onAsk('clear')} onClose={closeCard} />
-      ) : null}
+      {carted === undefined ? null : (
+        <CartCard here={here} shown={carted} onClear={() => onAsk('clear')} onClose={closeCard} />
+      )}
       {isHinting ? <Hint here={here} onClose={closeHint} /> : null}
       {askedIca ? <IcaAgain here={here} list={list} onAsk={() => onAsk('ica')} /> : null}
       <FedBy here={here} list={list} />
-      {hasLeft || hasCard ? null : <Empty here={here} shown={shown} began_at={began_at} />}
+      {hasLeft || carted !== undefined ? null : <Empty here={here} shown={shown} began_at={began_at} />}
     </>
   )
 }
@@ -242,13 +243,19 @@ const Cards = ({
 const Side = ({
   here,
   panel,
+  hasRoom,
   children,
 }: {
   here: Here
   panel: ComponentChildren
+  hasRoom: boolean
   children: ComponentChildren
 }) => {
-  if (panel === null && children === null) return isCutOff(here) ? <WithoutConnection here={here} /> : null
+  if (panel === null && children === null) {
+    if (isCutOff(here)) return <WithoutConnection here={here} />
+
+    return hasRoom ? <div class="side" /> : null
+  }
 
   return (
     <div class="side">
@@ -267,7 +274,8 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const { groups, page } = useStill(shown, here.lang, landed, began_at)
   const narrow = useNarrow()
   const beside = began_at === undefined || narrow ? [] : groups.filter(isBeside)
-  const { hasCard, closeCard, isShopMain } = useCards(here, shown, began_at)
+  const hasCart = groups.some(({ kind }) => kind === 'cart')
+  const { carted, closeCard, isShopMain } = useCards(here, shown, began_at, hasCart)
   const hasLeft = hasAnyLeft(groups)
   const [asked, setAsked] = useState<Asked>()
   const field = useRef<HTMLInputElement>(null)
@@ -314,7 +322,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
     began_at,
     opening,
     onClear: () => setAsked('clear'),
-    hasLinks: began_at === undefined && !hasCard,
+    hasLinks: began_at === undefined && carted === undefined,
   }
   const looks = [
     ...(open === undefined ? [] : ['has-open']),
@@ -353,7 +361,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
               shown={shown}
               shopping={shopping}
               hasLeft={hasLeft}
-              hasCard={hasCard}
+              carted={carted}
               closeCard={closeCard}
               onAsk={setAsked}
             />
@@ -376,6 +384,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
               />
             )
           }
+          hasRoom={began_at !== undefined && !narrow}
         >
           {beside.length === 0 ? null : (
             <div class="all-rows beside-rows">

@@ -118,12 +118,14 @@ export const Head = ({
       }
     >
       <ShopButton here={here} shopping={shopping} isMain={isShopMain} />
-      <Button icon="share" onClick={() => onAsk('share')}>
-        <span class="wide-only">{say('share')}</span>
-      </Button>
-      <button type="button" class="round" aria-label={say('list_menu')} onClick={() => onAsk('menu')}>
-        <Icon name="more" />
-      </button>
+      <span data-still="share and more">
+        <Button icon="share" onClick={() => onAsk('share')}>
+          <span class="wide-only">{say('share')}</span>
+        </Button>
+        <button type="button" class="round" aria-label={say('list_menu')} onClick={() => onAsk('menu')}>
+          <Icon name="more" />
+        </button>
+      </span>
     </Frame>
   )
 }

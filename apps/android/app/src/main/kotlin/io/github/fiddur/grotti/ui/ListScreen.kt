@@ -189,8 +189,8 @@ fun ListScreen(
             if (card != null) {
                 val scope = LocalContext.current.scope
                 val clear = { inMenu = InMenu.CLEAR }
-                val inCart = Message("in the cart") {
-                    InTheCart(shown, clear, onPutAway.takeIf { open.hasPantry }, card.close)
+                val inCart = card.told?.let {
+                    Message("in the cart") { InTheCart(it, clear, onPutAway.takeIf { open.hasPantry }, card.close) }
                 }
                 val hint = Message("hint") {
                     ShoppingHint { scope.launch { account.save { account.copy.haveShownShopping() } } }
@@ -205,10 +205,9 @@ fun ListScreen(
                     onClear = clear.takeIf { beganAt == null && !card.isShown },
                     onPutAway,
                     onItem = { onItem(ToOpen.OnList(listId, it)) },
-                    above = listOfNotNull(
-                        inCart.takeIf { card.isShown },
-                        hint.takeIf { beganAt != null && !open.knowsShopping },
-                    ),
+                    inCart = inCart,
+                    onCartGone = card.close,
+                    first = hint.takeIf { beganAt != null && !open.knowsShopping },
                 )
             } else {
                 Said(readingText(account))
@@ -298,9 +297,9 @@ private fun AddButton(modifier: Modifier, onAdd: () -> Unit) =
 fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = colors.textSoft)
 
 /**
- * What is [above] comes and goes with the page, not with the rows. While someone adds things there are only the rows after
- * what is above, and those with [added] ids, the last one first, are at the top of them. What is in the cart can only be
- * seen to from the rows with an [onClear].
+ * While someone adds things there are only rows after what is [first], and those with [added] ids, the last one first, are at the top of them.
+ * What is told of what is [inCart] goes when the rows in the cart do. They can only be seen to from the rows with an
+ * [onClear].
  */
 @Composable
 fun ItemsOnList(
@@ -314,7 +313,9 @@ fun ItemsOnList(
     onPutAway: () -> Unit,
     onItem: (itemId: String) -> Unit,
     added: List<String>? = null,
-    above: List<Message> = emptyList(),
+    inCart: Message? = null,
+    onCartGone: () -> Unit = {},
+    first: Message? = null,
 ) {
     val isAdding = added != null
     val beganAt = open.beganAt
@@ -336,8 +337,11 @@ fun ItemsOnList(
     val rows = remember(placed, isUnfolded) { placed.rows.folded(isUnfolded) }
     val nothingLeft = !isAdding && !rows.hasAnyLeft()
     val isGot = beganAt != null && shown.items.any { it.isTicked || it.lastPutOff != null }
+    val hasCart = placed.rows.any { it.group == TICKED_OFF }
+    if (inCart != null && !hasCart) SideEffect(onCartGone)
     val tops = listOfNotNull(
-        *above.toTypedArray(),
+        inCart.takeIf { hasCart },
+        first,
         if (feeding.isEmpty()) null else Message("fed by") { FedBy(feeding) },
         if (!nothingLeft || !isGot) null else Message("nothing left") { NothingToGet(shown, beganAt.orEmpty()) },
     )
@@ -412,7 +416,7 @@ fun ItemsOnList(
             }
         }
         if (nothingLeft && !isGot) item(key = "all done") {
-            if (above.isEmpty()) NothingLeft(shown, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
+            if (inCart == null) NothingLeft(shown, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
             if (beganAt == null) OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
         }
     }

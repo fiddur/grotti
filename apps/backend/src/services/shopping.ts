@@ -1,6 +1,6 @@
 import type { Change, Written } from '@grotti/shared'
 
-import { and, eq, lte } from 'drizzle-orm'
+import { and, eq, lt, lte } from 'drizzle-orm'
 
 import type { SignedInCall } from '../gateway/handler.ts'
 import type { SeenList } from './access.ts'
@@ -58,7 +58,11 @@ export const startShopping = (call: SignedInCall, { list_id }: { list_id: string
     deps.db
       .insert(shopping)
       .values({ list_id, account_id: viewer.account.id, began_at })
-      .onConflictDoUpdate({ target: [shopping.list_id, shopping.account_id], set: { began_at } })
+      .onConflictDoUpdate({
+        target: [shopping.list_id, shopping.account_id],
+        set: { began_at },
+        setWhere: lt(shopping.began_at, began_at),
+      })
       .run()
   })
 

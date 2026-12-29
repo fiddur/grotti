@@ -186,6 +186,35 @@ describe('who is shopping', () => {
     expect(await shoppersFor(house, maja)).toEqual([])
   })
 
+  it('is not told again when somebody who forgot to say that they were done changes something later', async () => {
+    const house = openedAt('2026-12-28T10:00:00.000Z')
+    const { add, ask, elin, itemCalled, list_id, maja, wait } = house
+    await add({ name: 'Mjölk' })
+    await ask(elin, 'start_shopping', { list_id })
+    wait(1)
+    await ask(elin, 'tick_item', { list_id, item_id: (await itemCalled('Mjölk')).id })
+    wait(7)
+    await ask(elin, 'add_items', { list_id, items: [{ name: 'Bröd' }] })
+    expect(await shoppersFor(house, maja)).toEqual([])
+
+    wait(1)
+    await ask(elin, 'start_shopping', { list_id })
+    expect(await shoppersFor(house, maja)).toEqual(['Elin Ek'])
+  })
+
+  it('is not ended by what a phone says late of an earlier time', async () => {
+    const house = openedAt('2026-12-28T10:00:00.000Z')
+    const { ask, elin, list_id, maja, wait } = house
+    const { seen } = await ask(elin, 'get_list', { list_id })
+    wait(2)
+    await ask(elin, 'start_shopping', { list_id })
+    wait(0.5)
+    await ask(elin, 'start_shopping', { list_id, ...stamped(seen, '2026-12-28T10:30:00.000Z') })
+    await ask(elin, 'stop_shopping', { list_id, ...stamped(seen, '2026-12-28T11:00:00.000Z') })
+
+    expect(await shoppersFor(house, maja)).toEqual(['Elin Ek'])
+  })
+
   it('is what a phone without a connection says when it is back', async () => {
     const house = openedAt('2026-12-28T14:00:00.000Z')
     const { ask, elin, list_id, maja, wait } = house

@@ -10,6 +10,7 @@ const kept = (held = new Map<string, string>()) => ({
   held,
   getItem: (key: string) => held.get(key) ?? null,
   setItem: (key: string, value: string) => void held.set(key, value),
+  removeItem: (key: string) => void held.delete(key),
 })
 
 const open = (storage = kept()) => {
@@ -41,6 +42,14 @@ describe('who shops on this device', () => {
     expect(trips.on('tools', 'elin')?.began_at).toBe(BEGAN)
   })
 
+  it('is not known here any longer when they have signed out', () => {
+    const { trips, storage } = open()
+    trips.begin('food', 'elin', BEGAN)
+    trips.forget()
+    expect(trips.on('food', 'elin')).toBeUndefined()
+    expect(storage.held.size).toBe(0)
+  })
+
   it('is one person, not whoever signs in next', () => {
     const { trips } = open()
     trips.begin('food', 'elin', BEGAN)
@@ -66,9 +75,11 @@ describe('who shops on this device', () => {
     const refuse = () => {
       throw new Error('Not allowed')
     }
-    const { trips } = open({ held: new Map(), getItem: refuse, setItem: refuse })
+    const { trips } = open({ held: new Map(), getItem: refuse, setItem: refuse, removeItem: refuse })
     trips.begin('food', 'elin', BEGAN)
     expect(trips.on('food', 'elin')?.began_at).toBe(BEGAN)
+    trips.forget()
+    expect(trips.on('food', 'elin')).toBeUndefined()
 
     for (const odd of ['{', 'null', '[]', '{"food":{"began_at":1}}']) {
       expect(open(kept(new Map([[TRIPS, odd]]))).trips.on('food', 'elin')).toBeUndefined()

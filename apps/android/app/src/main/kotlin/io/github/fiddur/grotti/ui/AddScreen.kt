@@ -334,14 +334,12 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
                             onPutAway = {},
                             onItem,
                             ids,
-                            above = listOf(
-                                Message("first") {
-                                    Column {
-                                        Hint(added)
-                                        if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
-                                    }
-                                },
-                            ),
+                            first = Message("first") {
+                                Column {
+                                    Hint(added)
+                                    if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
+                                }
+                            },
                         )
                     } else {
                         Column(

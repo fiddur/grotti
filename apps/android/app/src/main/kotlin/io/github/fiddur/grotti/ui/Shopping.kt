@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.ui
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,13 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,9 +45,11 @@ import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.ShownList
+import io.github.fiddur.grotti.core.Turns
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.countedWhile
 import io.github.fiddur.grotti.core.isForNextTime
+import io.github.fiddur.grotti.core.isLeft
 import io.github.fiddur.grotti.core.whatIsLeft
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.Dispatchers
@@ -143,8 +147,13 @@ fun ShoppingHeader(shown: ShownList, beganAt: String, about: String, onBack: () 
     }
 }
 
-/** What is told of what is in the cart, until someone closes it. */
-class CartCard(val isShown: Boolean, val close: () -> Unit)
+/**
+ * What is told of what is in the cart, until someone closes it. When somebody else empties the cart it goes together with
+ * the rows, and says the same until then.
+ */
+class CartCard(val told: ShownList?, val close: () -> Unit) {
+    val isShown get() = told != null
+}
 
 /**
  * It comes when someone is done with shopping, and on a list that is opened with something in the cart when nobody is
@@ -158,9 +167,10 @@ fun cartCard(shown: ShownList, beganAt: String?, isOtherShopping: Boolean): Cart
         mutableStateOf(beganAt == null && isWorthIt && (hasShopped || !isOtherShopping))
     }
     if (beganAt != null) SideEffect { hasShopped = true }
-    if (isOpen && !isWorthIt) SideEffect { isOpen = false }
+    val last = remember { arrayOf(shown) }
+    if (isWorthIt) last[0] = shown
 
-    return CartCard(isOpen && isWorthIt) { isOpen = false }
+    return CartCard(last[0].takeIf { isOpen }) { isOpen = false }
 }
 
 @Composable
@@ -172,6 +182,16 @@ fun leftText(shown: ShownList, isLater: (Item) -> Boolean): String {
         if (later == 0) null else pluralStringResource(R.plurals.things_for_next_time, later, later),
         if (others == 0) null else pluralStringResource(R.plurals.things_left, others, others),
     ).joinToString(" ")
+}
+
+/** The most that can be told of what is left, so that nothing moves when somebody else leaves something for next time. */
+@Composable
+private fun longestLeftText(shown: ShownList): String {
+    val count = shown.items.count { it.isLeft }.coerceAtLeast(1)
+
+    return listOf(R.plurals.things_for_next_time, R.plurals.things_left)
+        .map { pluralStringResource(it, count, count) }
+        .joinToString(" ")
 }
 
 @Composable
@@ -198,7 +218,11 @@ fun InTheCart(shown: ShownList, onClear: () -> Unit, onPutAway: (() -> Unit)?, o
                     Modifier.semantics { heading() },
                     style = Type.heading,
                 )
-                Text(leftText(shown) { it.isForNextTime(shown.list) }, style = Type.small.copy(fontSize = 15.sp))
+                Box {
+                    val style = Type.small.copy(fontSize = 15.sp)
+                    Text(leftText(shown) { it.isForNextTime(shown.list) }, style = style)
+                    Text(longestLeftText(shown), Modifier.alpha(0f).clearAndSetSemantics {}, style = style)
+                }
             }
             IconAction(Icons.cross, stringResource(R.string.close), onClose)
         }
@@ -226,16 +250,19 @@ fun ShoppingHint(onClose: () -> Unit) = Highlighted {
     }
 }
 
-/** For the page of one thing, to someone who is shopping. */
+/** For the page of one thing, to someone who is shopping. It has room for what is told [about] who left it for next time. */
 @Composable
-fun NextTimeOrNow(about: String?, isAway: Boolean, onNextTime: () -> Unit, onTick: () -> Unit) =
+fun NextTimeOrNow(about: String?, isAway: Boolean, onNextTime: () -> Unit, onTick: () -> Unit) {
+    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isAway) }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (about != null) Text(about, color = colors.textSoft, textAlign = TextAlign.Start)
         MainButton(
             stringResource(if (isAway) R.string.get_now else R.string.get_next_time),
-            onNextTime,
-            Modifier.fillMaxWidth(),
+            { if (turns.mayTurn()) onNextTime() },
+            Modifier.fillMaxWidth().watchingTurns(turns),
             icon = if (isAway) Icons.cart else Icons.later,
         )
         PlainButton(stringResource(R.string.tick_it_off), onTick, Modifier.fillMaxWidth())
+        Text(about.orEmpty(), color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}

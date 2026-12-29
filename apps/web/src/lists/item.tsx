@@ -22,6 +22,7 @@ import { figuresIn, figuresOf } from './figures.ts'
 import { isPutOff, lastPutOff } from './later.ts'
 import { NameField } from './name-field.tsx'
 import { SectionField } from './section-field.tsx'
+import { createTurns } from './turns.ts'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
 interface InItem {
@@ -127,24 +128,20 @@ const Choosing = ({
   const { say, live } = here
   const input = { list_id: item.list_id, item_id: item.id }
   const last = lastPutOff(item)
+  const [turns] = useState(() => createTurns(() => performance.now()))
   if (isTicked(item) || item.enough || item.kept !== null) return null
   const isAway = isPutOff(item, began_at)
   const when = momentOf(last?.at ?? began_at, here)
+  turns.shows(isAway)
 
   return (
     <section class="choosing" data-still={`choosing ${item.id}`}>
-      {last === undefined ? null : (
-        <p class="soft">
-          {isMe(here, last.by)
-            ? say('put_off_by_you', { when })
-            : say('put_off_by', { who: nameOf(here, last.by), when })}
-        </p>
-      )}
-      <div class="buttons">
+      <div class="buttons" onPointerDown={turns.press} onPointerUp={turns.release}>
         <Button
           look="main"
           icon={isAway ? 'cart' : 'later'}
           onClick={() => {
+            if (!turns.mayTurn()) return
             void live.make({ operation: isAway ? 'bring_back_item' : 'put_off_item', input })
             onLeave()
           }}
@@ -160,6 +157,13 @@ const Choosing = ({
           {say('tick_it_off')}
         </Button>
       </div>
+      <p class="soft">
+        {last === undefined
+          ? null
+          : isMe(here, last.by)
+            ? say('put_off_by_you', { when })
+            : say('put_off_by', { who: nameOf(here, last.by), when })}
+      </p>
     </section>
   )
 }

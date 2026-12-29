@@ -12,10 +12,12 @@ import { pantryOf } from '../pantry/words.ts'
 import { isForNextTime } from './later.ts'
 
 export const useCartCard = (
+  shown: ShownList,
   began_at: string | undefined,
   hasCart: boolean,
   isWorthIt: (when: 'opened' | 'done') => boolean,
-): { isShown: boolean; close: () => void } => {
+): { told: ShownList | undefined; close: () => void } => {
+  const last = useRef(shown)
   const decided = useRef<{ began_at: string | undefined; is: boolean }>()
   const [, look] = useState(0)
   if (decided.current === undefined || decided.current.began_at !== began_at) {
@@ -23,9 +25,10 @@ export const useCartCard = (
     decided.current = { began_at, is: began_at === undefined && isWorthIt(when) }
   }
   if (!hasCart) decided.current = { began_at, is: false }
+  if (clearable(shown.items).length > 0) last.current = shown
 
   return {
-    isShown: decided.current.is,
+    told: decided.current.is ? last.current : undefined,
     close: () => {
       decided.current = { began_at, is: false }
       look((times) => times + 1)
@@ -49,6 +52,12 @@ export const whatIsLeft = (
   ].join(' ')
 }
 
+const roomFor = ({ say }: Here, { items }: ShownList): string => {
+  const count = Math.max(items.filter(isLeft).length, 1)
+
+  return `${say('things_for_next_time', { count })} ${say('things_left', { count })}`
+}
+
 const putAwayAt = ({ id }: ListSummary): string => `/lists/${id}/put-away`
 
 export const CartCard = ({
@@ -70,7 +79,10 @@ export const CartCard = ({
     <section class="cart-card" data-still="cart card">
       <div class="grow">
         <h2>{say('things_in_cart', { count: clearable(items).length })}</h2>
-        <p>{whatIsLeft(here, shown, (item) => isForNextTime(item, list))}</p>
+        <div class="has-room">
+          <p>{whatIsLeft(here, shown, (item) => isForNextTime(item, list))}</p>
+          <p aria-hidden="true">{roomFor(here, shown)}</p>
+        </div>
       </div>
       <div class="buttons">
         {hasPantry ? (

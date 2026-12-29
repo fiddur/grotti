@@ -41,7 +41,10 @@ export const beginningAt = (now: number, items: readonly Item[]): string =>
       .reduce((latest, at) => Math.max(latest, Date.parse(at) + 1), now),
   ).toISOString()
 
-export const createTrips = (storage: () => Pick<Storage, 'getItem' | 'setItem'>, now: () => number) => {
+export const createTrips = (
+  storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  now: () => number,
+) => {
   const unsaved = new Map<string, string>()
 
   const get = (key: string): string | null => {
@@ -83,6 +86,14 @@ export const createTrips = (storage: () => Pick<Storage, 'getItem' | 'setItem'>,
       if (trip !== undefined) change(list_id, { ...trip, touched_at: now() })
     },
     end: (list_id: string) => change(list_id, undefined),
+    forget: () => {
+      unsaved.delete(TRIPS)
+      try {
+        storage().removeItem(TRIPS)
+      } catch {
+        return
+      }
+    },
     left: ({ touched_at }: Trip): number => Math.max(touched_at + UNTOUCHED - now(), 0),
     isHinted: (): boolean => get(HINTED) !== null,
     hint: () => set(HINTED, '1'),

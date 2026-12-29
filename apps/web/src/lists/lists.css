@@ -200,6 +200,12 @@ nav a[aria-current] .count {
   flex-wrap: nowrap;
 }
 
+.list-head .buttons > span {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+
 .who {
   display: flex;
   flex-wrap: wrap;
@@ -671,6 +677,18 @@ button.next-time:hover {
   gap: 3px;
 }
 
+.cart-card .has-room {
+  display: grid;
+}
+
+.cart-card .has-room > * {
+  grid-area: 1 / 1;
+}
+
+.cart-card .has-room > [aria-hidden] {
+  visibility: hidden;
+}
+
 .cart-card .buttons {
   flex: 1 0 100%;
   flex-wrap: nowrap;
@@ -702,6 +720,13 @@ button.next-time:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.choosing > .soft {
+  overflow: hidden;
+  min-height: 1lh;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .choosing .button {

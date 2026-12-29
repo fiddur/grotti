@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -102,6 +103,35 @@ class TripTest {
         opensByHolding()
         isDone()
         shopsAgain()
+    }
+
+    @Test
+    fun keepsItsPlacesWhenOthersChangeThem() = with(hands) {
+        runBlocking { elin.items.tickItem(listId, item(BREAD).id) }
+        signIn(phoneLink())
+        press(LIST)
+        val card = rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 1, 1)
+        waitFor(card)
+        val cream = topOf(CREAM)
+        runBlocking { elin.items.putOffItem(listId, item(SALT).id) }
+        waitFor(R.string.next_time)
+        assertEquals(cream, topOf(CREAM))
+        runBlocking { elin.items.untickItem(listId, item(BREAD).id) }
+        waitFor(row(BREAD) and isOff())
+        assertEquals(cream, topOf(CREAM))
+        rule.onNode(hasText(card)).assertExists()
+        waitUntilGone(card)
+
+        SystemClock.sleep(JUST_LONGER)
+        press(R.string.shop)
+        waitFor(R.string.shopping_hint)
+        SystemClock.sleep(JUST_LONGER)
+        rule.onNode(row(MILK)).performTouchInput { longClick() }
+        waitFor(R.string.get_next_time)
+        val button = rule.onNode(hasText(say(R.string.get_next_time))).fetchSemanticsNode().boundsInRoot
+        runBlocking { olle.items.putOffItem(listId, item(MILK).id) }
+        waitFor(R.string.get_now)
+        assertEquals(button, rule.onNode(hasText(say(R.string.get_now))).fetchSemanticsNode().boundsInRoot)
     }
 
     private fun Hands.leavesTheMilk() {

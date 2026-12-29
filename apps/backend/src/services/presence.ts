@@ -37,9 +37,9 @@ const tickersOn = (db: Database, list_id: string, now: Date): (string | null)[] 
     .all()
     .map(({ account_id }) => account_id)
 
-const hasDoneSomething = (db: Database, list_id: string, account_id: string, since: string): boolean =>
+const lastDoneWhileShopping = (db: Database, list_id: string, account_id: string, began_at: string): number =>
   db
-    .select({ seq: change.seq })
+    .select({ made_at: change.made_at })
     .from(change)
     .innerJoin(author, eq(author.id, change.by))
     .where(
@@ -47,26 +47,26 @@ const hasDoneSomething = (db: Database, list_id: string, account_id: string, sin
         eq(change.list_id, list_id),
         eq(author.kind, 'person'),
         eq(author.account_id, account_id),
-        gt(change.made_at, since),
+        gt(change.made_at, began_at),
       ),
     )
-    .limit(1)
-    .get() !== undefined
+    .orderBy(asc(change.made_at))
+    .all()
+    .map(({ made_at }) => Date.parse(made_at))
+    .reduce((last, at) => (at - last < SHOPPING_FOR ? at : last), Date.parse(began_at))
 
-const shoppersOn = (db: Database, list_id: string, now: Date): string[] => {
-  const since = new Date(now.getTime() - SHOPPING_FOR).toISOString()
-
-  return db
+const shoppersOn = (db: Database, list_id: string, now: Date): string[] =>
+  db
     .select()
     .from(shopping)
     .where(eq(shopping.list_id, list_id))
     .orderBy(asc(shopping.began_at))
     .all()
     .filter(
-      ({ account_id, began_at }) => began_at > since || hasDoneSomething(db, list_id, account_id, since),
+      ({ account_id, began_at }) =>
+        now.getTime() - lastDoneWhileShopping(db, list_id, account_id, began_at) < SHOPPING_FOR,
     )
     .map(({ account_id }) => account_id)
-}
 
 export const presenceOn = (
   { db, live }: Pick<Deps, 'db' | 'live'>,

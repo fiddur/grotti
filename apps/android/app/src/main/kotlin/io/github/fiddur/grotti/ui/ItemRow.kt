@@ -154,7 +154,7 @@ val Item.canWait: Boolean
 @Composable
 private fun roomBeside(): Dp = with(LocalDensity.current) { 62.sp.toDp() }.coerceAtLeast(62.dp)
 
-private fun Modifier.watchingTurns(turns: Turns): Modifier = watchingTouches(turns) {
+fun Modifier.watchingTurns(turns: Turns): Modifier = watchingTouches(turns) {
     when (it.type) {
         PointerEventType.Press -> turns.press()
         PointerEventType.Release -> turns.release()

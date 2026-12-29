@@ -25,6 +25,10 @@ type Shoot = (page: Page, what: string) => Promise<void>
 
 const LIST = 'Friday'
 
+const ROOMY = 'Sunday'
+
+const THINGS = Array.from({ length: 6 }, (_, at) => `thing 0${at + 1}`)
+
 const shop = async (page: Page) => {
   await untilStill(page)
   await page.getByRole('button', { name: 'Shop', exact: true }).click()
@@ -166,6 +170,76 @@ const shopsLater = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper
   ok((await olle.page.locator('.cart-card').count()) === 0, 'and is not asked again for what comes later')
 }
 
+const boxOf = async (what: Locator) => {
+  const box = await what.boundingBox()
+  if (box === null) throw new Error(`Not shown: ${String(what)}`)
+
+  return box
+}
+
+const keepsItsRoom = async (ok: Ok, { page }: Shopper) => {
+  await makeList(page, ROOMY)
+  await add(page, ...THINGS)
+  await openList(page, ROOMY)
+  await shop(page)
+  const { width } = await boxOf(thing(page, 'thing 01'))
+  await tick(page, 'thing 02')
+  await inGroup(page, 'In the cart', 'thing 02').waitFor()
+  ok(
+    (await boxOf(thing(page, 'thing 01'))).width === width,
+    'the list is as wide after the first thing in the cart',
+  )
+
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Done', exact: true }).dblclick()
+  await page.locator('.cart-card').waitFor()
+  await page.waitForTimeout(300)
+  ok((await page.getByRole('dialog').count()) === 0, 'a second tap on Done opens nothing')
+}
+
+const keepsTheCard = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  await openList(olle.page, ROOMY)
+  await shop(olle.page)
+  await untilStill(page)
+  const { y } = await boxOf(thing(page, 'thing 04'))
+  await untilStill(olle.page)
+  await olle.page.getByRole('button', { name: 'Get thing 05 next time', exact: true }).click()
+  await page.locator('.cart-card').getByText('1 thing is kept for next time. 4 things').waitFor()
+  ok((await boxOf(thing(page, 'thing 04'))).y === y, 'the card has room for what others leave for next time')
+
+  await untilStill(page)
+  const goal = await middleOf(page.getByRole('checkbox', { name: 'Tick off thing 04', exact: true }))
+  await page.mouse.move(goal.x, goal.y)
+  await tick(olle.page, 'thing 02')
+  await seenAtOnce(thing(page, 'thing 02').getByText('Ticked off by you'), false)
+  await page.waitForTimeout(700)
+  const isTold = await page.locator('.cart-card').getByText('1 thing is in the cart').isVisible()
+  await page.mouse.click(goal.x, goal.y)
+  await thing(page, 'thing 04').getByText('Ticked off by you').waitFor()
+  ok(isTold, 'the card stays with the rows when somebody else empties the cart')
+}
+
+const keepsItsMeaning = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  await shop(page)
+  await openItem(page, 'thing 06')
+  await untilStill(page)
+  const put_off = page.getByRole('button', { name: 'Get it next time', exact: true })
+  const before = await boxOf(put_off)
+  await untilStill(olle.page)
+  await olle.page.getByRole('button', { name: 'Get thing 06 next time', exact: true }).click()
+  const bring_back = page.getByRole('button', { name: 'Get it now', exact: true })
+  await seenAtOnce(bring_back)
+  const after = await boxOf(bring_back)
+  await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2)
+  await page.waitForTimeout(700)
+  ok(
+    after.y === before.y && (await bring_back.isVisible()),
+    'a tap on what somebody else has just left for next time does not bring it back',
+  )
+  await done(page)
+  await done(olle.page)
+}
+
 export const shopsTogether = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await elin.page.goto('/')
   await putSections(elin.page)
@@ -174,4 +248,7 @@ export const shopsTogether = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await putsOff(ok, shoot, elin, olle)
   await holds(ok, olle)
   await shopsLater(ok, shoot, elin, olle)
+  await keepsItsRoom(ok, elin)
+  await keepsTheCard(ok, elin, olle)
+  await keepsItsMeaning(ok, elin, olle)
 }
