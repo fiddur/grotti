@@ -2,6 +2,16 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.7.2',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'Uppdaterar du Androidappen flera versioner på en gång får varje versions nyheter en egen rubrik, med den senaste först. Det syns från och med nästa uppdatering. Förr stod allt under den senaste versionen',
+        en: 'When you update the Android app several versions at once, the news of each version gets a heading of its own, newest first. You will see it from the next update on. Before, all of it stood under the latest version',
+      },
+    ],
+  },
+  {
     version: '0.7.1',
     date: '2026-12-29',
     notes: [
