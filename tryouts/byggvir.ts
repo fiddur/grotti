@@ -226,6 +226,7 @@ const shop = async (page: Page) => {
   await write(page, 'Name of the new list', 'Till gröten')
   const groups = await page.locator('.ingredients h3').allTextContents()
   ok(groups.join() === 'Short,You have these', `what is short comes first (${groups.join()})`)
+  await untilStill(page)
   const before = await topOfAdding()
   await press(page, 'Add 1 thing')
   await page.getByText('1 thing is now on Till gröten.').waitFor()
