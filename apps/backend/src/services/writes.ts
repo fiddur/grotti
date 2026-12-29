@@ -40,7 +40,6 @@ import { itemIdsLike, itemIdsNamed, moveItemInto, readItems, saveItem } from './
 import {
   changeHalfOfItem,
   changeHalfOfThing,
-  forgetPlaceInHalves,
   itemGoneForAdded,
   joinsSeen,
   noteJoinedItems,
@@ -491,7 +490,6 @@ export const changeThing = (db: Database, call: SignedInCall, id: string, deed: 
 
   const checked = thingDeedChecked(deed, checkedIn(db, call, before.household_id))
   if (deed.did === 'comment_deleted') forgetComment(db, before.comments, deed.comment_id)
-  if (deed.did === 'place_removed') forgetPlaceInHalves(db, before.id, deed.place_id)
   const joins_seen = joinsSeen(db, call)
 
   return writeThing(db, call, before, whatWasDone(checked), (made) =>

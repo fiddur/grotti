@@ -17,7 +17,7 @@ import {
   withRemovals,
   withTotals,
 } from '@grotti/shared'
-import { and, asc, eq, gt } from 'drizzle-orm'
+import { and, asc, eq, gt, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -146,18 +146,6 @@ const isAddedAgain = (half: Row, made: Made, deed: ItemDid | ThingDeed): boolean
 
 const touchesIn = ({ touches }: Row): Set<number> => new Set(touches.map(({ seq }) => seq))
 
-const withoutTouchesGone = <One extends Row>(
-  row: One,
-  { before, after, changed }: { before: Sides<One>; after: Sides<One>; changed: Side },
-): One => {
-  const [was, is, beside] = [before[changed], after[changed], after[besides[changed]]].map(touchesIn)
-
-  return {
-    ...row,
-    touches: row.touches.filter(({ seq }) => !beside?.has(seq) && (is?.has(seq) || !was?.has(seq))),
-  }
-}
-
 const withTouches = <One extends Row>(row: One, touches: Row['touches']): One => {
   const own = touchesIn(row)
 
@@ -169,11 +157,18 @@ const withTouches = <One extends Row>(row: One, touches: Row['touches']): One =>
   }
 }
 
-const withTouchesOf = <One extends Row>(row: One, halves: Sides<One>): One =>
-  withTouches(
-    row,
-    names.flatMap((name) => (isGone(halves[name]) ? [] : halves[name].touches)),
+const withTouchesOf = <One extends Row>(row: One, before: Sides<One>, after: Sides<One>): One => {
+  const there = names.flatMap((name) => (isGone(after[name]) ? [] : after[name].touches))
+  const isThere = new Set(there.map(({ seq }) => seq))
+  const theirs = new Set(
+    [before.one, before.other, after.one, after.other].flatMap((half) => [...touchesIn(half)]),
   )
+
+  return withTouches(
+    { ...row, touches: row.touches.filter(({ seq }) => isThere.has(seq) || !theirs.has(seq)) },
+    there,
+  )
+}
 
 const amongThose = (ticks: readonly Tick[], now: readonly Tick[]): Tick[] =>
   ticks.filter(({ seq }) => now.some((tick) => tick.seq === seq))
@@ -304,7 +299,7 @@ const itemDeeds = (made: Made, deed: ItemDid, countHome: (item: Item) => Item): 
     onto: (before, after, changed) => (now, merged) => {
       const side = after[changed]
       const [wereGone, areGone] = [isGoneFromBoth(before), isGoneFromBoth(after)]
-      const usual = areGone && !wereGone ? merge(withoutTouchesGone(now, { before, after, changed })) : merged
+      const usual = areGone && !wereGone ? merge(withTouchesOf(now, before, after)) : merged
       const was = wereGone && !areGone ? stillOn(now, before) : onListOfBoth(before)
       const is = areGone ? was : onListOfBoth(after)
       const isHalf = takesOff(deed) && (isTakenIn(side, made) || (isGone(side) && !areGone))
@@ -318,7 +313,7 @@ const itemDeeds = (made: Made, deed: ItemDid, countHome: (item: Item) => Item): 
 
       return areGone
         ? told
-        : withRemovals(withTouchesOf(told, after), removalsOnto(before, after, changed, [now, told]))
+        : withRemovals(withTouchesOf(told, before, after), removalsOnto(before, after, changed, [now, told]))
     },
   }
 }
@@ -383,7 +378,7 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
     onto: (before, after, changed) => (now, merged) => {
       const side = after[changed]
       const [wereGone, areGone] = [isGoneFromBoth(before), isGoneFromBoth(after)]
-      const usual = areGone && !wereGone ? merge(withoutTouchesGone(now, { before, after, changed })) : merged
+      const usual = areGone && !wereGone ? merge(withTouchesOf(now, before, after)) : merged
       const last = lastThere(before)
       const was = wereGone ? stockWith(before, last) : stockOfBoth(before)
       const is = areGone ? (wereGone ? stockWith(after, last) : was) : stockOfBoth(after)
@@ -393,6 +388,8 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
             (isTakenIn(side, made) || stockIn(side.stock, deed.place_id).level === 'out')
           : deed.did === 'removed' && (isTakenIn(side, made) || (isGone(side) && !areGone))
       const told = isHalf ? now : usual
+      const isNotSettled = (removal: Removal): boolean =>
+        isWhole(removal) || isIn(told.removals, removal) || isStillAsJoined(was, now, removal.place_id)
       const changedThing = {
         ...told,
         seq: made.seq,
@@ -404,8 +401,8 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
         areGone
           ? changedThing
           : withRemovals(
-              withTouchesOf(changedThing, after),
-              removalsOnto(before, after, changed, [now, told]),
+              withTouchesOf(changedThing, before, after),
+              removalsOnto(before, after, changed, [now, told]).filter(isNotSettled),
             ),
       )
     },
@@ -768,10 +765,24 @@ export const changeHalfOfThing = (
   return passed.onto(now, usual)
 }
 
-export const forgetPlaceInHalves = (db: Database, thing_id: string, place_id: string): void => {
-  const without = (thing: Thing): Thing => ({
-    ...thing,
-    stock: thing.stock.filter((stock) => stock.place_id !== place_id),
-  })
-  saveThingJoins(db, thingJoins(db, thing_id, 0).map(inBoth(without)))
+export const forgetPlaceInHalves = (db: Database, made: Made, place_id: string): void => {
+  const without = (half: Thing): Thing => {
+    const added_id = `${half.id}-from-${place_id}`
+    const moved = mergeThing(half, made, { did: 'place_removed', place_id, added_id })
+
+    return isGone(half)
+      ? moved
+      : { ...moved, stock: half.stock.filter((stock) => stock.place_id !== place_id) }
+  }
+  const joins = db
+    .select()
+    .from(joinedThings)
+    .where(
+      or(
+        gt(sql`instr(${joinedThings.one}, ${place_id})`, 0),
+        gt(sql`instr(${joinedThings.other}, ${place_id})`, 0),
+      ),
+    )
+    .all()
+  saveThingJoins(db, joins.map(inBoth(without)))
 }

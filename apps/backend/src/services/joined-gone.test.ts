@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 
+import type { Deps } from '../deps.ts'
+
 import { only, openHome } from '../testing/home.ts'
 
 const litres = (amount: number) => ({ amount, unit: 'l' })
@@ -18,8 +20,8 @@ const lateSince = (seen: number) => (minutes: number) => ({
   change: { id: crypto.randomUUID(), made_at: later(minutes), seen },
 })
 
-const openPantry = async (all: readonly Name[] = ['Mjölk', 'Milk']) => {
-  const home = openHome()
+const openPantry = async (all: readonly Name[] = ['Mjölk', 'Milk'], overrides: Partial<Deps> = {}) => {
+  const home = openHome(overrides)
   const { ask, maja, household_id, add, have, items, mergeInPantry, things, stockOf } = home
   await have(...all.map((name) => ({ name, stock: [litres(amounts[name])] })))
   await add(...all.map((name) => ({ name })))
@@ -157,6 +159,72 @@ it('keeps the one that somebody who knew brought back, when it is removed withou
   expect(await mark()).toBe('Maja Ek removed')
 })
 
+it('does not show that one was used up, when somebody who knew has counted since', async () => {
+  const clock = { at: Date.now() }
+  const { ask, elin, maja, idOf, late, left, mark, mergeInto } = await openPantry(['Mjölk', 'Milk'], {
+    now: () => new Date(clock.at),
+  })
+  clock.at += 60_000
+  await ask(elin, 'set_stock', { thing_id: idOf('Milk'), ...nowhere, level: 'some', ...litres(20) })
+  await mergeInto('Milk')
+  clock.at += 120_000
+  await ask(elin, 'set_stock', { thing_id: idOf('Mjölk'), ...nowhere, level: 'some', ...litres(7) })
+  await ask(maja, 'use_up', { thing_id: idOf('Milk'), ...nowhere, ...late(2) })
+  expect(await left()).toEqual({ nowhere: '7 l' })
+  expect(await mark()).toBe(null)
+})
+
+const openWithPlace = async () => {
+  const home = openHome()
+  const { ask, maja, household_id, list_id, add, have, itemCalled, mergeInPantry, place, thingCalled } = home
+  const place_id = await place('Kylen')
+  await have({ name: 'Mjölk', stock: [litres(100)] }, { name: 'Milk', stock: [{ place_id, ...litres(10) }] })
+  await add({ name: 'Milk' })
+  const { id: thing_id } = await thingCalled('Milk')
+  const { id: item_id } = await itemCalled('Milk')
+  const { seen } = await ask(maja, 'get_pantry', { household_id })
+  await mergeInPantry(['Mjölk', 'Milk'])
+
+  return { ...home, item_id, late: lateSince(seen), list_id, place_id, thing_id }
+}
+
+it.each<[string, string, (home: Awaited<ReturnType<typeof openWithPlace>>) => Promise<unknown>]>([
+  [
+    'writes a comment',
+    '110 l',
+    async ({ ask, elin, thing_id, late }) => ask(elin, 'add_comment', { thing_id, text: 'x', ...late(3) }),
+  ],
+  [
+    'puts it away',
+    '115 l',
+    async ({ ask, elin, item_id, list_id, late }) =>
+      ask(elin, 'put_away', { list_id, items: [{ item_id, ...litres(5) }], ...late(3) }),
+  ],
+])('brings back what was in a place that is gone, when somebody %s', async (_, expected, change) => {
+  const home = await openWithPlace()
+  const { ask, elin, maja, late, place_id, stockOf, thing_id, things } = home
+  await ask(maja, 'remove_thing', { thing_id, ...late(1) })
+  await ask(elin, 'remove_place', { place_id })
+  expect(stockOf(only(await things()))).toEqual({ nowhere: '100 l' })
+
+  await change(home)
+  const back = only(await things())
+  expect(stockOf(back)).toEqual({ nowhere: expected })
+  expect(back.kept?.removal.by.name).toBe('Maja Ek')
+})
+
+it('has no mark for a place that is gone', async () => {
+  const { ask, elin, maja, late, place_id, stockOf, thing_id, things } = await openWithPlace()
+  await ask(elin, 'set_stock', { thing_id, place_id, level: 'some', ...litres(20), ...late(1) })
+  await ask(maja, 'use_up', { thing_id, place_id, ...late(2) })
+  await ask(elin, 'remove_thing', { thing_id, ...late(3) })
+  await ask(elin, 'remove_place', { place_id })
+  await ask(elin, 'restore_thing', { thing_id, ...late(4) })
+  const back = only(await things())
+  expect(back.kept).toBe(null)
+  expect(stockOf(back)).toEqual({ nowhere: '120 l' })
+})
+
 it('does not bring back the row that somebody removed themself, when they add it again', async () => {
   const { ask, maja, list_id, items, late, mergeInto, on, shown } = await openList()
   await mergeInto('Milk')
@@ -175,5 +243,20 @@ it('has nothing left of three rows when each of them has been bought or removed'
   expect(await shown()).toEqual(['Mjölk 10 l'])
 
   await ask(elin, 'remove_item', { ...on('Milk'), ...late(4) })
+  expect(await shown()).toEqual([])
+})
+
+it('has nothing left of three rows when the last is put away after the others were bought', async () => {
+  const { ask, elin, maja, list_id, late, mergeInto, on, shown } = await openList(names)
+  await mergeInto('Milk', 'Leche')
+  for (const { who, name, minutes } of [
+    { who: elin, name: 'Mjölk', minutes: 1 },
+    { who: maja, name: 'Milk', minutes: 3 },
+  ] as const) {
+    await ask(who, 'tick_item', { ...on(name), ...late(minutes) })
+    await ask(who, 'clear_ticked', { list_id, item_ids: [on(name).item_id], ...late(minutes + 1) })
+  }
+  const { item_id } = on('Leche')
+  await ask(maja, 'put_away', { list_id, items: [{ item_id, ...litres(1) }], ...late(5) })
   expect(await shown()).toEqual([])
 })

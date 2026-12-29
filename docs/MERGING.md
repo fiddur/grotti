@@ -171,7 +171,7 @@ was about, and passes on what that alters. The result is the same as if the chan
   know that it was gone brings it back with a mark. Whoever had removed it themself only puts in what they add now, with
   the other one if that is there, and else as a new one.
 - A mark that one of them was used up goes with it when it is removed, so what there is of the other stays. It is there
-  again if that one is brought back.
+  again if that one is brought back, unless somebody has counted since.
 - A mark is about one of them. It stays while the other is changed, and goes when that one is gone.
 - The row is ticked when both have been ticked, and what is left is ticked when the other is gone. When somebody who knew
   adds more to the row or takes away its tick, neither of the two counts as ticked any longer. It is the same with what is
@@ -215,7 +215,8 @@ server decides:
 - Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
   again. What there is comes out the same, but the mark may be missing.
 - Two rows become one while somebody else adds more under the name that is gone. It becomes a row of its own, unless the
-  name is remembered in the pantry. If they add it with the same id as before, it counts again.
+  name is remembered in the pantry. If they add it with the same id as before, it counts again. The same goes for either
+  name when both have been put away as different things.
 - Two things become one while somebody else buys one of them, and its name has been changed, or is only another name of
   both. What is put away may then be taken for the other one, so a later count of either comes out wrong.
 - Two rows become one, with their names remembered in the pantry, while somebody else buys one of them. What is at home
