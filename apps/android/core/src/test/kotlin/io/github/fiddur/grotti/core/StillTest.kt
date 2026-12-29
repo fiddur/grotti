@@ -72,6 +72,19 @@ class StillTest {
     }
 
     @Test
+    fun `tells which rows only wait in their places`() {
+        fun leaving(vararg items: Item) = still.show(sorted(*items), items.toList()).leaving
+
+        assertEquals(emptySet(), leaving(milk, bread, eggs))
+        assertEquals(setOf("milk"), leaving(milk.ticked(), bread, eggs))
+        assertEquals(setOf("milk", "eggs"), leaving(milk.ticked(), bread))
+        assertEquals(setOf("eggs"), leaving(milk, bread))
+        clock += STILL
+        still.settle()
+        assertEquals(emptySet(), leaving(milk.ticked(), bread))
+    }
+
+    @Test
     fun `keeps the place of what somebody else removes`() {
         show(milk, bread)
         assertEquals("milk- bread", show(bread))
@@ -227,6 +240,13 @@ class StillTest {
         assertEquals(emptyList(), just())
         moved.lookAtHeights(before, listOf(Spot("milk", 0, 64), Spot("eggs", 64, 81), Spot("rice", 145, 64)), far = 8)
         assertEquals(listOf("rice"), just())
+    }
+
+    @Test
+    fun `does not go by what lies under a heading that stays at the top`() {
+        assertEquals(listOf("bread", "eggs"), seen.below(64).map { it.key })
+        assertEquals(seen, seen.below(28))
+        assertEquals(seen, seen.below(Int.MIN_VALUE))
     }
 
     @Test

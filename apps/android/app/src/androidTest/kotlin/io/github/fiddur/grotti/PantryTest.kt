@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.core.net.toUri
@@ -115,7 +116,10 @@ class PantryTest {
         looksAtDetails()
     }
 
+    private fun Hands.level(id: Int) = hasContentDescription("${say(R.string.how_much_in, "Skafferiet")}: ${say(id)}")
+
     private fun Hands.changesRice() {
+        val empty = hasText(say(R.string.amount_if_known)) and !hasText("1 kg")
         val amount = hasText(say(R.string.amount_if_known)) and hasText("300 g")
         write(amount, "200 g")
         enter("200 g")
@@ -125,8 +129,14 @@ class PantryTest {
             olle.pantry.setStock(rice, SetStockInput(placeId("Skafferiet"), StockLevel.SOME, 400.0, "g"))
         }
         waitFor(hasSetTextAction() and hasText("400 g"))
-        press(hasContentDescription("${say(R.string.how_much_in, "Skafferiet")}: ${say(R.string.level_plenty)}"))
+        press(level(R.string.level_plenty))
         waitUntil("there is plenty of rice") { pantry().stock("Grötris", "Skafferiet")?.level == StockLevel.PLENTY }
+        press(level(R.string.level_out))
+        waitUntil("the rice is out") { pantry().stock("Grötris", "Skafferiet")?.level == StockLevel.OUT }
+        write(empty, "300 g")
+        waitFor(level(R.string.level_some) and isSelected())
+        enter("300 g")
+        waitUntil("there is some rice again") { pantry().stock("Grötris", "Skafferiet").holds(300.0) }
     }
 
     private fun Hands.looksAtDetails() {
@@ -156,7 +166,7 @@ class PantryTest {
         scrollTo("Senap")
         assertTrue("the ajvar goes last", top("Ajvar") > top("Senap"))
 
-        press(R.string.add_to_pantry)
+        pressAction(R.string.add_to_pantry)
         write(R.string.what_is_it, "Aioli")
         press(hasContentDescription(say(R.string.place), substring = true) and hasAnyAncestor(isDialog()))
         press("Kylskåpet")
@@ -171,7 +181,7 @@ class PantryTest {
     fun countsWithoutConnection() = using {
         signIn(between.phoneLink)
         press(R.string.pantry)
-        press(R.string.count_place)
+        pressAction(R.string.count_place)
         waitFor(R.string.count_which)
         picture("count-which")
         press("Kylskåpet")
@@ -223,7 +233,7 @@ class PantryTest {
         }
         signIn(phoneLink())
         press(name)
-        waitFor(R.string.all_in_cart)
+        waitFor(R.string.all_done)
         pressIcon(R.string.list_menu)
         waitFor(R.string.put_away_line)
         picture("list-menu-pantry")

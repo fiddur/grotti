@@ -22,7 +22,7 @@ import { makeIca } from '../apps/backend/src/testing/ica.ts'
 import { answerOf } from './asking.ts'
 import { add, untilStill } from './shopping.ts'
 import { seenAtOnce } from './still.ts'
-import { looks, ok, openBrowser, press, walking, write } from './walk.ts'
+import { looks, ok, openBrowser, press, pressStill, walking, write } from './walk.ts'
 
 const root = path.join(import.meta.dirname, '..')
 const shots = process.env['SHOTS'] ?? path.join(root, 'shots')
@@ -318,20 +318,18 @@ try {
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
   await page.getByText('ICA wants you to sign in again').waitFor({ timeout: 45_000 })
   ok(true, 'the list says when ICA wants a new sign-in')
-  await inEveryLook('ica-again', at_list, (own) =>
-    own.locator('.notice .button').filter({ visible: true }).waitFor(),
-  )
+  await inEveryLook('ica-again', at_list, (own) => own.locator('.ica-again .button').waitFor())
   await inEveryLook('ica-again-start', '/', (own) => own.locator('.notice').waitFor())
   await inEveryLook('ica-again-account', '/account', (own) => own.getByText(/Handla/).waitFor())
   const maja = await signedIn(first, people.maja.token)
   await maja.page.goto(at_list)
-  await maja.page.locator('.notice', { hasText: 'Elin' }).waitFor()
-  ok((await maja.page.locator('.notice .button').count()) === 0, 'only Elin can sign in again')
+  await maja.page.locator('.ica-again', { hasText: 'Elin' }).waitFor()
+  ok((await maja.page.locator('.ica-again .button').count()) === 0, 'only Elin can sign in again')
   await maja.context.close()
 
   await answerOf(page, 'PATCH', '/api/me', { lang: 'en' })
   await page.reload()
-  await press(page, 'Sign in to ICA')
+  await pressStill(page, 'Sign in to ICA')
   await signIn(page, ica.person.password)
   await page.getByRole('button', { name: 'Send and fetch now' }).waitFor()
   await closeIca(page)
@@ -347,7 +345,7 @@ try {
   ok(before.join() === after.join(), 'both lists keep what they have when the link is removed')
 
   await page.goto('/account')
-  await press(page, 'Link a list')
+  await pressStill(page, 'Link a list')
   await page.getByRole('radio', { name: /Handla/ }).check()
   await press(page, 'Link the lists')
   await page.getByRole('dialog').waitFor({ state: 'detached' })

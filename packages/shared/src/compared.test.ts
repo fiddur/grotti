@@ -44,7 +44,7 @@ describe('what is said about an ingredient', () => {
   })
 
   it('says when rows above use some of the same thing', () => {
-    const shared = 'Short by 7 dl, the rows above use some of it'
+    const shared = 'Short by 7 dl, other rows use some of it'
     expect(said({}, [{ state: 'enough' }])).toBe(shared)
     expect(said({}, [{ state: 'short' }])).toBe(shared)
 

@@ -2,6 +2,84 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-29',
+    notes: [
+      {
+        sv: 'Kortet om vad som ligger i vagnen kommer när du trycker på ”Klar”, inte varje gång du öppnar listan. ”Handla” är den gula knappen på listan igen',
+        en: 'The card about what is in the cart comes when you press “Done”, not every time you open the list. “Shop” is the yellow button on the list again',
+      },
+      {
+        sv: 'I butiken står avdelningens namn kvar högst upp medan du bläddrar, med hur många varor som är kvar i den. Det som inte har någon avdelning står först, så att du inte går förbi det',
+        en: 'In the store the name of the section stays at the top while you scroll, with how many things are left in it. What has no section comes first, so that you do not walk past it',
+      },
+      {
+        sv: 'Lägger någon till något medan du handlar får du veta det längst ner på sidan. Tryck på ”Visa”, så ser du var på listan det står',
+        en: 'When somebody adds something while you shop, you are told at the end of the page. Press “Show” to see where on the list it is',
+      },
+      {
+        sv: 'När du har bockat av något eller sparat det till nästa gång visar en linje under raden hur länge den står kvar, och på samma plats finns ”Ångra” för det du sparade',
+        en: 'When you have ticked something off or left it for next time, a line under the row shows how long it stays there, and “Undo” is in the same place for what you left',
+      },
+      {
+        sv: 'En tunn linje på varje rad visar var du bockar av och var du öppnar varan. Knappen för nästa gång syns tydligare i butiken',
+        en: 'A thin line on each row shows where you tick it off and where you open the thing. The button for next time is easier to see in the store',
+      },
+      {
+        sv: 'På telefonen står det kortare vem som gjorde vad och när, så att det får plats på raden. På varans sida är ”Bocka av” den gula knappen medan du handlar',
+        en: 'On the phone it says in fewer words who did what and when, so that it fits on the row. On the page of a thing, “Tick it off” is the yellow button while you shop',
+      },
+      {
+        sv: 'När ICA vill att du loggar in igen står det på en smal rad på listan, med ”Logga in” bredvid. De andra ser vem det är som behöver logga in',
+        en: 'When ICA wants you to sign in again, it says so on one thin row on the list, with “Sign in” beside it. The others see who it is that has to sign in',
+      },
+      {
+        sv: 'På telefonen får skafferiet mer plats: knapparna för att inventera och lägga till står högst upp, sökfältet ligger under dem, och vyn och rummen delar på en rad. I Androidappen täcker ingen knapp raderna längre',
+        en: 'On the phone the pantry gets more room: the buttons to count and to add are at the top, the search field is right below them, and the view and the rooms share one row. In the Android app no button covers the rows any more',
+      },
+      {
+        sv: 'På en varas sida i skafferiet ligger ”Slå ihop med en annan” och ”Ta bort” nu under de tre prickarna högst upp, så att du inte kommer åt dem av misstag',
+        en: 'On the page of a thing in the pantry, “Merge with another” and “Remove” are now under the three dots at the top, so that you do not press them by mistake',
+      },
+      {
+        sv: 'Skriver du en mängd på något som är slut visas det direkt att det finns. När något är slut är fältet för mängden nedtonat',
+        en: 'When you write an amount for something that is out, it shows at once that there is some. While something is out, the field for the amount is dimmed',
+      },
+      {
+        sv: 'Det du har valt, till exempel en vy, ett rum eller hur mycket det finns, är grönt med en kant både i Androidappen och på webben. Det gula är kvar för det viktigaste på sidan',
+        en: 'What you have chosen, such as a view, a room or how much there is, is green with an edge both in the Android app and on the web. The yellow is kept for what matters most on the page',
+      },
+      {
+        sv: 'När du lägger varor i skafferiet i telefonens webbläsare står mängden bredvid namnet, med platsen under, som i Androidappen',
+        en: 'When you put things in the pantry in the browser of a phone, the amount is beside the name and the place below, as in the Android app',
+      },
+      {
+        sv: 'På webben visar ett recept först det som saknas och sedan det ni har, och när du har lagt till något står det ovanför knappen, där det syns',
+        en: 'On the web a recipe first shows what is short and then what you have, and when you have added something it says so above the button, where you see it',
+      },
+      {
+        sv: 'På webben i telefonen visar listen överst din bild i stället för hjulet. Kör eller administrerar du servern finns knappen Server nu på din kontosida',
+        en: 'On the web on a phone, the top bar shows your picture instead of the wheel. If you run or administer the server, the Server button is now on your account page',
+      },
+      {
+        sv: 'Kontosidan på webben börjar med dig: bild, namn och språk, sedan hur du loggar in och sedan inloggningen på telefonen',
+        en: 'The account page on the web starts with you: picture, name and language, then how you sign in, and then signing in on your phone',
+      },
+      {
+        sv: 'Förslaget på startsidan att hämta Androidappen går att stänga, och visas inte på iPhone och iPad',
+        en: 'The offer of the Android app on the start page can be closed, and is not shown on an iPhone or iPad',
+      },
+      {
+        sv: 'När Androidappen frågar innan något tas bort har knappen som gör det en varningsfärg, och Avbryt är inte längre den gula knappen',
+        en: 'When the Android app asks before something is removed, the button that does it has a warning color, and Cancel is no longer the yellow one',
+      },
+      {
+        sv: 'I Androidappen syns namn och mängd igen på varor som är sparade till nästa gång. De kunde försvinna från raden på listan hemma',
+        en: 'In the Android app the name and the amount show again on things that are left for next time. They could be missing from the row on the list at home',
+      },
+    ],
+  },
+  {
     version: '0.7.2',
     date: '2026-12-29',
     notes: [

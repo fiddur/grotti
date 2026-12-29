@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 export interface Shopper {
   page: Page
@@ -67,6 +67,9 @@ export const backToList = async (page: Page) => {
   if ((await back.count()) > 0) await back.click()
 }
 
+export const tickedBy = (row: Locator, who: string) =>
+  row.getByText(new RegExp(`^(Ticked off by )?${who}, `, 'i')).filter({ visible: true })
+
 export const add = async (page: Page, ...texts: string[]) => {
   const field = page.getByLabel('Add to the list', { exact: true })
   for (const text of texts) {
@@ -112,10 +115,20 @@ export const remove = async (page: Page, name: string) => {
   await thing(page, name).waitFor({ state: 'detached' })
 }
 
+export const inThingMenu = async (page: Page, what: string) => {
+  await untilStill(page)
+  await page.getByRole('button', { name: /^More about / }).click()
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: what }).click()
+}
+
 export const chooseToMerge = async (page: Page, other: string) => {
   await untilStill(page)
   await page.getByRole('button', { name: 'Merge with another' }).click()
-  await page.getByRole('dialog').waitFor()
+  await pickToMerge(page, other)
+}
+
+export const pickToMerge = async (page: Page, other: string) => {
+  await page.getByRole('dialog').getByText('Which is the same thing?').waitFor()
   await untilStill(page)
   await page.getByRole('dialog').getByRole('button').filter({ hasText: other }).click()
   await page.getByRole('dialog').getByText('Which name stays?').waitFor()

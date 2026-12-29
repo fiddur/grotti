@@ -12,6 +12,7 @@ import {
   openList,
   thing,
   tick,
+  tickedBy,
   untilStill,
 } from './shopping.ts'
 
@@ -140,14 +141,14 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 
   await staysWhile(ok, page, 'somebody else ticks one above it', async () => {
     await tick(olle.page, 'thing 03')
-    await thing(page, 'thing 03').getByText('Ticked off by Olle').waitFor()
+    await tickedBy(thing(page, 'thing 03'), 'Olle').waitFor()
   })
   await inGroup(page, 'In the cart', 'thing 03').waitFor()
 
   await untilStill(page)
   const both = await tickAt(page, 'thing 07')
   await tick(olle.page, 'thing 07')
-  await seenAtOnce(thing(page, 'thing 07').getByText('Ticked off by Olle'))
+  await seenAtOnce(tickedBy(thing(page, 'thing 07'), 'Olle'))
   await page.mouse.click(both.x, both.y)
   await page.waitForTimeout(300)
   ok((await ticked(page)).includes('thing 07'), 'a tap on what somebody else just ticked leaves it ticked')
@@ -156,14 +157,14 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await untilStill(page)
   const spot = await tickAt(page, 'thing 05')
   await page.mouse.click(spot.x, spot.y)
-  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor()
+  await tickedBy(thing(page, 'thing 05'), 'you').waitFor()
   const same = await tickAt(page, 'thing 05')
   ok(same.y === spot.y, 'a row that is ticked stays under the finger')
   await page.mouse.click(spot.x, spot.y)
-  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor({ state: 'detached' })
+  await tickedBy(thing(page, 'thing 05'), 'you').waitFor({ state: 'detached' })
   ok(!(await ticked(page)).includes('thing 06'), 'a second tap at the same spot takes the tick back')
   await page.mouse.click(spot.x, spot.y)
-  await thing(page, 'thing 05').getByText('Ticked off by you').waitFor()
+  await tickedBy(thing(page, 'thing 05'), 'you').waitFor()
 
   await inGroup(page, 'In the cart', 'thing 05').waitFor()
 
@@ -195,7 +196,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   const goal = await tickAt(page, 'thing 08')
   const before = await ticked(page)
   await tick(olle.page, 'thing 01')
-  await thing(page, 'thing 01').getByText('Ticked off by Olle').waitFor({ state: 'attached' })
+  await tickedBy(thing(page, 'thing 01'), 'Olle').waitFor({ state: 'attached' })
   await looksOften(page)
   await seenAtOnce(inGroup(page, 'In the cart', 'thing 01'))
   await page.mouse.click(goal.x, goal.y)

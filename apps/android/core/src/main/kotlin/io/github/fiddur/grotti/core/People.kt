@@ -35,5 +35,7 @@ val ItemPart.addedByDoer: Author
     get() = if (kind == ItemPartKind.NEED) by.whenDoing(Deed.NEEDS) else by
 
 /** Who put it on the list. An app that keeps the list up to date adds as itself, whoever connected it. */
-fun Item.adderOn(list: ListSummary): Author =
-    if (addedBy.kind == AuthorKind.PERSON && list.fedBy.any { it.name == addedBy.through }) addedBy.whenDoing(Deed.NEEDS) else addedBy
+fun Item.adderOn(list: ListSummary): Author = addedBy.adding(list)
+
+fun Author.adding(list: ListSummary): Author =
+    if (kind == AuthorKind.PERSON && list.fedBy.any { it.name == through }) whenDoing(Deed.NEEDS) else this

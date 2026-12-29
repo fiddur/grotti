@@ -16,6 +16,7 @@ import { Goods } from '../ica/goods.tsx'
 import { Icon } from '../icons.tsx'
 import { KeptChoice } from '../kept.tsx'
 import { useInOrder } from '../keys.ts'
+import { Line } from '../line.tsx'
 import { amountIn } from '../lists/words.ts'
 import { MergeDialog } from '../merge.tsx'
 import { isIcaName, langName, langOptions, namesChanged, namesToAskFor } from '../names-in.ts'
@@ -295,6 +296,25 @@ const Merge = ({ here, pantry, thing, onClose }: InThing & { onClose: () => void
   )
 }
 
+const More = ({
+  here: { say, live },
+  thing,
+  onMerge,
+  onClose,
+}: Pick<InThing, 'here' | 'thing'> & { onMerge: () => void; onClose: () => void }) => (
+  <Dialog title={thing.name} say={say} onClose={onClose}>
+    <ul class="rows">
+      <Line icon="merge" title={say('merge')} text={say('merge_thing_text')} onClick={onMerge} />
+      <Line
+        icon="trash"
+        title={say('remove_thing', { name: thing.name })}
+        text={say('remove_thing_text')}
+        onClick={() => void live.make({ operation: 'remove_thing', input: { thing_id: thing.id } })}
+      />
+    </ul>
+  </Dialog>
+)
+
 const howItIs = (here: Here, pantry: ShownPantry, thing: Thing): string => {
   const { say } = here
   const there = stockHere(thing, pantry)
@@ -397,8 +417,8 @@ const Stocks = ({ here, pantry, thing }: InThing) => {
 }
 
 const OpenThing = ({ here, pantry, thing }: InThing) => {
-  const { say, live, lists } = here
-  const [asked, setAsked] = useState<'details' | 'list' | 'merge'>()
+  const { say, lists } = here
+  const [asked, setAsked] = useState<'details' | 'list' | 'more' | 'merge'>()
   const hasLists = lists.some(({ list }) => list.household_id === pantry.household_id)
   const close = () => setAsked(undefined)
   useTitle(thing.name)
@@ -415,21 +435,21 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
         </div>
         <div class="buttons" data-still="about the thing">
           <Button onClick={() => setAsked('details')}>{say('name_and_more')}</Button>
-          <Button onClick={() => setAsked('merge')}>{say('merge')}</Button>
           {hasLists ? (
             <Button look="main" icon="plus" onClick={() => setAsked('list')}>
               {say('add_to_a_list')}
             </Button>
           ) : null}
-          <button
-            type="button"
-            class="round"
-            aria-label={say('remove_thing', { name: thing.name })}
-            onClick={() => void live.make({ operation: 'remove_thing', input: { thing_id: thing.id } })}
-          >
-            <Icon name="trash" />
-          </button>
         </div>
+        <button
+          type="button"
+          class="round"
+          data-still="more about the thing"
+          aria-label={say('more_about_thing', { name: thing.name })}
+          onClick={() => setAsked('more')}
+        >
+          <Icon name="more" />
+        </button>
       </header>
       {thing.kept === null ? null : (
         <KeptChoice
@@ -453,6 +473,9 @@ const OpenThing = ({ here, pantry, thing }: InThing) => {
         </section>
       </Card>
       {asked === 'details' ? <Details here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
+      {asked === 'more' ? (
+        <More key="more" here={here} thing={thing} onMerge={() => setAsked('merge')} onClose={close} />
+      ) : null}
       {asked === 'merge' ? <Merge here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
       {asked === 'list' ? <ToList here={here} pantry={pantry} thing={thing} onClose={close} /> : null}
     </>

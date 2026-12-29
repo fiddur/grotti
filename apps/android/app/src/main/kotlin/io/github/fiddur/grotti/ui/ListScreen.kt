@@ -1,6 +1,7 @@
 package io.github.fiddur.grotti.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,12 +34,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -77,11 +81,13 @@ import io.github.fiddur.grotti.core.Things
 import io.github.fiddur.grotti.core.aboutFor
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.countedWhile
+import io.github.fiddur.grotti.core.endOfSections
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.folded
 import io.github.fiddur.grotti.core.hasAnyLeft
 import io.github.fiddur.grotti.core.hasSamePlaces
 import io.github.fiddur.grotti.core.icaWaitsFor
+import io.github.fiddur.grotti.core.isAllDone
 import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isPutOff
 import io.github.fiddur.grotti.core.isTicked
@@ -91,9 +97,13 @@ import io.github.fiddur.grotti.core.lastPutOff
 import io.github.fiddur.grotti.core.rowToKeep
 import io.github.fiddur.grotti.core.rows
 import io.github.fiddur.grotti.core.sorted
+import io.github.fiddur.grotti.core.toGetIn
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 
 /** [beganAt] is when someone started to shop from it with this phone, and null when nobody does. */
@@ -157,7 +167,7 @@ fun ListScreen(
         nowFor(open),
         isShopping = beganAt != null,
     )
-    val card = if (shown == null || !shown.hasRead) null else cartCard(shown, beganAt, about is AboutList.ShoppingNow)
+    val card = if (shown == null || !shown.hasRead) null else cartCard(shown, beganAt)
     val turn = turningShopping(open, listId, make)
 
     FullPage(
@@ -165,7 +175,11 @@ fun ListScreen(
         bottom = if (shown == null || card == null) null else ({
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AddButton(Modifier.weight(1f), onAdd)
-                val isMain = if (beganAt == null) !card.isShown else shown.countedWhile(beganAt).left == 0
+                val isMain = when {
+                    beganAt != null -> shown.countedWhile(beganAt).left == 0
+                    card.isShown -> false
+                    else -> !(offersPutAway(open, shown) && remember(shown) { shown.isAllDone })
+                }
                 ShopButton(beganAt != null, isMain, turn)
             }
         }),
@@ -180,7 +194,9 @@ fun ListScreen(
         }
         if (beganAt == null) Header(account, open, shown, about, onMenu = { inMenu = InMenu.MENU }, onBack)
         val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
-        val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits)))
+        var toShow by remember { mutableStateOf(emptyList<String>()) }
+        val added = if (beganAt == null || !shown.hasRead) null else addedMeanwhile(shown, beganAt, open.me) { toShow = it }
+        val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits, added)))
         val covered = remember { Covered() }
         val lying = remember { Lying(SystemClock::elapsedRealtime) }
         if (told.first.isNotEmpty()) AboveTheList(if (beganAt == null) 0.dp else 12.dp) { Messages(told.first) }
@@ -207,6 +223,8 @@ fun ListScreen(
                     inCart = inCart,
                     onCartGone = card.close,
                     first = hint.takeIf { beganAt != null && !open.knowsShopping },
+                    toShow = toShow,
+                    onShown = { if (toShow == it) toShow = emptyList() },
                 )
             } else {
                 Said(readingText(account))
@@ -220,6 +238,9 @@ fun ListScreen(
         ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, lead, offersIca, onLeft = onBack)
     }
 }
+
+/** Whether [NothingLeft] has a button of its own that is what someone most likely wants to do. */
+private fun offersPutAway(open: OpenList, shown: ShownList) = open.hasPantry && shown.clearable.isNotEmpty()
 
 /** No more than a part of the screen, so that the list is always there. */
 @Composable
@@ -298,7 +319,7 @@ fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertica
 /**
  * While someone adds things there are only rows after what is [first], and those with [added] ids, the last one first, are at the top of them.
  * What is told of what is [inCart] goes when the rows in the cart do. They can only be seen to from the rows with an
- * [onClear].
+ * [onClear]. The rows with ids [toShow] are lit up with the first of them in sight, and then [onShown] is told.
  */
 @Composable
 fun ItemsOnList(
@@ -315,6 +336,8 @@ fun ItemsOnList(
     inCart: Message? = null,
     onCartGone: () -> Unit = {},
     first: Message? = null,
+    toShow: List<String> = emptyList(),
+    onShown: (List<String>) -> Unit = {},
 ) {
     val isAdding = added != null
     val beganAt = open.beganAt
@@ -331,7 +354,7 @@ fun ItemsOnList(
     val sorted = remember(shown, sections, added, beganAt) {
         shown.copy(sections = sections).sorted(added.orEmpty(), beganAt).rows()
     }
-    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), beganAt, place, isElsewhere)
+    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), beganAt, place, isElsewhere, toShow)
     var isUnfolded by rememberSaveable(beganAt) { mutableStateOf(false) }
     val rows = remember(placed, isUnfolded) { placed.rows.folded(isUnfolded) }
     val nothingLeft = !isAdding && !rows.hasAnyLeft()
@@ -344,6 +367,30 @@ fun ItemsOnList(
         if (feeding.isEmpty()) null else Message("fed by") { FedBy(feeding) },
         if (!nothingLeft || !isGot) null else Message("nothing left") { NothingToGet(shown, beganAt.orEmpty()) },
     )
+    val endOfStore = rows.endOfSections()
+    val hasPinned = rows.any(ListRow::isPinned)
+    val hasEnd = hasPinned && endOfStore < rows.size
+    val placeOf = { at: Int -> tops.size + at + if (hasEnd && at >= endOfStore) 1 else 0 }
+    val lit = remember { LitUp() }
+    // Rows that go elsewhere stop a list that is scrolling, so they have to be there first.
+    val settled by rememberUpdatedState(rows.takeIf { placed.leaving.isEmpty() }.orEmpty() to placeOf)
+    LaunchedEffect(toShow) {
+        if (toShow.isEmpty()) return@LaunchedEffect
+        try {
+            val (at, keys) = withTimeoutOrNull(A_WHILE) {
+                snapshotFlow {
+                    val (now, place) = settled
+                    val found = now.withIndex().filter { (_, row) -> row.isAnyOf(toShow) }
+                    found.firstOrNull()?.let { place(it.index) to found.map { (_, row) -> row.key }.toSet() }
+                }.filterNotNull().first()
+            } ?: return@LaunchedEffect
+            place.animateScrollToItem(at, -place.layoutInfo.viewportSize.height / 3)
+            lit.show(keys)
+        } finally {
+            onShown(toShow)
+        }
+    }
+    val left = leftOfWait(still, placed.leaving.isNotEmpty())
     var before by remember { mutableStateOf(rows) }
     if (before != rows) {
         SideEffect {
@@ -351,8 +398,8 @@ fun ItemsOnList(
                 place.requestScrollToItem(0)
             } else if (!hasSamePlaces(before, rows)) {
                 val touchedAt = touched[0].takeIf { it != NOT_TOUCHED }
-                rowToKeep(place.layoutInfo.spots(), before, rows, touchedAt)
-                    ?.let { place.requestScrollToItem(it.at + tops.size, -it.top) }
+                rowToKeep(place.layoutInfo.spotsInSight(), before, rows, touchedAt)
+                    ?.let { place.requestScrollToItem(placeOf(it.at), -it.top) }
             }
             before = rows
         }
@@ -368,18 +415,34 @@ fun ItemsOnList(
         state = place,
         contentPadding = PaddingValues(
             start = 12.dp,
-            top = if (beganAt == null || (tops.isEmpty() && rows.firstOrNull() is ListRow.Heading)) 0.dp else 12.dp,
+            top = when {
+                beganAt == null -> 0.dp
+                tops.isNotEmpty() -> 12.dp
+                rows.firstOrNull()?.isPinned == true -> 6.dp
+                rows.firstOrNull() is ListRow.Heading -> 0.dp
+                else -> 12.dp
+            },
             end = 12.dp,
             bottom = 24.dp + covered,
         ),
     ) {
         items(tops, key = { it.key }, contentType = { it.key }) {
-            val isBeforeHeading = it === tops.last() && rows.firstOrNull() is ListRow.Heading
-            Box(Modifier.padding(bottom = if (isAdding || isBeforeHeading) 0.dp else 16.dp)) { it.show() }
+            val next = rows.firstOrNull().takeIf { _ -> it === tops.last() }
+            val apart = when {
+                next?.isPinned == true -> if (isAdding) 6.dp else BEFORE_SECTION
+                isAdding || next is ListRow.Heading -> 0.dp
+                else -> 16.dp
+            }
+            Box(Modifier.padding(bottom = apart)) { it.show() }
         }
-        items(rows, key = { it.key }, contentType = { it::class }) { row ->
-            when (row) {
-                is ListRow.Heading -> {
+        rows.forEachIndexed { at, row ->
+            if (hasEnd && at == endOfStore) stickyHeader("end of the store", PINNED) { Spacer(Modifier) }
+            when {
+                row is ListRow.Heading && row.isPinned -> stickyHeader(row.key, PINNED) {
+                    SectionName(row.name ?: stringResource(R.string.no_section), placed.rows.toGetIn(row.group, beganAt.orEmpty()))
+                }
+
+                row is ListRow.Heading -> item(row.key, ListRow.Heading::class) {
                     val items = placed.rows.itemsIn(row.group)
                     if (row.group == NEXT_TIME) {
                         Later(items.map { it.name }, isUnfolded) { isUnfolded = !isUnfolded }
@@ -388,13 +451,15 @@ fun ItemsOnList(
                     }
                 }
 
-                is ListRow.OfItem -> {
+                row is ListRow.OfItem -> item(row.key, ListRow.OfItem::class) {
                     val item = row.item
                     val kept = item.kept.takeIf { row.group == NEEDS_A_LOOK && !row.isGone }
                     val onOpen = { onItem(item.id) }
+                    val apart = if (rows.getOrNull(at + 1)?.isPinned == true) BEFORE_SECTION else 0.dp
+                    val isHeld = Modifier.padding(bottom = apart).neverLower(row.group)
                     if (kept == null) {
                         ItemRow(
-                            Modifier.neverLower(row.group),
+                            isHeld,
                             row,
                             open,
                             shown.list,
@@ -405,9 +470,12 @@ fun ItemsOnList(
                             isUnsent = isWaiting && item.id in shown.unsent,
                             onOpen,
                             make,
+                            cue = Modifier
+                                .then(if (row.key in placed.leaving) Modifier.waits(left) else Modifier)
+                                .then(if (row.key in lit.keys) Modifier.isLitUp(lit) else Modifier),
                         )
                     } else {
-                        Box(Modifier.neverLower(row.group).padding(bottom = 10.dp)) {
+                        Box(isHeld.padding(bottom = if (apart > 0.dp) 0.dp else 10.dp)) {
                             KeptOnList(item, kept, open.me, showing, now, onOpen) { make { resolveKept(item.id, it) } }
                         }
                     }
@@ -415,13 +483,42 @@ fun ItemsOnList(
             }
         }
         if (nothingLeft && !isGot) item(key = "all done") {
-            if (inCart == null) NothingLeft(shown, onPutAway.takeIf { open.hasPantry && shown.clearable.isNotEmpty() })
+            if (inCart == null) NothingLeft(shown, onPutAway.takeIf { offersPutAway(open, shown) })
             if (beganAt == null) OftenBought(account, open, shown) { item, thingId -> make { add(shown.list.id, item, thingId) } }
         }
     }
 }
 
 private const val NOT_TOUCHED = Int.MIN_VALUE
+
+/** How long to look for a row that is to be shown, since it may just have been removed. */
+private const val A_WHILE = 1000L
+
+private val BEFORE_SECTION = 12.dp
+
+/** The name of a part of the store stays at the top while its rows are there. */
+private val ListRow.isPinned get() = this is ListRow.Heading && isInSection
+
+private fun ListRow.isAnyOf(ids: List<String>) =
+    this is ListRow.OfItem && !isGone && (item.id in ids || item.alsoIds.any(ids::contains))
+
+/** How much is still to get in a part of the store. A tap on it must not reach the row that has been scrolled under it. */
+@Composable
+private fun SectionName(name: String, toGet: Int) = Text(
+    stringResource(R.string.section_count, name, toGet),
+    Modifier
+        .fillMaxWidth()
+        .background(colors.page)
+        .pointerInput(Unit) {}
+        .heightIn(min = 28.dp)
+        .wrapContentHeight()
+        .padding(horizontal = 4.dp)
+        .semantics { heading() },
+    style = Type.group,
+    color = colors.textSoft,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+)
 
 /** The rows as they are to be shown now, looked at again when they may move. */
 @Composable
@@ -433,6 +530,7 @@ private fun stillRows(
     beganAt: String?,
     place: LazyListState,
     isElsewhere: Boolean,
+    toShow: List<String>,
 ): RowsNow {
     var looks by remember { mutableIntStateOf(0) }
     val leave: () -> Unit = {
@@ -444,6 +542,7 @@ private fun stillRows(
         if (isElsewhere != wasElsewhere) leave()
         wasElsewhere = isElsewhere
     }
+    LaunchedEffect(toShow) { if (toShow.isNotEmpty()) leave() }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { leave() } }
     LaunchedEffect(place) { snapshotFlow { place.isScrollInProgress }.collect { if (it) still.scroll() } }
     LaunchedEffect(next, looks) {
@@ -589,7 +688,7 @@ private fun Heading(row: ListRow.Heading, count: Int, onClear: (() -> Unit)?, on
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
                 TICKED_OFF -> stringResource(R.string.in_the_cart_count, count)
-                else -> row.name ?: stringResource(R.string.other_things)
+                else -> row.name.orEmpty()
             },
         )
         if (row.group == TICKED_OFF && onClear != null) {

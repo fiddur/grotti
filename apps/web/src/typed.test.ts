@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { afterChange, asSent, textIn, toSend, typedInto } from './typed.ts'
+import { afterChange, afterSaid, asSent, goingFrom, textIn, toSend, typedInto } from './typed.ts'
 
 it('shows what others write until something is typed', () => {
   expect(textIn(undefined, '2 packets')).toBe('2 packets')
@@ -39,4 +39,21 @@ it('sends again when more is typed after something was sent', () => {
   const sent = asSent('1', '')
 
   expect(toSend(typedInto(sent, '12', '1'), '1')).toBe('12')
+})
+
+it('lets go of what was sent when the level becomes another, but not of what is being written', () => {
+  const typing = typedInto(undefined, '0', '')
+
+  expect(afterSaid(asSent('0', ''))).toBeUndefined()
+  expect(afterSaid(typing)).toBe(typing)
+  expect(afterSaid(undefined)).toBeUndefined()
+})
+
+it('tells what is on its way to be saved', () => {
+  const typing = typedInto(undefined, '1 packet', '2 packets')
+
+  expect(goingFrom(undefined, '2 packets')).toBeUndefined()
+  expect(goingFrom(typing, '2 packets')).toBe('1 packet')
+  expect(goingFrom(asSent('1 packet', '2 packets'), '2 packets')).toBe('1 packet')
+  expect(goingFrom(typedInto(typing, '2 packets', '2 packets'), '2 packets')).toBeUndefined()
 })

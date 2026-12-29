@@ -35,4 +35,10 @@ export const keptHousehold = (): string | null => localStorage.getItem(KEPT)
 
 export const keepHousehold = (household_id: string): void => localStorage.setItem(KEPT, household_id)
 
+const NO_APP_OFFER = 'grotti_no_app_offer'
+
+export const hasHiddenAppOffer = (): boolean => localStorage.getItem(NO_APP_OFFER) !== null
+
+export const hideAppOffer = (): void => localStorage.setItem(NO_APP_OFFER, 'yes')
+
 export const INVITATION = 'grotti_invitation'

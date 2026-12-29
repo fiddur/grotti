@@ -9,7 +9,7 @@ import {
   showQuantity,
   statusOf,
 } from '@grotti/shared'
-import { useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
 
@@ -21,6 +21,7 @@ import { useAnswer } from '../use.ts'
 import { AddTo, NEW_LIST } from './add-to.tsx'
 import { HaveIt } from './have-it.tsx'
 import { comparing, reading, telling } from './problems.ts'
+import { useHeld, useSamePlace } from './same-place.ts'
 import { useLatest } from './use-latest.ts'
 
 type Ingredient = Recipe['ingredients'][number]
@@ -210,6 +211,15 @@ const NotCompared = ({
   </div>
 )
 
+const useSameFocus = (order: string): void => {
+  const focused = document.activeElement?.id ?? ''
+
+  useLayoutEffect(() => {
+    if (!focused.startsWith('pick-') || document.activeElement?.id === focused) return
+    document.querySelector<HTMLElement>(`#${CSS.escape(focused)}`)?.focus({ preventScroll: true })
+  }, [order])
+}
+
 const Ingredients = ({
   here,
   found,
@@ -256,6 +266,29 @@ const Ingredients = ({
     }
   }
 
+  const with_above = rows.map((row, at) => ({
+    ...row,
+    above: rows.slice(0, at).flatMap((one) => one.compared ?? []),
+  }))
+  const last = useRef(compared)
+  if (!is_unknown) last.current = compared
+  const short_ids = last.current?.compared.ingredients.filter(isShort).map(({ id }) => id)
+  const inGroup = (is_short: boolean) =>
+    with_above.filter(({ ingredient: { id } }) => short_ids?.includes(id) === is_short)
+  const groups =
+    short_ids === undefined
+      ? [{ title: undefined, inside: with_above }]
+      : [
+          { title: say('recipe_short_ones'), inside: inGroup(true) },
+          { title: say('recipe_there_ones'), inside: inGroup(false) },
+        ].filter(({ inside }) => inside.length > 0)
+  const order = groups
+    .map(({ title = '', inside }) => [title, ...inside.map(({ ingredient }) => ingredient.id)].join(' '))
+    .join(' ')
+  useSameFocus(order)
+  const held = useHeld()
+  useSamePlace(held)
+
   return (
     <section class="card recipe">
       <header>
@@ -281,22 +314,27 @@ const Ingredients = ({
         <p class="soft">{say('recipe_empty')}</p>
       ) : (
         <>
-          <ul class="ingredients" aria-busy={is_waiting}>
-            {rows.map(({ ingredient, compared: own, is_picked }, at) => (
-              <Row
-                key={ingredient.id}
-                ingredient={ingredient}
-                times={servings / servingsIn(found)}
-                compared={own}
-                above={rows.slice(0, at).flatMap((one) => one.compared ?? [])}
-                is_picked={is_picked}
-                onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
-                onHaveIt={() => setAskedFor(ingredient)}
-                say={say}
-                showing={showing}
-              />
-            ))}
-          </ul>
+          {groups.map(({ title, inside }) => (
+            <section key={title ?? 'all'} class="ingredients" aria-busy={is_waiting}>
+              {title === undefined ? null : <h3>{title}</h3>}
+              <ul>
+                {inside.map(({ ingredient, compared: own, above, is_picked }) => (
+                  <Row
+                    key={ingredient.id}
+                    ingredient={ingredient}
+                    times={servings / servingsIn(found)}
+                    compared={own}
+                    above={above}
+                    is_picked={is_picked}
+                    onPick={(is_on) => setPicks((before) => ({ ...before, [ingredient.id]: is_on }))}
+                    onHaveIt={() => setAskedFor(ingredient)}
+                    say={say}
+                    showing={showing}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
           <AddTo
             here={here}
             found={found}
@@ -305,6 +343,7 @@ const Ingredients = ({
             onList={(next) => change({ list_id: next })}
             servings={servings}
             rows={rows}
+            held={held}
             is_waiting={is_waiting || is_unknown}
             pickAll={pickAll}
             pickShort={() => setPicks({})}

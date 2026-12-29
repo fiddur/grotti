@@ -1,3 +1,5 @@
+import type { Person } from '@grotti/shared'
+
 import { useLocation } from 'preact-iso'
 import { useState } from 'preact/hooks'
 
@@ -7,14 +9,17 @@ import type { AskedFor } from './household/switcher.tsx'
 import type { IconName } from './icons.tsx'
 
 import logo from './assets/logo-on-dark.svg'
+import { Avatar } from './avatar.tsx'
 import { HouseholdSwitcher, SwitcherDialog } from './household/switcher.tsx'
 import { Icon } from './icons.tsx'
 import { listGroups } from './lists/mine.ts'
 import { NewListDialog } from './lists/new-list.tsx'
+import { usePhone } from './use-phone.ts'
 
 interface Place {
   path: string
-  icon: IconName
+  icon?: IconName
+  face?: Person
   label: string
   count?: number
 }
@@ -33,14 +38,19 @@ export const Navigation = ({ here }: { here: Here }) => {
   const [asked_for, setAskedFor] = useState<AskedFor>()
   const [isMaking, setMaking] = useState(false)
   const { say, me, household, lists } = here
+  const isPhone = usePhone()
   const { of_household, only_mine, shared } = listGroups(lists, household?.id)
+  const isUnder = (root: string) => path === root || path.startsWith(`${root}/`)
   const isHere = (place: Place) =>
-    path === place.path || (place.path !== '/' && path.startsWith(`${place.path}/`))
+    path === place.path ||
+    (place.path !== '/' && isUnder(place.path)) ||
+    (isPhone && place.face !== undefined && isUnder('/server'))
 
   const link = (place: Place) => (
     <a key={place.path} href={place.path} aria-current={isHere(place) ? 'page' : undefined}>
       <span class="mark">
-        <Icon name={place.icon} />
+        {place.face === undefined ? null : <Avatar person={place.face} />}
+        {place.icon === undefined ? null : <Icon name={place.icon} />}
       </span>
       <span class="label">{place.label}</span>
       {place.count === undefined ? null : <span class="count">{place.count}</span>}
@@ -65,8 +75,10 @@ export const Navigation = ({ here }: { here: Here }) => {
       : [{ path: '/household', icon: 'household' as const, label: say('household') }]),
   ]
   const own: Place[] = [
-    ...(me.role === 'user' ? [] : [{ path: '/server', icon: 'server' as const, label: say('server') }]),
-    { path: '/account', icon: 'account', label: me.name },
+    ...(me.role === 'user' || isPhone
+      ? []
+      : [{ path: '/server', icon: 'server' as const, label: say('server') }]),
+    { path: '/account', face: me, label: me.name },
   ]
 
   return (

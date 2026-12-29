@@ -40,14 +40,14 @@ import kotlinx.coroutines.launch
 
 /** The household whose lists are shown. With more than one it opens a sheet to choose from. */
 @Composable
-fun HouseholdTitle(account: Account, overview: Overview?, without: String) {
+fun HouseholdTitle(account: Account, overview: Overview?, without: String, isOneLine: Boolean = false) {
     val context = LocalContext.current
     val chosen = overview?.household
     val name = chosen?.name ?: without
     var isChoosing by rememberSaveable { mutableStateOf(false) }
 
     if (overview == null || overview.households.size < 2) {
-        Title(name)
+        Title(name, isOneLine = isOneLine)
     } else {
         Row(
             Modifier
@@ -58,7 +58,7 @@ fun HouseholdTitle(account: Account, overview: Overview?, without: String) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Title(name, Modifier.weight(1f, fill = false))
+            Title(name, Modifier.weight(1f, fill = false), isOneLine)
             Drawing(Icons.down)
         }
     }

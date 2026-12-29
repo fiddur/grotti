@@ -49,6 +49,9 @@ class Hands(private val rule: AndroidComposeTestRule<*, MainActivity>) {
 
     fun pressIcon(id: Int, vararg given: Any) = press(hasContentDescription(say(id, *given)))
 
+    /** What is an icon on a phone and has its text beside it on a wide screen. */
+    fun pressAction(id: Int) = press(hasText(say(id)) or hasContentDescription(say(id)))
+
     fun confirm(id: Int) = press(hasText(say(id)) and hasAnyAncestor(isDialog()))
 
     fun goBack() = pressIcon(R.string.back)

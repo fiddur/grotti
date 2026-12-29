@@ -93,7 +93,7 @@ fun ListsOverview(
                     now,
                     isShopping = found.trips[list.id]?.let(account.lists.trips::left)?.isZero == false,
                 )
-                ListCard(list, textOf(about, now), onClick = { onOpen(list.id) })
+                ListCard(list, if (isNarrow()) shortTextOf(about, now) else textOf(about, now), onClick = { onOpen(list.id) })
             }
         }
         when {

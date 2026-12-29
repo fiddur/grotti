@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,12 +21,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,7 +36,9 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -44,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -91,6 +97,7 @@ fun PlainButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    edge: Color = colors.line,
 ) =
     OutlinedButton(
         onClick = onClick,
@@ -98,11 +105,26 @@ fun PlainButton(
         enabled = enabled,
         shape = buttonShape,
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surface, contentColor = colors.text),
-        border = BorderStroke(1.5.dp, colors.line),
+        border = BorderStroke(1.5.dp, edge),
     ) {
         if (icon != null) Drawing(icon, Modifier.padding(end = 8.dp))
         Text(text, style = Type.strong, textAlign = TextAlign.Center)
     }
+
+@Composable
+private fun DangerButton(text: String, onClick: () -> Unit, enabled: Boolean) =
+    Button(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 50.dp),
+        enabled = enabled,
+        shape = buttonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.danger,
+            contentColor = colors.onPerson,
+            disabledContainerColor = colors.sunken,
+            disabledContentColor = colors.textSoft,
+        ),
+    ) { Text(text, style = Type.strong, textAlign = TextAlign.Center) }
 
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
@@ -139,6 +161,21 @@ fun PageHeader(title: String, onBack: () -> Unit, beside: @Composable () -> Unit
 @Composable
 fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     IconButton(onClick = onClick, modifier.size(48.dp), enabled = enabled) { Drawing(icon, label = label, size = 24.dp) }
+
+/** One of a few at the top of a page. It has its text beside it where there is room. */
+@Composable
+fun TopAction(icon: ImageVector, label: String, isRoomy: Boolean, onClick: () -> Unit) =
+    if (isRoomy) {
+        PlainButton(label, onClick, icon = icon)
+    } else {
+        OutlinedIconButton(
+            onClick,
+            Modifier.size(48.dp),
+            shape = buttonShape,
+            colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = colors.surface, contentColor = colors.text),
+            border = BorderStroke(1.dp, colors.fieldBorder),
+        ) { Drawing(icon, label = label) }
+    }
 
 /** What someone most likely wants to do on the page, over the rest of it. */
 @Composable
@@ -213,9 +250,10 @@ fun GroupName(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-fun fieldColors() = OutlinedTextFieldDefaults.colors(
+fun fieldColors(isFaint: Boolean = false) = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = colors.surface,
-    unfocusedContainerColor = colors.surface,
+    unfocusedContainerColor = if (isFaint) colors.page else colors.surface,
+    unfocusedBorderColor = if (isFaint) colors.line else colors.fieldBorder,
     errorContainerColor = colors.surface,
     focusedLabelColor = colors.link,
     focusedPlaceholderColor = colors.placeholder,
@@ -231,6 +269,7 @@ fun Field(
     placeholder: String? = null,
     longest: Int = 200,
     isWrong: Boolean = false,
+    isFaint: Boolean = false,
     enterKey: ImeAction = ImeAction.Done,
     kind: KeyboardType = KeyboardType.Text,
     below: String? = null,
@@ -253,7 +292,7 @@ fun Field(
         imeAction = enterKey,
     ),
     keyboardActions = KeyboardActions(onAny = { onEnter() }),
-    colors = fieldColors(),
+    colors = fieldColors(isFaint),
 )
 
 /** For a password. What is written comes from [keepingText], and is never saved on the phone. */
@@ -324,13 +363,21 @@ fun Ask(
     onDismissRequest = { if (!isBusy) onNo() },
     title = { Text(title, style = Type.heading) },
     text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text, style = Type.body)
             problem?.let { Problem(it) }
         }
     },
-    confirmButton = { PlainButton(yes, onYes, enabled = !isBusy) },
-    dismissButton = { MainButton(no, onNo, enabled = !isBusy) },
+    confirmButton = {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DangerButton(yes, onYes, enabled = !isBusy)
+            PlainButton(no, onNo, enabled = !isBusy, edge = colors.fieldBorder)
+        }
+    },
     shape = RoundedCornerShape(14.dp),
     containerColor = colors.surface,
     titleContentColor = colors.text,

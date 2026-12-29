@@ -1,4 +1,4 @@
-import type { ListSummary } from '@grotti/shared'
+import type { ListSummary, Say } from '@grotti/shared'
 
 import type { Here } from '../here.ts'
 
@@ -23,27 +23,21 @@ export const IcaMark = ({ here: { say }, list: { ica_state }, onAsk }: OnList) =
     </button>
   )
 
+const waitsFor = (say: Say, name: string | undefined): string =>
+  name === undefined ? say('ica_again_other') : say('ica_waits_for', { name })
+
 export const IcaAgain = ({ here: { say, me, contact }, list: { ica_state, ica_through }, onAsk }: OnList) => {
   if (ica_state !== 'sign_in_again') return null
   const isMine = ica_through?.id === me.id
 
   return (
-    <section class="notice ica-again" role="status">
+    <section class="ica-again" role="status" data-still="ica again">
       <Icon name="sync" />
-      <div class="grow">
-        <strong>{say(isMine ? 'ica_again' : 'ica_again_other')}</strong>
-        <p>
-          {say(isMine ? 'ica_again_text' : 'ica_again_other_text', {
-            name: ica_through?.name ?? say('someone'),
-          })}
-        </p>
-      </div>
+      <strong class="grow">{isMine ? say('ica_again') : waitsFor(say, ica_through?.name)}</strong>
       {isMine ? (
-        <div class="buttons">
-          <Button off={contact !== 'good'} onClick={onAsk}>
-            {say('ica_sign_in')}
-          </Button>
-        </div>
+        <Button look="quiet" label={say('ica_sign_in')} off={contact !== 'good'} onClick={onAsk}>
+          {say('sign_in')}
+        </Button>
       ) : null}
     </section>
   )

@@ -116,10 +116,11 @@ export const openBrowser = (
   })
 
   const make = async (...all: Making[]) => {
-    for (const made of all) {
-      const stamp = { id: newId(), at: house.now().getTime() - state.late, version: '0.1.0' }
-      await store.change((copy) => withWaiting(copy, stamp, made))
-    }
+    const at = house.now().getTime() - state.late
+    const stamps = all.map((made) => ({ made, stamp: { id: newId(), at, version: '0.1.0' } }))
+    await store.change((copy) =>
+      stamps.reduce((changed, { made, stamp }) => withWaiting(changed, stamp, made, copy.waiting), copy),
+    )
   }
 
   const shown = (list_id: string) => shownIn(store.now()).lists.find(({ list }) => list.id === list_id)

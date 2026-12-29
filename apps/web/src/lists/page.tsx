@@ -12,7 +12,9 @@ import { Button } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { Page, useTitle } from '../page.tsx'
 import { pantryOf } from '../pantry/words.ts'
+import { usePhone } from '../use-phone.ts'
 import { Add } from './add.tsx'
+import { TellOfAdded, useAddedMeanwhile } from './added-meanwhile.tsx'
 import { CartCard, useCartCard, whatIsLeft } from './cart-card.tsx'
 import { FedBy } from './fed.tsx'
 import { Head, ShopButton } from './head.tsx'
@@ -26,7 +28,7 @@ import { type Opening, Rows } from './rows.tsx'
 import { isNarrow, isPhone, useNarrow } from './size.ts'
 import { useStill } from './still.ts'
 import { type Shopping, useShopping } from './use-shopping.ts'
-import { isCutOff, othersShopping } from './words.ts'
+import { isCutOff } from './words.ts'
 
 const isPlainClick = ({ button, ctrlKey, metaKey, shiftKey, altKey }: MouseEvent): boolean =>
   button === 0 && !ctrlKey && !metaKey && !shiftKey && !altKey
@@ -81,12 +83,15 @@ const WithoutConnection = ({ here: { say } }: { here: Here }) => (
 )
 
 const Notice = ({ title, text, children }: { title: string; text: string; children?: ComponentChildren }) => (
-  <section class="all-done">
+  <section class="all-done" data-still="all done">
     <h2>{title}</h2>
     <p>{text}</p>
     {children}
   </section>
 )
+
+const canPutAway = (here: Here, { items, list }: ShownList): boolean =>
+  clearable(items).length > 0 && pantryOf(here, list.household_id) !== undefined
 
 const Empty = ({ here, shown, began_at }: { here: Here; shown: ShownList; began_at: string | undefined }) => {
   const { say } = here
@@ -103,12 +108,10 @@ const Empty = ({ here, shown, began_at }: { here: Here; shown: ShownList; began_
       />
     )
   }
-  const canPutAway =
-    began_at === undefined && clearable(items).length > 0 && pantryOf(here, list.household_id) !== undefined
 
   return (
     <Notice title={say('all_done')} text={say('all_done_text')}>
-      {canPutAway ? (
+      {began_at === undefined && canPutAway(here, shown) ? (
         <div class="buttons">
           <a class="button main" href={`/lists/${list.id}/put-away`}>
             {say('put_away')}
@@ -121,7 +124,7 @@ const Empty = ({ here, shown, began_at }: { here: Here; shown: ShownList; began_
 
 const Hint = ({ here: { say }, onClose }: { here: Here; onClose: () => void }) => (
   <section class="shopping-hint" data-still="shopping hint">
-    <p class="grow">{say('shopping_hint')}</p>
+    <p class="grow">{say(usePhone() ? 'shopping_hint' : 'shopping_hint_wide')}</p>
     <button type="button" class="round" aria-label={say('close')} onClick={onClose}>
       <Icon name="cross" />
     </button>
@@ -192,19 +195,44 @@ const useTop = (began_at: string | undefined) => {
   }, [began_at])
 }
 
-const useCards = (here: Here, shown: ShownList, began_at: string | undefined, hasCart: boolean) => {
-  const { told: carted, close: closeCard } = useCartCard(
-    shown,
-    began_at,
-    hasCart,
-    (when) => when === 'done' || othersShopping(here, shown).length === 0,
-  )
+const useCards = (
+  here: Here,
+  shown: ShownList,
+  began_at: string | undefined,
+  { hasCart, hasLeft }: { hasCart: boolean; hasLeft: boolean },
+) => {
+  const { told: carted, close: closeCard } = useCartCard(shown, began_at, hasCart)
+  const isPuttingAwayMain = carted !== undefined || (!hasLeft && canPutAway(here, shown))
 
   return {
     carted,
     closeCard,
-    isShopMain: began_at === undefined ? carted === undefined : countedWhile(shown, began_at).left === 0,
+    isShopMain: began_at === undefined ? !isPuttingAwayMain : countedWhile(shown, began_at).left === 0,
   }
+}
+
+const LIT = 1600
+
+const lightUp = (item_ids: readonly string[]) => {
+  const rows = item_ids
+    .flatMap((id) => document.getElementById(`thing-${id}`) ?? [])
+    .toSorted((one, other) => one.getBoundingClientRect().top - other.getBoundingClientRect().top)
+  const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  rows[0]?.querySelector<HTMLElement>('.tick-off')?.focus({ preventScroll: true })
+  rows[0]?.scrollIntoView({ block: 'center', behavior: isCalm ? 'auto' : 'smooth' })
+  for (const row of rows) {
+    row.animate({ background: ['var(--highlight)', 'var(--highlight)', 'transparent'] }, LIT)
+  }
+}
+
+const useLitUp = () => {
+  const [wanted, setWanted] = useState<readonly string[]>([])
+
+  useLayoutEffect(() => {
+    if (wanted.length > 0) lightUp(wanted)
+  }, [wanted])
+
+  return setWanted
 }
 
 const Cards = ({
@@ -271,12 +299,14 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const { landed, land, adding } = useLanding(isAdding, isAtList, isPhone)
   const shopping = useShopping(here, shown)
   const { began_at } = shopping
-  const { groups, page } = useStill(shown, here.lang, landed, began_at)
+  const { groups, leaving, page, settle } = useStill(shown, here.lang, landed, began_at)
+  const { added, forget } = useAddedMeanwhile(here, shown, began_at)
+  const show = useLitUp()
   const narrow = useNarrow()
   const beside = began_at === undefined || narrow ? [] : groups.filter(isBeside)
   const hasCart = groups.some(({ kind }) => kind === 'cart')
-  const { carted, closeCard, isShopMain } = useCards(here, shown, began_at, hasCart)
   const hasLeft = hasAnyLeft(groups)
+  const { carted, closeCard, isShopMain } = useCards(here, shown, began_at, { hasCart, hasLeft })
   const [asked, setAsked] = useState<Asked>()
   const field = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLElement>(null)
@@ -315,10 +345,16 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
       openItem(item_id)
     },
   }
+  const showAdded = () => {
+    forget()
+    settle()
+    show(added.map(({ item }) => item.id))
+  }
   const leave = () => (isNarrow() ? goBack() : route(at_list, true))
   const in_rows = {
     here,
     shown,
+    leaving,
     began_at,
     opening,
     onClear: () => setAsked('clear'),
@@ -393,6 +429,9 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
           )}
         </Side>
       </div>
+      {isAdding || (open !== undefined && narrow) ? null : (
+        <TellOfAdded here={here} added={added} onShow={showAdded} onClose={forget} />
+      )}
       {asked === undefined ? null : <ListDialogs here={here} shown={shown} asked={asked} onAsk={setAsked} />}
     </div>
   )
