@@ -111,7 +111,10 @@ const OnTop = ({ children }: { children: ComponentChildren }) => {
 
   return (
     <div class="on-top" ref={room}>
-      <div ref={lying}>{children}</div>
+      <div ref={lying}>
+        {children}
+        <div id="on-top-of-page" />
+      </div>
     </div>
   )
 }

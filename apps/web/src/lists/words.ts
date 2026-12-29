@@ -7,10 +7,10 @@ import type { Here } from '../here.ts'
 import type { Did } from '../kept.tsx'
 
 import { authorOf } from '../copy/shown.ts'
-import { momentOf } from '../dates.ts'
+import { momentOf, shortMomentOf } from '../dates.ts'
 import { trips, UNTOUCHED } from './trips.ts'
 
-export const isMe = ({ me }: Here, by: Author): boolean => isSamePerson(by, authorOf(me))
+export const isMe = ({ me }: Pick<Here, 'me'>, by: Author): boolean => isSamePerson(by, authorOf(me))
 
 export const nameOf = ({ say }: Pick<Here, 'say'>, { kind, name, through }: Author): string =>
   kind === 'outside_person' && through !== null ? say('through_app', { who: name, app: through }) : name
@@ -61,6 +61,23 @@ export const whoShops = (here: Here, shown: ShownList): string => {
 
 export const isCutOff = ({ contact }: Here): boolean => contact !== 'good' && contact !== 'asking'
 
+const whatOthersDo = (here: Here, shown: ShownList, where: 'page' | 'card'): string | undefined => {
+  const { say } = here
+  const isShort = where === 'card'
+  const [shopper] = othersShopping(here, shown)
+  if (shopper !== undefined) {
+    return say(isShort ? 'is_shopping_short' : 'is_shopping', { name: shopper.name })
+  }
+  const { others, ticking } = namesNow(here, shown)
+  if (ticking !== undefined) return say(isShort ? 'ticking_short' : 'ticking_now', { name: ticking.name })
+  const [other] = others
+  if (other === undefined) return undefined
+
+  return others.length === 1
+    ? say('here_too', { name: other.name })
+    : say('here_too_many', { name: other.name, count: others.length - 1 })
+}
+
 export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): string => {
   const { say, copy, me } = here
   const { list, items } = shown
@@ -68,22 +85,16 @@ export const statusOf = (here: Here, shown: ShownList, where: 'page' | 'card'): 
   if (isCutOff(here) && where === 'page' && copy.read_at !== null) {
     return say('last_updated', { when: momentOf(copy.read_at, here) })
   }
-  const [shopper] = othersShopping(here, shown)
-  if (shopper !== undefined) return say('is_shopping', { name: shopper.name })
-  const { others, ticking } = namesNow(here, shown)
-  if (ticking !== undefined) return say('ticking_now', { name: ticking.name })
-  const [other] = others
-  if (other !== undefined) {
-    return others.length === 1
-      ? say('here_too', { name: other.name })
-      : say('here_too_many', { name: other.name, count: others.length - 1 })
-  }
+  const now = whatOthersDo(here, shown, where)
+  if (now !== undefined) return now
   const kept = items.filter((item) => item.kept !== null).length
   if (kept > 0) return say('needs_look', { count: kept })
   if (list.people.length < 2 && where === 'card') return say('nobody_else')
 
-  return list.latest === null
-    ? say('nothing_yet')
+  if (list.latest === null) return say('nothing_yet')
+
+  return where === 'card'
+    ? say('changed_short', { when: shortMomentOf(list.latest.at, here) })
     : say('last_changed', { when: momentOf(list.latest.at, here) })
 }
 

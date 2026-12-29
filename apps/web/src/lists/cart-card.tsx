@@ -15,14 +15,12 @@ export const useCartCard = (
   shown: ShownList,
   began_at: string | undefined,
   hasCart: boolean,
-  isWorthIt: (when: 'opened' | 'done') => boolean,
 ): { told: ShownList | undefined; close: () => void } => {
   const last = useRef(shown)
   const decided = useRef<{ began_at: string | undefined; is: boolean }>()
   const [, look] = useState(0)
   if (decided.current === undefined || decided.current.began_at !== began_at) {
-    const when = decided.current === undefined ? 'opened' : 'done'
-    decided.current = { began_at, is: began_at === undefined && isWorthIt(when) }
+    decided.current = { began_at, is: began_at === undefined && decided.current !== undefined }
   }
   if (!hasCart) decided.current = { began_at, is: false }
   if (clearable(shown.items).length > 0) last.current = shown

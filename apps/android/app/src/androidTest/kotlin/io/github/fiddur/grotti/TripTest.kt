@@ -2,6 +2,7 @@ package io.github.fiddur.grotti
 
 import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
@@ -15,9 +16,11 @@ import io.github.fiddur.grotti.api.models.AddItemsInput
 import io.github.fiddur.grotti.api.models.CreateListInput
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.NewItem
+import io.github.fiddur.grotti.api.models.UpdateItemInput
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -28,6 +31,7 @@ private const val MILK = "Lättmjölk"
 private const val CREAM = "Grädde"
 private const val BREAD = "Tunnbröd"
 private const val SALT = "Flingsalt"
+private const val CHEESE = "Getost"
 private const val WAIT = 30_000L
 private const val JUST_LONGER = 700L
 
@@ -107,11 +111,13 @@ class TripTest {
 
     @Test
     fun keepsItsPlacesWhenOthersChangeThem() = with(hands) {
-        runBlocking { elin.items.tickItem(listId, item(BREAD).id) }
-        signIn(phoneLink())
-        press(LIST)
+        startsToShop()
+        press(row(BREAD))
+        waitFor(row(BREAD) and isOn())
+        press(R.string.done)
         val card = rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 1, 1)
         waitFor(card)
+        SystemClock.sleep(JUST_LONGER)
         val cream = topOf(CREAM)
         runBlocking { elin.items.putOffItem(listId, item(SALT).id) }
         waitFor(R.string.next_time)
@@ -124,7 +130,7 @@ class TripTest {
 
         SystemClock.sleep(JUST_LONGER)
         press(R.string.shop)
-        waitFor(R.string.shopping_hint)
+        waitFor(R.string.done)
         SystemClock.sleep(JUST_LONGER)
         rule.onNode(row(MILK)).performTouchInput { longClick() }
         waitFor(R.string.get_next_time)
@@ -136,6 +142,74 @@ class TripTest {
         runBlocking { olle.items.tickItem(listId, item(MILK).id) }
         waitFor(hasText("Olle Ek", substring = true) and hasText(say(R.string.ticked_by, "Olle Ek", "").trim(), substring = true))
         assertEquals(section, rule.onNode(hasText(say(R.string.section))).fetchSemanticsNode().boundsInRoot)
+    }
+
+    /** A list with something in the cart only has links beside it until someone has shopped from it. */
+    @Test
+    fun hasNoCardWhenItIsOpened() = with(hands) {
+        runBlocking { olle.items.tickItem(listId, item(BREAD).id) }
+        signIn(phoneLink())
+        press(LIST)
+        waitFor(R.string.in_the_cart_count, 1)
+        waitFor(hasText(say(R.string.clear)))
+        val card = rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 1, 1)
+        rule.onNode(hasText(card)).assertDoesNotExist()
+    }
+
+    /** What has just been ticked goes to the cart when the list goes to what was added, and must not stop it on its way. */
+    @Test
+    fun showsWhatIsAddedWhileATickedRowWaits(): Unit = with(hands) {
+        startsToShop()
+        val section = runBlocking { item(SALT) }.sectionId
+        val many = (10..39).map { NewItem("$SALT $it", sectionId = section) }
+        runBlocking { olle.items.addItems(listId, AddItemsInput(many)) }
+        waitFor(rule.activity.resources.getQuantityString(R.plurals.added_while_shopping_many, 30, 30))
+        pressIcon(R.string.close)
+        SystemClock.sleep(JUST_LONGER)
+        val last = "Örtsalt"
+        runBlocking { olle.items.addItems(listId, AddItemsInput(listOf(NewItem(last, sectionId = section)))) }
+        waitFor(R.string.added_while_shopping, "Olle Ek", last)
+        SystemClock.sleep(JUST_LONGER)
+        rule.onNode(row(last)).assertDoesNotExist()
+        press(row(CREAM))
+        waitFor(row(CREAM) and isOn())
+        press(R.string.show_added)
+        waitUntil("the row that was added is in sight") { rule.onAllNodes(row(last)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(row(last)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tellsWhatOthersAdd() = with(hands) {
+        startsToShop()
+        runBlocking { olle.items.addItems(listId, AddItemsInput(listOf(NewItem(CHEESE)))) }
+        waitFor(R.string.added_while_shopping, "Olle Ek", CHEESE)
+        SystemClock.sleep(JUST_LONGER)
+        picture("shopping-added")
+
+        press(R.string.show_added)
+        waitFor(row(CHEESE))
+        waitFor(R.string.section_count, say(R.string.no_section), 1)
+        waitUntilGone(say(R.string.added_while_shopping, "Olle Ek", CHEESE))
+        assertTrue(topOf(CHEESE) < topOf(CREAM))
+
+        SystemClock.sleep(JUST_LONGER)
+        rule.onNode(row(CHEESE)).performTouchInput { longClick() }
+        waitFor(R.string.set_section)
+        val merge = rule.onNode(hasText(say(R.string.merge))).fetchSemanticsNode().boundsInRoot
+        runBlocking { olle.items.updateItem(listId, item(CHEESE).id, UpdateItemInput(sectionId = item(CREAM).sectionId)) }
+        waitFor(R.string.section)
+        assertEquals(merge, rule.onNode(hasText(say(R.string.merge))).fetchSemanticsNode().boundsInRoot)
+    }
+
+    private fun Hands.startsToShop() {
+        signIn(phoneLink())
+        press(LIST)
+        waitFor(row(SALT))
+        press(R.string.shop)
+        waitFor(R.string.shopping_hint)
+        pressIcon(R.string.close)
+        waitUntilGone(say(R.string.shopping_hint))
+        SystemClock.sleep(JUST_LONGER)
     }
 
     private fun Hands.leavesTheMilk() {

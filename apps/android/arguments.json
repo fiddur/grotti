@@ -3,6 +3,10 @@
     "name",
     "list"
   ],
+  "added_while_shopping": [
+    "who",
+    "name"
+  ],
   "at_home_in_many": [
     "amount",
     "count"
@@ -190,6 +194,10 @@
     "name",
     "amount"
   ],
+  "next_time_by": [
+    "who",
+    "when"
+  ],
   "notice_deleted_changed": [
     "who",
     "name"
@@ -272,6 +280,10 @@
     "who",
     "other"
   ],
+  "section_count": [
+    "name",
+    "count"
+  ],
   "signed_in_as": [
     "name",
     "host"
@@ -311,5 +323,9 @@
   "where_in_it_is": [
     "place",
     "name"
+  ],
+  "who_when": [
+    "who",
+    "when"
   ]
 }

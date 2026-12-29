@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.ui
 
 import android.icu.text.ListFormatter
 import android.icu.text.PluralRules
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
@@ -97,6 +98,24 @@ fun momentText(at: Instant, now: Instant): String {
 @Composable
 fun momentText(at: String, now: Instant): String = momentText(instantOf(at), now)
 
+/** Such as 27 Dec, with the year only when it is another. */
+@Composable
+private fun shortDay(day: LocalDate, now: Instant): String {
+    val locale = locale()
+    val isThisYear = day.year == now.atZone(ZoneId.systemDefault()).year
+    val pattern = DateFormat.getBestDateTimePattern(locale, if (isThisYear) "dMMM" else "dMMMy")
+
+    return inWords(day, DateTimeFormatter.ofPattern(pattern))
+}
+
+/** As short as it can be, for a row on a phone. */
+@Composable
+fun shortMoment(at: String, now: Instant): String = when (val day = lastChanged(at, now, ZoneId.systemDefault())) {
+    LastChanged.Today -> clockText(at)
+    LastChanged.Yesterday -> stringResource(R.string.yesterday_short)
+    is LastChanged.On -> shortDay(day.day, now)
+}
+
 @Composable
 fun textOf(about: AboutList, now: Instant): String? = when (about) {
     is AboutList.Shopping ->
@@ -129,6 +148,19 @@ fun textOf(about: AboutList, now: Instant): String? = when (about) {
     is AboutList.Changed -> changedText(lastChanged(about.at, now, ZoneId.systemDefault()))
 
     AboutList.Nothing -> null
+}
+
+/** What fits beside the name of a list on a phone. */
+@Composable
+fun shortTextOf(about: AboutList, now: Instant): String? {
+    val changed = (about as? AboutList.Changed)?.let { lastChanged(it.at, now, ZoneId.systemDefault()) }
+
+    return when {
+        about is AboutList.ShoppingNow -> stringResource(R.string.is_shopping_short, about.name)
+        about is AboutList.TickingNow -> stringResource(R.string.ticking_short, about.name)
+        changed is LastChanged.On && !changed.isThisWeek -> stringResource(R.string.changed_on_date, shortDay(changed.day, now))
+        else -> textOf(about, now)
+    }
 }
 
 @Composable

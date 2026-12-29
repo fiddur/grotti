@@ -12,7 +12,7 @@ export const UNTOUCHED = 3 * 60 * 60 * 1000
 
 export const TRIPS = 'grotti_shopping'
 
-const HINTED = 'grotti_shopping_hint'
+const HINTED = 'grotti_shopping_hint_hold'
 
 const isTrip = (value: unknown): value is Trip =>
   typeof value === 'object' &&

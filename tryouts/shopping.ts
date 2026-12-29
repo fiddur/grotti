@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core'
+import type { Locator, Page } from 'playwright-core'
 
 export interface Shopper {
   page: Page
@@ -66,6 +66,9 @@ export const backToList = async (page: Page) => {
   const back = page.getByRole('button', { name: 'To the list', exact: true }).filter({ visible: true })
   if ((await back.count()) > 0) await back.click()
 }
+
+export const tickedBy = (row: Locator, who: string) =>
+  row.getByText(new RegExp(`^(Ticked off by )?${who}, `, 'i')).filter({ visible: true })
 
 export const add = async (page: Page, ...texts: string[]) => {
   const field = page.getByLabel('Add to the list', { exact: true })

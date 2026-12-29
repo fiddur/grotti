@@ -47,6 +47,19 @@ export const isMoved = (before: readonly PlacedGroup[], after: readonly PlacedGr
   return were.length !== still.length || were.some((place, at) => place !== still[at])
 }
 
+export const leavingFor = (
+  before: readonly PlacedGroup[],
+  next: readonly PlacedGroup[],
+): ReadonlySet<string> => {
+  const placeIn = new Map(next.flatMap(({ id, rows }) => rows.map(({ item }) => [item.id, id])))
+
+  return new Set(
+    before.flatMap(({ id, rows }) =>
+      rows.flatMap(({ item }) => (placeIn.get(item.id) === id ? [] : [item.id])),
+    ),
+  )
+}
+
 export const isSame = (before: readonly PlacedGroup[], after: readonly PlacedGroup[]): boolean =>
   orderOf(before).join() === orderOf(after).join()
 

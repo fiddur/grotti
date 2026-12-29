@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,8 +34,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +45,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.apiJson
+import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.core.AddedMeanwhile
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.Turns
@@ -50,6 +56,7 @@ import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.countedWhile
 import io.github.fiddur.grotti.core.isForNextTime
 import io.github.fiddur.grotti.core.isLeft
+import io.github.fiddur.grotti.core.lookedAtSince
 import io.github.fiddur.grotti.core.whatIsLeft
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.Dispatchers
@@ -156,16 +163,14 @@ class CartCard(val told: ShownList?, val close: () -> Unit) {
 }
 
 /**
- * It comes when someone is done with shopping, and on a list that is opened with something in the cart when nobody is
- * shopping there. It never comes on a page that is just being looked at. The web has the same in lists/cart-card.tsx.
+ * It only comes when someone is done with shopping on this page. Otherwise what is in the cart is seen to beside its
+ * heading. The web has the same in lists/cart-card.tsx.
  */
 @Composable
-fun cartCard(shown: ShownList, beganAt: String?, isOtherShopping: Boolean): CartCard {
+fun cartCard(shown: ShownList, beganAt: String?): CartCard {
     var hasShopped by rememberSaveable { mutableStateOf(false) }
     val isWorthIt = shown.clearable.isNotEmpty()
-    var isOpen by rememberSaveable(beganAt) {
-        mutableStateOf(beganAt == null && isWorthIt && (hasShopped || !isOtherShopping))
-    }
+    var isOpen by rememberSaveable(beganAt) { mutableStateOf(beganAt == null && isWorthIt && hasShopped) }
     if (beganAt != null) SideEffect { hasShopped = true }
     val last = remember { arrayOf(shown) }
     if (isWorthIt) last[0] = shown
@@ -250,6 +255,64 @@ fun ShoppingHint(onClose: () -> Unit) = Highlighted {
     }
 }
 
+private val meanwhileInBundle = Saver<AddedMeanwhile, String>(
+    save = { apiJson.encodeToString(it) },
+    restore = { apiJson.decodeFromString(it) },
+)
+
+/** To someone who is shopping, of what others have added since they opened the list. It must not push the rows. */
+@Composable
+fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids: List<String>) -> Unit): Message? {
+    if (me == null) return null
+    var saved by rememberSaveable(beganAt, stateSaver = meanwhileInBundle) { mutableStateOf(shown.lookedAtSince(beganAt)) }
+    val now = (saved.takeIf { it.beganAt == beganAt } ?: shown.lookedAtSince(beganAt)).with(shown, me)
+    SideEffect { saved = now }
+    val untold = now.untold.mapNotNull { (id, by) -> shown.item(id)?.let { it to by } }
+    if (untold.isEmpty()) return null
+    val close = { saved = now.told() }
+
+    return Message("added meanwhile", isLate = true) {
+        val one = untold.singleOrNull()
+        AddedBySomeone(
+            if (one == null) {
+                pluralStringResource(R.plurals.added_while_shopping_many, untold.size, untold.size)
+            } else {
+                stringResource(R.string.added_while_shopping, whoAdded(one.second, me), one.first.name)
+            },
+            onShow = {
+                close()
+                onShow(now.untold.map { it.id })
+            },
+            close,
+        )
+    }
+}
+
+/** What comes through an app that someone has connected themself, such as ICA, may be from anybody. */
+@Composable
+private fun whoAdded(by: Author, me: Author): String = by.through?.takeIf { by.isMe(me) } ?: nameOf(by)
+
+@Composable
+private fun AddedBySomeone(text: String, onShow: () -> Unit, onClose: () -> Unit) =
+    Surface(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        RoundedCornerShape(14.dp),
+        color = colors.chip,
+        contentColor = colors.text,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, colors.line),
+    ) {
+        Row(
+            Modifier.heightIn(min = 60.dp).padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Drawing(Icons.plus, Modifier.padding(end = 12.dp))
+            Text(text, Modifier.weight(1f).padding(vertical = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            TextAction(stringResource(R.string.show_added), onShow)
+            IconAction(Icons.cross, stringResource(R.string.close), onClose)
+        }
+    }
+
 /**
  * For the page of one thing, to someone who is shopping. It has room for what is told [about] who did something with it, and
  * stays where it is when somebody else has ticked it off, so that nothing under it moves.
@@ -259,14 +322,14 @@ fun NextTimeOrNow(about: String?, isAway: Boolean, isPossible: Boolean, onNextTi
     val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { if (isPossible) shows(isAway) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        MainButton(
+        MainButton(stringResource(R.string.tick_it_off), onTick, Modifier.fillMaxWidth(), enabled = isPossible, icon = Icons.check)
+        PlainButton(
             stringResource(if (isAway) R.string.get_now else R.string.get_next_time),
             { if (turns.mayTurn()) onNextTime() },
             Modifier.fillMaxWidth().watchingTurns(turns),
             enabled = isPossible,
             icon = if (isAway) Icons.cart else Icons.later,
         )
-        PlainButton(stringResource(R.string.tick_it_off), onTick, Modifier.fillMaxWidth(), enabled = isPossible)
         Text(about.orEmpty(), color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

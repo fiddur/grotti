@@ -41,14 +41,16 @@ const Turning = ({
         })
       }}
     >
-      {isAway ? (
-        say(what)
-      ) : (
-        <>
-          <Icon name="later" />
-          <span class="wide-only">{say('next_time')}</span>
-        </>
-      )}
+      <span class="pill">
+        {isAway ? (
+          say(what)
+        ) : (
+          <>
+            <Icon name="later" />
+            <span class="wide-only">{say('next_time')}</span>
+          </>
+        )}
+      </span>
     </button>
   )
 }
