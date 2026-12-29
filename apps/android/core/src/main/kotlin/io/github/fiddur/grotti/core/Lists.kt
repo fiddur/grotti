@@ -21,13 +21,17 @@ import java.util.UUID
 /** [toLookAt] counts the things that someone removed and someone else changed, until one of them chooses. */
 data class ListAtAGlance(val list: ListSummary, val toLookAt: Int)
 
-/** The ids in [unsent] are of items with changes that wait on this phone. */
+/**
+ * The ids in [unsent] are of items with changes that wait on this phone. [hasRead] is false for a list that is known, but
+ * where what is on it has not come yet. It is read together with [items], or it could tell of what came just after them.
+ */
 data class ShownList(
     val list: ListSummary,
     val sections: List<Section>,
     val items: List<Item>,
     val unsent: Set<String> = emptySet(),
     val boughtBefore: List<String> = emptyList(),
+    val hasRead: Boolean = true,
 ) {
     fun item(id: String): Item? = items.find { it.hasId(id) }
 }
@@ -69,7 +73,7 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone))
+            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone), copy.hasRead(id))
         }
     }
 
