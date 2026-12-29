@@ -13,6 +13,7 @@ The examples use `https://grotti.example.org`. Change it to your server.
 - [What each right gives](#what-each-right-gives)
 - [Reading and writing](#reading-and-writing)
 - [Following what happens](#following-what-happens)
+- [Pictures of people](#pictures-of-people)
 - [Keeping a list up to date](#keeping-a-list-up-to-date)
 - [Acting for people without an account](#acting-for-people-without-an-account)
 
@@ -313,6 +314,16 @@ thing in the pantry.
 
 Two things can have the same name in one language. `suggest_things` then tells them apart by `thing_name`, what the pantry
 calls each of them, which is left out when it is the same as `name`. Send its `thing_id` with what you add.
+
+## Pictures of people
+
+A person has `picture`, the id of their picture, and it is left out when they have none. Get it from `/api/pictures/{id}`, a JPEG or
+PNG of at most 1024 × 1024 pixels. That address needs no token, so treat it like the picture itself. A new picture gets a new
+id, and the old one answers 404. So keep a picture for as long as somebody has it, and never ask for it twice.
+
+People are in the households, the lists and `GET /api/me`. When someone changes their picture, their households and lists come
+as changes. An author, who did something, has no picture. Look for the person whose `id` is the author's `account_id`. Show a
+letter when nobody has it.
 
 ## Recipes
 

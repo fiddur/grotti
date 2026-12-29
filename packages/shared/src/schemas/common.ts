@@ -86,10 +86,17 @@ export const AuthorSchema = named(
   }),
 )
 
+export const PictureIdSchema = z
+  .string()
+  .optional()
+  .describe(
+    'The id of their picture, which is at /api/pictures/{id}. A new picture gets a new id. Left out when they have none',
+  )
+
 export const PersonSchema = named(
   'Person',
   'Someone with an account',
-  z.object({ id: z.string(), name: z.string() }),
+  z.object({ id: z.string(), name: z.string(), picture: PictureIdSchema }),
 )
 
 export const QuantitySchema = named(

@@ -56,6 +56,7 @@ export type Notice = Of<'NoticeSchema'>
 export type Pantry = Of<'PantrySchema'>
 export type Person = Of<'PersonSchema'>
 export type Picked = Of<'PickedSchema'>
+export type PictureChoice = Of<'PictureChoiceSchema'>
 export type Place = Of<'PlaceSchema'>
 export type PutAway = Of<'PutAwaySchema'>
 export type Quantity = Of<'QuantitySchema'>

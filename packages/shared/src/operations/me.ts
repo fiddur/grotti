@@ -9,6 +9,7 @@ import {
   MeSchema,
   NewApiKeySchema,
   OneTimeLinkSchema,
+  PictureChoiceSchema,
   RightSchema,
   SignInsSchema,
 } from '../schemas/me.ts'
@@ -46,6 +47,32 @@ export const me = area({
         'auto: the default of the server, and without one the language of the phone or browser',
       ),
     }),
+    output: MeSchema,
+  },
+  set_picture: {
+    method: 'PUT',
+    path: '/api/me/picture',
+    about: 'Give the person a picture of their own, which others see beside their name.',
+    needs: { all: ['account:write'] },
+    reads: false,
+    input: z.object({
+      image: z
+        .string()
+        .min(1)
+        .max(400_000)
+        .describe(
+          'A JPEG or PNG in base64, of at most 1024 × 1024 pixels and 300 kB. It is shown as a circle',
+        ),
+    }),
+    output: MeSchema,
+  },
+  choose_picture: {
+    method: 'PATCH',
+    path: '/api/me/picture',
+    about: 'Show the picture from the person’s Google account, or none. A picture of their own is deleted.',
+    needs: { all: ['account:write'] },
+    reads: false,
+    input: z.object({ from: PictureChoiceSchema }),
     output: MeSchema,
   },
   list_connected_apps: {

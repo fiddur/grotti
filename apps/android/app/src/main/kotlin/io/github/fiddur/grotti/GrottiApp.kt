@@ -49,7 +49,9 @@ class GrottiApp : Application() {
             InstalledApp(BuildConfig.VERSION_NAME, if (BuildConfig.CHANGES_WITHIN_VERSION) ownHash else null)
         },
         connect = { address -> Grotti(address, BuildConfig.VERSION_NAME, { null }, questions) },
-        accountOn = { address -> Account(address, getSharedPreferences("account", MODE_PRIVATE), sql, questions, name) },
+        accountOn = { address ->
+            Account(address, getSharedPreferences("account", MODE_PRIVATE), sql, questions, name, File(cacheDir, "pictures"))
+        },
         cameFrom = server,
     )
 }

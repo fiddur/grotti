@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "b09afd44-e462-4b47-b0d1-84d55bd42b4d",
+  "id": "4c3a3cfd-e08d-437c-8863-73379d2cb85f",
   "prevIds": ["81c982f1-65da-4de9-a0dc-1eb73cb7938f"],
   "ddl": [
     {
@@ -77,10 +77,6 @@
       "entityType": "tables"
     },
     {
-      "name": "item_next_time",
-      "entityType": "tables"
-    },
-    {
       "name": "item_part",
       "entityType": "tables"
     },
@@ -137,6 +133,10 @@
       "entityType": "tables"
     },
     {
+      "name": "picture",
+      "entityType": "tables"
+    },
+    {
       "name": "place",
       "entityType": "tables"
     },
@@ -158,10 +158,6 @@
     },
     {
       "name": "setting",
-      "entityType": "tables"
-    },
-    {
-      "name": "shopping",
       "entityType": "tables"
     },
     {
@@ -279,6 +275,26 @@
       "default": null,
       "generated": null,
       "name": "paused_at",
+      "entityType": "columns",
+      "table": "account"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "picture",
+      "entityType": "columns",
+      "table": "account"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'google'",
+      "generated": null,
+      "name": "picture_from",
       "entityType": "columns",
       "table": "account"
     },
@@ -1574,46 +1590,6 @@
     },
     {
       "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "item_id",
-      "entityType": "columns",
-      "table": "item_next_time"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "by",
-      "entityType": "columns",
-      "table": "item_next_time"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "at",
-      "entityType": "columns",
-      "table": "item_next_time"
-    },
-    {
-      "type": "integer",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "seq",
-      "entityType": "columns",
-      "table": "item_next_time"
-    },
-    {
-      "type": "text",
       "notNull": false,
       "autoincrement": false,
       "default": null,
@@ -1959,16 +1935,6 @@
       "default": null,
       "generated": null,
       "name": "deleted_by",
-      "entityType": "columns",
-      "table": "list"
-    },
-    {
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "shopped_at",
       "entityType": "columns",
       "table": "list"
     },
@@ -2560,6 +2526,56 @@
       "generated": null,
       "name": "id",
       "entityType": "columns",
+      "table": "picture"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "account_id",
+      "entityType": "columns",
+      "table": "picture"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "from",
+      "entityType": "columns",
+      "table": "picture"
+    },
+    {
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "type",
+      "entityType": "columns",
+      "table": "picture"
+    },
+    {
+      "type": "blob",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "content",
+      "entityType": "columns",
+      "table": "picture"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "id",
+      "entityType": "columns",
       "table": "place"
     },
     {
@@ -2841,36 +2857,6 @@
       "name": "value",
       "entityType": "columns",
       "table": "setting"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "list_id",
-      "entityType": "columns",
-      "table": "shopping"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "account_id",
-      "entityType": "columns",
-      "table": "shopping"
-    },
-    {
-      "type": "text",
-      "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "name": "began_at",
-      "entityType": "columns",
-      "table": "shopping"
     },
     {
       "type": "text",
@@ -3792,28 +3778,6 @@
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
-      "name": "fk_item_next_time_item_id_item_id_fk",
-      "entityType": "fks",
-      "table": "item_next_time"
-    },
-    {
-      "columns": ["by"],
-      "tableTo": "author",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "NO ACTION",
-      "nameExplicit": false,
-      "name": "fk_item_next_time_by_author_id_fk",
-      "entityType": "fks",
-      "table": "item_next_time"
-    },
-    {
-      "columns": ["item_id"],
-      "tableTo": "item",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
       "name": "fk_item_part_item_id_item_id_fk",
       "entityType": "fks",
       "table": "item_part"
@@ -4105,6 +4069,17 @@
       "table": "passkey"
     },
     {
+      "columns": ["account_id"],
+      "tableTo": "account",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "name": "fk_picture_account_id_account_id_fk",
+      "entityType": "fks",
+      "table": "picture"
+    },
+    {
       "columns": ["household_id"],
       "tableTo": "household",
       "columnsTo": ["id"],
@@ -4147,28 +4122,6 @@
       "name": "fk_session_account_id_account_id_fk",
       "entityType": "fks",
       "table": "session"
-    },
-    {
-      "columns": ["list_id"],
-      "tableTo": "list",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_shopping_list_id_list_id_fk",
-      "entityType": "fks",
-      "table": "shopping"
-    },
-    {
-      "columns": ["account_id"],
-      "tableTo": "account",
-      "columnsTo": ["id"],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "nameExplicit": false,
-      "name": "fk_shopping_account_id_account_id_fk",
-      "entityType": "fks",
-      "table": "shopping"
     },
     {
       "columns": ["connection_id"],
@@ -4355,13 +4308,6 @@
     {
       "columns": ["item_id", "by"],
       "nameExplicit": false,
-      "name": "item_next_time_pk",
-      "entityType": "pks",
-      "table": "item_next_time"
-    },
-    {
-      "columns": ["item_id", "by"],
-      "nameExplicit": false,
       "name": "item_tick_pk",
       "entityType": "pks",
       "table": "item_tick"
@@ -4393,13 +4339,6 @@
       "name": "sent_change_pk",
       "entityType": "pks",
       "table": "sent_change"
-    },
-    {
-      "columns": ["list_id", "account_id"],
-      "nameExplicit": false,
-      "name": "shopping_pk",
-      "entityType": "pks",
-      "table": "shopping"
     },
     {
       "columns": ["thing_id", "name_key"],
@@ -4574,6 +4513,13 @@
       "nameExplicit": false,
       "name": "passkey_pk",
       "table": "passkey",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "picture_pk",
+      "table": "picture",
       "entityType": "pks"
     },
     {
@@ -5142,6 +5088,24 @@
       "name": "passkey_account_idx",
       "entityType": "indexes",
       "table": "passkey"
+    },
+    {
+      "columns": [
+        {
+          "value": "account_id",
+          "isExpression": false
+        },
+        {
+          "value": "from",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "origin": "manual",
+      "name": "picture_account_idx",
+      "entityType": "indexes",
+      "table": "picture"
     },
     {
       "columns": [

@@ -1,5 +1,7 @@
 import type { Author, Deed } from './types.ts'
 
+export const pictureFrom = ['own', 'google', 'letter'] as const
+
 type Known = Pick<Author, 'id' | 'kind' | 'account_id'>
 
 export const isSamePerson = (one: Known, other: Known): boolean =>

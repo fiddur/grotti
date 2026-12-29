@@ -27,6 +27,7 @@ import { newId } from '../tokens.ts'
 import { householdRun, householdSeen, householdsSeen, mustRunHousehold } from './access.ts'
 import { logChange } from './changes.ts'
 import { langOf } from './languages.ts'
+import { asPerson } from './people.ts'
 import { changingSight, logHousehold, logPeopleIn, logThings, tellToReadAgain } from './sight.ts'
 
 const membersOf = (db: Database, household_id: string) =>
@@ -34,6 +35,7 @@ const membersOf = (db: Database, household_id: string) =>
     .select({
       id: account.id,
       name: account.name,
+      picture: account.picture,
       role: member.role,
       joined_at: member.joined_at,
       paused_at: account.paused_at,
@@ -67,7 +69,7 @@ const described = (db: Database, { household: { id, name, measures }, role }: Se
   role,
   measures,
   members: membersOf(db, id).map((one) => ({
-    person: { id: one.id, name: one.name },
+    person: asPerson(one),
     role: one.role,
     joined_at: one.joined_at,
   })),
@@ -84,7 +86,7 @@ export const listHouseholds = (db: Database, viewer: Viewer): HouseholdSummary[]
       id,
       name,
       role,
-      people: membersOf(db, id).map((one) => ({ id: one.id, name: one.name })),
+      people: membersOf(db, id).map(asPerson),
       list_count:
         db
           .select({ lists: count() })

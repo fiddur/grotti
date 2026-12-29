@@ -1,6 +1,9 @@
 import type { ProviderDoor } from '@grotti/shared'
 
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+
+import type { Deps } from '../deps.ts'
 
 import { buildApp } from '../app.ts'
 import { account, identity } from '../db/schema.ts'
@@ -9,6 +12,7 @@ import { saveSecret, saveSettings } from '../services/settings.ts'
 import { openBrowser } from '../testing/browser.ts'
 import { testDeps } from '../testing/harness.ts'
 import { makeHousehold, makePerson } from '../testing/people.ts'
+import { pngOf } from '../testing/pictures.ts'
 import { createSignInService } from '../testing/sign-in-service.ts'
 
 const HOME = 'http://localhost:3000'
@@ -18,9 +22,13 @@ const services = {
   oidc: { issuer: 'https://id.example.org', client: 'own-client' },
 }
 
-const started = (key: 'google' | 'oidc' = 'oidc', takes?: Parameters<typeof createSignInService>[2]) => {
+const started = (
+  key: 'google' | 'oidc' = 'oidc',
+  takes?: Parameters<typeof createSignInService>[2],
+  overrides: Partial<Deps> = {},
+) => {
   const service = createSignInService(services[key].issuer, services[key].client, takes)
-  const deps = testDeps({}, { fetch: service.fetching })
+  const deps = testDeps({}, { fetch: service.fetching, ...overrides })
   saveSettings(deps.db, {
     address: HOME,
     google_on: true,
@@ -326,5 +334,130 @@ describe('signing in with another service', () => {
       google: true,
       oidc: null,
     })
+  })
+})
+
+describe('the picture of a Google account', () => {
+  const address = 'https://lh3.googleusercontent.com/a/elin=s96-c'
+  const elinAt = (picture: string | undefined) => ({
+    sub: 'elin',
+    email: 'elin@example.org',
+    name: 'Elin Ek',
+    ...(picture === undefined ? {} : { picture }),
+  })
+
+  const outside = () => {
+    const held: { content: Buffer; status: number; fails: boolean; asked: string[]; meanwhile: () => void } =
+      {
+        content: pngOf(256),
+        status: 200,
+        fails: false,
+        asked: [],
+        meanwhile: () => {},
+      }
+    const ask_outside: Deps['ask_outside'] = (url) => {
+      held.asked.push(url.href)
+      held.meanwhile()
+
+      return held.fails
+        ? Promise.reject(new Error('No way there'))
+        : Promise.resolve({ status: held.status, body: '', content: held.content })
+    }
+
+    return { held, ask_outside }
+  }
+
+  const connected = async (key: 'google' | 'oidc' = 'google') => {
+    const { held, ask_outside } = outside()
+    const all = started(key, undefined, { ask_outside })
+    const { service, asElin, go } = all
+    const me = async () => (await asElin.ask('GET', '/api/me')).body
+    service.knows(elinAt(address))
+    await go({ for: 'add', lang: 'sv' }, asElin)
+
+    return { ...all, held, me }
+  }
+
+  it('is saved on the server when Google is connected', async () => {
+    const { asElin, held, me } = await connected()
+    const { picture, google_picture } = await me()
+
+    expect(held.asked).toEqual(['https://lh3.googleusercontent.com/a/elin=s256-c'])
+    expect(picture).toEqual(expect.any(String))
+    expect(google_picture).toBe(picture)
+    expect((await asElin.ask('GET', `/api/pictures/${picture}`)).status).toBe(200)
+  })
+
+  it('comes to those who had connected before, the next time they sign in', async () => {
+    const { service, go, held, me } = await connected()
+    const { picture: first } = await me()
+    await go({ for: 'sign_in', lang: 'sv' })
+    expect((await me()).picture).toBe(first)
+
+    held.content = pngOf(200)
+    await go({ for: 'sign_in', lang: 'sv' })
+    const { picture: second } = await me()
+    expect(second).not.toBe(first)
+
+    service.knows(elinAt(undefined))
+    await go({ for: 'sign_in', lang: 'sv' })
+    expect((await me()).picture).toBe(second)
+  })
+
+  it('never stops anyone from signing in', async () => {
+    const { service, go, held, me, who } = await connected()
+    const { picture } = await me()
+    const signsIn = async () =>
+      expect(await who((await go({ for: 'sign_in', lang: 'sv' })).browser)).toBe('Elin Ek')
+
+    held.fails = true
+    await signsIn()
+    held.fails = false
+    held.status = 404
+    await signsIn()
+    held.status = 200
+    held.content = Buffer.from('<html>')
+    await signsIn()
+    service.knows(elinAt('not an address'))
+    await signsIn()
+
+    expect((await me()).picture).toBe(picture)
+  })
+
+  it('lets nobody in whose account is paused while it is fetched', async () => {
+    const { deps, go, held, me, who } = await connected()
+    const { id } = await me()
+    held.meanwhile = () =>
+      deps.db.update(account).set({ paused_at: deps.now().toISOString() }).where(eq(account.id, id)).run()
+    const { browser } = await go({ for: 'sign_in', lang: 'sv' })
+    deps.db.update(account).set({ paused_at: null }).where(eq(account.id, id)).run()
+
+    expect(await who(browser)).toBeUndefined()
+  })
+
+  it('goes when Google is disconnected', async () => {
+    const { asElin, deps, me } = await connected()
+    deps.db
+      .insert(identity)
+      .values({
+        provider: 'oidc:https://id.example.org/',
+        subject: 'elin',
+        account_id: (await me()).id,
+        created_at: deps.now().toISOString(),
+      })
+      .run()
+    const { sign_ins } = (await asElin.ask('GET', '/api/me/sign-ins')).body
+    const google = sign_ins.find((one: { kind: string }) => one.kind === 'google')
+    expect((await asElin.ask('DELETE', `/api/me/sign-ins/${google.id}`)).status).toBe(200)
+
+    expect(await me()).not.toHaveProperty('picture')
+    expect(await me()).not.toHaveProperty('google_picture')
+  })
+
+  it('is not asked for at another service', async () => {
+    const { held, me } = await connected('oidc')
+
+    expect(held.asked).toEqual([])
+    expect(await me()).not.toHaveProperty('picture')
   })
 })

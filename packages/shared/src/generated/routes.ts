@@ -2,6 +2,8 @@
 export const routes = {
   get_me: ['GET', '/api/me'],
   update_me: ['PATCH', '/api/me'],
+  set_picture: ['PUT', '/api/me/picture'],
+  choose_picture: ['PATCH', '/api/me/picture'],
   list_connected_apps: ['GET', '/api/me/apps'],
   get_app_options: ['GET', '/api/me/app-options'],
   update_connected_app: ['PATCH', '/api/me/apps/{app_id}'],

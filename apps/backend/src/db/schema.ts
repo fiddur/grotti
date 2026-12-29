@@ -1,8 +1,9 @@
 import type { FormerName, Item, Kept, LangName, Removal, Right, Thing } from '@grotti/shared'
 
-import { deeds, langs, listLangs } from '@grotti/shared'
+import { deeds, langs, listLangs, pictureFrom } from '@grotti/shared'
 import { sql } from 'drizzle-orm'
 import {
+  blob,
   check,
   foreignKey,
   index,
@@ -33,7 +34,23 @@ export const account = sqliteTable('account', {
   created_at: text('created_at').notNull(),
   last_here_at: text('last_here_at'),
   paused_at: text('paused_at'),
+  picture: text('picture'),
+  picture_from: text('picture_from', { enum: pictureFrom }).notNull().default('google'),
 })
+
+export const picture = sqliteTable(
+  'picture',
+  {
+    id: text('id').primaryKey(),
+    account_id: text('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    from: text('from', { enum: ['own', 'google'] }).notNull(),
+    type: text('type', { enum: ['image/jpeg', 'image/png'] }).notNull(),
+    content: blob('content', { mode: 'buffer' }).notNull(),
+  },
+  (table) => [uniqueIndex('picture_account_idx').on(table.account_id, table.from)],
+)
 
 export const session = sqliteTable(
   'session',

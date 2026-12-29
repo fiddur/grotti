@@ -16,6 +16,7 @@ import { authorOfAccount } from './authors.ts'
 import { keepChallenge, spendChallenge } from './challenges.ts'
 import { checkDoor, enterThrough } from './doors.ts'
 import { acceptInvite, workingInvite } from './invites.ts'
+import { askGooglePicture, saveGooglePicture } from './pictures.ts'
 import { addressToAsk, newVerifier, profileFrom, providerOf } from './providers.ts'
 import { accountWith, linkIdentity, noteIdentityUsed } from './ways.ts'
 
@@ -93,7 +94,7 @@ type Spent = NonNullable<ReturnType<typeof spendChallenge>>
 type ProblemPage = '/sign-in' | '/account' | '/join'
 
 export type Outcome =
-  | { account_id: string; starts_session: boolean; next: string }
+  | { account_id: string; starts_session: boolean; next: string; picture_failure?: unknown }
   | { problem: SignInProblem; page: ProblemPage; next?: string; failure?: unknown }
 
 const problemPages = { sign_in: '/sign-in', sign_up: '/sign-in', join: '/join', add: '/account' } as const
@@ -173,6 +174,34 @@ const arrive = (db: Database, kept: Kept, spent: Spent, profile: Profile, now: D
   return { account_id: id, starts_session: true, next: pageFor(kept, entered) }
 }
 
+const takePicture = async (
+  deps: Deps,
+  account_id: string,
+  { picture }: Profile,
+  now: Date,
+): Promise<{ picture_failure?: unknown }> => {
+  if (picture === null) return {}
+  const { db } = deps
+  const asked = await askGooglePicture(deps, picture).then(
+    (image) => ({ image }),
+    (picture_failure: unknown) => ({ picture_failure }),
+  )
+  if ('picture_failure' in asked) return asked
+  const { image } = asked
+
+  db.transaction(
+    () => {
+      const account = accountById(db, account_id)
+      if (account === undefined) return
+      const by = authorOfAccount(db, account).id
+      saveGooglePicture(db, account_id, image, { by, at: now.toISOString() })
+    },
+    { behavior: 'immediate' },
+  )
+
+  return {}
+}
+
 export const finishAsking = async (
   deps: Deps,
   key: ProviderKey,
@@ -203,11 +232,18 @@ export const finishAsking = async (
     const { verifier } = kept
     const profile = await profileFrom(deps, provider, { answer, state: spent.challenge, verifier })
 
-    return settle(db, page, () =>
+    const outcome = settle(db, page, () =>
       kept.door === 'add'
         ? addTo(db, spent, profile, signed_in_id, now.toISOString())
         : arrive(db, kept, spent, profile, now),
     )
+    if ('problem' in outcome) return outcome
+
+    const taken = await takePicture(deps, outcome.account_id, profile, now)
+    const account = accountById(db, outcome.account_id)
+    if (account === undefined || account.paused_at !== null) return { problem: 'paused', page: '/sign-in' }
+
+    return { ...outcome, ...taken }
   } catch (failure) {
     return { problem: 'provider_failed', ...back, failure }
   }

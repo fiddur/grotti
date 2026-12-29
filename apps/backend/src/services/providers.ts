@@ -116,12 +116,18 @@ const nameIn = (claim: unknown): string | null => {
   return name?.includes('@') ? null : name
 }
 
+const MOST_IN_ADDRESS = 2000
+
+const addressIn = (claim: unknown): string | null =>
+  typeof claim === 'string' && claim.length <= MOST_IN_ADDRESS && URL.canParse(claim) ? claim : null
+
 interface Claims {
   sub: string
   email?: unknown
   email_verified?: unknown
   name?: unknown
   preferred_username?: unknown
+  picture?: unknown
 }
 
 const profileIn = (provider: Provider, { sub, email, email_verified, ...claims }: Claims): Profile => ({
@@ -129,6 +135,7 @@ const profileIn = (provider: Provider, { sub, email, email_verified, ...claims }
   subject: sub,
   email: email_verified === false ? null : text(email),
   name: nameIn(claims.name) ?? nameIn(claims.preferred_username),
+  picture: provider.key === GOOGLE ? addressIn(claims.picture) : null,
 })
 
 const REFUSED_CLIENT = 401
@@ -192,5 +199,10 @@ export const profileFrom = async (
     ),
   )
 
-  return { ...said, email: said.email ?? more.email, name: said.name ?? more.name }
+  return {
+    ...said,
+    email: said.email ?? more.email,
+    name: said.name ?? more.name,
+    picture: said.picture ?? more.picture,
+  }
 }
