@@ -6,8 +6,8 @@ export const releases: Release[] = [
     date: '2026-12-29',
     notes: [
       {
-        sv: 'När du uppdaterar Androidappen över flera versioner står nyheterna under var sin version, med den senaste först. Förr stod alla under den senaste',
-        en: 'When you update the Android app across several versions, the news stands under each version, newest first. Before, all of it stood under the latest one',
+        sv: 'Uppdaterar du Androidappen flera versioner på en gång får varje versions nyheter en egen rubrik, med den senaste först. Det syns från och med nästa uppdatering. Förr stod allt under den senaste versionen',
+        en: 'When you update the Android app several versions at once, the news of each version gets a heading of its own, newest first. You will see it from the next update on. Before, all of it stood under the latest version',
       },
     ],
   },
