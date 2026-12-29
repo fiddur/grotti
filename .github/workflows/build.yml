@@ -158,6 +158,7 @@ jobs:
           if-no-files-found: error
 
   phone:
+    name: ${{ matrix.called }}
     needs: [tried, android]
     if: needs.tried.outputs.already != 'true'
     runs-on: ubuntu-latest
@@ -166,8 +167,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default, looks: light update }
-          - { api: 36, target: google_apis, looks: light dark wide update }
+          - { api: 26, target: default, looks: light update, called: phone-26 }
+          - { api: 36, target: google_apis, looks: light update, called: phone-36-light }
+          - { api: 36, target: google_apis, looks: dark, called: phone-36-dark }
+          - { api: 36, target: google_apis, looks: wide, called: phone-36-wide }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -202,7 +205,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: phone-${{ matrix.api }}
+          name: ${{ matrix.called }}
           path: |
             shots
             apps/android/app/build/reports/androidTests
