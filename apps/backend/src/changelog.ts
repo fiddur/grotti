@@ -17,6 +17,14 @@ export const releases: Release[] = [
         sv: 'I Androidappen kan du inte längre bli kvar som halvt inloggad när du öppnar en länk till en annan server just som en inloggning blir klar',
         en: 'In the Android app you can no longer end up half signed in when you open a link to another server just as a sign-in is finishing',
       },
+      {
+        sv: 'När en plats i skafferiet tas bort följer allt som fanns där med, också det som någon hade räknat när någon annan utan nät tog bort det',
+        en: 'When a place in the pantry is taken away, everything that was there is kept, also what somebody had counted when somebody else without a connection removed it',
+      },
+      {
+        sv: 'I Androidappen kommer kortet om vad som ligger i vagnen också när du öppnar en lista som just håller på att hämtas',
+        en: 'In the Android app the card about what is in the cart also comes when you open a list that is just being fetched',
+      },
     ],
   },
   {

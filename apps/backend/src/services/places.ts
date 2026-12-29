@@ -13,7 +13,7 @@ import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import { householdRun } from './access.ts'
 import { getHousehold } from './households.ts'
-import { forgetPlaceInHalves } from './joined.ts'
+import { forgetPlaceInHalves, movedFrom } from './joined.ts'
 import { logHousehold } from './sight.ts'
 import { changeThing, madeNext } from './writes.ts'
 
@@ -108,7 +108,7 @@ export const removePlace = (db: Database, call: SignedInCall, place_id: string, 
   const { household_id } = placeRun(db, call.viewer, place_id)
   forgetPlaceInHalves(db, madeNext(db, call), place_id)
   for (const { id } of thingsIn(db, place_id)) {
-    changeThing(db, call, id, { did: 'place_removed', place_id, added_id: newId() })
+    changeThing(db, call, id, { did: 'place_removed', place_id, added_id: movedFrom(place_id, id) })
   }
   db.delete(place).where(eq(place.id, place_id)).run()
   putInOrder(

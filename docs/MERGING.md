@@ -108,7 +108,8 @@ Removing, clearing and putting away are the same here.
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
   mark, and a later count settles it.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
-  it brings nothing back.
+  it brings nothing back. What someone did to the thing in that place still counts against a removal by someone who did
+  not know of it.
 - **Name, note and the other details:** each is by itself, and what was written last wins. So is the name in each
   language. An empty one that is written last takes it away.
 - **Every name that it was ever called** and is not called now is kept in `former_names`, also one that lost to a later one.

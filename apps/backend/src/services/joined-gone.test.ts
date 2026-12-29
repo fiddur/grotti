@@ -88,6 +88,20 @@ it('forgets that one of three was used up, when it is removed', async () => {
   expect(await mark()).toBe(null)
 })
 
+it('does not use up what is brought back, when the other had been removed before it', async () => {
+  const pantry = await openPantry()
+  const { ask, elin, maja, idOf, late, left, mark, mergeInto } = pantry
+  await mergeInto('Milk')
+  const mjolk = { thing_id: idOf('Mjölk') }
+  await ask(elin, 'set_stock', { ...mjolk, ...nowhere, level: 'some', ...litres(5), ...late(1) })
+  await ask(elin, 'remove_thing', { ...mjolk, ...late(2) })
+  await ask(maja, 'remove_thing', { thing_id: idOf('Milk'), ...late(3) })
+  await ask(maja, 'use_up', { ...mjolk, ...nowhere, ...late(4) })
+  await ask(elin, 'restore_thing', mjolk)
+  expect(await left()).toEqual({ nowhere: '10 l' })
+  expect(await mark()).toBe(null)
+})
+
 it('forgets that one was used up, when whoever counted it uses it up too', async () => {
   const pantry = await openPantry()
   const { ask, elin, idOf, late, left, mark, mergeInto } = pantry
@@ -174,55 +188,137 @@ it('does not show that one was used up, when somebody who knew has counted since
   expect(await mark()).toBe(null)
 })
 
-const openWithPlace = async () => {
+const openWithPlace = async (all: readonly Name[] = ['Mjölk', 'Milk'], there: readonly Name[] = ['Milk']) => {
   const home = openHome()
-  const { ask, maja, household_id, list_id, add, have, itemCalled, mergeInPantry, place, thingCalled } = home
+  const { ask, elin, maja, household_id, list_id, add, have, items, mergeInPantry, place, stockOf, things } =
+    home
   const place_id = await place('Kylen')
-  await have({ name: 'Mjölk', stock: [litres(100)] }, { name: 'Milk', stock: [{ place_id, ...litres(10) }] })
-  await add({ name: 'Milk' })
-  const { id: thing_id } = await thingCalled('Milk')
-  const { id: item_id } = await itemCalled('Milk')
+  await have(
+    ...all.map((name) => ({
+      name,
+      stock: [{ ...(there.includes(name) ? { place_id } : {}), ...litres(amounts[name]) }],
+    })),
+  )
+  await add(...all.map((name) => ({ name })))
+  const found = await things()
+  const rows = await items()
+  const on = (name: Name) => ({ thing_id: only(found.filter((one) => one.name === name)).id })
   const { seen } = await ask(maja, 'get_pantry', { household_id })
-  await mergeInPantry(['Mjölk', 'Milk'])
+  const late = lateSince(seen)
+  for (const name of all.slice(1)) await mergeInPantry(['Mjölk', name])
 
-  return { ...home, item_id, late: lateSince(seen), list_id, place_id, thing_id }
+  return {
+    ...home,
+    late,
+    on,
+    place_id,
+    commentOn: (name: Name, minutes: number) =>
+      ask(elin, 'add_comment', { ...on(name), text: 'Lactose free', ...late(minutes) }),
+    putAway: (name: Name, minutes: number) => {
+      const { id: item_id } = only(rows.filter((one) => one.name === name))
+
+      return ask(elin, 'put_away', { list_id, items: [{ item_id, ...litres(5) }], ...late(minutes) })
+    },
+    remove: (name: Name, minutes: number) => ask(maja, 'remove_thing', { ...on(name), ...late(minutes) }),
+    removePlace: () => ask(elin, 'remove_place', { place_id }),
+    left: async () => {
+      const all_left = await things()
+
+      return all_left.length === 0 ? null : stockOf(only(all_left)).nowhere
+    },
+    mark: async () => only(await things()).kept?.removal.by.name ?? null,
+  }
 }
 
-it.each<[string, string, (home: Awaited<ReturnType<typeof openWithPlace>>) => Promise<unknown>]>([
-  [
-    'writes a comment',
-    '110 l',
-    async ({ ask, elin, thing_id, late }) => ask(elin, 'add_comment', { thing_id, text: 'x', ...late(3) }),
-  ],
-  [
-    'puts it away',
-    '115 l',
-    async ({ ask, elin, item_id, list_id, late }) =>
-      ask(elin, 'put_away', { list_id, items: [{ item_id, ...litres(5) }], ...late(3) }),
-  ],
+type WithPlace = Awaited<ReturnType<typeof openWithPlace>>
+
+it.each<[string, string, (home: WithPlace) => Promise<unknown>]>([
+  ['writes a comment', '110 l', async ({ commentOn }) => commentOn('Milk', 3)],
+  ['puts it away', '115 l', async ({ putAway }) => putAway('Milk', 3)],
 ])('brings back what was in a place that is gone, when somebody %s', async (_, expected, change) => {
   const home = await openWithPlace()
-  const { ask, elin, maja, late, place_id, stockOf, thing_id, things } = home
-  await ask(maja, 'remove_thing', { thing_id, ...late(1) })
-  await ask(elin, 'remove_place', { place_id })
-  expect(stockOf(only(await things()))).toEqual({ nowhere: '100 l' })
+  await home.remove('Milk', 1)
+  await home.removePlace()
+  expect(await home.left()).toBe('100 l')
 
   await change(home)
-  const back = only(await things())
-  expect(stockOf(back)).toEqual({ nowhere: expected })
-  expect(back.kept?.removal.by.name).toBe('Maja Ek')
+  expect(await home.left()).toBe(expected)
+  expect(await home.mark()).toBe('Maja Ek')
+})
+
+it.each<[string, string, Name[], (home: WithPlace) => Promise<unknown>]>([
+  ['the one that was there is put away', '15 l', ['Milk'], async ({ putAway }) => putAway('Milk', 4)],
+  [
+    'both were there and one is put away',
+    '105 l',
+    ['Mjölk', 'Milk'],
+    async ({ putAway }) => putAway('Mjölk', 4),
+  ],
+  [
+    'both get a comment',
+    '110 l',
+    ['Mjölk', 'Milk'],
+    async ({ commentOn }) => {
+      await commentOn('Milk', 4)
+      await commentOn('Mjölk', 5)
+    },
+  ],
+  [
+    'it is brought back by somebody who knew, before it is put away',
+    '15 l',
+    ['Milk'],
+    async ({ ask, elin, on, putAway }) => {
+      await ask(elin, 'restore_thing', on('Mjölk'))
+      await putAway('Milk', 4)
+    },
+  ],
+])(
+  'counts once what was in a place that is gone, when both were removed and %s',
+  async (_, expected, there, change) => {
+    const home = await openWithPlace(['Mjölk', 'Milk'], there)
+    await home.remove('Mjölk', 1)
+    await home.remove('Milk', 2)
+    await home.removePlace()
+    expect(await home.left()).toBe(null)
+
+    await change(home)
+    expect(await home.left()).toBe(expected)
+  },
+)
+
+it('counts once what each of three had in a place that is gone, when all are brought back', async () => {
+  const { commentOn, left, remove, removePlace } = await openWithPlace(names, ['Milk', 'Leche'])
+  await remove('Mjölk', 1)
+  await remove('Leche', 2)
+  await remove('Milk', 3)
+  await removePlace()
+  await commentOn('Leche', 4)
+  expect(await left()).toBe('1 l')
+  await commentOn('Milk', 5)
+  expect(await left()).toBe('11 l')
+  await commentOn('Mjölk', 6)
+  expect(await left()).toBe('111 l')
+})
+
+it('keeps what somebody had counted in a place, when the place is taken away', async () => {
+  const { ask, elin, late, left, mark, on, place_id, remove, removePlace } = await openWithPlace()
+  await ask(elin, 'set_stock', { ...on('Milk'), place_id, level: 'some', ...litres(20), ...late(1) })
+  await remove('Milk', 2)
+  await removePlace()
+  expect(await left()).toBe('120 l')
+  expect(await mark()).toBe('Maja Ek')
 })
 
 it('has no mark for a place that is gone', async () => {
-  const { ask, elin, maja, late, place_id, stockOf, thing_id, things } = await openWithPlace()
-  await ask(elin, 'set_stock', { thing_id, place_id, level: 'some', ...litres(20), ...late(1) })
-  await ask(maja, 'use_up', { thing_id, place_id, ...late(2) })
-  await ask(elin, 'remove_thing', { thing_id, ...late(3) })
-  await ask(elin, 'remove_place', { place_id })
-  await ask(elin, 'restore_thing', { thing_id, ...late(4) })
-  const back = only(await things())
-  expect(back.kept).toBe(null)
-  expect(stockOf(back)).toEqual({ nowhere: '120 l' })
+  const { ask, elin, maja, late, left, mark, on, place_id, removePlace } = await openWithPlace()
+  const milk = { ...on('Milk'), place_id }
+  await ask(elin, 'set_stock', { ...milk, level: 'some', ...litres(20), ...late(1) })
+  await ask(maja, 'use_up', { ...milk, ...late(2) })
+  await ask(elin, 'remove_thing', { ...on('Milk'), ...late(3) })
+  await removePlace()
+  await ask(elin, 'restore_thing', { ...on('Milk'), ...late(4) })
+  expect(await mark()).toBe(null)
+  expect(await left()).toBe('120 l')
 })
 
 it('does not bring back the row that somebody removed themself, when they add it again', async () => {
