@@ -58,7 +58,11 @@ class TourTest {
     private fun Hands.cancel() = press(hasText(say(R.string.cancel)) and hasAnyAncestor(isDialog()))
 
     private fun down(text: String) {
-        runCatching { rule.onAllNodes(hasText(text)).onFirst().performScrollTo() }
+        try {
+            rule.onAllNodes(hasText(text)).onFirst().performScrollTo()
+        } catch (missing: AssertionError) {
+            println("Not scrolled to $text: ${missing.message}")
+        }
     }
 
     /** Opens a page, takes its picture and goes back, and goes on with the next one whatever happens. */
