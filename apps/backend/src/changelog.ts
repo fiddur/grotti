@@ -30,8 +30,8 @@ export const releases: Release[] = [
         en: 'If the server has been away for a while with Grotti open, what you have ticked off is sent within a quarter of a minute after it is back. Before, it could take a whole minute',
       },
       {
-        sv: 'Om två personer markerar samma vara som slut, och någon lägger in mer av den däremellan, finns det som lades in kvar. Förr kunde det försvinna om den ena var utan nät',
-        en: 'If two people mark the same thing as out, and somebody puts in more of it in between, what was put in stays. Before, it could disappear if one of the two was without a connection',
+        sv: 'Om två personer markerar samma vara som slut, och någon lägger in mer av den däremellan utan att den andra ser det, finns det som lades in kvar. Förr kunde det försvinna',
+        en: 'If two people mark the same thing as out, and somebody puts in more of it in between without the other seeing it, what was put in stays. Before, it could disappear',
       },
     ],
   },
