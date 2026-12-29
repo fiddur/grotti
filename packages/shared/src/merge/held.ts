@@ -125,10 +125,18 @@ type Removed = Pick<Held, 'touches' | 'removals'>
 const isUnhindered = ({ touches }: Removed, removal: Removal): boolean =>
   clashing(touches, removal).length === 0
 
-const inForce = (held: Removed, removals: readonly Removal[]): Removal | null =>
-  removals.some((removal) => isUnhindered(held, removal)) ? lastOf(removals) : null
+const removalOfAll = (held: Removed): Removal | null => {
+  const whole = held.removals.filter(isWhole)
 
-const removalOfAll = (held: Removed): Removal | null => inForce(held, held.removals.filter(isWhole))
+  return whole.some((removal) => isUnhindered(held, removal)) ? lastOf(whole) : null
+}
+
+export const usedUpIn = (held: Removed, place_id: string | null): Removal | null =>
+  lastOf(
+    held.removals.filter(
+      (removal) => !isWhole(removal) && removal.place_id === place_id && isUnhindered(held, removal),
+    ),
+  )
 
 export const goneSince = (held: Removed): number =>
   Math.min(
@@ -137,17 +145,14 @@ export const goneSince = (held: Removed): number =>
       .map(({ seq }) => seq),
   )
 
-const isInForce = (held: Removed, removal: Removal): boolean =>
-  inForce(
-    held,
-    held.removals.filter((other) => isSameScope(other, removal)),
-  ) !== null
+export const isInForce = (held: Removed, removal: Removal): boolean => {
+  if (isWhole(removal)) return removalOfAll(held) !== null
+  const used_up = usedUpIn(held, removal.place_id)
 
-export const usedUpIn = (held: Removed, place_id: string | null): Removal | null =>
-  inForce(
-    held,
-    held.removals.filter((removal) => !isWhole(removal) && removal.place_id === place_id),
+  return (
+    used_up !== null && clashing(held.touches, removal).every(({ at }) => compareTimes(at, used_up.at) <= 0)
   )
+}
 
 export const removalOf = (made: Made, did: Deed, place_id: string | null = null): Removal => ({
   ...made,

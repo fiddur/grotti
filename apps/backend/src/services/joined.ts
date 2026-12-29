@@ -5,6 +5,7 @@ import {
   emptyStock,
   goneSince,
   hasId,
+  isInForce,
   isSameName,
   isTakenByOther,
   knows,
@@ -26,7 +27,7 @@ import type { OnList, Sides } from './joining.ts'
 import { joinedItems, joinedThings } from '../db/schema.ts'
 import { lastSeq } from './changes.ts'
 import { boughtForNeedsOf, homeOf } from './items.ts'
-import { isGone, nextTimesOf, onListOfBoth, stockOfBoth } from './joining.ts'
+import { isGone, nextTimesOf, onListOfBoth, stockOfBoth, withoutUsedUp } from './joining.ts'
 import { needAgain } from './need-again.ts'
 import { isLasting, isMore } from './placing.ts'
 import { readThings, thingIdOf } from './things.ts'
@@ -243,9 +244,7 @@ const isIn = (removals: readonly Removal[], { seq }: Removal): boolean =>
 const marksOf = (half: Row): Removal[] => (isGone(half) ? [] : half.removals.filter(isWhole))
 
 const usedUpMarksOf = (half: Row): Removal[] =>
-  isGone(half)
-    ? []
-    : half.removals.filter((removal) => !isWhole(removal) && usedUpIn(half, removal.place_id) === null)
+  isGone(half) ? [] : half.removals.filter((removal) => !isWhole(removal) && !isInForce(half, removal))
 
 const removalsOnto = (
   before: Sides<Row>,
@@ -330,10 +329,20 @@ const isSameStock = (one: Stock, other: Stock): boolean =>
   JSON.stringify(one.added.map(({ id, amount, unit }) => [id, amount, unit])) ===
     JSON.stringify(other.added.map(({ id, amount, unit }) => [id, amount, unit]))
 
-const isCountedSince = (before: Stock, now: Thing): boolean => {
-  const { place_id } = before
+const isCountedAs = (before: Stock, now: Thing): boolean =>
+  countOf(before) === countOf(stockIn(now.stock, before.place_id))
 
-  return countOf(before) !== countOf(stockIn(now.stock, place_id)) || usedUpIn(now, place_id) !== null
+const isCountedSince = (before: Stock, now: Thing, usual = now): boolean => {
+  const { place_id } = before
+  const isBack =
+    usedUpIn(usual, place_id) === null &&
+    usual.removals.some((removal) => removal.did === 'used_up' && removal.place_id === place_id)
+
+  return (
+    !isCountedAs(before, now) ||
+    stockIn(now.stock, place_id).used_up !== null ||
+    (usedUpIn(now, place_id) !== null && !isBack)
+  )
 }
 
 type Where = Pick<Stock, 'spot' | 'spot_at'>
@@ -356,7 +365,9 @@ const stockOnto = (
     const whole = stockIn(usual.stock, place_id)
     const isLeft = is.some((one) => one.place_id === place_id)
     const { spot, spot_at } = isLeft && current.spot === before.spot ? after : whole
-    if (isCountedSince(before, now)) return [whenCountedSince(deed, current, whole, { spot, spot_at })]
+    if (isCountedSince(before, now, usual)) {
+      return [whenCountedSince(deed, withoutUsedUp(now)(current), whole, { spot, spot_at })]
+    }
     if (isSameStock(before, after)) return [{ ...current, spot, spot_at }]
     const since = current.added.filter(({ id }) => !before.added.some((one) => one.id === id))
 
@@ -375,7 +386,7 @@ const isUsedUpInHalf = (
   now: Thing,
   place_id: string | null,
 ): boolean =>
-  isStillAsJoined(was, now, place_id) &&
+  isCountedAs(stockIn(was, place_id), now) &&
   (isTakenIn(half, made) || stockIn(half.stock, place_id).level === 'out')
 
 const stockWith = (both: Sides<Thing>, side: Side): Stock[] =>

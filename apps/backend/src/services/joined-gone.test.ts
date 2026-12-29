@@ -1,8 +1,10 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { Deps } from '../deps.ts'
 
+import { member } from '../db/schema.ts'
 import { only, openHome } from '../testing/home.ts'
+import { makePerson } from '../testing/people.ts'
 
 const litres = (amount: number) => ({ amount, unit: 'l' })
 
@@ -119,6 +121,21 @@ it('does not use up what is brought back, when the other had been removed before
   await ask(elin, 'restore_thing', mjolk)
   expect(await left()).toEqual({ nowhere: '10 l' })
   expect(await mark()).toBe(null)
+})
+
+it('shows that one of two was used up again, when somebody had put more in between', async () => {
+  const pantry = await openPantry()
+  const { ask, elin, maja, idOf, late, left, list_id, mark, mergeInto, rowOf } = pantry
+  await mergeInto('Milk')
+  const milk = { thing_id: idOf('Milk'), ...nowhere }
+  await ask(elin, 'use_up', { ...milk, ...late(1) })
+  await ask(maja, 'put_away', { list_id, items: [{ item_id: rowOf('Milk'), ...litres(4) }], ...late(2) })
+  expect(await left()).toEqual({ nowhere: '104 l' })
+  expect(await mark()).toBe(null)
+
+  await ask(elin, 'use_up', { ...milk, ...late(3) })
+  expect(await left()).toEqual({ nowhere: '104 l' })
+  expect(await mark()).toBe('Elin Ek used_up')
 })
 
 it('forgets that one was used up, when whoever counted it uses it up too', async () => {
@@ -417,7 +434,7 @@ it.each<[string, Name, Name]>([
   },
 )
 
-it.each<[string, (home: WithPlace, clock: { at: number }) => Promise<unknown>]>([
+describe.each<[string, (home: WithPlace, clock: { at: number }) => Promise<unknown>]>([
   ['a place has been taken away', async ({ removePlace }) => removePlace()],
   [
     'somebody who had not seen that has put in more',
@@ -429,20 +446,63 @@ it.each<[string, (home: WithPlace, clock: { at: number }) => Promise<unknown>]>(
       await ask(maja, 'put_away', { list_id, items: [{ item_id, ...litres(10) }], change })
     },
   ],
-])('does not bring back what somebody who knew has used up, when %s', async (_, change) => {
-  const clock = { at: Date.now() }
-  const home = await openWithPlace(['Mjölk', 'Milk'], ['Milk'], ['Milk'], { now: () => new Date(clock.at) })
-  const { ask, elin, late, left, on, putAway } = home
-  await ask(elin, 'set_stock', { ...on('Milk'), ...nowhere, level: 'some', ...litres(1), ...late(1) })
-  clock.at += 120_000
-  await ask(elin, 'use_up', { ...on('Mjölk'), ...nowhere })
-  expect(await left()).toBe('out')
+])('what somebody who knew has used up, when %s', (_, putMore) => {
+  const usedUp = async () => {
+    const clock = { at: Date.now() }
+    const home = await openWithPlace(['Mjölk', 'Milk'], ['Milk'], ['Milk'], {
+      now: () => new Date(clock.at),
+    })
+    const { ask, db, deps, elin, household_id, late, left, on } = home
+    const olle = makePerson(deps, 'Olle Ek')
+    db.insert(member)
+      .values({ household_id, account_id: olle.id, role: 'member', joined_at: later(0) })
+      .run()
+    await ask(elin, 'set_stock', { ...on('Milk'), ...nowhere, level: 'some', ...litres(1), ...late(1) })
+    clock.at += 180_000
+    await ask(olle, 'use_up', { ...on('Mjölk'), ...nowhere })
+    expect(await left()).toBe('out')
 
-  clock.at += 60_000
-  await change(home, clock)
-  expect(await left()).toBe('10 l')
-  await putAway('Milk', 5)
-  expect(await left()).toBe('15 l')
+    clock.at += 60_000
+    await putMore(home, clock)
+    expect(await left()).toBe('10 l')
+
+    return home
+  }
+
+  it.each<[string, string, (home: WithPlace) => Promise<unknown>]>([
+    ['puts it away', '15 l', async ({ putAway }) => putAway('Milk', 5)],
+    [
+      'counts it',
+      '10 l',
+      async ({ ask, elin, late, on }) =>
+        ask(elin, 'set_stock', { ...on('Milk'), ...nowhere, level: 'some', ...litres(3), ...late(5) }),
+    ],
+    [
+      'uses it up',
+      '10 l',
+      async ({ ask, elin, late, on }) => ask(elin, 'use_up', { ...on('Milk'), ...nowhere, ...late(5) }),
+    ],
+    [
+      'moves it',
+      '10 l',
+      async ({ ask, elin, late, on, place }) => {
+        const to_place_id = await place('Skafferi')
+        await ask(elin, 'move_stock', { ...on('Milk'), from_place_id: null, to_place_id, ...late(5) })
+      },
+    ],
+  ])('does not come back, when somebody who did not know %s', async (__, expected, change) => {
+    const home = await usedUp()
+    await change(home)
+    expect(await home.left()).toBe(expected)
+    expect(await home.mark()).toBe(null)
+  })
+
+  it('is there with the mark, when somebody had counted one of the two before that', async () => {
+    const { ask, elin, late, left, mark, on } = await usedUp()
+    await ask(elin, 'set_stock', { ...on('Milk'), ...nowhere, level: 'some', ...litres(3), ...late(2) })
+    expect(await left()).toBe('113 l')
+    expect(await mark()).toBe('Olle Ek')
+  })
 })
 
 it('keeps what somebody had counted in a place, when the place is taken away', async () => {

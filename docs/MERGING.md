@@ -106,7 +106,8 @@ Removing, clearing and putting away are the same here.
   given with the move, or else the one it had there.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
-  mark, and a later count settles it.
+  mark, and a later count settles it. If two people use it up, and only the later one did not know of something that was
+  put in between, what was put in is there with the mark.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back. What someone did to the thing in that place still counts against a removal by someone who did
   not know of it.

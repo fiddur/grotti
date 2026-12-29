@@ -110,12 +110,18 @@ private fun lastOf(removals: List<Removal>): Removal? = removals.sortedWith(last
 
 private fun Held.isUnhindered(removal: Removal): Boolean = clashingWith(removal).isEmpty()
 
-private fun Held.inForce(among: List<Removal>): Removal? = if (among.any(::isUnhindered)) lastOf(among) else null
-
-private fun Held.isInForce(removal: Removal): Boolean = inForce(removals.filter(removal::hasSameScope)) != null
+private fun Held.removalOfAll(): Removal? =
+    removals.filter { it.isWhole }.let { whole -> if (whole.any(::isUnhindered)) lastOf(whole) else null }
 
 internal fun Held.usedUpIn(placeId: String?): Removal? =
-    inForce(removals.filter { !it.isWhole && it.placeId == placeId })
+    lastOf(removals.filter { !it.isWhole && it.placeId == placeId && isUnhindered(it) })
+
+private fun Held.isInForce(removal: Removal): Boolean {
+    if (removal.isWhole) return removalOfAll() != null
+    val usedUp = usedUpIn(removal.placeId) ?: return false
+
+    return clashingWith(removal).all { compareTimes(it.at, usedUp.at) <= 0 }
+}
 
 internal fun removalOf(made: Made, did: Deed, placeId: String? = null) =
     Removal(made.seq, made.seen, made.by, made.at, did, placeId)
@@ -136,7 +142,7 @@ private fun Held.heldBack(): Removal? {
 }
 
 private fun Held.marked(): Held {
-    val removed = inForce(removals.filter { it.isWhole })
+    val removed = removalOfAll()
     val removal = if (removed == null) heldBack() else null
 
     return copy(removed = removed, kept = removal?.let { Kept(it, lastOfEach(clashingWith(it))) })
