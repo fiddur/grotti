@@ -17,11 +17,13 @@ class AddedMeanwhileTest {
 
     private fun byOlle(id: String, also: List<String> = emptyList()) = item(id, also = also).copy(addedBy = olle)
     private fun Item.ticked() = copy(ticks = listOf(Tick(2, elin, later)))
-    private fun shown(vararg items: Item) = ShownList(list("week"), emptyList(), items.toList())
+    private fun shown(vararg items: Item) = ShownList(list("week"), emptyList(), items.toList(), seen = items.maxOfOrNull { it.seq } ?: 0)
     private fun AddedMeanwhile.with(vararg items: Item) = with(shown(*items), elin)
 
     private fun Item.touched(by: Author, did: Deed) =
-        copy(seq = 3, touches = listOf(Touch(3, by, later, did, null, null, null, null)))
+        copy(seq = 3, touches = listOf(touch(3, by, did)))
+
+    private fun touch(seq: Long, by: Author, did: Deed) = Touch(seq, by, later, did, null, null, null, null)
 
     private fun AddedMeanwhile.ids() = untold.map { it.id }
 
@@ -85,6 +87,26 @@ class AddedMeanwhileTest {
         assertEquals(emptyList(), inCart.with(again.copy(addedBy = olle).touched(elin, Deed.AMOUNT)).untold)
         val eggs = byOlle("eggs").copy(alsoIds = listOf("more")).touched(elin, Deed.ADDED)
         assertEquals(listOf(Untold("eggs", olle)), opened.with(milk, byOlle("eggs")).with(milk, eggs).untold)
+    }
+
+    @Test
+    fun `tells of what came before an own change that was answered first`() {
+        val again = item("milk", also = listOf("more")).copy(touches = listOf(touch(4, olle, Deed.ADDED)))
+        val rice = item("rice")
+        val before = shown(milk.ticked(), rice).copy(seen = 2)
+        val answered = before.copy(items = listOf(milk.ticked(), rice.copy(seq = 5).ticked()))
+        val read = answered.copy(items = listOf(again, rice.copy(seq = 5).ticked()), seen = 5)
+        assertEquals(listOf(Untold("milk", olle)), before.lookedAtSince(NOON).with(answered, elin).with(read, elin).untold)
+    }
+
+    @Test
+    fun `tells who brought it back, not who added it first`() {
+        val back = item("milk").copy(touches = listOf(touch(1, elin, Deed.ADDED), touch(3, olle, Deed.ADDED)))
+        assertEquals(listOf(Untold("milk", olle)), shown(item("rice")).lookedAtSince(NOON).with(back).untold)
+        val anna = olle.copy(id = "anna", name = "Anna", accountId = "anna")
+        val commented = item("milk", also = listOf("more"))
+            .copy(touches = listOf(touch(3, olle, Deed.AMOUNT), touch(4, anna, Deed.COMMENTED)))
+        assertEquals(listOf(Untold("milk", olle)), inCart.with(commented).untold)
     }
 
     @Test

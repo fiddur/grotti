@@ -11,13 +11,13 @@ data class Untold(val id: String, val by: Author)
 
 /**
  * What others have added to a list that someone shops from since [beganAt]. [known] are the ids of all that has been on it
- * while they looked, [left] of what there was to get when they last looked, and [seq] the last change they had then. The web
- * does the same.
+ * while they looked, [left] of what there was to get when they last looked, and [seen] the last change that had been read
+ * then, which the answer to what they do themself does not alter. The web does the same.
  */
 @Serializable
 data class AddedMeanwhile(
     val beganAt: String,
-    val seq: Long,
+    val seen: Long,
     val known: Set<String>,
     val left: Set<String>,
     val untold: List<Untold> = emptyList(),
@@ -30,7 +30,6 @@ data class AddedMeanwhile(
         val now = shown.lookedAtSince(beganAt)
 
         return now.copy(
-            seq = maxOf(seq, now.seq),
             known = known + now.known,
             untold = shown.items.filter { it.isToGet(beganAt) }.mapNotNull { item ->
                 val by = untold.find { it.id in item.ids }?.by
@@ -42,19 +41,14 @@ data class AddedMeanwhile(
 
     fun told(): AddedMeanwhile = copy(untold = emptyList())
 
-    private fun whoAdded(item: Item, shown: ShownList): Author? = when {
-        item.ids.any(left::contains) -> null
-        item.ids.any(known::contains) -> whoCameBackWith(item)
-        else -> item.adderOn(shown.list)
-    }
-
     /** What was in the cart and is added again gets another id, but not what an app needs more of. */
-    private fun whoCameBackWith(item: Item): Author? {
-        val since = item.touches.filter { it.seq > seq }.sortedByDescending { it.seq }
-        if (item.ids.all(known::contains) && since.none { it.did == Deed.NEEDS }) return null
-        val last = since.find { it.did == Deed.ADDED || it.did == Deed.NEEDS } ?: since.firstOrNull()
+    private fun whoAdded(item: Item, shown: ShownList): Author? {
+        val since = item.touches.filter { it.seq > seen }.sortedByDescending { it.seq }
+        val isKnown = item.ids.all(known::contains) && since.none { it.did == Deed.NEEDS }
+        if (isKnown || item.ids.any(left::contains)) return null
+        val last = since.find { it.did == Deed.ADDED || it.did == Deed.NEEDS } ?: since.find { it.did == Deed.AMOUNT }
 
-        return last?.doneBy ?: item.addedBy
+        return (last?.doneBy ?: item.addedBy).adding(shown.list)
     }
 }
 
@@ -62,10 +56,10 @@ private val Item.ids get() = alsoIds + id
 
 private fun Item.isToGet(beganAt: String) = isLeft && kept == null && !isPutOff(beganAt)
 
-/** Nothing of what is there when someone starts to look has to be told. What has not been sent has no number of its own yet. */
+/** Nothing of what is there when someone starts to look has to be told. */
 fun ShownList.lookedAtSince(beganAt: String) = AddedMeanwhile(
     beganAt,
-    items.filter { it.id !in unsent }.maxOfOrNull { it.seq } ?: 0,
+    seen,
     items.flatMap { it.ids }.toSet(),
     items.filter { it.isToGet(beganAt) }.flatMap { it.ids }.toSet(),
 )

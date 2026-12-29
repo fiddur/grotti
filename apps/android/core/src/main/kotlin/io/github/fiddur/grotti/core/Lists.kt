@@ -32,6 +32,7 @@ data class ShownList(
     val unsent: Set<String> = emptySet(),
     val boughtBefore: List<String> = emptyList(),
     val hasRead: Boolean = true,
+    val seen: Long = 0,
 ) {
     fun item(id: String): Item? = items.find { it.hasId(id) }
 }
@@ -73,7 +74,7 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone), copy.hasRead(id))
+            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone), copy.hasRead(id), copy.seen)
         }
     }
 

@@ -16,7 +16,7 @@ export interface Untold {
 
 export interface AddedMeanwhile {
   began_at: string
-  seq: number
+  seen: number
   known: ReadonlySet<string>
   left: ReadonlySet<string>
   untold: readonly Untold[]
@@ -26,34 +26,24 @@ const idsOf = ({ id, also_ids }: Item): string[] => [id, ...also_ids]
 
 const isAdding = ({ did }: Touch): boolean => did === 'added' || did === 'needs'
 
-const whoCameBackWith = (item: Item, before: AddedMeanwhile): Author | undefined => {
-  const isKnown = idsOf(item).every((id) => before.known.has(id))
-  const since = item.touches
-    .filter(({ seq }) => seq > before.seq)
-    .toSorted((one, other) => other.seq - one.seq)
-  if (isKnown && !since.some(({ did }) => did === 'needs')) return undefined
-  const last = since.find(isAdding) ?? since[0]
-
-  return last === undefined ? item.added_by : doerOf(last)
-}
-
 const whoAddedSince = (item: Item, { list }: ShownList, before: AddedMeanwhile): Author | undefined => {
-  if (idsOf(item).some((id) => before.left.has(id))) return undefined
+  const ids = idsOf(item)
+  if (ids.some((id) => before.left.has(id))) return undefined
+  const since = item.touches
+    .filter(({ seq }) => seq > before.seen)
+    .toSorted((one, other) => other.seq - one.seq)
+  if (ids.every((id) => before.known.has(id)) && !since.some(({ did }) => did === 'needs')) return undefined
+  const last = since.find(isAdding) ?? since.find(({ did }) => did === 'amount')
 
-  return idsOf(item).some((id) => before.known.has(id))
-    ? whoCameBackWith(item, before)
-    : adderOf(item.added_by, list.fed_by)
+  return adderOf(last === undefined ? item.added_by : doerOf(last), list.fed_by)
 }
-
-const lastSeqIn = ({ items, unsent }: ShownList): number =>
-  Math.max(0, ...items.filter(({ id }) => !unsent.has(id)).map(({ seq }) => seq))
 
 export const whoAdded = (here: Pick<Here, 'me' | 'say'>, by: Author): string =>
   isMe(here, by) && by.through !== null ? by.through : nameOf(here, by)
 
 export const addedMeanwhile = (
   before: AddedMeanwhile | undefined,
-  here: Pick<Here, 'me'>,
+  here: { me: Here['me']; copy: Pick<Here['copy'], 'seen'> },
   shown: ShownList,
   began_at: string | undefined,
 ): AddedMeanwhile | undefined => {
@@ -62,8 +52,8 @@ export const addedMeanwhile = (
   const ids = items.flatMap(idsOf)
   const toGet = items.filter((item) => isLeft(item) && item.kept === null && !isPutOff(item, began_at))
   const left = new Set(toGet.flatMap(idsOf))
-  const seq = lastSeqIn(shown)
-  if (before?.began_at !== began_at) return { began_at, seq, known: new Set(ids), left, untold: [] }
+  const { seen } = here.copy
+  if (before?.began_at !== began_at) return { began_at, seen, known: new Set(ids), left, untold: [] }
   const untold = toGet.flatMap((item): Untold[] => {
     const told_of = before.untold.find(({ id }) => idsOf(item).includes(id))
     if (told_of !== undefined) return [{ id: item.id, by: told_of.by }]
@@ -73,5 +63,5 @@ export const addedMeanwhile = (
     return isOwn ? [] : [{ id: item.id, by }]
   })
 
-  return { began_at, seq: Math.max(before.seq, seq), known: new Set([...before.known, ...ids]), left, untold }
+  return { began_at, seen, known: new Set([...before.known, ...ids]), left, untold }
 }

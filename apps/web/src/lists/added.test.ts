@@ -19,6 +19,7 @@ const elin: Me = {
   rights: [],
 }
 const olle = authorOf({ id: 'olle', name: 'Olle' })
+const maja = authorOf({ id: 'maja', name: 'Maja' })
 
 const list: ListSummary = {
   id: 'list',
@@ -69,13 +70,19 @@ const BEGAN = at(0)
 const milk = added('milk', olle)
 const bread = added('bread', olle)
 
-const follow = (...looks: Item[][]): AddedMeanwhile | undefined =>
-  looks.reduce<AddedMeanwhile | undefined>(
-    (before, items) => addedMeanwhile(before, { me: elin }, shown(items), BEGAN),
-    undefined,
-  )
-
 const me = authorOf(elin)
+
+type Look = Item[] | { items: Item[]; seen: number }
+
+const lastSeqIn = (items: Item[]): number => Math.max(0, ...items.map(({ seq }) => seq))
+
+const follow = (...looks: Look[]): AddedMeanwhile | undefined =>
+  looks.reduce<AddedMeanwhile | undefined>((before, look) => {
+    const { items, seen } = Array.isArray(look) ? { items: look, seen: lastSeqIn(look) } : look
+
+    return addedMeanwhile(before, { me: elin, copy: { seen } }, shown(items), BEGAN)
+  }, undefined)
+
 const made = (seq: number, by: Author) => ({ seq, seen: seq - 1, by, at: at(seq) })
 
 const sure = (item: Item | null): Item => {
@@ -145,6 +152,29 @@ describe('what others add while someone shops', () => {
     expect(told(follow([inCart], [later(again(inCart, 3, me), 4, me, twoLitres)]))).toEqual([])
   })
 
+  it('is told although an own change was answered before it was read', () => {
+    const own = later(bread, 5, me, { did: 'ticked' })
+    const looks = (item: Item) =>
+      follow(
+        { items: [inCart, bread], seen: 2 },
+        { items: [inCart, own], seen: 2 },
+        { items: [item, own], seen: 5 },
+      )
+    expect(told(looks(again(inCart, 4, maja)))).toEqual(['Maja milk'])
+    const needs = { did: 'needs' as const, parts: [], drops: [], needs_more: true }
+    expect(told(looks(later(inCart, 4, { ...maja, through: 'Byggvir' }, needs)))).toEqual(['Byggvir milk'])
+  })
+
+  it('is by whoever brought it back, not by the first who added it', () => {
+    expect(told(follow({ items: [], seen: 2 }, [again(inCart, 3, maja)]))).toEqual(['Maja milk'])
+    const commented = later(later(again(inCart, 3, olle), 4, olle, twoLitres), 5, maja, {
+      did: 'commented',
+      comment_id: 'comment',
+      text: 'Two',
+    })
+    expect(told(follow([inCart], [commented]))).toEqual(['Olle milk'])
+  })
+
   it('is what an app needs more of, when it was in the cart', () => {
     const app = { ...me, through: 'Byggvir' }
     const needs = { did: 'needs' as const, parts: [], drops: [], needs_more: true }
@@ -162,7 +192,11 @@ describe('what others add while someone shops', () => {
 
   it('starts over with the next trip, and is nothing when nobody shops', () => {
     const before = follow([milk], [milk, bread])
-    expect(ids(addedMeanwhile(before, { me: elin }, shown([milk, bread]), at(5)))).toEqual([])
-    expect(addedMeanwhile(before, { me: elin }, shown([milk, bread]), undefined)).toBeUndefined()
+    expect(ids(addedMeanwhile(before, { me: elin, copy: { seen: 1 } }, shown([milk, bread]), at(5)))).toEqual(
+      [],
+    )
+    expect(
+      addedMeanwhile(before, { me: elin, copy: { seen: 1 } }, shown([milk, bread]), undefined),
+    ).toBeUndefined()
   })
 })
