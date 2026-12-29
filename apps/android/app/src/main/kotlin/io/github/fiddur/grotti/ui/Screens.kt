@@ -19,8 +19,6 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -213,8 +211,8 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
         )
     }
 
-    NavHost(navigation, startDestination = Home) {
-        composable<Home> {
+    SlidingPages(navigation, Home) {
+        page<Home> {
             val update = dropUnlessResumed { navigation.navigate(UpdateApp) }
             if (signIn != SignIn.NO) {
                 HomeScreen(
@@ -235,7 +233,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 SignInScreen(phone, account, address, silent, onUpdate = update)
             }
         }
-        composable<ThisPhone> {
+        page<ThisPhone> {
             ThisPhoneScreen(
                 phone,
                 account,
@@ -244,7 +242,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<Join> {
+        page<Join> {
             JoinScreen(
                 phone,
                 account,
@@ -259,21 +257,21 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
             navigation.from(page) { navigate(ThisPhone) { launchSingleTop = true } }
         }
         pantryPages(account, pantryWaysFrom)
-        composable<NewOne> {
+        page<NewOne> {
             NewListScreen(
                 account,
                 onMade = { listId -> navigation.from(it) { openList(listId) } },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<DeletedOnes> {
+        page<DeletedOnes> {
             DeletedListsScreen(
                 account,
                 onRestored = { listId -> navigation.from(it) { openList(listId) } },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<OneList> {
+        page<OneList> {
             val (listId) = it.toRoute<OneList>()
             ListScreen(
                 phone,
@@ -290,11 +288,11 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<ListSettings> {
+        page<ListSettings> {
             val (listId) = it.toRoute<ListSettings>()
             ListSettingsScreen(account, listId, onBack = { navigation.from(it) { popBackStack() } })
         }
-        composable<AddTo> {
+        page<AddTo> {
             val (listId) = it.toRoute<AddTo>()
             AddScreen(
                 account,
@@ -303,7 +301,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<OneItem> {
+        page<OneItem> {
             val (listId, itemId) = it.toRoute<OneItem>()
             ItemScreen(
                 account,
@@ -315,15 +313,15 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }
-        composable<ItemSection> {
+        page<ItemSection> {
             val (listId, itemId) = it.toRoute<ItemSection>()
             SectionScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
-        composable<MergeItem> {
+        page<MergeItem> {
             val (listId, itemId) = it.toRoute<MergeItem>()
             MergeItemScreen(account, listId, itemId, onBack = { navigation.from(it) { popBackStack() } })
         }
-        composable<UpdateApp> {
+        page<UpdateApp> {
             UpdateScreen(phone, updater, address, onBack = { navigation.from(it) { popBackStack() } })
         }
     }
