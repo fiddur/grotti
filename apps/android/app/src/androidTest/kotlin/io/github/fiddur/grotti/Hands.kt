@@ -85,6 +85,6 @@ class Hands(private val rule: AndroidComposeTestRule<*, MainActivity>) {
     fun signIn(link: String) {
         rule.onNode(hasSetTextAction()).performTextReplacement(link)
         press(R.string.sign_in)
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
     }
 }

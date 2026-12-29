@@ -8,11 +8,11 @@ const ica = makeIca()
 
 const startOver = () => {
   ica.lists.length = 0
-  ica.add('Handla', [
-    { productName: 'Krossade tomater', quantity: 2, unit: 'st' },
-    { productName: 'Knäckebröd' },
+  ica.add('Groceries', [
+    { productName: 'Crushed tomatoes', quantity: 2, unit: 'st' },
+    { productName: 'Crispbread' },
   ])
-  ica.add('Stugan')
+  ica.add('Cabin')
 }
 
 const signOut = () => {

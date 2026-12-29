@@ -23,11 +23,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val LIST = "Lördagshandling"
-private const val MILK = "Lättmjölk"
-private const val CREAM = "Grädde"
-private const val BREAD = "Tunnbröd"
-private const val SALT = "Flingsalt"
+private const val LIST = "Saturday shop"
+private const val MILK = "Light milk"
+private const val CREAM = "Fresh cream"
+private const val BREAD = "Thin flatbread"
+private const val SALT = "Flaky salt"
 private const val WAIT = 30_000L
 private const val JUST_LONGER = 700L
 

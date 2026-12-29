@@ -63,16 +63,16 @@ interface Held {
 }
 
 const GOODS: Record<string, number> = {
-  Bananer: 5,
-  Bröd: 3,
-  Grädde: 10,
+  Bananas: 5,
+  Bread: 3,
+  'Fresh cream': 10,
   Grötris: 9,
-  Kardemumma: 9,
-  Mjölk: 10,
-  Salladslök: 5,
-  Smör: 10,
-  Vispgrädde: 10,
-  Ägg: 10,
+  Cardamom: 9,
+  Milk: 10,
+  'Spring onions': 5,
+  Butter: 10,
+  'Whipping cream': 10,
+  Eggs: 10,
 }
 
 const groups = new Map(Object.entries(GOODS).map(([name, group]) => [name.toLowerCase(), group]))

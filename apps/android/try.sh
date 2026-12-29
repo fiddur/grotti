@@ -71,11 +71,11 @@ look_around() {
 for look in "${@:-light}"; do
   case "$look" in
     light) look_around light en-GB no ;;
-    dark) look_around dark sv-SE yes ;;
+    dark) look_around dark en-GB yes ;;
     wide)
       adb shell wm size 2560x1600
       adb shell wm density 320
-      look_around wide sv-SE no
+      look_around wide en-GB yes
       ;;
     update)
       adb shell wm size reset

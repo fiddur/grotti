@@ -57,7 +57,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-private const val NEW_SECTION = "Från gården"
+private const val NEW_SECTION = "From the farm"
 private const val WAIT = 30_000L
 private const val LONG_WAIT = 90_000L
 private const val OFFLINE = 8_000L
@@ -128,7 +128,7 @@ class ShoppingTest {
     private fun signIn(link: String) {
         rule.onNode(hasSetTextAction()).performTextReplacement(link)
         press(R.string.sign_in)
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
     }
 
     private fun listNamed(name: String): String =
@@ -175,19 +175,19 @@ class ShoppingTest {
         press(heading and hasText("Ekbacken"))
         waitFor(R.string.only_yours_in_all)
         picture("households")
-        press("Sommarstugan")
-        waitFor("Handla till stugan")
-        press(heading and hasText("Sommarstugan"))
+        press("Summer cabin")
+        waitFor("Cabin groceries")
+        press(heading and hasText("Summer cabin"))
         press("Ekbacken")
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
 
         press(R.string.new_list)
-        write(R.string.list_name, "Prov")
+        write(R.string.list_name, "Weekend")
         picture("new-list")
         press(R.string.make_list)
         waitFor(R.string.list_empty)
         picture("list-empty")
-        val listId = listNamed("Prov")
+        val listId = listNamed("Weekend")
 
         addsThings()
         pressIcon(R.string.back)
@@ -197,9 +197,9 @@ class ShoppingTest {
 
         meanwhile.launch { EventStream(ollesBrowser, server).listen(listId) {} }
         waitFor(R.string.here_too, "Olle Ek")
-        onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("Kaffe", amount = 2.0, unit = "pkt")))) }
-        waitFor("Kaffe")
-        pressIcon(R.string.tick_off, "sylt")
+        onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("Coffee", amount = 2.0, unit = "pkt")))) }
+        waitFor("Coffee")
+        pressIcon(R.string.tick_off, "jam")
         waitFor(R.string.in_the_cart_count, 1)
         picture("list-live")
 
@@ -208,35 +208,35 @@ class ShoppingTest {
 
     private fun addsThings() {
         press(R.string.add)
-        write(R.string.add, "2 l mjölk")
+        write(R.string.add, "2 l milk")
         waitFor(R.string.at_home, "3 dl")
         picture("add")
-        press("Mjölk")
-        waitFor(R.string.added_now, "Mjölk")
+        press("Milk")
+        waitFor(R.string.added_now, "Milk")
 
-        write(R.string.add, "sylt")
-        enter("sylt")
-        waitFor(R.string.added_now, "sylt")
+        write(R.string.add, "jam")
+        enter("jam")
+        waitFor(R.string.added_now, "jam")
         waitFor(R.string.just_added)
-        waitFor(hasContentDescription(say(R.string.tick_off, "Mjölk")))
-        waitFor(hasContentDescription(say(R.string.tick_off, "sylt")))
+        waitFor(hasContentDescription(say(R.string.tick_off, "Milk")))
+        waitFor(hasContentDescription(say(R.string.tick_off, "jam")))
         picture("adding")
 
-        write(R.string.add, "1 l mjölk")
+        write(R.string.add, "1 l milk")
         waitFor(R.string.on_list_becomes, "2 l", "3 l")
     }
 
     private fun changesMilk(listId: String) {
-        press("Mjölk")
+        press("Milk")
         write(R.string.amount, "3 l")
         enter("3 l")
-        val milk = waitForItem(listId, "Mjölk") { item -> item.total.any { it.amount == 3.0 } }
+        val milk = waitForItem(listId, "Milk") { item -> item.total.any { it.amount == 3.0 } }
 
-        write(R.string.write_comment, "Laktosfri")
+        write(R.string.write_comment, "Lactose-free")
         press(R.string.send)
-        waitFor("Laktosfri")
-        onServer { comments.addComment(AddCommentInput("Den blå eller den gröna?", itemId = milk.id)) }
-        waitFor("Den blå eller den gröna?")
+        waitFor("Lactose-free")
+        onServer { comments.addComment(AddCommentInput("The blue one or the green one?", itemId = milk.id)) }
+        waitFor("The blue one or the green one?")
         picture("item")
 
         press(R.string.section)
@@ -254,10 +254,10 @@ class ShoppingTest {
         waitFor(R.string.item_where_you, NEW_SECTION)
         removesTheNewSection()
 
-        write(R.string.name, "Havremjölk")
-        enter("Havremjölk")
-        waitFor(heading and hasText("Havremjölk"))
-        waitForItem(listId, "Havremjölk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
+        write(R.string.name, "Oat milk")
+        enter("Oat milk")
+        waitFor(heading and hasText("Oat milk"))
+        waitForItem(listId, "Oat milk") { it.comments.map { comment -> comment.by.name } == listOf("Elin Ek", "Olle Ek") }
     }
 
     /** Other tests know which sections there are. */
@@ -271,10 +271,10 @@ class ShoppingTest {
     }
 
     private fun neverUndoesWhatOthersDid(listId: String) {
-        press("sylt")
+        press("jam")
         write(R.string.amount, "2 l")
         enter("2 l")
-        val jam = waitForItem(listId, "sylt") { item -> item.total.any { it.amount == 2.0 } }
+        val jam = waitForItem(listId, "jam") { item -> item.total.any { it.amount == 2.0 } }
         write(R.string.amount, "2 l ")
         enter("2 l ")
         onServer { items.setItemAmount(listId, jam.id, SetItemAmountInput(5.0, "l")) }
@@ -284,13 +284,13 @@ class ShoppingTest {
         onServer { items.removeItem(listId, jam.id) }
         waitFor(R.string.item_gone)
         pressIcon(R.string.back)
-        rule.waitUntilDoesNotExist(hasText("sylt"), WAIT)
+        rule.waitUntilDoesNotExist(hasText("jam"), WAIT)
         rule.waitUntil("everything is sent", WAIT) { rule.activity.phone.account.value?.lists?.waitingCount() == 0 }
         val left = runBlocking { elin.lists.getList(listId).items.map { it.name } }
-        assertFalse("What Olle removed came back", "sylt" in left)
+        assertFalse("What Olle removed came back", "jam" in left)
 
-        onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("sylt")))) }
-        waitFor("sylt")
+        onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("jam")))) }
+        waitFor("jam")
     }
 
     private fun looksAfter(listId: String) {
@@ -303,17 +303,19 @@ class ShoppingTest {
         press(R.string.save)
 
         press(R.string.clear)
+        picture("list-clear")
         confirm(R.string.clear)
-        rule.waitUntilDoesNotExist(hasText("sylt"), WAIT)
+        rule.waitUntilDoesNotExist(hasText("jam"), WAIT)
 
         pressIcon(R.string.list_menu)
         press(R.string.delete_list)
+        picture("list-delete")
         confirm(R.string.delete_list)
         press(R.string.deleted_lists)
-        waitFor("Prov")
+        waitFor("Weekend")
         picture("deleted-lists")
         press(R.string.bring_back)
-        waitFor(heading and hasText("Prov"))
+        waitFor(heading and hasText("Weekend"))
 
         runBlocking { elin.lists.deleteList(listId) }
         waitFor(R.string.list_gone_or_hidden)
@@ -324,39 +326,39 @@ class ShoppingTest {
 
     @Test
     fun keepsRowsWhereTheyAre() {
-        val names = listOf("bröd", "mjölk", "ost", "te")
+        val names = listOf("bread", "milk", "cheese", "tea")
         val home = runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id }
-        val listId = runBlocking { elin.lists.createList(CreateListInput("Stilla", home)) }.list.id
+        val listId = runBlocking { elin.lists.createList(CreateListInput("Breakfast", home)) }.list.id
         onServer { items.addItems(listId, AddItemsInput(names.map { NewItem(it) })) }
         fun idOf(name: String) = requireNotNull(itemOnServer(listId, name)).id
         fun tick(name: String) = hasContentDescription(say(R.string.tick_off, name))
         signIn(phoneLink())
-        press("Stilla")
+        press("Breakfast")
         names.forEach { waitFor(tick(it)) }
         rule.waitForIdle()
-        val before = topOf("ost")
+        val before = topOf("cheese")
 
-        onServer { items.tickItem(listId, idOf("bröd")) }
-        waitFor(tick("bröd") and isOn())
-        assertEquals(before, topOf("ost"))
-        onServer { items.removeItem(listId, idOf("mjölk")) }
+        onServer { items.tickItem(listId, idOf("bread")) }
+        waitFor(tick("bread") and isOn())
+        assertEquals(before, topOf("cheese"))
+        onServer { items.removeItem(listId, idOf("milk")) }
         waitFor(R.string.item_gone)
-        assertEquals(before, topOf("ost"))
+        assertEquals(before, topOf("cheese"))
         picture("list-still")
         waitFor(R.string.in_the_cart_count, 1)
-        rule.waitUntilDoesNotExist(hasText("mjölk"), WAIT)
+        rule.waitUntilDoesNotExist(hasText("milk"), WAIT)
 
         runBlocking { elin.lists.deleteList(listId) }
     }
 
     @Test
     fun ticksWithoutANetwork() {
-        val name = "Batterier"
-        val listId = listNamed("Byggvaror")
+        val name = "Batteries"
+        val listId = listNamed("Hardware store")
         val asked = AddItemsInput(listOf(NewItem(name)))
         onServer { items.addItems(listId, asked) }
         signIn(if (isAlwaysConnected) between.phoneLink else phoneLink())
-        press("Byggvaror")
+        press("Hardware store")
         waitFor(name)
 
         val before = serverTime()
@@ -371,9 +373,9 @@ class ShoppingTest {
         val ticked = before.plusMillis(SystemClock.elapsedRealtime() - start)
         waitFor(hasText(say(R.string.no_connection), substring = true))
         press(R.string.add)
-        write(R.string.add, "4 plåtskruv")
-        enter("4 plåtskruv")
-        waitFor(R.string.added_now, "plåtskruv")
+        write(R.string.add, "4 metal screws")
+        enter("4 metal screws")
+        waitFor(R.string.added_now, "metal screws")
         pressIcon(R.string.back)
         waitFor(rule.activity.resources.getQuantityString(R.plurals.changes_waiting, 2, 2))
         if (!rule.activity.mayNotify) waitFor(R.string.notify_ask)
@@ -385,25 +387,25 @@ class ShoppingTest {
         assertEquals("Elin Ek", done.by.name)
         val wrongBy = Duration.between(ticked, instantOf(done.at)).abs()
         assertTrue("Ticked at $ticked, but the server says ${done.at}", wrongBy < roughly)
-        assertEquals("Elin Ek", waitForItem(listId, "plåtskruv") { true }.addedBy.name)
+        assertEquals("Elin Ek", waitForItem(listId, "metal screws") { true }.addedBy.name)
         waitFor(hasText(say(R.string.back_online), substring = true))
         picture("online-again")
 
-        val both = listOfNotNull(itemOnServer(listId, name), itemOnServer(listId, "plåtskruv"))
+        val both = listOfNotNull(itemOnServer(listId, name), itemOnServer(listId, "metal screws"))
         onServer { both.forEach { items.removeItem(listId, it.id) } }
     }
 
     @Test
     fun tellsOfWhatIsKeptWhenTheAppIsClosed() {
-        val name = "Saffran"
+        val name = "Saffron"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             shell("pm grant ${BuildConfig.APPLICATION_ID} android.permission.POST_NOTIFICATIONS")
         }
-        val listId = listNamed("Nyårsmiddag")
+        val listId = listNamed("New Year dinner")
         val asked = AddItemsInput(listOf(NewItem(name, amount = 1.0, unit = "g")))
         onServer { items.addItems(listId, asked) }
         signIn(between.phoneLink)
-        press("Nyårsmiddag")
+        press("New Year dinner")
         press(name)
 
         between.isCut = true

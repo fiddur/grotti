@@ -24,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val HOME = "Guns kök"
+private const val HOME = "Greta’s kitchen"
 private const val WIDE = 600
 private const val TURNING = 20_000L
 
@@ -70,7 +70,7 @@ class NewListTest {
     fun namesTheFirstListAndChoosesWhoSeesIt() = with(Hands(rule)) {
         val everyone = say(R.string.everyone_in, HOME)
         val household = homeId
-        val named = hasSetTextAction() and hasText("Båtgrejer")
+        val named = hasSetTextAction() and hasText("Boat things")
         signIn(phoneLink("gun"))
         press(heading and hasText("Ekbacken"))
         press(HOME)
@@ -80,7 +80,7 @@ class NewListTest {
         rule.onAllNodesWithText(say(R.string.new_list)).assertCountEquals(0)
         picture("no-lists")
 
-        write(R.string.list_name, "Båtgrejer")
+        write(R.string.list_name, "Boat things")
         press(R.string.only_me)
         turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) { it >= WIDE || isTablet }
         waitFor(named)
@@ -91,8 +91,8 @@ class NewListTest {
         waitFor(hasText(say(R.string.make_list)) and isEnabled())
         press(R.string.make_list)
         waitFor(R.string.list_empty)
-        waitFor(heading and hasText("Båtgrejer"))
-        val made = requireNotNull(listNamed("Båtgrejer"))
+        waitFor(heading and hasText("Boat things"))
+        val made = requireNotNull(listNamed("Boat things"))
         assertEquals(null, made.householdId)
 
         goBack()

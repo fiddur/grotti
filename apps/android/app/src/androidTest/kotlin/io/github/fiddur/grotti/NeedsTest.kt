@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val BURN = "Midsommar"
+private const val BURN = "Midsummer burn"
 private const val APP = "Sage Burner"
 
 /** Shops as Elin from a list that another app keeps up to date. */
@@ -57,21 +57,21 @@ class NeedsTest {
     }
     private val burner by lazy { Grotti(server, BuildConfig.VERSION_NAME, { connected.key }) }
 
-    private fun stew(kilos: Double) = Need("stew", "Jasminris", amount = kilos, unit = "kg", label = "Gryta på torsdag")
+    private fun stew(kilos: Double) = Need("stew", "Jasmine rice", amount = kilos, unit = "kg", label = "Stew on Thursday")
 
     private val others = listOf(
-        Need("biryani", "Jasminris", amount = 3.0, unit = "kg", label = "Biryani på fredag"),
-        Need("hummus", "Kikärtor", amount = 6.0, unit = "kg", label = "Hummus på torsdag"),
-        Need("breakfast", "Havregryn", amount = 4.0, unit = "kg", label = "Frukost varje dag"),
-        Need("oil", "Rapsolja", amount = 3.0, unit = "l", label = "All matlagning"),
-        Need("coffee", "Bryggkaffe", label = "14 vill ha"),
+        Need("biryani", "Jasmine rice", amount = 3.0, unit = "kg", label = "Biryani on Friday"),
+        Need("hummus", "Chickpeas", amount = 6.0, unit = "kg", label = "Hummus on Thursday"),
+        Need("breakfast", "Rolled oats", amount = 4.0, unit = "kg", label = "Breakfast every day"),
+        Need("oil", "Rapeseed oil", amount = 3.0, unit = "l", label = "All cooking"),
+        Need("coffee", "Filter coffee", label = "14 want it"),
     )
 
     private val things = listOf(
-        NewThing("Jasminris", stock = listOf(NewStock(amount = 2.0, unit = "kg"))),
-        NewThing("Kikärtor", stock = listOf(NewStock(level = StockLevel.OUT))),
-        NewThing("Havregryn"),
-        NewThing("Rapsolja", stock = listOf(NewStock(level = StockLevel.PLENTY))),
+        NewThing("Jasmine rice", stock = listOf(NewStock(amount = 2.0, unit = "kg"))),
+        NewThing("Chickpeas", stock = listOf(NewStock(level = StockLevel.OUT))),
+        NewThing("Rolled oats"),
+        NewThing("Rapeseed oil", stock = listOf(NewStock(level = StockLevel.PLENTY))),
     )
 
     private fun send(needs: List<Need>) = runBlocking { burner.items.replaceNeeds(listId, ReplaceNeedsInput(needs)) }
@@ -97,7 +97,7 @@ class NeedsTest {
         runBlocking {
             elin.pantry.addThings(homeId, AddThingsInput(things))
             send(others + stew(5.0))
-            olle.items.addItems(listId, AddItemsInput(listOf(NewItem("Ljus"))))
+            olle.items.addItems(listId, AddItemsInput(listOf(NewItem("Candles"))))
         }
         signIn(phoneLink())
         press(BURN)
@@ -105,7 +105,7 @@ class NeedsTest {
         waitFor("${say(R.string.needed_amount, "8 kg")}, ${say(R.string.at_home, "2 kg")}")
         waitFor("${say(R.string.needed_amount, "6 kg")}, ${say(R.string.not_at_home)}")
         waitFor("${say(R.string.needed_amount, "4 kg")}, ${say(R.string.not_counted_at_home)}")
-        waitFor("14 vill ha, ${say(R.string.missing_at_home)}")
+        waitFor("14 want it, ${say(R.string.missing_at_home)}")
         waitFor(R.string.added_by, "Olle Ek")
         picture("needs")
         scrollTo("${say(R.string.needed_amount, "3 l")}, ${say(R.string.plenty_at_home)}")
@@ -115,19 +115,19 @@ class NeedsTest {
     }
 
     private fun Hands.buysRice() {
-        scrollTo("Jasminris")
-        press("Jasminris")
-        waitFor("Gryta på torsdag")
-        waitFor("Biryani på fredag")
+        scrollTo("Jasmine rice")
+        press("Jasmine rice")
+        waitFor("Stew on Thursday")
+        waitFor("Biryani on Friday")
         picture("needs-item")
         goBack()
-        val tick = hasContentDescription(say(R.string.tick_off, "Jasminris"))
+        val tick = hasContentDescription(say(R.string.tick_off, "Jasmine rice"))
         press(tick)
         waitFor(R.string.in_the_cart_count, 1)
         press(R.string.clear)
         confirm(R.string.clear)
-        waitUntilGone("Jasminris")
-        waitUntil("the rice is bought") { elin.lists.getList(listId).items.none { it.name == "Jasminris" } }
+        waitUntilGone("Jasmine rice")
+        waitUntil("the rice is bought") { elin.lists.getList(listId).items.none { it.name == "Jasmine rice" } }
 
         send(others + stew(9.0))
         waitFor("${say(R.string.needed_amount, "12 kg")}, ${say(R.string.at_home, "2 kg")}, ${say(R.string.bought_amount, "6 kg")}")
@@ -135,12 +135,12 @@ class NeedsTest {
     }
 
     private fun Hands.countsOats() {
-        press("Havregryn")
+        press("Rolled oats")
         press(R.string.count_first)
         waitFor(R.string.never_there)
         runBlocking {
             val count = SetStockInput(null, StockLevel.SOME, 5.0, "kg", actingFor = ActingFor("kim", "Kim"))
-            burner.pantry.setStock(thingId("Havregryn"), count)
+            burner.pantry.setStock(thingId("Rolled oats"), count)
         }
         waitFor(hasText(say(R.string.through_app, "Kim", APP), substring = true))
         picture("needs-counted")

@@ -29,8 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 
-private const val HERE = "Helghandling"
-private const val THERE = "Handla"
+private const val HERE = "Weekend shop"
+private const val THERE = "Groceries"
 
 private const val NUMBER = "199001019802"
 private const val PASSWORD = "Långt lösenord 7"
@@ -59,7 +59,7 @@ class IcaTest {
     private val listId by lazy {
         runBlocking {
             val list = elin.lists.createList(CreateListInput(HERE, homeId)).list
-            elin.items.addItems(list.id, AddItemsInput(listOf(NewItem("Mjölk", amount = 2.0, unit = "l"), NewItem("Äpplen"))))
+            elin.items.addItems(list.id, AddItemsInput(listOf(NewItem("Milk", amount = 2.0, unit = "l"), NewItem("Apples"))))
             list.id
         }
     }
@@ -110,25 +110,25 @@ class IcaTest {
     /** A name that ICA has gets its place in the store, and one that it does not have is told about. */
     private fun takesNamesFromIca() = with(hands) {
         press(R.string.add)
-        write(hasSetTextAction(), "sall")
+        write(hasSetTextAction(), "spri")
         waitFor(R.string.ica_goods)
         picture("ica-goods")
-        press("Salladslök")
+        press("Spring onions")
         goBack()
-        waitUntil("ICA places it") { Regex("\"articleGroupId\":5[^}]*Salladslök").containsMatchIn(atIca()) }
+        waitUntil("ICA places it") { Regex("\"articleGroupId\":5[^}]*Spring onions").containsMatchIn(atIca()) }
 
-        runBlocking { elin.items.addItems(listId, AddItemsInput(listOf(NewItem("Grottipåse")))) }
-        waitUntil("It is there") { "Grottipåse" in atIca() }
+        runBlocking { elin.items.addItems(listId, AddItemsInput(listOf(NewItem("Grotti bag")))) }
+        waitUntil("It is there") { "Grotti bag" in atIca() }
         openIca()
         waitFor(R.string.ica_not_known)
         picture("ica-not-known")
-        press("Grottipåse")
-        write(R.string.name, "kard")
+        press("Grotti bag")
+        write(R.string.name, "card")
         waitFor(R.string.ica_calls_it)
         picture("ica-name")
-        press("Kardemumma")
-        enter("Kardemumma")
-        waitUntil("ICA has the name that was picked") { "Kardemumma" in atIca() && "Grottipåse" !in atIca() }
+        press("Cardamom")
+        enter("Cardamom")
+        waitUntil("ICA has the name that was picked") { "Cardamom" in atIca() && "Grotti bag" !in atIca() }
         goBack()
     }
 
@@ -175,26 +175,27 @@ class IcaTest {
         goBack()
 
         press(HERE)
-        waitFor("Mjölk")
+        waitFor("Milk")
         openIca()
         waitFor(R.string.ica_link_text)
         picture("ica-sign-in")
-        signInToIca("fel")
+        signInToIca("wrong")
         waitFor(R.string.ica_wrong)
+        picture("ica-wrong")
         signInToIca(PASSWORD)
         press(THERE)
         waitFor(hasText(say(R.string.ica_first, THERE), substring = true))
         picture("ica-pick")
         press(R.string.ica_link)
         waitFor(R.string.ica_goes_with_there, THERE)
-        waitUntil("What was here is there") { "Mjölk" in atIca() && "Äpplen" in atIca() }
-        waitUntil("What was there is here") { item("Knäckebröd") != null && item("Krossade tomater") != null }
+        waitUntil("What was here is there") { "Milk" in atIca() && "Apples" in atIca() }
+        waitUntil("What was there is here") { item("Crispbread") != null && item("Crushed tomatoes") != null }
         press(R.string.ica_sync_now)
         waitFor(R.string.ica_in_step)
         picture("ica-linked")
         goBack()
 
-        press(hasContentDescription(say(R.string.tick_off, "Knäckebröd")))
+        press(hasContentDescription(say(R.string.tick_off, "Crispbread")))
         waitUntil("It is ticked there") { Regex("\"isStrikedOver\":true").findAll(atIca()).count() == 1 }
 
         takesNamesFromIca()

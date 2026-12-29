@@ -21,9 +21,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val LIST = "Kalashandling"
-private const val SYRUP = "Flädersirap"
-private const val CONCENTRATE = "Fläderkoncentrat"
+private const val LIST = "Party shopping"
+private const val SYRUP = "Elderflower syrup"
+private const val CONCENTRATE = "Elderflower concentrate"
 private const val CORDIAL = "Elderflower cordial"
 
 /** Merges two rows into one as Elin, first on a list and then in the pantry. */
@@ -119,7 +119,7 @@ class MergingTest {
         press(R.string.merge)
         waitFor(CONCENTRATE)
         picture("merge-which")
-        write(R.string.merge_search, "koncentrat")
+        write(R.string.merge_search, "concentrate")
         press(CONCENTRATE)
         waitFor(R.string.merge_becomes, SYRUP, "3 l")
         picture("merge-things")

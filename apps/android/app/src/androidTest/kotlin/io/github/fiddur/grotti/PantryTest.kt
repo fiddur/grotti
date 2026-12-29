@@ -42,7 +42,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicReference
 
 private const val SORTING = 10_000L
-private const val PORRIDGE = "Risgrynsgröt i slökokare"
+private const val PORRIDGE = "Slow cooker rice porridge"
 
 /** Looks after the pantry as Elin, while Olle does things from elsewhere. */
 @OptIn(ExperimentalTestApi::class)
@@ -93,23 +93,23 @@ class PantryTest {
 
     @Test
     fun looksAfterThePantry() = using {
-        val rice = requireNotNull(pantry().thing("Grötris")).id
+        val rice = requireNotNull(pantry().thing("Pudding rice")).id
         runBlocking {
-            olle.pantry.setStock(rice, SetStockInput(placeId("Skafferiet"), StockLevel.SOME, 300.0, "g"))
+            olle.pantry.setStock(rice, SetStockInput(placeId("Larder"), StockLevel.SOME, 300.0, "g"))
         }
         signIn(phoneLink())
         press(R.string.pantry)
         waitFor(R.string.where_is_it)
-        waitFor("Kylskåpet")
+        waitFor("Fridge")
         picture("pantry")
         press(R.string.by_thing)
-        waitFor("Bakpulver")
+        waitFor("Baking powder")
         picture("pantry-by-thing")
         press(R.string.by_place)
 
-        write(R.string.where_is_it, "rundkorn")
-        press("Grötris")
-        waitFor(heading and hasText("Källarhyllan"))
+        write(R.string.where_is_it, "short-grain")
+        press("Pudding rice")
+        waitFor(heading and hasText("Cellar shelf"))
         picture("thing")
         changesRice()
         looksAtDetails()
@@ -119,25 +119,25 @@ class PantryTest {
         val amount = hasText(say(R.string.amount_if_known)) and hasText("300 g")
         write(amount, "200 g")
         enter("200 g")
-        waitUntil("the rice is counted") { pantry().stock("Grötris", "Skafferiet").holds(200.0) }
+        waitUntil("the rice is counted") { pantry().stock("Pudding rice", "Larder").holds(200.0) }
         runBlocking {
-            val rice = requireNotNull(pantry().thing("Grötris")).id
-            olle.pantry.setStock(rice, SetStockInput(placeId("Skafferiet"), StockLevel.SOME, 400.0, "g"))
+            val rice = requireNotNull(pantry().thing("Pudding rice")).id
+            olle.pantry.setStock(rice, SetStockInput(placeId("Larder"), StockLevel.SOME, 400.0, "g"))
         }
         waitFor(hasSetTextAction() and hasText("400 g"))
         press(hasContentDescription("${say(R.string.how_much_in, "Skafferiet")}: ${say(R.string.level_plenty)}"))
-        waitUntil("there is plenty of rice") { pantry().stock("Grötris", "Skafferiet")?.level == StockLevel.PLENTY }
+        waitUntil("there is plenty of rice") { pantry().stock("Pudding rice", "Larder")?.level == StockLevel.PLENTY }
     }
 
     private fun Hands.looksAtDetails() {
         press(R.string.name_and_more)
         waitFor(R.string.other_names)
         picture("thing-details")
-        write(R.string.note, "Köp gärna ekologiskt")
+        write(R.string.note, "Buy organic if you can")
         press(R.string.save)
-        waitFor("Köp gärna ekologiskt")
-        waitUntil("the note is saved") { pantry().thing("Grötris")?.note == "Köp gärna ekologiskt" }
-        runBlocking { olle.pantry.updateThing(requireNotNull(pantry().thing("Grötris")).id, UpdateThingInput(note = "")) }
+        waitFor("Buy organic if you can")
+        waitUntil("the note is saved") { pantry().thing("Pudding rice")?.note == "Buy organic if you can" }
+        runBlocking { olle.pantry.updateThing(requireNotNull(pantry().thing("Pudding rice")).id, UpdateThingInput(note = "")) }
     }
 
     private fun top(name: String): Float =
@@ -146,24 +146,24 @@ class PantryTest {
     /** What Olle adds goes last until Elin adds something, which sorts them. */
     @Test
     fun keepsTheRowsInTheirPlaces() = using {
-        val fridge = placeId("Kylskåpet")
+        val fridge = placeId("Fridge")
         signIn(phoneLink())
         press(R.string.pantry)
-        waitFor("Senap")
+        waitFor("Mustard")
         val ajvar = NewThing("Ajvar", stock = listOf(NewStock(placeId = fridge, level = StockLevel.SOME)))
         runBlocking { olle.pantry.addThings(home.id, AddThingsInput(listOf(ajvar))) }
         scrollTo("Ajvar")
-        scrollTo("Senap")
-        assertTrue("the ajvar goes last", top("Ajvar") > top("Senap"))
+        scrollTo("Mustard")
+        assertTrue("the ajvar goes last", top("Ajvar") > top("Mustard"))
 
         press(R.string.add_to_pantry)
         write(R.string.what_is_it, "Aioli")
         press(hasContentDescription(say(R.string.place), substring = true) and hasAnyAncestor(isDialog()))
-        press("Kylskåpet")
+        press("Fridge")
         confirm(R.string.add)
-        waitUntil("the aioli is in the fridge") { pantry().stock("Aioli", "Kylskåpet") != null }
+        waitUntil("the aioli is in the fridge") { pantry().stock("Aioli", "Fridge") != null }
         scrollTo("Aioli")
-        rule.waitUntil("they are sorted", SORTING) { top("Aioli") < top("Ajvar") && top("Ajvar") < top("Mjölk") }
+        rule.waitUntil("they are sorted", SORTING) { top("Aioli") < top("Ajvar") && top("Ajvar") < top("Milk") }
         runBlocking { listOf("Ajvar", "Aioli").forEach { olle.pantry.removeThing(requireNotNull(pantry().thing(it)).id) } }
     }
 
@@ -174,29 +174,29 @@ class PantryTest {
         press(R.string.count_place)
         waitFor(R.string.count_which)
         picture("count-which")
-        press("Kylskåpet")
-        waitFor("Senap")
+        press("Fridge")
+        waitFor("Mustard")
         picture("count")
 
         between.isCut = true
-        write(hasContentDescription(say(R.string.amount_of, "Ägg")), "5")
+        write(hasContentDescription(say(R.string.amount_of, "Eggs")), "5")
         enter("5")
         val out = say(R.string.level_out)
-        press(hasContentDescription("Senap: $out"))
-        write(R.string.more_things, "2 pkt ost")
-        enter("2 pkt ost")
-        waitFor(R.string.counted_now, "ost")
+        press(hasContentDescription("Mustard: $out"))
+        write(R.string.more_things, "2 pkt cheese")
+        enter("2 pkt cheese")
+        waitFor(R.string.counted_now, "cheese")
         waitFor(R.string.counted_of, 3, 5)
         press(R.string.done)
         waitFor(hasText(say(R.string.no_connection), substring = true))
-        scrollTo("ost")
+        scrollTo("cheese")
         picture("pantry-offline")
 
         between.isCut = false
         waitUntil("what was counted is sent") {
             val now = pantry()
-            now.stock("ost", "Kylskåpet").holds(2.0) && now.stock("Ägg", "Kylskåpet").holds(5.0) &&
-                now.stock("Senap", "Kylskåpet")?.level == StockLevel.OUT
+            now.stock("cheese", "Fridge").holds(2.0) && now.stock("Eggs", "Fridge").holds(5.0) &&
+                now.stock("Mustard", "Fridge")?.level == StockLevel.OUT
         }
         putsBack()
     }
@@ -204,19 +204,19 @@ class PantryTest {
     /** The next look finds the same as this one. */
     private fun putsBack() = runBlocking {
         val now = pantry()
-        olle.pantry.setStock(requireNotNull(now.thing("Senap")).id, SetStockInput(placeId("Kylskåpet"), StockLevel.SOME))
-        olle.pantry.setStock(requireNotNull(now.thing("Ägg")).id, SetStockInput(placeId("Kylskåpet"), StockLevel.SOME, amount = 8.0))
-        olle.pantry.removeThing(requireNotNull(now.thing("ost")).id)
+        olle.pantry.setStock(requireNotNull(now.thing("Mustard")).id, SetStockInput(placeId("Fridge"), StockLevel.SOME))
+        olle.pantry.setStock(requireNotNull(now.thing("Eggs")).id, SetStockInput(placeId("Fridge"), StockLevel.SOME, amount = 8.0))
+        olle.pantry.removeThing(requireNotNull(now.thing("cheese")).id)
     }
 
     @Test
     fun putsAwayTheShopping() = using {
-        val name = "Storhandling"
+        val name = "Big shop"
         pantry().thing("Halloumi")?.let { runBlocking { olle.pantry.removeThing(it.id) } }
-        val before = pantry().stock("Mandelmjöl", "Skafferiet")?.amounts?.single()?.amount ?: 0.0
+        val before = pantry().stock("Almond flour", "Larder")?.amounts?.single()?.amount ?: 0.0
         val list = runBlocking {
             val made = olle.lists.createList(CreateListInput(name, home.id)).list
-            val asked = listOf(named("Mandelmjöl", 200.0, "g"), named("Halloumi", 2.0, "pkt"), NewItem("Diskmedel"))
+            val asked = listOf(named("Almond flour", 200.0, "g"), named("Halloumi", 2.0, "pkt"), NewItem("Dish soap"))
             olle.items.addItems(made.id, AddItemsInput(asked))
             olle.lists.getList(made.id).items.forEach { olle.items.tickItem(made.id, it.id, TickItemInput()) }
             made
@@ -231,17 +231,17 @@ class PantryTest {
 
         waitFor(hasContentDescription(say(R.string.where_to_put, "Halloumi"), substring = true))
         press(hasContentDescription(say(R.string.where_to_put, "Halloumi"), substring = true))
-        press(hasText("Frysen", substring = true))
+        press(hasText("Freezer", substring = true))
         write(hasContentDescription(say(R.string.amount_of, "Halloumi")), "3 pkt")
         picture("put-away")
         press(rule.activity.resources.getQuantityString(R.plurals.put_in, 2, 2))
 
         waitUntil("the shopping is in the pantry") {
             val now = pantry()
-            now.stock("Halloumi", "Frysen").holds(3.0) && now.stock("Mandelmjöl", "Skafferiet").holds(before + 200)
+            now.stock("Halloumi", "Freezer").holds(3.0) && now.stock("Almond flour", "Larder").holds(before + 200)
         }
         waitFor(R.string.all_done)
-        assertEquals(emptyList<String>(), pantry().thing("Diskmedel")?.stock?.map { it.placeId })
+        assertEquals(emptyList<String>(), pantry().thing("Dish soap")?.stock?.map { it.placeId })
 
         runBlocking {
             olle.pantry.removeThing(requireNotNull(pantry().thing("Halloumi")).id)
@@ -251,41 +251,41 @@ class PantryTest {
 
     @Test
     fun findsTheRightBox() = using {
-        val list = runBlocking { olle.lists.createList(CreateListInput("Allt till lådorna", home.id)).list }
+        val list = runBlocking { olle.lists.createList(CreateListInput("Pantry refill", home.id)).list }
         signIn(phoneLink())
         press(R.string.pantry)
-        press("Källaren")
-        press("Grötris · Vetemjöl")
-        waitFor("Vetemjöl")
+        press("Cellar")
+        press("Pudding rice · Wheat flour")
+        waitFor("Wheat flour")
         picture("pantry-spots")
         press(R.string.count_exactly, "A")
         press(R.string.next_to_count, "B")
-        waitFor("Krossade tomater")
+        waitFor("Crushed tomatoes")
         picture("count-spot")
         press(R.string.done)
 
-        write(R.string.where_is_it, "vetemjöl")
+        write(R.string.where_is_it, "wheat flour")
         putsOnList(list.id, list.name)
-        press("Vetemjöl")
-        press(hasContentDescription(say(R.string.where_in_it_is, "Källarhyllan", "Vetemjöl"), substring = true))
+        press("Wheat flour")
+        press(hasContentDescription(say(R.string.where_in_it_is, "Cellar shelf", "Wheat flour"), substring = true))
         waitFor(R.string.put_there)
         picture("where-in")
         press("B")
-        waitUntil("the flour is in the other box") { pantry().stock("Vetemjöl", "Källarhyllan")?.spot == "B" }
-        assertEquals(4.0, pantry().stock("Vetemjöl", "Källarhyllan")?.amounts?.single()?.amount)
+        waitUntil("the flour is in the other box") { pantry().stock("Wheat flour", "Cellar shelf")?.spot == "B" }
+        assertEquals(4.0, pantry().stock("Wheat flour", "Cellar shelf")?.amounts?.single()?.amount)
 
         runBlocking {
-            val flour = requireNotNull(pantry().thing("Vetemjöl")).id
-            olle.pantry.setStock(flour, SetStockInput(placeId("Källarhyllan"), spot = "A"))
+            val flour = requireNotNull(pantry().thing("Wheat flour")).id
+            olle.pantry.setStock(flour, SetStockInput(placeId("Cellar shelf"), spot = "A"))
             olle.lists.deleteList(list.id)
         }
     }
 
     private fun Hands.putsOnList(listId: String, name: String) {
-        pressIcon(R.string.add_thing_to, "Vetemjöl", name)
-        waitUntil("the flour is on the list") { elin.lists.getList(listId).items.singleOrNull()?.name == "Vetemjöl" }
+        pressIcon(R.string.add_thing_to, "Wheat flour", name)
+        waitUntil("the flour is on the list") { elin.lists.getList(listId).items.singleOrNull()?.name == "Wheat flour" }
         picture("pantry-added")
-        pressIcon(R.string.undo_adding, "Vetemjöl", name)
+        pressIcon(R.string.undo_adding, "Wheat flour", name)
         waitUntil("the flour is off the list") { elin.lists.getList(listId).items.isEmpty() }
     }
 
@@ -293,8 +293,8 @@ class PantryTest {
     fun startsAPantry() = using {
         signIn(phoneLink())
         press(heading and hasText("Ekbacken"))
-        press("Sommarstugan")
-        waitFor("Handla till stugan")
+        press("Summer cabin")
+        waitFor("Cabin groceries")
         press(R.string.pantry)
         waitFor(R.string.fill_it)
         picture("pantry-empty")
@@ -302,17 +302,21 @@ class PantryTest {
         waitFor(R.string.what_is_it)
         picture("pantry-add")
         press(hasText(say(R.string.cancel)) and hasAnyAncestor(isDialog()))
-        press(heading and hasText("Sommarstugan"))
+        press(heading and hasText("Summer cabin"))
         press("Ekbacken")
-        waitFor("Kylskåpet")
+        waitFor("Fridge")
     }
 
     @Test
     fun addsFromARecipe() = using {
         runBlocking { elin.recipes.listRecipeSources().sources.forEach { elin.recipes.disconnectRecipeSource(it.id) } }
-        val list = runBlocking { olle.lists.createList(CreateListInput("Till gröten", home.id)).list }
+        val list = runBlocking { olle.lists.createList(CreateListInput("For the porridge", home.id)).list }
         signIn(phoneLink())
-        press("Till gröten")
+        press(R.string.recipes)
+        waitFor(R.string.byggvir_nothing)
+        picture("recipes-tab-none")
+        press(R.string.lists)
+        press("For the porridge")
         waitFor(R.string.list_empty)
         pressIcon(R.string.list_menu)
         press(R.string.add_from_recipe)
@@ -328,10 +332,10 @@ class PantryTest {
         picture("byggvir-connected")
 
         goBack()
-        waitFor("Glutenfria mandelscones")
+        waitFor("Gluten-free almond scones")
         picture("recipes")
-        write(R.string.recipe_find, "rundkorn")
-        waitUntilGone("Glutenfria mandelscones")
+        write(R.string.recipe_find, "short-grain")
+        waitUntilGone("Gluten-free almond scones")
         press(PORRIDGE)
         shops(list.id)
         runBlocking { olle.lists.deleteList(list.id) }
@@ -341,27 +345,33 @@ class PantryTest {
         waitFor(R.string.recipe_short_ones)
         picture("recipe")
         pressIcon(R.string.recipe_more)
-        waitFor("5 portioner")
+        waitFor("5 servings")
         waitFor(R.string.recipe_short_ones)
         pressIcon(R.string.recipe_fewer)
-        waitFor("4 portioner")
+        waitFor("4 servings")
         waitFor(R.string.recipe_short_ones)
 
-        press(hasContentDescription("${say(R.string.recipe_have_it)}: Kanelstång"))
-        write(R.string.recipe_find_thing, "stänger")
-        press(hasText("Kanelstänger") and hasAnyAncestor(isDialog()))
-        waitUntil("the name is remembered") { "Kanelstång" in pantry().thing("Kanelstänger")?.otherNames.orEmpty() }
+        press(hasContentDescription("${say(R.string.recipe_have_it)}: Cinnamon stick"))
+        write(R.string.recipe_find_thing, "sticks")
+        picture("recipe-have-it")
+        press(hasText("Cinnamon sticks") and hasAnyAncestor(isDialog()))
+        waitUntil("the name is remembered") { "Cinnamon stick" in pantry().thing("Cinnamon sticks")?.otherNames.orEmpty() }
         val add = rule.activity.resources.getQuantityString(R.plurals.recipe_add, 1, 1)
         press(add)
-        waitFor(rule.activity.resources.getQuantityString(R.plurals.recipe_added, 1, 1, "Till gröten"))
+        waitFor(rule.activity.resources.getQuantityString(R.plurals.recipe_added, 1, 1, "For the porridge"))
         picture("recipe-added")
         press(R.string.recipe_open_list)
-        waitFor("Mjölk")
+        waitFor("Milk")
+        picture("list-from-recipe")
         val milk = runBlocking { elin.lists.getList(listId).items.single() }
+        goBack()
+        press(R.string.recipes)
+        waitFor("Gluten-free almond scones")
+        picture("recipes-tab")
         assertEquals(PORRIDGE, milk.parts.single().label)
 
         runBlocking {
-            val sticks = requireNotNull(pantry().thing("Kanelstänger"))
+            val sticks = requireNotNull(pantry().thing("Cinnamon sticks"))
             olle.pantry.updateThing(sticks.id, UpdateThingInput(otherNames = emptyList()))
         }
     }

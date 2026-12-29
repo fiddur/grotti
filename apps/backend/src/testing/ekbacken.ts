@@ -15,6 +15,7 @@ import {
   itemTick,
   list,
   member,
+  passkey,
   place,
   section,
   stock,
@@ -41,8 +42,8 @@ const sectionNames = [
 type SectionName = (typeof sectionNames)[number]
 
 const rooms = {
-  Köket: ['Kylskåpet', 'Skafferiet', 'Kryddhyllan'],
-  Källaren: ['Källarhyllan', 'Frysen', 'Jordkällaren'],
+  Kitchen: ['Fridge', 'Larder', 'Spice rack'],
+  Cellar: ['Cellar shelf', 'Freezer', 'Root cellar'],
 } as const
 
 type PlaceName = (typeof rooms)[keyof typeof rooms][number]
@@ -100,8 +101,31 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
   const elin = makePerson(deps, 'Elin Ek', 'superadmin')
   const olle = makePerson(deps, 'Olle Ek', 'admin')
   const maja = makePerson(deps, 'Maja Ek')
-  const gun = makePerson(deps, 'Gun Lindh')
+  const gun = makePerson(deps, 'Greta Lindh')
   const nils = makePerson(deps, 'Nils Berg')
+
+  for (const [who, name, days] of [
+    [elin, 'Pixel 8', 0],
+    [elin, 'MacBook Air', 6],
+    [olle, 'iPhone', 0],
+    [maja, 'Galaxy S24', 2],
+    [gun, 'iPad', 1],
+    [nils, 'ThinkPad', 12],
+  ] as const) {
+    const id = newId()
+    db.insert(passkey)
+      .values({
+        id,
+        account_id: who.id,
+        credential_id: id,
+        rp_id: 'localhost',
+        public_key: 'made-up',
+        name,
+        created_at: ago(200 * DAY),
+        last_used_at: ago(days * DAY + 40 * MINUTE),
+      })
+      .run()
+  }
 
   const authorId = (someone: Someone) => authorOf(db, { viewer: someone.viewer(), acting_for: null }).id
 
@@ -131,7 +155,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
     { who: maja, role: 'member' },
     { who: gun, role: 'member' },
   ])
-  const sommarstugan = startHousehold('Sommarstugan', [
+  const sommarstugan = startHousehold('Summer cabin', [
     { who: gun, role: 'runs' },
     { who: elin, role: 'member' },
     { who: nils, role: 'member' },
@@ -209,71 +233,71 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
   }
 
   const things: Kept[] = [
-    { name: 'Ägg', section: 'Mejeri och ägg', at: { Kylskåpet: [8, null] } },
-    { name: 'Smör', section: 'Mejeri och ägg', at: { Kylskåpet: [250, 'g'] } },
-    { name: 'Mjölk', section: 'Mejeri och ägg', at: { Kylskåpet: [3, 'dl'] }, days: 1 },
-    { name: 'Senap', section: 'Skafferivaror', at: { Kylskåpet: 'some' } },
+    { name: 'Eggs', section: 'Mejeri och ägg', at: { Fridge: [8, null] } },
+    { name: 'Butter', section: 'Mejeri och ägg', at: { Fridge: [250, 'g'] } },
+    { name: 'Milk', section: 'Mejeri och ägg', at: { Fridge: [3, 'dl'] }, days: 1 },
+    { name: 'Mustard', section: 'Skafferivaror', at: { Fridge: 'some' } },
     {
-      name: 'Grötris',
+      name: 'Pudding rice',
       section: 'Skafferivaror',
-      other_names: ['rundkornigt ris'],
+      other_names: ['short-grain rice'],
       grams_per_dl: 85,
-      at: { Skafferiet: [300, 'g'], Källarhyllan: [1, 'kg'] },
-      spots: { Källarhyllan: 'A' },
+      at: { Larder: [300, 'g'], 'Cellar shelf': [1, 'kg'] },
+      spots: { 'Cellar shelf': 'A' },
       by: elin,
       days: 3,
-      said: [{ by: olle, days: 15, text: 'Öppna inte den i källaren förrän den här är slut.' }],
+      said: [{ by: olle, days: 15, text: 'Keep the one in the cellar closed until this one is empty.' }],
     },
     {
-      name: 'Krossade tomater',
+      name: 'Crushed tomatoes',
       section: 'Skafferivaror',
-      at: { Skafferiet: [2, 'burk'], Källarhyllan: [10, 'burk'] },
-      spots: { Källarhyllan: 'B' },
+      at: { Larder: [2, 'burk'], 'Cellar shelf': [10, 'burk'] },
+      spots: { 'Cellar shelf': 'B' },
       by: gun,
       days: 24,
     },
-    { name: 'Mandelmjöl', section: 'Skafferivaror', at: { Skafferiet: [100, 'g'] }, days: 7 },
-    { name: 'Rapsolja', section: 'Skafferivaror', at: { Skafferiet: [5, 'dl'] } },
-    { name: 'Bakpulver', section: 'Skafferivaror', at: { Skafferiet: [1, 'burk'] } },
-    { name: 'Fiberhusk', section: 'Skafferivaror', at: { Skafferiet: 'some' } },
-    { name: 'Kanelstänger', section: 'Skafferivaror', at: { Kryddhyllan: 'some' } },
+    { name: 'Almond flour', section: 'Skafferivaror', at: { Larder: [100, 'g'] }, days: 7 },
+    { name: 'Rapeseed oil', section: 'Skafferivaror', at: { Larder: [5, 'dl'] } },
+    { name: 'Baking powder', section: 'Skafferivaror', at: { Larder: [1, 'burk'] } },
+    { name: 'Psyllium husk', section: 'Skafferivaror', at: { Larder: 'some' } },
+    { name: 'Cinnamon sticks', section: 'Skafferivaror', at: { 'Spice rack': 'some' } },
     {
-      name: 'Kardemumma',
+      name: 'Cardamom',
       section: 'Skafferivaror',
-      at: { Kryddhyllan: [1, 'burk'] },
-      said: [{ by: gun, text: 'Den hela, inte malen' }],
+      at: { 'Spice rack': [1, 'burk'] },
+      said: [{ by: gun, text: 'Whole, not ground' }],
     },
-    { name: 'Kryddnejlika', section: 'Skafferivaror', at: { Kryddhyllan: 'some' } },
-    { name: 'Lagerblad', section: 'Skafferivaror', at: { Kryddhyllan: 'some' } },
+    { name: 'Cloves', section: 'Skafferivaror', at: { 'Spice rack': 'some' } },
+    { name: 'Bay leaves', section: 'Skafferivaror', at: { 'Spice rack': 'some' } },
     {
-      name: 'Vetemjöl',
+      name: 'Wheat flour',
       section: 'Skafferivaror',
-      at: { Källarhyllan: [4, 'kg'] },
-      spots: { Källarhyllan: 'A' },
+      at: { 'Cellar shelf': [4, 'kg'] },
+      spots: { 'Cellar shelf': 'A' },
       grams_per_dl: 60,
     },
-    { name: 'Lingon', section: 'Fryst', at: { Frysen: [2, 'kg'] } },
-    { name: 'Ärtor', section: 'Fryst', at: { Frysen: [500, 'g'] } },
-    { name: 'Kanelbullar', section: 'Fryst', at: { Frysen: [12, null] }, by: maja },
+    { name: 'Lingonberries', section: 'Fryst', at: { Freezer: [2, 'kg'] } },
+    { name: 'Peas', section: 'Fryst', at: { Freezer: [500, 'g'] } },
+    { name: 'Cinnamon buns', section: 'Fryst', at: { Freezer: [12, null] }, by: maja },
     {
-      name: 'Potatis',
+      name: 'Potatoes',
       section: 'Frukt och grönt',
-      at: { Jordkällaren: [10, 'kg'] },
-      said: [{ by: olle, text: 'Ät de små först' }],
+      at: { 'Root cellar': [10, 'kg'] },
+      said: [{ by: olle, text: 'Eat the small ones first' }],
     },
-    { name: 'Morötter', section: 'Frukt och grönt', at: { Jordkällaren: [3, 'kg'] } },
-    { name: 'Vatten', section: 'Skafferivaror', always_at_home: true },
+    { name: 'Carrots', section: 'Frukt och grönt', at: { 'Root cellar': [3, 'kg'] } },
+    { name: 'Water', section: 'Skafferivaror', always_at_home: true },
     { name: 'Salt', section: 'Skafferivaror', always_at_home: true },
-    { name: 'Svartpeppar', section: 'Skafferivaror', always_at_home: true },
-    { name: 'Gul lök', section: 'Frukt och grönt', at: { Jordkällaren: 'out' } },
-    { name: 'Äpplen', section: 'Frukt och grönt' },
+    { name: 'Black pepper', section: 'Skafferivaror', always_at_home: true },
+    { name: 'Yellow onions', section: 'Frukt och grönt', at: { 'Root cellar': 'out' } },
+    { name: 'Apples', section: 'Frukt och grönt' },
     { name: 'Dill', section: 'Frukt och grönt' },
-    { name: 'Bananer', section: 'Frukt och grönt' },
-    { name: 'Vispgrädde', section: 'Mejeri och ägg' },
-    { name: 'Vaniljpulver', section: 'Skafferivaror' },
-    { name: 'Kaffe', section: 'Skafferivaror', at: { Skafferiet: 'out' } },
-    { name: 'Diskmedel', section: 'Städ och papper', skips_pantry: true },
-    { name: 'Toalettpapper', section: 'Städ och papper', skips_pantry: true },
+    { name: 'Bananas', section: 'Frukt och grönt' },
+    { name: 'Whipping cream', section: 'Mejeri och ägg' },
+    { name: 'Vanilla powder', section: 'Skafferivaror' },
+    { name: 'Coffee', section: 'Skafferivaror', at: { Larder: 'out' } },
+    { name: 'Dish soap', section: 'Städ och papper', skips_pantry: true },
+    { name: 'Toilet paper', section: 'Städ och papper', skips_pantry: true },
   ]
   const kept = new Map(
     things.map((one) => [one.name, { id: keep(one), section_id: ekbacken.sections.get(one.section) }]),
@@ -365,55 +389,55 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
   }
 
   const lists = {
-    veckohandling: makeListFor('Veckohandling', elin, ekbacken.id, [nils]),
-    byggvaror: makeListFor('Byggvaror', olle, ekbacken.id),
-    nyarsmiddag: makeListFor('Nyårsmiddag', olle, ekbacken.id),
-    presenter: makeListFor('Presenter', elin),
-    handla_till_stugan: makeListFor('Handla till stugan', gun, sommarstugan.id),
-    baten_i_var: makeListFor('Båten i vår', nils, sommarstugan.id),
+    veckohandling: makeListFor('Weekly shop', elin, ekbacken.id, [nils]),
+    byggvaror: makeListFor('Hardware store', olle, ekbacken.id),
+    nyarsmiddag: makeListFor('New Year dinner', olle, ekbacken.id),
+    presenter: makeListFor('Presents', elin),
+    handla_till_stugan: makeListFor('Cabin groceries', gun, sommarstugan.id),
+    baten_i_var: makeListFor('Boat in spring', nils, sommarstugan.id),
   }
 
-  const porridge = 'Risgrynsgröt i slökokare'
-  const scones = 'Glutenfria mandelscones'
+  const porridge = 'Slow cooker rice porridge'
+  const scones = 'Gluten-free almond scones'
   fill(lists.veckohandling, [
-    { name: 'Gul lök', parts: [{ by: elin, amount: 1, unit: 'kg' }] },
-    { name: 'Äpplen', parts: [{ by: maja, amount: 6 }] },
-    { name: 'Dill', parts: [{ by: gun }], said: [{ by: gun, text: 'Färsk, inte fryst.' }] },
+    { name: 'Yellow onions', parts: [{ by: elin, amount: 1, unit: 'kg' }] },
+    { name: 'Apples', parts: [{ by: maja, amount: 6 }] },
+    { name: 'Dill', parts: [{ by: gun }], said: [{ by: gun, text: 'Fresh, not frozen.' }] },
     {
-      name: 'Mjölk',
+      name: 'Milk',
       parts: [
         { by: elin, amount: 7, unit: 'dl', recipe: porridge },
         { by: olle, amount: 1, unit: 'l' },
       ],
     },
-    { name: 'Vispgrädde', parts: [{ by: elin, amount: 5, unit: 'dl' }] },
-    { name: 'Mandelmjöl', parts: [{ by: elin, amount: 58, unit: 'g', recipe: scones }] },
-    { name: 'Vaniljpulver', parts: [{ by: elin, amount: 1, unit: 'krm', recipe: scones }] },
-    { name: 'Diskmedel', parts: [{ by: olle }] },
-    { name: 'Toalettpapper', parts: [{ by: olle, amount: 1, unit: 'pkt' }] },
-    { name: 'Bananer', parts: [{ by: maja, amount: 6 }], ticked: { by: olle, minutes: 4 } },
-    { name: 'Kaffe', parts: [{ by: gun, amount: 2, unit: 'pkt' }], ticked: { by: olle, minutes: 2 } },
+    { name: 'Whipping cream', parts: [{ by: elin, amount: 5, unit: 'dl' }] },
+    { name: 'Almond flour', parts: [{ by: elin, amount: 58, unit: 'g', recipe: scones }] },
+    { name: 'Vanilla powder', parts: [{ by: elin, amount: 1, unit: 'krm', recipe: scones }] },
+    { name: 'Dish soap', parts: [{ by: olle }] },
+    { name: 'Toilet paper', parts: [{ by: olle, amount: 1, unit: 'pkt' }] },
+    { name: 'Bananas', parts: [{ by: maja, amount: 6 }], ticked: { by: olle, minutes: 4 } },
+    { name: 'Coffee', parts: [{ by: gun, amount: 2, unit: 'pkt' }], ticked: { by: olle, minutes: 2 } },
   ])
   fill(lists.byggvaror, [
-    { name: 'Skruv 5x80', parts: [{ by: olle, amount: 1, unit: 'pkt' }], minutes: 3000 },
-    { name: 'Trallolja', parts: [{ by: olle, amount: 5, unit: 'l' }], minutes: 3000 },
-    { name: 'Sandpapper', parts: [{ by: elin }], minutes: 2900 },
+    { name: 'Screws 5x80', parts: [{ by: olle, amount: 1, unit: 'pkt' }], minutes: 3000 },
+    { name: 'Decking oil', parts: [{ by: olle, amount: 5, unit: 'l' }], minutes: 3000 },
+    { name: 'Sandpaper', parts: [{ by: elin }], minutes: 2900 },
   ])
   fill(lists.nyarsmiddag, [
-    { name: 'Smör', parts: [{ by: olle, amount: 500, unit: 'g' }] },
-    { name: 'Ägg', parts: [{ by: olle, amount: 12 }] },
-    { name: 'Oxfilé', parts: [{ by: olle, amount: 1.5, unit: 'kg' }] },
-    { name: 'Bubbel', parts: [{ by: elin, amount: 3, unit: 'flaska' }] },
+    { name: 'Butter', parts: [{ by: olle, amount: 500, unit: 'g' }] },
+    { name: 'Eggs', parts: [{ by: olle, amount: 12 }] },
+    { name: 'Beef tenderloin', parts: [{ by: olle, amount: 1.5, unit: 'kg' }] },
+    { name: 'Sparkling wine', parts: [{ by: elin, amount: 3, unit: 'flaska' }] },
   ])
   fill(lists.presenter, [
-    { name: 'Bok till Maja', parts: [{ by: elin }] },
-    { name: 'Ullstrumpor', parts: [{ by: elin, amount: 2, unit: 'par' }] },
+    { name: 'Book for Maja', parts: [{ by: elin }] },
+    { name: 'Wool socks', parts: [{ by: elin, amount: 2, unit: 'par' }] },
   ])
   fill(lists.handla_till_stugan, [
-    { name: 'Tändvätska', parts: [{ by: nils }] },
-    { name: 'Kaffe', parts: [{ by: gun, amount: 1, unit: 'pkt' }] },
+    { name: 'Lighter fluid', parts: [{ by: nils }] },
+    { name: 'Coffee', parts: [{ by: gun, amount: 1, unit: 'pkt' }] },
   ])
-  fill(lists.baten_i_var, [{ name: 'Bottenfärg', parts: [{ by: nils, amount: 2.5, unit: 'l' }] }])
+  fill(lists.baten_i_var, [{ name: 'Antifouling paint', parts: [{ by: nils, amount: 2.5, unit: 'l' }] }])
 
   const { token, token_hash } = mintToken()
   db.insert(invite)

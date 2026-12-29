@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 
-private const val LIST = "Till lägret"
+private const val LIST = "For the camp"
 private const val MARSHMALLOWS = "Skumkanoner"
 private const val CORN = "Majskolvar"
 

@@ -64,8 +64,8 @@ export const makeByggvir = (address = 'https://byggvir.example.org', now = () =>
         ? { is_header: true, text: row }
         : { is_header: false, text: row.food, ...row }),
     }))
-    const recipe = { id, slug, title, is_public, is_draft: false, categories: [{ name: 'Gröt' }] }
-    recipes.set(id, { ...recipe, servings, servings_text: 'portioner', ingredients: rows })
+    const recipe = { id, slug, title, is_public, is_draft: false, categories: [{ name: 'Porridge' }] }
+    recipes.set(id, { ...recipe, servings, servings_text: 'servings', ingredients: rows })
 
     return { id, ingredient_ids: rows.map((row) => row.id) }
   }

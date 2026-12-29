@@ -11,23 +11,23 @@ if (address === undefined || back === undefined) {
 
 const byggvir = makeByggvir(address)
 byggvir.add({
-  title: 'Risgrynsgröt i slökokare',
+  title: 'Slow cooker rice porridge',
   ingredients: [
-    { food: 'rundkornigt ris', amount: 4, unit: 'dl', g_per_dl: 85 },
-    { food: 'Mjölk', amount: 1.5, unit: 'l' },
-    { food: 'Vatten', amount: 7, unit: 'dl' },
-    { food: 'Kanelstång', amount: 1, note: 'hel' },
+    { food: 'short-grain rice', amount: 4, unit: 'dl', g_per_dl: 85 },
+    { food: 'Milk', amount: 1.5, unit: 'l' },
+    { food: 'Water', amount: 7, unit: 'dl' },
+    { food: 'Cinnamon stick', amount: 1, note: 'whole' },
     { food: 'Salt', amount: 1, unit: 'tsk' },
   ],
 })
 byggvir.add({
-  title: 'Glutenfria mandelscones',
+  title: 'Gluten-free almond scones',
   is_public: true,
   servings: 8,
   ingredients: [
-    { food: 'Mandelmjöl', amount: 150, unit: 'g' },
-    { food: 'Fiberhusk', amount: 1, unit: 'msk' },
-    { food: 'Vispgrädde', amount: 1, unit: 'dl' },
+    { food: 'Almond flour', amount: 150, unit: 'g' },
+    { food: 'Psyllium husk', amount: 1, unit: 'msk' },
+    { food: 'Whipping cream', amount: 1, unit: 'dl' },
   ],
 })
 

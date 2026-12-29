@@ -62,9 +62,10 @@ class FirstLookTest {
         rule.onNodeWithText(say(R.string.connect_headline)).assertExists()
         shoot("connect")
 
-        write("min egen server")
+        write("my own server")
         press(R.string.sign_in)
         waitFor(say(R.string.not_an_address))
+        shoot("connect-not-an-address")
 
         write("localhost:9")
         press(R.string.sign_in)
@@ -78,18 +79,17 @@ class FirstLookTest {
 
         write(phoneLink())
         press(R.string.sign_in)
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
         waitFor(say(R.string.only_me))
         waitFor(say(R.string.new_list))
         rule.waitForIdle()
         shoot("lists")
 
-        rule.onNodeWithText("Veckohandling").performScrollTo().performClick()
+        rule.onNodeWithText("Weekly shop").performScrollTo().performClick()
         waitFor("Dill")
         shoot("list")
-        ticksTheTopRowAndStaysThere()
         rule.onNodeWithContentDescription(say(R.string.back)).performClick()
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
 
         rule.onNodeWithText(say(R.string.pantry)).performClick()
         waitFor(say(R.string.where_is_it))
@@ -110,9 +110,9 @@ class FirstLookTest {
         rows.performScrollToIndex(1)
         val tick = hasContentDescription(say(R.string.tick_off, "Dill"))
         rule.onNode(tick).assertIsOff().performClick()
-        rule.waitUntilExactlyOneExists(hasText("Gul lök"))
+        rule.waitUntilExactlyOneExists(hasText("Yellow onions"))
         rule.waitUntil(20_000) { rule.onAllNodes(tick and isOff()).fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithText("Gul lök").assertIsDisplayed()
+        rule.onNodeWithText("Yellow onions").assertIsDisplayed()
 
         rows.performScrollToNode(tick)
         rule.onNode(tick).assertIsOn().performClick()

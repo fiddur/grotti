@@ -119,7 +119,7 @@ class SettingsTest {
     private fun signIn() {
         rule.onNode(hasSetTextAction()).performTextReplacement(phoneLink())
         press(R.string.sign_in)
-        waitFor("Veckohandling")
+        waitFor("Weekly shop")
     }
 
     @Before
@@ -140,25 +140,25 @@ class SettingsTest {
         val householdId = runBlocking { elin.households.listHouseholds().households.first { it.name == "Ekbacken" }.id }
 
         press(R.string.places)
-        waitFor("Kylskåpet")
+        waitFor("Fridge")
         picture("places")
         goBack()
 
         press(R.string.store_order)
         press(R.string.add_section)
-        write(R.string.section_name, "Blommor")
+        write(R.string.section_name, "Flowers")
         press(R.string.add)
-        waitOnServer("The section is") { sectionsOf(householdId).last() == "Blommor" }
+        waitOnServer("The section is") { sectionsOf(householdId).last() == "Flowers" }
         waitFor(R.string.store_order_text)
-        press("Blommor")
+        press("Flowers")
         press(R.string.move_up)
-        waitOnServer("The section is moved") { sectionsOf(householdId).indexOf("Blommor") == 4 }
+        waitOnServer("The section is moved") { sectionsOf(householdId).indexOf("Flowers") == 4 }
         goBack()
         waitFor(R.string.store_order_text)
         picture("store-order")
-        press("Blommor")
+        press("Flowers")
         press(R.string.remove_section)
-        waitOnServer("The section is gone") { "Blommor" !in sectionsOf(householdId) }
+        waitOnServer("The section is gone") { "Flowers" !in sectionsOf(householdId) }
         waitFor(R.string.store_order_text)
         goBack()
 
@@ -193,25 +193,27 @@ class SettingsTest {
 
         press(R.string.assistants_and_apps)
         press(R.string.new_key)
-        write(R.string.key_name, "Köksskärm")
-        press("Veckohandling")
+        write(R.string.key_name, "Kitchen display")
+        press("Weekly shop")
         picture("new-key")
         press(R.string.make_key)
         waitFor(R.string.key_made_text)
+        picture("key-made")
         press(R.string.done)
 
-        press("Köksskärm")
+        press("Kitchen display")
         press(R.string.right_lists_write)
+        picture("one-app")
         press(R.string.save)
         waitOnServer("The key may write") {
-            me.listConnectedApps().apps.any { it.name == "Köksskärm" && Right.LISTS_COLON_WRITE in it.rights }
+            me.listConnectedApps().apps.any { it.name == "Kitchen display" && Right.LISTS_COLON_WRITE in it.rights }
         }
         waitFor(R.string.mcp_address)
         picture("apps")
-        press("Köksskärm")
+        press("Kitchen display")
         press(R.string.remove)
         confirm(R.string.remove)
-        waitOnServer("The key is gone") { me.listConnectedApps().apps.none { it.name == "Köksskärm" } }
+        waitOnServer("The key is gone") { me.listConnectedApps().apps.none { it.name == "Kitchen display" } }
     }
 
     /** The pages of the phone itself, where a picture is chosen, are not ours to press. */
@@ -269,6 +271,7 @@ class SettingsTest {
         picture("users")
         press("Maja Ek")
         press(R.string.pause)
+        picture("user-pause")
         confirm(R.string.pause)
         press(R.string.resume)
         waitFor(R.string.pause)
@@ -331,7 +334,7 @@ class SettingsTest {
 
     @Test
     fun joinsAListWithAnInvitation() {
-        val list = runBlocking { olle.lists.createList(CreateListInput("Festen", householdId = null)).list }
+        val list = runBlocking { olle.lists.createList(CreateListInput("The party", householdId = null)).list }
         try {
             val link = runBlocking { olle.invites.createInvite(CreateInviteInput(InviteTarget.LIST, listId = list.id)).url }
             val token = link.substringAfter("#")
@@ -350,7 +353,7 @@ class SettingsTest {
             waitFor(R.string.join_as, "Elin Ek")
             picture("join")
             press(say(R.string.join_as, "Elin Ek"))
-            waitForPage("Festen")
+            waitForPage("The party")
 
             press(hasContentDescription(say(R.string.list_menu)))
             press(R.string.who_sees_it)
