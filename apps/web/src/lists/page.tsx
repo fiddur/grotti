@@ -83,7 +83,7 @@ const WithoutConnection = ({ here: { say } }: { here: Here }) => (
 )
 
 const Notice = ({ title, text, children }: { title: string; text: string; children?: ComponentChildren }) => (
-  <section class="all-done">
+  <section class="all-done" data-still="all done">
     <h2>{title}</h2>
     <p>{text}</p>
     {children}

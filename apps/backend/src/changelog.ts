@@ -73,6 +73,10 @@ export const releases: Release[] = [
         sv: 'När Androidappen frågar innan något tas bort har knappen som gör det en varningsfärg, och Avbryt är inte längre den gula knappen',
         en: 'When the Android app asks before something is removed, the button that does it has a warning color, and Cancel is no longer the yellow one',
       },
+      {
+        sv: 'I Androidappen syns namn och mängd igen på varor som är sparade till nästa gång. De kunde försvinna från raden på listan hemma',
+        en: 'In the Android app the name and the amount show again on things that are left for next time. They could be missing from the row on the list at home',
+      },
     ],
   },
   {
