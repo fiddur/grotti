@@ -6,8 +6,8 @@ export const releases: Release[] = [
     date: '2026-12-29',
     notes: [
       {
-        sv: 'När två varor i skafferiet har slagits ihop medan någon annan var utan nät blir det rätt hur mycket ni har hemma, också om den andra tog bort eller använde upp en av dem. Förr kunde den som var kvar visas som slut',
-        en: 'When two things in the pantry have been merged while somebody else was without a connection, what you have at home comes out right, also if they removed one of the two or used it up. Before, the one that was left could be shown as out',
+        sv: 'När två varor har slagits ihop medan någon annan var utan nät blir det rätt mängd på listan och i skafferiet, också om den personen tog bort en av dem eller markerade den som slut. Förr kunde varan som blev kvar visas som slut, eller så kom det som hade tagits bort tillbaka',
+        en: 'When two things have been merged while somebody else was without a connection, the amounts on the list and in the pantry come out right, also if that person removed one of the two or marked it as out. Before, the one that was left could be shown as out, or what had been removed could come back',
       },
       {
         sv: 'På webben står ”Slå ihop med en annan” kvar på varans sida när någon annan bockar av den, så att inget flyttar sig under fingret',
