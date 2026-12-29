@@ -41,6 +41,7 @@ object Over
 
 private const val FEW = 6
 private const val HALF = 10
+private const val EARLY = 6
 private const val ALL = 60
 
 /** A page covers the one under it all the way, also while someone swipes back. */
@@ -52,9 +53,10 @@ class SlidingTest {
     private lateinit var navigation: NavHostController
     private var page = Color.Unspecified
     private var pressed = 0
+    private var pressedOver = 0
 
     @Before
-    fun openTheSecond() {
+    fun open() {
         rule.runOnUiThread {
             rule.activity.setContent {
                 GrottiTheme {
@@ -62,13 +64,16 @@ class SlidingTest {
                     navigation = rememberNavController()
                     SlidingPages(navigation, Under) {
                         page<Under> { Box(Modifier.fillMaxSize().background(Color.Red).testTag("under").clickable { pressed++ }) }
-                        page<Over> { Box(Modifier.fillMaxSize().testTag("over")) }
+                        page<Over> { Box(Modifier.fillMaxSize().testTag("over").clickable { pressedOver++ }) }
                     }
                 }
             }
         }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
+    }
+
+    private fun openOver() {
         rule.runOnUiThread { navigation.navigate(Over) }
         pass(HALF)
         assertOverSlides()
@@ -100,6 +105,11 @@ class SlidingTest {
         assertEquals(page, seen(0.99f))
     }
 
+    private fun press(tag: String) = rule.onNodeWithTag(tag).performTouchInput {
+        down(Offset(9f, 9f))
+        up()
+    }
+
     private fun swipe(progress: Float, edge: Int) = BackEventCompat(0f, 100f, progress, edge)
 
     private fun swipeTo(progress: Float, edge: Int) {
@@ -112,6 +122,7 @@ class SlidingTest {
 
     @Test
     fun followsAFingerFromTheLeft() {
+        openOver()
         swipeTo(0.4f, BackEventCompat.EDGE_LEFT)
         assertOverSlides()
         assertEquals(0.4f, left("over") / width(), 0.02f)
@@ -120,13 +131,14 @@ class SlidingTest {
         assertTrue("it goes on from where it was", left("over") / width() > 0.4f)
         pass(ALL)
         assertTrue(isGone("over"))
-        rule.onNodeWithTag("under").performTouchInput { down(Offset(9f, 9f)); up() }
+        press("under")
         pass(FEW)
         assertEquals(1, pressed)
     }
 
     @Test
     fun goesToTheRightAlsoFromTheRight() {
+        openOver()
         swipeTo(0.4f, BackEventCompat.EDGE_RIGHT)
         assertOverSlides()
         assertEquals(0.4f, left("over") / width(), 0.02f)
@@ -134,16 +146,43 @@ class SlidingTest {
         pass(ALL)
         assertEquals(0f, left("over"), 0f)
         assertTrue(isGone("under"))
+        press("over")
+        pass(FEW)
+        assertEquals("the page can be used at once", 1, pressedOver)
     }
 
     @Test
     fun slidesWhenTheArrowIsPressed() {
+        openOver()
         rule.runOnUiThread { navigation.popBackStack() }
         pass(HALF)
         assertOverSlides()
-        rule.onNodeWithTag("under").performTouchInput { down(Offset(9f, 9f)); up() }
+        pass(1)
+        press("under")
         pass(ALL)
         assertTrue(isGone("over"))
         assertEquals("nothing is pressed while a page moves", 0, pressed)
+    }
+
+    @Test
+    fun staysInPlaceWhenAnEarlySwipeIsRegretted() {
+        rule.runOnUiThread { navigation.navigate(Over) }
+        pass(EARLY)
+        assertTrue("it still slides in", left("over") > 1f)
+        swipeTo(0.1f, BackEventCompat.EDGE_LEFT)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        pass(ALL)
+        assertEquals(0f, left("over"), 0f)
+    }
+
+    @Test
+    fun goesBackOnlyOnceFromTheSecondPage() {
+        openOver()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        pass(EARLY)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        pass(ALL)
+        assertEquals(0f, left("under"), 0f)
+        assertTrue(isGone("over"))
     }
 }

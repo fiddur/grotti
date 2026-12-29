@@ -6,8 +6,8 @@ export const releases: Release[] = [
     date: '2026-12-29',
     notes: [
       {
-        sv: 'När du sveper bakåt i Androidappen följer hela sidan med fingret åt höger, och sidan du kom från syns under den. Förr låg den ena halvt genomskinlig ovanpå den andra. Pilen högst upp gör likadant, och en sida som öppnas kommer in från höger',
-        en: 'When you swipe back in the Android app, the whole page follows your finger to the right, with the page you came from under it. Before, one lay half transparent on top of the other. The arrow at the top does the same, and a page that opens comes in from the right',
+        sv: 'När du går tillbaka i Androidappen glider hela sidan ut åt höger, och sidan du kom från ligger stilla under den. Från Android 16 följer den med fingret när du sveper. Förr låg den ena sidan halvt genomskinlig ovanpå den andra. En sida som öppnas kommer in från höger',
+        en: 'When you go back in the Android app, the whole page slides out to the right, and the page you came from lies still under it. From Android 16 on it follows your finger when you swipe. Before, one page lay half transparent on top of the other. A page that opens comes in from the right',
       },
     ],
   },
