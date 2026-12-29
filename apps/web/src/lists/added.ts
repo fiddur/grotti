@@ -26,16 +26,18 @@ const idsOf = ({ id, also_ids }: Item): string[] => [id, ...also_ids]
 
 const isAdding = ({ did }: Touch): boolean => did === 'added' || did === 'needs'
 
+const newestAfter = <Known extends { seq: number }>(seen: number, all: Known[]): Known[] =>
+  all.filter(({ seq }) => seq > seen).toSorted((one, other) => other.seq - one.seq)
+
 const whoAddedSince = (item: Item, { list }: ShownList, before: AddedMeanwhile): Author | undefined => {
   const ids = idsOf(item)
   if (ids.some((id) => before.left.has(id))) return undefined
-  const since = item.touches
-    .filter(({ seq }) => seq > before.seen)
-    .toSorted((one, other) => other.seq - one.seq)
+  const since = newestAfter(before.seen, item.touches)
   if (ids.every((id) => before.known.has(id)) && !since.some(({ did }) => did === 'needs')) return undefined
-  const last = since.find(isAdding) ?? since.find(({ did }) => did === 'amount')
+  const last = since.find(isAdding)
+  const part = newestAfter(before.seen, item.parts).find(({ kind }) => kind !== 'need')
 
-  return adderOf(last === undefined ? item.added_by : doerOf(last), list.fed_by)
+  return adderOf(last === undefined ? (part?.by ?? item.added_by) : doerOf(last), list.fed_by)
 }
 
 export const whoAdded = (here: Pick<Here, 'me' | 'say'>, by: Author): string =>

@@ -3,6 +3,8 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPart
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Kept
 import io.github.fiddur.grotti.api.models.Removal
 import io.github.fiddur.grotti.api.models.Tick
@@ -24,6 +26,9 @@ class AddedMeanwhileTest {
         copy(seq = 3, touches = listOf(touch(3, by, did)))
 
     private fun touch(seq: Long, by: Author, did: Deed) = Touch(seq, by, later, did, null, null, null, null)
+
+    private fun part(seq: Long, by: Author) =
+        ItemPart("part-$seq", seq, ItemPartKind.ADDED, by, later, amount = null, unit = null, label = null, url = null)
 
     private fun AddedMeanwhile.ids() = untold.map { it.id }
 
@@ -81,10 +86,10 @@ class AddedMeanwhileTest {
     @Test
     fun `keeps who it was when more is done to it`() {
         val again = item("milk", also = listOf("more"))
-        val amount = again.touched(olle, Deed.AMOUNT)
+        val amount = again.touched(olle, Deed.AMOUNT).copy(parts = listOf(part(3, olle)))
         assertEquals(listOf(Untold("milk", olle)), inCart.with(again.touched(olle, Deed.ADDED)).with(amount).untold)
         assertEquals(listOf(Untold("milk", olle)), inCart.with(amount).untold)
-        assertEquals(emptyList(), inCart.with(again.copy(addedBy = olle).touched(elin, Deed.AMOUNT)).untold)
+        assertEquals(emptyList(), inCart.with(again.copy(addedBy = olle, parts = listOf(part(3, elin))).touched(elin, Deed.AMOUNT)).untold)
         val eggs = byOlle("eggs").copy(alsoIds = listOf("more")).touched(elin, Deed.ADDED)
         assertEquals(listOf(Untold("eggs", olle)), opened.with(milk, byOlle("eggs")).with(milk, eggs).untold)
     }
@@ -103,9 +108,8 @@ class AddedMeanwhileTest {
     fun `tells who brought it back, not who added it first`() {
         val back = item("milk").copy(touches = listOf(touch(1, elin, Deed.ADDED), touch(3, olle, Deed.ADDED)))
         assertEquals(listOf(Untold("milk", olle)), shown(item("rice")).lookedAtSince(NOON).with(back).untold)
-        val anna = olle.copy(id = "anna", name = "Anna", accountId = "anna")
         val commented = item("milk", also = listOf("more"))
-            .copy(touches = listOf(touch(3, olle, Deed.AMOUNT), touch(4, anna, Deed.COMMENTED)))
+            .copy(touches = listOf(touch(4, olle, Deed.COMMENTED)), parts = listOf(part(1, elin), part(3, olle)))
         assertEquals(listOf(Untold("milk", olle)), inCart.with(commented).untold)
     }
 

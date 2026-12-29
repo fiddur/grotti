@@ -175,6 +175,22 @@ describe('what others add while someone shops', () => {
     expect(told(follow([inCart], [commented]))).toEqual(['Olle milk'])
   })
 
+  it('is by whoever brought it back, also when they did more with it before it was read', () => {
+    const more: ItemDeed[][] = [
+      [{ did: 'commented', comment_id: 'comment', text: 'Lactose free' }],
+      [{ did: 'details', name: 'oat milk' }],
+      [{ did: 'ticked' }, { did: 'unticked' }],
+      [twoLitres, { did: 'commented', comment_id: 'comment', text: 'Two' }],
+    ]
+    for (const deeds of more) {
+      const back = deeds.reduce(
+        (item, deed, index) => later(item, 4 + index, maja, deed),
+        again(inCart, 3, maja),
+      )
+      expect(told(follow([inCart], [back]))).toEqual(['Maja milk'])
+    }
+  })
+
   it('is what an app needs more of, when it was in the cart', () => {
     const app = { ...me, through: 'Byggvir' }
     const needs = { did: 'needs' as const, parts: [], drops: [], needs_more: true }

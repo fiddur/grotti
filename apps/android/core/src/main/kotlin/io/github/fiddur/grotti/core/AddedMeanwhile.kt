@@ -3,6 +3,7 @@ package io.github.fiddur.grotti.core
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import kotlinx.serialization.Serializable
 
 /** Something that someone has not been told of yet, and who it was that added it. */
@@ -46,9 +47,10 @@ data class AddedMeanwhile(
         val since = item.touches.filter { it.seq > seen }.sortedByDescending { it.seq }
         val isKnown = item.ids.all(known::contains) && since.none { it.did == Deed.NEEDS }
         if (isKnown || item.ids.any(left::contains)) return null
-        val last = since.find { it.did == Deed.ADDED || it.did == Deed.NEEDS } ?: since.find { it.did == Deed.AMOUNT }
+        val last = since.find { it.did == Deed.ADDED || it.did == Deed.NEEDS }
+        val part = item.parts.filter { it.seq > seen && it.kind != ItemPartKind.NEED }.maxByOrNull { it.seq }
 
-        return (last?.doneBy ?: item.addedBy).adding(shown.list)
+        return (last?.doneBy ?: part?.by ?: item.addedBy).adding(shown.list)
     }
 }
 
