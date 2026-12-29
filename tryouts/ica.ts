@@ -22,7 +22,7 @@ import { makeIca } from '../apps/backend/src/testing/ica.ts'
 import { answerOf } from './asking.ts'
 import { add, untilStill } from './shopping.ts'
 import { seenAtOnce } from './still.ts'
-import { looks, ok, openBrowser, press, walking, write } from './walk.ts'
+import { looks, ok, openBrowser, press, pressStill, walking, write } from './walk.ts'
 
 const root = path.join(import.meta.dirname, '..')
 const shots = process.env['SHOTS'] ?? path.join(root, 'shots')
@@ -345,7 +345,7 @@ try {
   ok(before.join() === after.join(), 'both lists keep what they have when the link is removed')
 
   await page.goto('/account')
-  await press(page, 'Link a list')
+  await pressStill(page, 'Link a list')
   await page.getByRole('radio', { name: /Handla/ }).check()
   await press(page, 'Link the lists')
   await page.getByRole('dialog').waitFor({ state: 'detached' })

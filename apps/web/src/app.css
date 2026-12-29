@@ -421,6 +421,13 @@ nav .brand:hover {
   display: flex;
 }
 
+nav .avatar {
+  width: 28px;
+  height: 28px;
+  margin-inline: -4px;
+  font-size: 13px;
+}
+
 .home,
 .own {
   display: flex;
@@ -1586,6 +1593,20 @@ footer {
     margin: 0 0 0 auto;
     padding: 0;
     border: 0;
+  }
+
+  nav .avatar {
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .own a {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+    border-radius: 50%;
   }
 
   .own .label {

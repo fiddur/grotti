@@ -27,7 +27,7 @@ const Row = ({ app, lang, say, gone }: { app: ConnectedApp; lang: Lang; say: Say
   const end = say(app.kind === 'phone' ? 'sign_out' : 'remove')
 
   return (
-    <li>
+    <li data-still={`app ${app.id}`}>
       <Icon name={icons[app.kind]} />
       <div class="grow">
         <strong>{app.name}</strong>
@@ -82,7 +82,9 @@ const Connected = ({
 }) => (
   <>
     {mcp_on ? (
-      <CopyField label={say('mcp_address')} text={`${address ?? location.origin}/mcp`} say={say} />
+      <div data-still="mcp address">
+        <CopyField label={say('mcp_address')} text={`${address ?? location.origin}/mcp`} say={say} />
+      </div>
     ) : null}
     {apps.length === 0 ? null : (
       <ul class="rows">
@@ -91,7 +93,7 @@ const Connected = ({
         ))}
       </ul>
     )}
-    <div class="buttons">
+    <div class="buttons" data-still="apps buttons">
       {keys_on ? (
         <a class="button plain" href="/account/apps/new">
           <Icon name="plus" />
@@ -110,7 +112,7 @@ export const ConnectedApps = ({ lang, say }: { lang: Lang; say: Say }) => {
   )
 
   return (
-    <section class="card">
+    <section class="card" data-still="apps card">
       <header>
         <div>
           <h2 tabIndex={-1} ref={title}>
