@@ -1,0 +1,36 @@
+--- a/apps/android/app/src/main/kotlin/io/github/fiddur/grotti/ui/ItemRow.kt	2026-12-29 13:16:46.896458972 +0000
++++ b/apps/android/app/src/main/kotlin/io/github/fiddur/grotti/ui/ItemRow.kt	2026-12-29 13:49:43.836748576 +0000
+@@ -294,7 +294,7 @@
+     mark: (@Composable () -> Unit)? = null,
+ ) {
+     val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
+-    val room = if (below == null && recipes.isEmpty()) lineItWouldHave / 2 else 0.dp
++    val room = if (below == null && recipes.isEmpty() && mark == null) lineItWouldHave / 2 else 0.dp
+ 
+     Column(modifier.padding(vertical = room)) {
+         val name: @Composable (Modifier) -> Unit = {
+@@ -306,20 +306,11 @@
+             )
+         }
+         val apart = Arrangement.spacedBy(10.dp)
+-        if (mark == null) {
+-            Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
+-                name(Modifier.weight(1f))
+-                HowMuch(amount)
+-            }
+-        } else {
+-            FlowRow(horizontalArrangement = apart, itemVerticalAlignment = Alignment.CenterVertically) {
+-                name(Modifier.weight(1f))
+-                Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
+-                    mark()
+-                    HowMuch(amount)
+-                }
+-            }
++        Row(horizontalArrangement = apart, verticalAlignment = Alignment.CenterVertically) {
++            name(Modifier.weight(1f))
++            HowMuch(amount)
+         }
++        mark?.invoke()
+         below?.let { Small(it.text, it.icon, it.lines) }
+         if (recipes.isNotEmpty()) Recipes(recipes)
+     }
