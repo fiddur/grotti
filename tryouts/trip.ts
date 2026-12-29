@@ -236,6 +236,11 @@ const keepsItsMeaning = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
     after.y === before.y && (await bring_back.isVisible()),
     'a tap on what somebody else has just left for next time does not bring it back',
   )
+  const amount = page.getByLabel('Amount', { exact: true })
+  const { y } = await boxOf(amount)
+  await tick(olle.page, 'thing 06')
+  await page.locator('.choosing').getByText('Ticked off by Olle').waitFor()
+  ok((await boxOf(amount)).y === y, 'the page of a thing stays as it is when somebody else ticks it off')
   await done(page)
   await done(olle.page)
 }

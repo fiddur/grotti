@@ -118,9 +118,12 @@ fun ItemScreen(
                     if (keep) make { resolveKept(item.id, true) } else leaveWith { resolveKept(item.id, false) }
                 }
             }
-            if (beganAt != null && item.canWait) {
+            val couldWait = remember(item.id) { booleanArrayOf(false) }
+            if (item.canWait) couldWait[0] = true
+            if (beganAt != null && couldWait[0]) {
                 val isAway = item.isPutOff(beganAt)
-                val by = item.lastPutOff?.let { putOffBy(it, open.me, now) }
+                val by = item.ticks.firstOrNull()?.let { tickedBy(it, open.me, now) }
+                    ?: item.lastPutOff?.let { putOffBy(it, open.me, now) }
                 val leaveAfter = { change: Lists.() -> Unit ->
                     make(change)
                     onBack()
@@ -128,6 +131,7 @@ fun ItemScreen(
                 NextTimeOrNow(
                     by,
                     isAway,
+                    item.canWait,
                     onNextTime = { leaveAfter { if (isAway) bringBack(listId, item.id) else putOff(listId, item.id) } },
                     onTick = { leaveAfter { tick(listId, item.id) } },
                 )

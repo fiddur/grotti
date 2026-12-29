@@ -132,6 +132,10 @@ class TripTest {
         runBlocking { olle.items.putOffItem(listId, item(MILK).id) }
         waitFor(R.string.get_now)
         assertEquals(button, rule.onNode(hasText(say(R.string.get_now))).fetchSemanticsNode().boundsInRoot)
+        val section = rule.onNode(hasText(say(R.string.section))).fetchSemanticsNode().boundsInRoot
+        runBlocking { olle.items.tickItem(listId, item(MILK).id) }
+        waitFor(hasText("Olle Ek", substring = true) and hasText(say(R.string.ticked_by, "Olle Ek", "").trim(), substring = true))
+        assertEquals(section, rule.onNode(hasText(say(R.string.section))).fetchSemanticsNode().boundsInRoot)
     }
 
     private fun Hands.leavesTheMilk() {

@@ -319,6 +319,11 @@ fun putOffBy(put: Tick, me: Author?, now: Instant): String = momentText(put.at, 
 }
 
 @Composable
+fun tickedBy(tick: Tick, me: Author?, now: Instant): String = momentText(tick.at, now).let { time ->
+    if (tick.by.isMe(me)) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time)
+}
+
+@Composable
 private fun putOffText(item: Item, me: Author?, now: Instant, beganAt: String): String? {
     val put = item.lastPutOff?.takeIf { !item.isTicked } ?: return null
 
@@ -347,10 +352,7 @@ private fun below(
 
         isUnsent -> About(stringResource(R.string.not_sent_yet), Icons.clock)
 
-        tick != null -> momentText(tick.at, now).let { time ->
-            val isMine = me != null && tick.by.isSamePersonAs(me)
-            About(if (isMine) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time))
-        }
+        tick != null -> About(tickedBy(tick, me, now))
 
         comment != null -> About("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
 

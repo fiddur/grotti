@@ -250,19 +250,23 @@ fun ShoppingHint(onClose: () -> Unit) = Highlighted {
     }
 }
 
-/** For the page of one thing, to someone who is shopping. It has room for what is told [about] who left it for next time. */
+/**
+ * For the page of one thing, to someone who is shopping. It has room for what is told [about] who did something with it, and
+ * stays where it is when somebody else has ticked it off, so that nothing under it moves.
+ */
 @Composable
-fun NextTimeOrNow(about: String?, isAway: Boolean, onNextTime: () -> Unit, onTick: () -> Unit) {
-    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isAway) }
+fun NextTimeOrNow(about: String?, isAway: Boolean, isPossible: Boolean, onNextTime: () -> Unit, onTick: () -> Unit) {
+    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { if (isPossible) shows(isAway) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         MainButton(
             stringResource(if (isAway) R.string.get_now else R.string.get_next_time),
             { if (turns.mayTurn()) onNextTime() },
             Modifier.fillMaxWidth().watchingTurns(turns),
+            enabled = isPossible,
             icon = if (isAway) Icons.cart else Icons.later,
         )
-        PlainButton(stringResource(R.string.tick_it_off), onTick, Modifier.fillMaxWidth())
+        PlainButton(stringResource(R.string.tick_it_off), onTick, Modifier.fillMaxWidth(), enabled = isPossible)
         Text(about.orEmpty(), color = colors.textSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
