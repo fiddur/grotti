@@ -123,7 +123,7 @@ const Rooms = ({
     const chosen = all.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
     const shown = all.current?.getBoundingClientRect()
     if (chosen !== undefined && shown !== undefined && chosen.right > shown.right) {
-      all.current?.scrollBy(chosen.right - shown.right, 0)
+      all.current?.scrollBy(Math.min(chosen.right - shown.right, chosen.left - shown.left), 0)
     }
   }, [])
 

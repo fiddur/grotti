@@ -21,7 +21,7 @@ import { useAnswer } from '../use.ts'
 import { AddTo, NEW_LIST } from './add-to.tsx'
 import { HaveIt } from './have-it.tsx'
 import { comparing, reading, telling } from './problems.ts'
-import { useSamePlace } from './same-place.ts'
+import { useHeld, useSamePlace } from './same-place.ts'
 import { useLatest } from './use-latest.ts'
 
 type Ingredient = Recipe['ingredients'][number]
@@ -286,8 +286,8 @@ const Ingredients = ({
     .map(({ title = '', inside }) => [title, ...inside.map(({ ingredient }) => ingredient.id)].join(' '))
     .join(' ')
   useSameFocus(order)
-  const form = useRef<HTMLFormElement>(null)
-  useSamePlace(form, () => false)
+  const held = useHeld()
+  useSamePlace(held)
 
   return (
     <section class="card recipe">
@@ -343,7 +343,7 @@ const Ingredients = ({
             onList={(next) => change({ list_id: next })}
             servings={servings}
             rows={rows}
-            form={form}
+            held={held}
             is_waiting={is_waiting || is_unknown}
             pickAll={pickAll}
             pickShort={() => setPicks({})}

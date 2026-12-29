@@ -439,6 +439,8 @@ it('keeps what was chosen right after an amount, also within the same millisecon
   })
   await elin.make(count({ level: 'some', amount: 200, unit: 'g' }))
   await elin.make(count({ level: 'out' }))
+  await elin.make(count({ level: 'some', amount: 100, unit: 'g' }))
+  await elin.make(count({ level: 'out' }))
   const levels = () => elin.thing('Grötris')?.stock.map(({ level }) => level)
 
   expect(levels()).toEqual(['out'])

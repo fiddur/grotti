@@ -1,9 +1,9 @@
 import type { ListSummary, Recipe } from '@grotti/shared'
-import type { RefObject } from 'preact'
 
 import { useRef, useState } from 'preact/hooks'
 
 import type { Here } from '../here.ts'
+import type { Held } from './same-place.ts'
 
 import { call, codeOf } from '../api.ts'
 import { newId } from '../copy/new-id.ts'
@@ -58,7 +58,7 @@ export const AddTo = ({
   onList,
   servings,
   rows,
-  form,
+  held,
   is_waiting,
   pickAll,
   pickShort,
@@ -72,7 +72,7 @@ export const AddTo = ({
   onList: (list_id: string) => void
   servings: number
   rows: readonly Picked[]
-  form: RefObject<HTMLFormElement>
+  held: Held
   is_waiting: boolean
   pickAll: (is_picked: boolean) => void
   pickShort: () => void
@@ -85,13 +85,7 @@ export const AddTo = ({
   const { idFor, forget } = useSameId()
   const doing = useDoing(say)
   const picked = rows.filter(({ is_picked }) => is_picked)
-  const last_added = useRef(added)
-  useSamePlace(form, () => {
-    const is_new = last_added.current !== added
-    last_added.current = added
-
-    return is_new
-  })
+  useSamePlace(held)
   const is_every = picked.length === rows.length
 
   const labelOf = ({ name, household_id }: ListSummary): string => {
@@ -145,7 +139,7 @@ export const AddTo = ({
   return (
     <form
       class="add-to"
-      ref={form}
+      ref={held.form}
       onSubmit={(event) => {
         event.preventDefault()
         if (doing.busy || is_waiting || picked.length === 0) return

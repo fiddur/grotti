@@ -122,7 +122,11 @@ const afterWhatIsShown = (
   asked_at: number,
   earlier: Copy['waiting'],
 ): number => {
-  const at = earlier.some(({ made_at }) => Date.parse(made_at) === asked_at) ? asked_at + 1 : asked_at
+  const soon = (one: number) => one < asked_at + A_LITTLE
+  const at = earlier
+    .map(({ made_at }) => Date.parse(made_at))
+    .filter((one) => one >= asked_at && soon(one))
+    .reduce((latest, one) => Math.max(latest, one + 1), asked_at)
   const list_id = 'list_id' in input ? input.list_id : undefined
   const about = lists.filter(({ list }) => list_id === undefined || list.id === list_id)
   const items = about.flatMap((held) => held.items)
@@ -137,7 +141,7 @@ const afterWhatIsShown = (
 
   return shown
     .map((one) => Date.parse(one))
-    .filter((one) => one > at && one < at + A_LITTLE)
+    .filter((one) => one > at && soon(one))
     .reduce((latest, one) => Math.max(latest, one + 1), at)
 }
 

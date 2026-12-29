@@ -1060,10 +1060,8 @@ main > .kept-choice {
 
   .choose-chips button {
     flex: none;
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-width: 80%;
+    overflow-wrap: normal;
   }
 
   .what-to-show .choose-chips {
