@@ -431,6 +431,7 @@ it('keeps what is done to new things that are put away before their new section 
 
 it('keeps what was chosen right after an amount, also within the same millisecond', async () => {
   const { house, elin, thing_id, larder } = await startTwo()
+  house.pass(1)
   elin.state.is_online = false
   const count = (counted: { level: 'some'; amount: number; unit: string } | { level: 'out' }): Making => ({
     operation: 'set_stock',
