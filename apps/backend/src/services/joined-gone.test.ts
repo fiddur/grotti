@@ -88,6 +88,25 @@ it('forgets that one of three was used up, when it is removed', async () => {
   expect(await mark()).toBe(null)
 })
 
+it('does not show that one was used up, when both had been removed and the rest has been counted since', async () => {
+  const clock = { at: Date.now() }
+  const { ask, elin, maja, idOf, late, left, mark, mergeInPantry } = await openPantry(names, {
+    now: () => new Date(clock.at),
+  })
+  await mergeInPantry(['Mjölk', 'Milk'])
+  await mergeInPantry(['Leche', 'Mjölk'])
+  const mjolk = { thing_id: idOf('Mjölk') }
+  await ask(elin, 'set_stock', { ...mjolk, ...nowhere, level: 'some', ...litres(90), ...late(1) })
+  await ask(elin, 'remove_thing', { ...mjolk, ...late(2) })
+  await ask(elin, 'remove_thing', { thing_id: idOf('Milk'), ...late(3) })
+  clock.at += 240_000
+  await ask(elin, 'set_stock', { thing_id: idOf('Leche'), ...nowhere, level: 'some', ...litres(7) })
+  clock.at += 120_000
+  await ask(maja, 'use_up', { ...mjolk, ...nowhere, ...late(5) })
+  expect(await left()).toEqual({ nowhere: '7 l' })
+  expect(await mark()).toBe(null)
+})
+
 it('does not use up what is brought back, when the other had been removed before it', async () => {
   const pantry = await openPantry()
   const { ask, elin, maja, idOf, late, left, mark, mergeInto } = pantry
@@ -188,7 +207,11 @@ it('does not show that one was used up, when somebody who knew has counted since
   expect(await mark()).toBe(null)
 })
 
-const openWithPlace = async (all: readonly Name[] = ['Mjölk', 'Milk'], there: readonly Name[] = ['Milk']) => {
+const openWithPlace = async (
+  all: readonly Name[] = ['Mjölk', 'Milk'],
+  there: readonly Name[] = ['Milk'],
+  merged: readonly Name[] = all.slice(1),
+) => {
   const home = openHome()
   const { ask, elin, maja, household_id, list_id, add, have, items, mergeInPantry, place, stockOf, things } =
     home
@@ -205,7 +228,7 @@ const openWithPlace = async (all: readonly Name[] = ['Mjölk', 'Milk'], there: r
   const on = (name: Name) => ({ thing_id: only(found.filter((one) => one.name === name)).id })
   const { seen } = await ask(maja, 'get_pantry', { household_id })
   const late = lateSince(seen)
-  for (const name of all.slice(1)) await mergeInPantry(['Mjölk', name])
+  for (const name of merged) await mergeInPantry(['Mjölk', name])
 
   return {
     ...home,
@@ -299,6 +322,85 @@ it('counts once what each of three had in a place that is gone, when all are bro
   await commentOn('Mjölk', 6)
   expect(await left()).toBe('111 l')
 })
+
+it.each<[string, string, (home: WithPlace) => Promise<unknown>]>([
+  [
+    'moved everything from it',
+    '110 l',
+    async ({ ask, elin, on, place_id, remove }) => {
+      await ask(elin, 'move_stock', { ...on('Mjölk'), from_place_id: place_id, to_place_id: null })
+      await remove('Milk', 1)
+    },
+  ],
+  [
+    'counted what was in it',
+    '103 l',
+    async ({ ask, elin, on, place_id, remove }) => {
+      await remove('Milk', 1)
+      await ask(elin, 'set_stock', { ...on('Mjölk'), place_id, level: 'some', ...litres(3) })
+    },
+  ],
+  [
+    'used up what was in it',
+    '100 l',
+    async ({ ask, elin, on, place_id, remove }) => {
+      await ask(elin, 'use_up', { ...on('Mjölk'), place_id })
+      await remove('Milk', 1)
+    },
+  ],
+])(
+  'does not bring back what was in a place that is gone, when somebody who knew %s',
+  async (_, expected, change) => {
+    const home = await openWithPlace()
+    await change(home)
+    await home.removePlace()
+    expect(await home.left()).toBe(expected)
+
+    await home.commentOn('Milk', 2)
+    expect(await home.left()).toBe(expected)
+  },
+)
+
+it('keeps what somebody who knew put in a place, when it is gone and one of the two comes back', async () => {
+  const { add, ask, commentOn, elin, itemCalled, left, list_id, on, place_id, putAway, remove, removePlace } =
+    await openWithPlace()
+  await remove('Mjölk', 1)
+  await remove('Milk', 2)
+  await ask(elin, 'restore_thing', on('Mjölk'))
+  await add({ name: 'Mjölk' })
+  const { id: item_id } = await itemCalled('Mjölk')
+  await ask(elin, 'put_away', { list_id, items: [{ item_id, place_id, ...litres(7) }] })
+  await removePlace()
+  expect(await left()).toBe('17 l')
+
+  await putAway('Milk', 3)
+  expect(await left()).toBe('22 l')
+  await commentOn('Mjölk', 4)
+  expect(await left()).toBe('122 l')
+})
+
+it.each<[string, Name, Name]>([
+  ['into another', 'Leche', 'Mjölk'],
+  ['with another', 'Mjölk', 'Leche'],
+])(
+  'counts once what was in a place that is gone, when what was brought back is merged %s',
+  async (_, one, other) => {
+    const { ask, commentOn, elin, left, mergeInPantry, on, remove, removePlace } = await openWithPlace(
+      names,
+      ['Milk'],
+      ['Milk'],
+    )
+    await remove('Mjölk', 1)
+    await remove('Milk', 2)
+    await ask(elin, 'restore_thing', on('Mjölk'))
+    await mergeInPantry([one, other])
+    await removePlace()
+    expect(await left()).toBe('11 l')
+
+    await commentOn('Mjölk', 3)
+    expect(await left()).toBe('111 l')
+  },
+)
 
 it('keeps what somebody had counted in a place, when the place is taken away', async () => {
   const { ask, elin, late, left, mark, on, place_id, remove, removePlace } = await openWithPlace()

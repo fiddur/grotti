@@ -17,7 +17,7 @@ import {
   withRemovals,
   withTotals,
 } from '@grotti/shared'
-import { and, asc, desc, eq, gt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, or, sql } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
 import type { SignedInCall } from '../gateway/handler.ts'
@@ -363,6 +363,8 @@ const stockOnto = (
 const isStillAsJoined = (was: readonly Stock[], now: Thing, place_id: string | null): boolean =>
   !isCountedSince(stockIn(was, place_id), stockIn(now.stock, place_id))
 
+const isBeside = (half: Thing, side: Side, shown: Side | null): boolean => isGone(half) && side !== shown
+
 const isUsedUpInHalf = (
   half: Thing,
   made: Made,
@@ -394,7 +396,8 @@ const thingDeeds = (made: Made, deed: ThingDeed): Deeds<Thing> => {
       const is = areGone ? (wereGone ? stockWith(after, last) : was) : stockOfBoth(after)
       const isHalf =
         deed.did === 'used_up'
-          ? (areGone && changed !== last) || isUsedUpInHalf(side, made, was, now, deed.place_id)
+          ? isBeside(side, changed, areGone ? last : null) ||
+            isUsedUpInHalf(side, made, was, now, deed.place_id)
           : deed.did === 'removed' && (isTakenIn(side, made) || (isGone(side) && !areGone))
       const told = isHalf ? now : usual
       const isNotSettled = (removal: Removal): boolean =>
@@ -776,15 +779,45 @@ export const changeHalfOfThing = (
 
 export const movedFrom = (place_id: string, id: string): string => `${id}-from-${place_id}`
 
-const withoutPlace = (half: Thing, made: Made, place_id: string, added_id: string): Thing => {
-  const moved = mergeThing(half, made, { did: 'place_removed', place_id, added_id })
+interface Within {
+  row: Thing
+  added_id: string
+  isCounted: boolean
+}
 
-  return isGone(half) ? moved : { ...moved, stock: half.stock.filter((stock) => stock.place_id !== place_id) }
+const withoutPlace = (
+  now: Thing,
+  joins: readonly Joined<Thing>[],
+  made: Made,
+  place_id: string,
+): Joined<Thing>[] => {
+  const rows = new Map<string, Within>([
+    [now.id, { row: now, added_id: movedFrom(place_id, now.id), isCounted: false }],
+  ])
+
+  return joins.toReversed().flatMap((joined) => {
+    const within = rows.get(joined.one.id)
+    if (within === undefined) return []
+    const last = isGoneFromBoth(joined) ? lastThere(joined) : null
+    const was = last === null ? stockOfBoth(joined) : stockWith(joined, last)
+    const isCounted = within.isCounted || !isStillAsJoined(was, within.row, place_id)
+    const without = (name: Side): Thing => {
+      const { [name]: row, seq } = joined
+      const added_id = name === last ? within.added_id : movedFrom(place_id, `${seq}-${name}`)
+      rows.set(row.id, { row, added_id, isCounted })
+      const moved = mergeThing(row, made, { did: 'place_removed', place_id, added_id })
+      const isInRow = !isGone(row) || isCounted
+
+      return isInRow ? { ...moved, stock: row.stock.filter((one) => one.place_id !== place_id) } : moved
+    }
+
+    return [{ ...joined, other: without('other'), one: without('one') }]
+  })
 }
 
 export const forgetPlaceInHalves = (db: Database, made: Made, place_id: string): void => {
-  const joins = db
-    .select()
+  const about = db
+    .selectDistinct({ thing_id: joinedThings.thing_id })
     .from(joinedThings)
     .where(
       or(
@@ -792,20 +825,12 @@ export const forgetPlaceInHalves = (db: Database, made: Made, place_id: string):
         gt(sql`instr(${joinedThings.other}, ${place_id})`, 0),
       ),
     )
-    .orderBy(desc(joinedThings.seq))
     .all()
-  const added_ids = new Map<string, string>()
-  const forget = (joined: (typeof joins)[number], name: Side): Thing => {
-    const { [name]: half, one, seq, thing_id } = joined
-    const inRow = added_ids.get(one.id) ?? movedFrom(place_id, thing_id)
-    const isInRow = isGoneFromBoth(joined) && lastThere(joined) === name
-    const added_id = isInRow ? inRow : movedFrom(place_id, `${seq}-${name}`)
-    added_ids.set(half.id, added_id)
-
-    return withoutPlace(half, made, place_id, added_id)
-  }
-  saveThingJoins(
+  const things = readThings(
     db,
-    joins.map((joined) => ({ ...joined, other: forget(joined, 'other'), one: forget(joined, 'one') })),
+    about.map(({ thing_id }) => thing_id),
   )
+  for (const now of things) {
+    saveThingJoins(db, withoutPlace(now, thingJoinsNow(db, now, 0), made, place_id))
+  }
 }
