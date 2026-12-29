@@ -43,12 +43,12 @@ class LiveTest {
         )
         val staying = launch { live.stay() }
 
-        advanceTimeBy(130.seconds)
-        assertEquals(listOf<Long>(0, 2, 6, 14, 30, 62, 122), tried)
+        advanceTimeBy(50.seconds)
+        assertEquals(listOf<Long>(0, 2, 6, 14, 29, 44), tried)
 
         live.knock()
         advanceTimeBy(5.seconds)
-        assertEquals(listOf<Long>(130, 132), tried.takeLast(2))
+        assertEquals(listOf<Long>(50, 52), tried.takeLast(2))
         assertEquals(Contact.NO_CONNECTION, live.contact.value)
         staying.cancel()
     }

@@ -7,6 +7,7 @@ import { isFormerName, isSameName, nameKey, namesBeside } from '../names.ts'
 import {
   compareTimes,
   hasId,
+  isInForce,
   isTakenByOther,
   knows,
   mayWrite,
@@ -317,6 +318,21 @@ const removePlace = (thing: Thing, made: Made, deed: ThingDeed & { did: 'place_r
   }
 }
 
+const keepThere = (thing: Thing, made: Made, place_id: Place): Thing => {
+  const kept = withPlaceKept(thing, made, place_id)
+  const used_up = usedUpIn(thing, place_id)
+  const isMarked = thing.removals.some(
+    (removal) =>
+      removal.did === 'used_up' &&
+      removal.place_id === place_id &&
+      removal.seq <= made.seen &&
+      !isInForce(thing, removal),
+  )
+  if (used_up === null || !isMarked || kept.removals.includes(used_up)) return kept
+
+  return withStock(kept, emptied(stockIn(kept, place_id), used_up))
+}
+
 type DeedInPlace = ThingDeed & {
   did: 'counted' | 'put_away' | 'moved' | 'spot' | 'used_up' | 'kept_there' | 'place_removed'
 }
@@ -346,7 +362,7 @@ const changeInPlace = (thing: Thing, made: Made, deed: DeedInPlace): Thing => {
         removalOf(made, 'used_up', deed.place_id),
       )
     case 'kept_there':
-      return withPlaceKept(thing, made, deed.place_id)
+      return keepThere(thing, made, deed.place_id)
     case 'place_removed':
       return removePlace(thing, made, deed)
   }

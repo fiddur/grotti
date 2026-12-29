@@ -2,6 +2,7 @@ export {
   compareTimes,
   goneSince,
   hasId,
+  isInForce,
   isTakenByOther,
   knows,
   type Made,

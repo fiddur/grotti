@@ -106,7 +106,8 @@ Removing, clearing and putting away are the same here.
   given with the move, or else the one it had there.
 - **Used up** in one place works as taking something away, but only what others did in that place matters, and
   only until then: counting, putting in, moving, and choosing to keep it. What is put in later is there without a
-  mark, and a later count settles it.
+  mark, and a later count settles it. If two people use it up, and the later one did not know of something that was put in
+  between, what was put in is there with the mark.
 - **A place that is taken away** leaves what was there without a place. That is not something done to the thing, so
   it brings nothing back. What someone did to the thing in that place still counts against a removal by someone who did
   not know of it.
@@ -213,8 +214,10 @@ server decides:
 - Someone moves everything from a place, or takes a place away, while others change what is there. What was there
   when the move came is moved. If somebody else then uses up what was there without a place, without knowing that, what
   was moved there is used up too.
-- One of two things that have become one is removed, somebody counts what is there without a place, and then a place is
-  taken away. If the one that was removed comes back, what it had in that place is not there.
+- One of two things that have become one is removed, somebody counts, uses up or moves what is there without a place, and
+  then a place is taken away. If the one that was removed comes back, what it had in that place is not there.
+- Somebody uses up what there is of two things that have become one, and somebody else, who does not know that they have,
+  moves everything of one of them. What they moved is in the new place.
 - Two people put the same item away with different amounts or places. The first one counts.
 - Someone uses up one of two things that have become one, while somebody else has counted it, and one of the two is counted
   again. What there is comes out the same, but the mark may be missing.

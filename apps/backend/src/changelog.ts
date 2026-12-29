@@ -25,6 +25,14 @@ export const releases: Release[] = [
         sv: 'I Androidappen kommer kortet om vad som ligger i vagnen också när du öppnar en lista som just håller på att hämtas',
         en: 'In the Android app the card about what is in the cart also comes when you open a list that is just being fetched',
       },
+      {
+        sv: 'Om servern har varit borta en stund medan du har Grotti öppet skickas det du har bockat av inom en kvarts minut efter att den är tillbaka. Förr kunde det ta en hel minut',
+        en: 'If the server has been away for a while with Grotti open, what you have ticked off is sent within a quarter of a minute after it is back. Before, it could take a whole minute',
+      },
+      {
+        sv: 'Om två personer markerar samma vara som slut, och någon lägger in mer av den däremellan utan att den andra ser det, finns det som lades in kvar. Förr kunde det försvinna',
+        en: 'If two people mark the same thing as out, and somebody puts in more of it in between without the other seeing it, what was put in stays. Before, it could disappear',
+      },
     ],
   },
   {

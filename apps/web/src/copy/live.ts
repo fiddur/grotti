@@ -28,7 +28,7 @@ export type Listen = (open: string | null, events: Events) => () => void
 export type Later = (act: () => void, wait: number) => () => void
 
 const SOON = 1000
-const LONGEST = 60 * 1000
+const LONGEST = 15 * 1000
 const JUST_NOW = 60 * 1000
 
 const waitAfter = (failures: number): number => Math.min(SOON * 2 ** (failures - 1), LONGEST)

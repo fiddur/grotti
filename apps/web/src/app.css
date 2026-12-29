@@ -902,12 +902,12 @@ a.row:hover {
 .goods .chip {
   min-height: 36px;
   padding: 4px 14px;
-  font-family: inherit;
 }
 
 button.chip {
   border: 0;
   color: var(--text);
+  font-family: inherit;
   cursor: pointer;
 }
 
