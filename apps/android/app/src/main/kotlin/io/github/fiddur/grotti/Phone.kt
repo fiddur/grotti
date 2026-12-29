@@ -17,6 +17,7 @@ import io.github.fiddur.grotti.core.InstalledApp
 import io.github.fiddur.grotti.core.Invitation
 import io.github.fiddur.grotti.core.Language
 import io.github.fiddur.grotti.core.PhoneLink
+import io.github.fiddur.grotti.core.Tokens
 import io.github.fiddur.grotti.core.Update
 import io.github.fiddur.grotti.core.asPhone
 import io.github.fiddur.grotti.core.askNews
@@ -69,6 +70,9 @@ sealed interface Connecting {
     data class Failed(val address: String, val answer: Answer) : Connecting
 
     data object Connected : Connecting
+
+    /** The person signed in to the server that the phone has before this one was reached, so they are asked first. */
+    data object HasAnother : Connecting
 }
 
 /**
@@ -185,44 +189,47 @@ class Phone(
         currentCoroutineContext().ensureActive()
         if (asked.answer !is Answer.Found) return Connecting.Failed(address, asked.answer)
 
-        return oneAtATime.withLock {
-            val account = accountOn(address)
-            val signedIn = link?.let { signInTo(account, it) }
-            isNewServer = link == null && invitation == null && !isFromPage
-            useServer(address, account, asked)
-            lookElsewhere(false)
-            invitation?.let { keep(Invited(it)) }
-            lastSigningIn.value = signedIn
+        var giveBack: suspend () -> Unit = {}
+        try {
+            return oneAtATime.withLock {
+                if (address != currentServer.value && isSomeoneHere()) return@withLock Connecting.HasAnother
+                val account = accountOn(address)
+                val signedIn = link?.let { signInTo(account, it) { tokens -> giveBack = { account.giveBack(tokens) } } }
+                isNewServer = link == null && invitation == null && !isFromPage
+                useServer(address, account, asked)
+                lookElsewhere(false)
+                invitation?.let { keep(Invited(it)) }
+                lastSigningIn.value = signedIn
 
-            Connecting.Connected
+                Connecting.Connected
+            }
+        } finally {
+            withContext(NonCancellable) { giveBack() }
         }
     }
+
+    private fun isSomeoneHere() = (currentAccount.value?.signIn?.value ?: SignIn.NO) != SignIn.NO
 
     /**
      * A code only works once, so signing in with it is always done to its end. When the attempt was stopped meanwhile,
      * nobody may stay signed in to a server that the phone is not connected to.
      */
-    private suspend fun signInTo(account: Account, link: PhoneLink): SigningIn {
+    private suspend fun signInTo(account: Account, link: PhoneLink, toGiveBack: (Tokens) -> Unit): SigningIn {
         val attempt = currentCoroutineContext()
 
         return withContext(NonCancellable) {
             val signedIn = account.signInWith(link)
             if (!attempt.isActive) {
-                leave(account)
+                try {
+                    account.signOut()?.let(toGiveBack)
+                } catch (_: SQLException) {
+                    // There was no room to sign out, and the next one who signs in takes over what is left.
+                }
                 attempt.ensureActive()
             }
 
             signedIn
         }
-    }
-
-    private suspend fun leave(account: Account) {
-        val tokens = try {
-            account.signOut()
-        } catch (_: SQLException) {
-            null
-        }
-        if (tokens != null) account.giveBack(tokens)
     }
 
     /** From a page in the browser: a server's button that opens the app, or its answer to signing in. */
@@ -311,10 +318,10 @@ class Phone(
         if (lastInvited.value?.by?.address != currentServer.value) forgetInvitation()
     }
 
-    private suspend fun finishSignIn(back: String) {
-        val account = currentAccount.value ?: return
+    private suspend fun finishSignIn(back: String) = oneAtATime.withLock {
+        val account = currentAccount.value ?: return@withLock
         val result = account.finishSignIn(back)
-        if (currentAccount.value !== account) return
+        if (currentAccount.value !== account) return@withLock
         if (result != SigningIn.NOT_OURS || account.signIn.value != SignIn.YES) lastSigningIn.value = result
     }
 

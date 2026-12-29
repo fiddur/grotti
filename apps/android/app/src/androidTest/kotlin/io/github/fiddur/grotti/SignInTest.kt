@@ -55,6 +55,9 @@ class SignInTest {
     @get:Rule(order = 2)
     val madeUp = MadeUpServer()
 
+    @get:Rule(order = 3)
+    val another = MadeUpServer()
+
     private val here get() = madeUp.address.removePrefix("http://")
 
     private val phone get() = rule.activity.phone
@@ -149,6 +152,17 @@ class SignInTest {
 
         runBlocking { phone.comeBack("grotti://connect?address=${Uri.encode(madeUp.address)}") }
         waitFor(R.string.sign_in_text, here)
+    }
+
+    /** As when the browser has signed the person in while the other server was asked. */
+    @Test
+    fun staysWithTheServerThatSomeoneHasSignedInTo() {
+        signInByLink()
+        rule.waitUntil(20_000) { phone.account.value?.signIn?.value == SignIn.YES }
+
+        assertEquals(Connecting.HasAnother, runBlocking { phone.connectTo(another.address, isFromPage = true) })
+        assertEquals(madeUp.address, phone.server.value)
+        assertEquals(SignIn.YES, phone.account.value?.signIn?.value)
     }
 
     @Test

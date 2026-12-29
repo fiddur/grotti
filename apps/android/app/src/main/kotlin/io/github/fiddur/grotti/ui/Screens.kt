@@ -138,7 +138,7 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
             signIn == SignIn.NO -> {
                 silent = null
                 val result = phone.connectTo(other, isFromPage = true)
-                phone.forgetWanted()
+                if (result != Connecting.HasAnother) phone.forgetWanted()
                 if (result is Connecting.Failed) silent = other
             }
 
