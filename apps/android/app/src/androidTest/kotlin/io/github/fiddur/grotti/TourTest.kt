@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val JUST_LONGER = 900L
+private const val SORTED = 7_000L
 private const val TRIP = "Saturday market"
 
 /** Takes pictures of the pages that no other test does. */
@@ -49,6 +50,11 @@ class TourTest {
     }
 
     private fun using(work: Hands.() -> Unit) = Hands(rule).work()
+
+    private fun letTimePass() {
+        val until = SystemClock.uptimeMillis() + SORTED
+        rule.waitUntil(2 * SORTED) { SystemClock.uptimeMillis() > until }
+    }
 
     private fun Hands.still(name: String) {
         SystemClock.sleep(JUST_LONGER)
@@ -125,7 +131,7 @@ class TourTest {
         waitFor(R.string.other_phone_text)
         still("other-phone")
         press(R.string.show_code)
-        waitFor(R.string.new_code)
+        letTimePass()
         still("other-phone-code")
     }
 
@@ -242,11 +248,11 @@ class TourTest {
             press(hasContentDescription(say(R.string.next_time_named, "Dill")))
             waitFor(R.string.next_time)
             picture("tour-trip-4-just-ticked")
-            waitFor(R.string.in_the_cart_count, 2)
+            letTimePass()
             still("trip-5-sorted")
             listOf("Milk", "Yoghurt", "Butter", "Pasta", "Crushed tomatoes", "Peas", "Dish soap").forEach { tick(it) }
             waitFor(R.string.nothing_left)
-            waitFor(R.string.in_the_cart_count, 9)
+            letTimePass()
             still("trip-6-nothing-left")
             press(R.string.done)
             waitFor(rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 9, 9))

@@ -125,7 +125,7 @@ class PantryTest {
             olle.pantry.setStock(rice, SetStockInput(placeId("Larder"), StockLevel.SOME, 400.0, "g"))
         }
         waitFor(hasSetTextAction() and hasText("400 g"))
-        press(hasContentDescription("${say(R.string.how_much_in, "Skafferiet")}: ${say(R.string.level_plenty)}"))
+        press(hasContentDescription("${say(R.string.how_much_in, "Larder")}: ${say(R.string.level_plenty)}"))
         waitUntil("there is plenty of rice") { pantry().stock("Pudding rice", "Larder")?.level == StockLevel.PLENTY }
     }
 
@@ -251,7 +251,7 @@ class PantryTest {
 
     @Test
     fun findsTheRightBox() = using {
-        val list = runBlocking { olle.lists.createList(CreateListInput("Pantry refill", home.id)).list }
+        val list = runBlocking { olle.lists.createList(CreateListInput("All for the cellar", home.id)).list }
         signIn(phoneLink())
         press(R.string.pantry)
         press("Cellar")

@@ -52,3 +52,9 @@ jobs:
             shots
             apps/android/app/build/reports/androidTests
           if-no-files-found: ignore
+      - name: Show the pictures in the log too
+        if: always()
+        run: |
+          echo "PICTURES BEGIN"
+          tar -cz shots | base64 -w 4000
+          echo "PICTURES END"
