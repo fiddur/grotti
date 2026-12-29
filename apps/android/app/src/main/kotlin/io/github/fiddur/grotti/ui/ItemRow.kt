@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,8 +85,9 @@ fun ItemRow(
     isUnsent: Boolean,
     onOpen: () -> Unit,
     make: Make,
+    cue: Modifier = Modifier,
 ) {
-    if (row.isGone) return GoneRow(modifier, row)
+    if (row.isGone) return GoneRow(modifier, cue, row, isPlanned = open.beganAt == null)
     val item = row.item
     val beganAt = open.beganAt
     val isTicked = item.isTicked
@@ -102,17 +104,18 @@ fun ItemRow(
     val recipes = item.reasons.takeIf { showsRecipes }.orEmpty()
 
     Surface(modifier, RoundedCornerShape(top, top, bottom, bottom), color = colors.surface, contentColor = colors.text) {
-        Column {
+        Column(cue) {
             if (isAmongLater && row.isFirst) HorizontalDivider(color = colors.line)
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 64.dp)) {
                 if (beganAt == null) {
                     TickOff(item, make)
+                    Between()
                     Row(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .clickable(role = Role.Button, onClick = onOpen)
-                            .padding(top = 9.dp, end = 10.dp, bottom = 9.dp),
+                            .padding(start = BESIDE_LINE, top = 9.dp, end = 10.dp, bottom = 9.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -129,16 +132,19 @@ fun ItemRow(
                             .weight(1f)
                             .fillMaxHeight()
                             .ticksOff(item, listOfNotNull(amount.ifEmpty { null }, below?.text), onOpen, make)
-                            .padding(vertical = 9.dp),
+                            .padding(top = 9.dp, end = 8.dp, bottom = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(TICK), contentAlignment = Alignment.Center) {
                             Tick(isTicked, isFaint = isAway && !isAmongLater)
                         }
                         NameAndMore(Modifier.weight(1f), item, isTicked || (isAway && !isAmongLater), amount, below, recipes)
-                        if (!canWait) Spacer(Modifier.width(roomBeside()))
+                        if (!canWait) Spacer(Modifier.width(roomBeside() + 1.dp))
                     }
-                    if (canWait) NextTime(item, isAway, isAmongLater, make)
+                    if (canWait) {
+                        Between()
+                        NextTime(item, isAway, isAmongLater, make)
+                    }
                 }
             }
             if (!row.isLast) HorizontalDivider(color = colors.line)
@@ -150,9 +156,21 @@ fun ItemRow(
 val Item.canWait: Boolean
     get() = !isTicked && !enough && kept == null
 
+private val TICK = 58.dp
+
+private val BESIDE_LINE = 10.dp
+
+/** Stands between the two parts of a row that do different things when they are pressed. */
+@Composable
+private fun RowScope.Between() =
+    Box(Modifier.align(Alignment.CenterVertically).size(1.dp, 24.dp).background(colors.line))
+
 /** Has room for what the arrow turns into, so that nothing moves when it does. */
 @Composable
-private fun roomBeside(): Dp = with(LocalDensity.current) { 62.sp.toDp() }.coerceAtLeast(62.dp)
+private fun pill(): Dp = with(LocalDensity.current) { 52.sp.toDp() }.coerceAtLeast(52.dp)
+
+@Composable
+private fun roomBeside(): Dp = pill() + 12.dp
 
 fun Modifier.watchingTurns(turns: Turns): Modifier = watchingTouches(turns) {
     when (it.type) {
@@ -171,7 +189,7 @@ private fun TickOff(item: Item, make: Make) {
 
     Box(
         Modifier
-            .width(58.dp)
+            .width(TICK)
             .fillMaxHeight()
             .watchingTurns(turns)
             .toggleable(item.isTicked, role = Role.Checkbox) { if (turns.mayTurn()) make.turn(item) }
@@ -219,15 +237,24 @@ private fun NextTime(item: Item, isAway: Boolean, isAmongLater: Boolean, make: M
             .semantics { contentDescription = said },
         contentAlignment = Alignment.Center,
     ) {
-        if (isAway) {
-            Text(
-                stringResource(if (isAmongLater) R.string.get_now else R.string.next_time_undo),
-                Modifier.padding(horizontal = if (isAmongLater) 10.dp else 0.dp).clearAndSetSemantics {},
-                style = Type.small.copy(fontWeight = FontWeight.Bold),
-                color = colors.link,
-            )
-        } else {
-            Drawing(Icons.later, size = 23.dp, tint = colors.link)
+        Box(
+            Modifier
+                .padding(horizontal = 6.dp)
+                .widthIn(min = pill())
+                .heightIn(min = 38.dp)
+                .border(1.dp, colors.fieldBorder, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isAway) {
+                Text(
+                    stringResource(if (isAmongLater) R.string.get_now else R.string.next_time_undo),
+                    Modifier.padding(horizontal = if (isAmongLater) 12.dp else 4.dp).clearAndSetSemantics {},
+                    style = Type.small.copy(fontWeight = FontWeight.Bold),
+                    color = colors.link,
+                )
+            } else {
+                Drawing(Icons.later, size = 23.dp, tint = colors.link)
+            }
         }
     }
 }
@@ -300,10 +327,11 @@ private fun NameAndMore(
 
 /** Somebody has removed it. The row stays for a while, so that the ones under it do not move. */
 @Composable
-private fun GoneRow(modifier: Modifier, row: ListRow.OfItem) =
+private fun GoneRow(modifier: Modifier, cue: Modifier, row: ListRow.OfItem, isPlanned: Boolean) =
     InCard(row.isFirst, row.isLast, modifier.fillMaxWidth()) {
+        val start = if (isPlanned) TICK + 1.dp + BESIDE_LINE else TICK
         Column(
-            Modifier.heightIn(min = 64.dp).padding(start = 58.dp, top = 9.dp, end = 10.dp, bottom = 9.dp),
+            cue.fillMaxWidth().heightIn(min = 64.dp).padding(start = start, top = 9.dp, end = 10.dp, bottom = 9.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Text(row.item.name, style = Type.strong, color = colors.textSoft)
@@ -318,6 +346,24 @@ fun putOffBy(put: Tick, me: Author?, now: Instant): String = momentText(put.at, 
     if (put.by.isMe(me)) stringResource(R.string.put_off_by_you, time) else stringResource(R.string.put_off_by, nameOf(put.by), time)
 }
 
+/** Who has done it is told by the row, so on a phone there is only who and when. */
+@Composable
+private fun doneTo(put: Tick?, tick: Tick?, me: Author?, now: Instant): String? = when {
+    put != null -> if (isNarrow() && !put.by.isMe(me)) {
+        stringResource(R.string.next_time_by, nameOf(put.by), shortMoment(put.at, now))
+    } else {
+        putOffBy(put, me, now)
+    }
+
+    tick != null -> if (isNarrow()) {
+        stringResource(R.string.who_when, whoIs(tick.by, me), shortMoment(tick.at, now))
+    } else {
+        tickedBy(tick, me, now)
+    }
+
+    else -> null
+}
+
 @Composable
 fun tickedBy(tick: Tick, me: Author?, now: Instant): String = momentText(tick.at, now).let { time ->
     if (tick.by.isMe(me)) stringResource(R.string.ticked_by_you, time) else stringResource(R.string.ticked_by, nameOf(tick.by), time)
@@ -327,7 +373,7 @@ fun tickedBy(tick: Tick, me: Author?, now: Instant): String = momentText(tick.at
 private fun putOffText(item: Item, me: Author?, now: Instant, beganAt: String): String? {
     val put = item.lastPutOff?.takeIf { !item.isTicked } ?: return null
 
-    return if (put.by.isMe(me) && item.isPutOff(beganAt)) stringResource(R.string.next_time) else putOffBy(put, me, now)
+    return if (put.by.isMe(me) && item.isPutOff(beganAt)) stringResource(R.string.next_time) else doneTo(put, null, me, now)
 }
 
 /** The line under the name of an item. */
@@ -352,7 +398,7 @@ private fun below(
 
         isUnsent -> About(stringResource(R.string.not_sent_yet), Icons.clock)
 
-        tick != null -> About(tickedBy(tick, me, now))
+        tick != null -> About(doneTo(null, tick, me, now).orEmpty())
 
         comment != null -> About("${nameOf(comment.by)}: ${comment.text}", Icons.comment)
 
