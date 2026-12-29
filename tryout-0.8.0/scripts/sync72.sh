@@ -8,4 +8,4 @@ p='/tmp/atry/apps/android/app/src/main/kotlin/io/github/fiddur/grotti/ui/Sliding
 if 'Held.navigation' not in s: s=s.replace(a,"    Held.navigation = navigation\n"+a,1)
 open(p,'w').write(s)
 P
-rm -f $T/More72.kt; cp /tmp/look/Look80.kt /tmp/look/Mark80.kt $T/
+rm -f $T/More72.kt; cp /tmp/look/Look80.kt /tmp/look/Mark80.kt /tmp/look/Mark81.kt $T/
