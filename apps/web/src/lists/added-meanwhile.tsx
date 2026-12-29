@@ -1,27 +1,36 @@
-import type { Item } from '@grotti/shared'
+import type { Author, Item } from '@grotti/shared'
 
 import { createPortal } from 'preact/compat'
 import { useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
-import type { AddedMeanwhile } from './added.ts'
+import type { AddedMeanwhile, Untold } from './added.ts'
 
 import { Icon } from '../icons.tsx'
 import { addedMeanwhile, whoAdded } from './added.ts'
+
+export interface Added {
+  item: Item
+  by: Author
+}
 
 export const useAddedMeanwhile = (
   here: Here,
   shown: ShownList,
   began_at: string | undefined,
-): { added: Item[]; forget: () => void } => {
+): { added: Added[]; forget: () => void } => {
   const state = useRef<AddedMeanwhile>()
   const [, look] = useState(0)
   state.current = addedMeanwhile(state.current, here, shown, began_at)
-  const untold: readonly string[] = state.current?.untold ?? []
+  const untold: readonly Untold[] = state.current?.untold ?? []
 
   return {
-    added: shown.items.filter(({ id }) => untold.includes(id)),
+    added: untold.flatMap(({ id, by }) => {
+      const item = shown.items.find((one) => one.id === id)
+
+      return item === undefined ? [] : [{ item, by }]
+    }),
     forget: () => {
       if (state.current !== undefined) state.current = { ...state.current, untold: [] }
       look((times) => times + 1)
@@ -31,14 +40,12 @@ export const useAddedMeanwhile = (
 
 export const TellOfAdded = ({
   here,
-  shown,
   added,
   onShow,
   onClose,
 }: {
   here: Here
-  shown: ShownList
-  added: Item[]
+  added: Added[]
   onShow: () => void
   onClose: () => void
 }) => {
@@ -53,8 +60,8 @@ export const TellOfAdded = ({
       <p class="grow">
         {added.length === 1
           ? say('added_while_shopping', {
-              who: whoAdded(here, one, shown),
-              name: one.name,
+              who: whoAdded(here, one.by),
+              name: one.item.name,
             })
           : say('added_while_shopping_many', { count: added.length })}
       </p>

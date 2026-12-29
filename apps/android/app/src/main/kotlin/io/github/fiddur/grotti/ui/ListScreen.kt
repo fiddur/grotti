@@ -100,6 +100,7 @@ import io.github.fiddur.grotti.core.sorted
 import io.github.fiddur.grotti.core.toGetIn
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -376,11 +377,15 @@ fun ItemsOnList(
     LaunchedEffect(toShow) {
         if (toShow.isEmpty()) return@LaunchedEffect
         try {
-            val at = withTimeoutOrNull(A_WHILE) {
-                snapshotFlow { settled.first.indexOfFirst { it.isAnyOf(toShow) } }.first { it >= 0 }
+            val (at, keys) = withTimeoutOrNull(A_WHILE) {
+                snapshotFlow {
+                    val (now, place) = settled
+                    val found = now.withIndex().filter { (_, row) -> row.isAnyOf(toShow) }
+                    found.firstOrNull()?.let { place(it.index) to found.map { (_, row) -> row.key }.toSet() }
+                }.filterNotNull().first()
             } ?: return@LaunchedEffect
-            place.animateScrollToItem(settled.second(at), -place.layoutInfo.viewportSize.height / 3)
-            lit.show(settled.first.filter { it.isAnyOf(toShow) }.map { it.key }.toSet())
+            place.animateScrollToItem(at, -place.layoutInfo.viewportSize.height / 3)
+            lit.show(keys)
         } finally {
             onShown(toShow)
         }

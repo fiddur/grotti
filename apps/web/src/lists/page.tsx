@@ -214,7 +214,9 @@ const useCards = (
 const LIT = 1600
 
 const lightUp = (item_ids: readonly string[]) => {
-  const rows = item_ids.flatMap((id) => document.getElementById(`thing-${id}`) ?? [])
+  const rows = item_ids
+    .flatMap((id) => document.getElementById(`thing-${id}`) ?? [])
+    .toSorted((one, other) => one.getBoundingClientRect().top - other.getBoundingClientRect().top)
   const isCalm = matchMedia('(prefers-reduced-motion: reduce)').matches
   rows[0]?.querySelector<HTMLElement>('.tick-off')?.focus({ preventScroll: true })
   rows[0]?.scrollIntoView({ block: 'center', behavior: isCalm ? 'auto' : 'smooth' })
@@ -344,11 +346,9 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
     },
   }
   const showAdded = () => {
-    const ids = groups.flatMap(({ rows }) => rows.map(({ item }) => item.id))
-    const inOrder = added.map(({ id }) => id).toSorted((one, other) => ids.indexOf(one) - ids.indexOf(other))
     forget()
     settle()
-    show(inOrder)
+    show(added.map(({ item }) => item.id))
   }
   const leave = () => (isNarrow() ? goBack() : route(at_list, true))
   const in_rows = {
@@ -430,7 +430,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
         </Side>
       </div>
       {isAdding || (open !== undefined && narrow) ? null : (
-        <TellOfAdded here={here} shown={shown} added={added} onShow={showAdded} onClose={forget} />
+        <TellOfAdded here={here} added={added} onShow={showAdded} onClose={forget} />
       )}
       {asked === undefined ? null : <ListDialogs here={here} shown={shown} asked={asked} onAsk={setAsked} />}
     </div>

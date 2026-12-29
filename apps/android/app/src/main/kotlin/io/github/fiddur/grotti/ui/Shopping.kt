@@ -24,7 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,18 +45,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.api.apiJson
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.core.AddedMeanwhile
 import io.github.fiddur.grotti.core.JUST_NOW
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.Turns
-import io.github.fiddur.grotti.core.lastAdderOn
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.countedWhile
 import io.github.fiddur.grotti.core.isForNextTime
 import io.github.fiddur.grotti.core.isLeft
-import io.github.fiddur.grotti.core.nothingAddedSince
+import io.github.fiddur.grotti.core.lookedAtSince
 import io.github.fiddur.grotti.core.whatIsLeft
 import io.github.fiddur.grotti.scope
 import kotlinx.coroutines.Dispatchers
@@ -255,23 +255,19 @@ fun ShoppingHint(onClose: () -> Unit) = Highlighted {
     }
 }
 
-private val meanwhileInBundle = listSaver<AddedMeanwhile, Any>(
-    save = { listOf(it.beganAt, it.known.toList(), it.left.toList(), it.untold) },
-    restore = { (beganAt, known, left, untold) ->
-        AddedMeanwhile(beganAt as String, texts(known).toSet(), texts(left).toSet(), texts(untold))
-    },
+private val meanwhileInBundle = Saver<AddedMeanwhile, String>(
+    save = { apiJson.encodeToString(it) },
+    restore = { apiJson.decodeFromString(it) },
 )
-
-private fun texts(saved: Any) = (saved as List<*>).filterIsInstance<String>()
 
 /** To someone who is shopping, of what others have added since they opened the list. It must not push the rows. */
 @Composable
 fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids: List<String>) -> Unit): Message? {
     if (me == null) return null
-    var saved by rememberSaveable(beganAt, stateSaver = meanwhileInBundle) { mutableStateOf(shown.nothingAddedSince(beganAt)) }
-    val now = (saved.takeIf { it.beganAt == beganAt } ?: shown.nothingAddedSince(beganAt)).with(shown, me)
+    var saved by rememberSaveable(beganAt, stateSaver = meanwhileInBundle) { mutableStateOf(shown.lookedAtSince(beganAt)) }
+    val now = (saved.takeIf { it.beganAt == beganAt } ?: shown.lookedAtSince(beganAt)).with(shown, me)
     SideEffect { saved = now }
-    val untold = now.untold.mapNotNull(shown::item)
+    val untold = now.untold.mapNotNull { (id, by) -> shown.item(id)?.let { it to by } }
     if (untold.isEmpty()) return null
     val close = { saved = now.told() }
 
@@ -281,11 +277,11 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
             if (one == null) {
                 pluralStringResource(R.plurals.added_while_shopping_many, untold.size, untold.size)
             } else {
-                stringResource(R.string.added_while_shopping, whoAdded(one.lastAdderOn(shown), me), one.name)
+                stringResource(R.string.added_while_shopping, whoAdded(one.second, me), one.first.name)
             },
             onShow = {
                 close()
-                onShow(now.untold)
+                onShow(now.untold.map { it.id })
             },
             close,
         )

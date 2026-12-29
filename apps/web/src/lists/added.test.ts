@@ -1,4 +1,4 @@
-import type { Author, Item, ListSummary, Me } from '@grotti/shared'
+import type { Author, Item, ItemDeed, ListSummary, Me } from '@grotti/shared'
 
 import { mergeItem, sayIn } from '@grotti/shared'
 import { describe, expect, it } from 'vitest'
@@ -75,15 +75,40 @@ const follow = (...looks: Item[][]): AddedMeanwhile | undefined =>
     undefined,
   )
 
+const me = authorOf(elin)
+const made = (seq: number, by: Author) => ({ seq, seen: seq - 1, by, at: at(seq) })
+
+const sure = (item: Item | null): Item => {
+  if (item === null) throw new Error('It is gone')
+
+  return item
+}
+
+const later = (item: Item, seq: number, by: Author, deed: ItemDeed): Item =>
+  sure(mergeItem([item], made(seq, by), { list_id: 'list', item_id: item.id, deed }))
+
+const again = (item: Item, seq: number, by: Author): Item => {
+  const part = { id: `part-${seq}`, kind: 'added' as const, amount: null, unit: null, label: null, url: null }
+  const what = { id: `more-${seq}`, name: item.name, thing_id: null, section_id: null, part }
+
+  return sure(mergeItem([item], made(seq, by), { list_id: 'list', deed: { did: 'added', ...what } }))
+}
+
+const inCart = later(milk, 2, me, { did: 'ticked' })
+const twoLitres = { did: 'amount' as const, part_id: 'total', amount: 2, unit: 'l' }
+
+const ids = (state: AddedMeanwhile | undefined) => state?.untold.map(({ id }) => id)
+const told = (state: AddedMeanwhile | undefined) => state?.untold.map(({ id, by }) => `${by.name} ${id}`)
+
 describe('what others add while someone shops', () => {
   it('is told, but not what was there from the start', () => {
-    expect(follow([milk])?.untold).toEqual([])
-    expect(follow([milk], [milk, bread])?.untold).toEqual(['bread'])
-    expect(follow([milk], [milk, bread], [milk, bread])?.untold).toEqual(['bread'])
+    expect(ids(follow([milk]))).toEqual([])
+    expect(ids(follow([milk], [milk, bread]))).toEqual(['bread'])
+    expect(ids(follow([milk], [milk, bread], [milk, bread]))).toEqual(['bread'])
   })
 
   it('is not what the person adds', () => {
-    expect(follow([], [added('eggs', authorOf(elin))])?.untold).toEqual([])
+    expect(ids(follow([], [added('eggs', authorOf(elin))]))).toEqual([])
   })
 
   it('is no longer told when there is nothing more to do with it', () => {
@@ -93,40 +118,51 @@ describe('what others add while someone shops', () => {
       { ...bread, next_time: [tick] },
       { ...bread, enough: true },
     ]) {
-      expect(follow([milk], [milk, bread], [milk, settled])?.untold).toEqual([])
+      expect(ids(follow([milk], [milk, bread], [milk, settled]))).toEqual([])
     }
-    expect(follow([milk], [milk, bread], [milk])?.untold).toEqual([])
+    expect(ids(follow([milk], [milk, bread], [milk]))).toEqual([])
   })
 
   it('is told by its new id when two are merged, and what was known stays known', () => {
-    expect(follow([], [bread], [{ ...milk, also_ids: ['bread'] }])?.untold).toEqual(['milk'])
-    expect(follow([bread], [{ ...milk, also_ids: ['bread'] }])?.untold).toEqual([])
+    expect(ids(follow([], [bread], [{ ...milk, also_ids: ['bread'] }]))).toEqual(['milk'])
+    expect(ids(follow([bread], [{ ...milk, also_ids: ['bread'] }]))).toEqual([])
   })
 
   it('is also what was in the cart and is needed again, unless the person says so', () => {
-    const tick = { seq: 2, at: at(2), by: authorOf(elin) }
-    const inCart = { ...milk, ticks: [tick] }
-    const again = (by: Author): Item => ({
-      ...milk,
-      also_ids: ['more'],
-      parts: [...milk.parts, ...added('more', by).parts.map((part) => ({ ...part, at: at(3) }))],
-    })
-    expect(follow([inCart], [again(olle)])?.untold).toEqual(['milk'])
-    expect(follow([inCart], [again(authorOf(elin))])?.untold).toEqual([])
-    expect(follow([milk], [again(olle)])?.untold).toEqual([])
-    expect(follow([inCart], [milk])?.untold).toEqual([])
+    expect(told(follow([inCart], [again(inCart, 3, olle)]))).toEqual(['Olle milk'])
+    expect(told(follow([inCart], [again(inCart, 3, me)]))).toEqual([])
+    expect(told(follow([milk], [again(milk, 3, olle)]))).toEqual([])
+    expect(told(follow([inCart], [later(inCart, 3, olle, { did: 'unticked' })]))).toEqual([])
+  })
+
+  it('keeps who it was when more is done to it', () => {
+    const own = later(added('oats', me), 2, me, { did: 'ticked' })
+    const more = again(own, 3, olle)
+    const total = later(more, 4, olle, twoLitres)
+    expect(told(follow([own], [more], [total]))).toEqual(['Olle oats'])
+    expect(told(follow([own], [total]))).toEqual(['Olle oats'])
+    expect(told(follow([], [bread], [again(bread, 3, me)]))).toEqual(['Olle bread'])
+    expect(told(follow([inCart], [later(again(inCart, 3, me), 4, me, twoLitres)]))).toEqual([])
+  })
+
+  it('is what an app needs more of, when it was in the cart', () => {
+    const app = { ...me, through: 'Byggvir' }
+    const needs = { did: 'needs' as const, parts: [], drops: [], needs_more: true }
+    expect(told(follow([inCart], [later(inCart, 3, app, needs)]))).toEqual(['Byggvir milk'])
+    expect(told(follow([inCart], [later(inCart, 3, app, { ...needs, needs_more: false })]))).toEqual([])
   })
 
   it('is what comes through an app that the person has connected', () => {
-    const eggs = added('eggs', { ...authorOf(elin), through: 'ICA' })
-    expect(follow([milk], [milk, eggs])?.untold).toEqual(['eggs'])
-    expect(whoAdded({ me: elin, say: sayIn('en') }, eggs, shown([eggs]))).toBe('ICA')
-    expect(whoAdded({ me: elin, say: sayIn('en') }, bread, shown([bread]))).toBe('Olle')
+    const through = { ...me, through: 'ICA' }
+    const here = { me: elin, say: sayIn('en') }
+    expect(ids(follow([milk], [milk, added('eggs', through)]))).toEqual(['eggs'])
+    expect(whoAdded(here, through)).toBe('ICA')
+    expect(whoAdded(here, olle)).toBe('Olle')
   })
 
   it('starts over with the next trip, and is nothing when nobody shops', () => {
     const before = follow([milk], [milk, bread])
-    expect(addedMeanwhile(before, { me: elin }, shown([milk, bread]), at(5))?.untold).toEqual([])
+    expect(ids(addedMeanwhile(before, { me: elin }, shown([milk, bread]), at(5)))).toEqual([])
     expect(addedMeanwhile(before, { me: elin }, shown([milk, bread]), undefined)).toBeUndefined()
   })
 })
