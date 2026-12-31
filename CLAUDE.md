@@ -95,7 +95,8 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   label. Where it has no room there, it goes to the line below, which has its room from the start, and what else that line says
   gets no more lines for it. In the Android app it goes after the recipes when they are what is there. So an emoji makes no row
   higher, unless recipes fill every line (`lists/name-lines.tsx` and `ui/NameLines.kt`). Without an emoji the name of the
-  label is shown on that line. In the Android app it stands before the recipes then, which may take one line more for it.
+  label is shown on that line. In the Android app it stands before the recipes then, which may take one line more for it. The
+  cart beside the list in a wide window has only names and amounts, and no labels.
   `packages/shared/src/emojis.ts` and `core/Emojis.kt` find the emoji in what someone writes, with the cases in
   `amount-cases/emojis.json`.
 - `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each

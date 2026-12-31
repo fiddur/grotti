@@ -756,6 +756,8 @@ button.next-time:hover > .pill {
 }
 
 .beside-rows .cart .sub,
+.beside-rows .cart .second-line,
+.beside-rows .cart .label-emojis,
 .beside-rows .cart .next-time {
   display: none;
 }

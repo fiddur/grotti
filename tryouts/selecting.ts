@@ -199,8 +199,14 @@ const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shoppe
   await page.mouse.click((name?.x ?? 0) + 20, (name?.y ?? 0) + 10)
   await row.and(page.locator('.ticked')).waitFor()
   ok(true, 'a tap on a name with emojis under it ticks the row in the store')
-  await done(page)
   if (wide !== null) await page.setViewportSize(wide)
+  const inCart = page.locator('.beside-rows .cart .thing')
+  await inCart.waitFor()
+  ok(
+    (await heightsNow(page)).at(-1) === '56' && !(await inCart.getByRole('img').isVisible()),
+    'the cart beside the list keeps its low rows, without labels',
+  )
+  await done(page)
 }
 
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
