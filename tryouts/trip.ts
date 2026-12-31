@@ -5,16 +5,20 @@ import type { Shopper } from './shopping.ts'
 import {
   add,
   backToList,
+  buy,
   connect,
   cut,
+  done,
   group,
   inGroup,
   makeList,
   openedList,
   openItem,
   openList,
+  shop,
   thing,
   tick,
+  TICKED,
   tickedBy,
   untilStill,
 } from './shopping.ts'
@@ -29,18 +33,6 @@ const LIST = 'Friday'
 const ROOMY = 'Sunday'
 
 const THINGS = Array.from({ length: 6 }, (_, at) => `thing 0${at + 1}`)
-
-const shop = async (page: Page) => {
-  await untilStill(page)
-  await page.getByRole('button', { name: 'Shop', exact: true }).click()
-  await page.locator('.list-head.is-green').waitFor()
-}
-
-const done = async (page: Page) => {
-  await untilStill(page)
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.locator('.list-head.is-green').waitFor({ state: 'detached' })
-}
 
 const middleOf = async (what: Locator) => {
   const box = await what.boundingBox()
@@ -81,13 +73,13 @@ const seesTheStore = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopp
   await olle.page.locator('.shopping-hint').getByRole('button').click()
   await tapOnRow(olle.page, 'yoghurt')
   await tickedBy(thing(olle.page, 'yoghurt'), 'you').waitFor()
-  await inGroup(page, 'In the cart', 'yoghurt').waitFor()
+  await inGroup(page, TICKED, 'yoghurt').waitFor()
   ok(true, 'the whole row ticks while shopping')
 }
 
 const putsOff = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
   const button = (what: string) => olle.page.getByRole('button', { name: what, exact: true })
-  await inGroup(olle.page, 'In the cart', 'yoghurt').waitFor()
+  await inGroup(olle.page, TICKED, 'yoghurt').waitFor()
   await untilStill(olle.page)
   const before = await middleOf(button('Get tulips next time'))
   await button('Get tulips next time').click()
@@ -150,7 +142,7 @@ const shopsLater = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper
   await done(page)
   await olle.page.getByText('Shopping, Elin too').waitFor({ state: 'detached' })
 
-  await inGroup(olle.page, 'In the cart', 'ketchup').waitFor()
+  await inGroup(olle.page, TICKED, 'ketchup').waitFor()
   await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Get sponges next time', exact: true }).click()
   await thing(page, 'sponges').getByText('Next time').waitFor()
@@ -162,12 +154,12 @@ const shopsLater = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper
   await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Clear', exact: true }).click()
   await olle.page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
-  await group(page, 'In the cart').waitFor({ state: 'detached' })
+  await group(page, TICKED).waitFor({ state: 'detached' })
   await olle.page.getByText('2 things are in the cart').waitFor({ state: 'detached' })
   ok(true, 'who is done is asked what to do with what is in the cart')
   await untilStill(olle.page)
-  await tick(olle.page, 'peas')
-  await group(olle.page, 'In the cart').waitFor()
+  await buy(page, 'peas')
+  await group(olle.page, TICKED).waitFor()
   ok((await olle.page.locator('.cart-card').count()) === 0, 'and is not asked again for what comes later')
 }
 
@@ -229,7 +221,7 @@ const keepsItsRoom = async (ok: Ok, { page }: Shopper) => {
   await shop(page)
   const { width } = await boxOf(thing(page, 'thing 01'))
   await tick(page, 'thing 02')
-  await inGroup(page, 'In the cart', 'thing 02').waitFor()
+  await inGroup(page, TICKED, 'thing 02').waitFor()
   ok(
     (await boxOf(thing(page, 'thing 01'))).width === width,
     'the list is as wide after the first thing in the cart',
@@ -253,21 +245,22 @@ const keepsTheCard = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
   ok((await boxOf(thing(page, 'thing 04'))).y === y, 'the card has room for what others leave for next time')
 
   await untilStill(page)
-  const goal = await middleOf(page.getByRole('checkbox', { name: 'Tick off thing 04', exact: true }))
+  const goal = await middleOf(page.getByRole('checkbox', { name: 'Select thing 04', exact: true }))
   await page.mouse.move(goal.x, goal.y)
   await tick(olle.page, 'thing 02')
   await seenAtOnce(tickedBy(thing(page, 'thing 02'), 'you'), false)
   await page.waitForTimeout(700)
   const isTold = await page.locator('.cart-card').getByText('1 thing is in the cart').isVisible()
   await page.mouse.click(goal.x, goal.y)
-  await tickedBy(thing(page, 'thing 04'), 'you').waitFor()
+  await page.getByRole('checkbox', { name: 'Select thing 04', checked: true }).waitFor()
   ok(isTold, 'the card stays with the rows when somebody else empties the cart')
 }
 
 const keepsItsMeaning = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  await page.keyboard.press('Escape')
+  await page.locator('.selected-things').waitFor({ state: 'detached' })
   await shop(page)
-  await tick(page, 'thing 04')
-  await group(page, 'In the cart').waitFor({ state: 'detached' })
+  await group(page, TICKED).waitFor({ state: 'detached' })
   await openItem(page, 'thing 06')
   await untilStill(page)
   const put_off = page.getByRole('button', { name: 'Get it next time', exact: true })
@@ -305,6 +298,7 @@ export const shopsTogether = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await elin.page.goto('/')
   await putSections(elin.page)
   await openList(olle.page, LIST)
+  await olle.page.evaluate(() => localStorage.removeItem('grotti_shopping_hint_hold'))
   await seesTheStore(ok, shoot, elin, olle)
   await putsOff(ok, shoot, elin, olle)
   await holds(ok, olle)

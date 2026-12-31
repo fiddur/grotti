@@ -114,6 +114,14 @@ class AddedMeanwhileTest {
     }
 
     @Test
+    fun `tells of what somebody else brings back after it was removed, but not of what someone brings back themself`() {
+        val before = shown(item("rice")).lookedAtSince(NOON)
+        assertEquals(emptyList(), before.with(byOlle("milk").touched(elin, Deed.KEPT)).untold)
+        assertEquals(listOf(Untold("milk", olle)), before.with(item("milk").touched(olle, Deed.KEPT)).untold)
+        assertEquals(emptyList(), opened.with(milk.touched(olle, Deed.KEPT)).untold)
+    }
+
+    @Test
     fun `tells of what an app needs more of, when it was in the cart`() {
         val byApp = elin.copy(through = "Byggvir")
         assertEquals(listOf("Byggvir"), inCart.with(milk.touched(byApp, Deed.NEEDS)).untold.map { it.by.name })

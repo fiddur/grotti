@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { Browser, TimedHouse } from '../testing/browsers.ts'
 import type { Making } from './waiting.ts'
 
+import { label } from '../../../backend/src/db/schema.ts'
 import { makeApp } from '../../../backend/src/testing/people.ts'
+import { bringingBack, removing } from '../lists/selecting.ts'
 import { openBrowser, openTimedHouse } from '../testing/browsers.ts'
 import { newId } from './new-id.ts'
 import { pickSection } from './shown.ts'
@@ -17,8 +19,9 @@ const add = (list_id: string, name: string, amount?: number, unit?: string): Mak
   input: { list_id, items: [{ id: newId(), name, amount, unit }] },
 })
 
-const startTwo = async () => {
+const startTwo = async (prepare: (house: TimedHouse) => void = () => {}) => {
   const house = openTimedHouse()
+  prepare(house)
   const elin = openBrowser(house, house.elin)
   const maja = openBrowser(house, house.maja)
   await elin.make(add(house.list_id, 'Mjölk', 7, 'dl'))
@@ -320,6 +323,69 @@ describe('what is shown before it is sent', () => {
   })
 })
 
+describe('labels', () => {
+  const namesOn = (browser: Browser, name: string) => {
+    const { label_ids = [], list_id = '' } = browser.item(name) ?? {}
+
+    return browser
+      .shown(list_id)
+      ?.labels.filter(({ id }) => label_ids.includes(id))
+      .map(({ name: shown_as }) => shown_as)
+  }
+
+  it('of two people both stay, also when one of them has no connection', async () => {
+    const labels = ['Needed now', 'If found'].map((name, position) => ({
+      id: newId(),
+      name,
+      emoji: null,
+      position,
+    }))
+    const [now = '', found = ''] = labels.map(({ id }) => id)
+    const two = await startTwo(({ deps, household_id }) => {
+      deps.db
+        .insert(label)
+        .values(labels.map((one) => ({ ...one, household_id })))
+        .run()
+    })
+    const { elin, maja, on } = two
+
+    await whileElinIsAway(two, {
+      elins: () => [{ operation: 'update_item', input: { ...on, add_labels: [now] } }],
+      majas: () => [{ operation: 'update_item', input: { ...on, add_labels: [found] } }],
+    })
+    for (const browser of [elin, maja]) expect(namesOn(browser, 'Mjölk')).toEqual(['Needed now', 'If found'])
+  })
+})
+
+describe('a removal that is regretted', () => {
+  it.each([true, false])('brings everything back, when it was sent: %s', async (is_sent) => {
+    const { elin, maja, house, on } = await startTwo()
+    await elin.make(add(on.list_id, 'Smör', 2), {
+      operation: 'add_comment',
+      input: { id: newId(), item_id: on.item_id, text: 'Den röda' },
+    })
+    await elin.catchUp()
+    const before = elin.shown(on.list_id)?.items ?? []
+    elin.state.is_online = is_sent
+    house.pass(1)
+    await elin.make(...removing(before))
+    await elin.catchUp()
+    expect(elin.shown(on.list_id)?.items).toEqual([])
+
+    house.pass(1)
+    await elin.make(...bringingBack(before))
+    elin.state.is_online = true
+    await elin.catchUp()
+    await maja.catchUp()
+    for (const browser of [elin, maja]) {
+      expect(browser.shown(on.list_id)?.items).toMatchObject(
+        before.map(({ id, total, comments }) => ({ id, total, comments, kept: null, removed: null })),
+      )
+    }
+    expectNothingWaits(elin, maja)
+  })
+})
+
 describe('a new section', () => {
   const inNew = (two: Two, section_name: string): Making => ({
     operation: 'update_item',
@@ -476,6 +542,27 @@ describe('shopping without a connection', () => {
 
     expect(outcome.sent).toEqual({ count: 1, kept: [], lists_gone: [] })
     expect(sentTo(two.elin).slice(-3)).toEqual(['start-shopping', 'put-off', 'stop-shopping'])
+  })
+
+  it('tells that the list was deleted when something was ticked off there', async () => {
+    const two = await startTwo()
+    const { elin, house, on } = two
+    elin.state.is_online = false
+    for (const change of [
+      { operation: 'start_shopping', input: { list_id: on.list_id } },
+      { operation: 'tick_item', input: on },
+      { operation: 'stop_shopping', input: { list_id: on.list_id } },
+    ] as const) {
+      await elin.make(change)
+    }
+    house.pass(1)
+    const name = elin.shown(on.list_id)?.list.name
+    await house.ask(house.elin, 'delete_list', { list_id: on.list_id })
+    elin.state.is_online = true
+    const { sent } = await elin.catchUp()
+
+    expect(sent).toEqual({ count: 1, kept: [], lists_gone: [name] })
+    expectNothingWaits(elin)
   })
 
   it('says nothing when the list is gone for whoever shopped', async () => {

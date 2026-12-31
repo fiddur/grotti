@@ -47,12 +47,15 @@ data class AddedMeanwhile(
         val since = item.touches.filter { it.seq > seen }.sortedByDescending { it.seq }
         val isKnown = item.ids.all(known::contains) && since.none { it.did == Deed.NEEDS }
         if (isKnown || item.ids.any(left::contains)) return null
-        val last = since.find { it.did == Deed.ADDED || it.did == Deed.NEEDS }
+        val last = since.find { it.did in ADDING }
         val part = item.parts.filter { it.seq > seen && it.kind != ItemPartKind.NEED }.maxByOrNull { it.seq }
 
         return (last?.doneBy ?: part?.by ?: item.addedBy).adding(shown.list)
     }
 }
+
+/** What has been removed is added again by the one who brings it back. */
+private val ADDING = setOf(Deed.ADDED, Deed.NEEDS, Deed.KEPT)
 
 private val Item.ids get() = alsoIds + id
 

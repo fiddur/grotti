@@ -5,7 +5,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -37,7 +36,6 @@ private const val RICE = "Rundkornigt ris"
 private const val PORRIDGE = "Risgrynsgröt i slökokare"
 private const val STEW = "Kycklinggryta med ris"
 private const val WAIT = 30_000L
-private const val JUST_LONGER = 700L
 
 /** Shops as Elin, while Olle ticks and shops from elsewhere. */
 @OptIn(ExperimentalTestApi::class)
@@ -85,10 +83,8 @@ class TripTest {
         runBlocking { elin.lists.deleteList(listId) }
     }
 
-    /** While someone shops, all of the row is the tick. */
-    private fun Hands.row(name: String) = hasContentDescription(say(R.string.tick_off, name), substring = true)
-
-    private fun Hands.topOf(name: String): Float = rule.onNode(row(name)).fetchSemanticsNode().boundsInRoot.top
+    /** Where it stands, whether someone shops or not. */
+    private fun Hands.topOf(name: String): Float = rule.onNode(row(name) or box(name)).fetchSemanticsNode().boundsInRoot.top
 
     private fun Hands.order(): List<String> = listOf(BREAD, CREAM, MILK, SALT).sortedBy { topOf(it) }
 
@@ -96,7 +92,7 @@ class TripTest {
     fun shops() = with(hands) {
         signIn(phoneLink())
         press(LIST)
-        waitFor(row(SALT))
+        waitFor(box(SALT))
         assertEquals(listOf(SALT, CREAM, MILK, BREAD), order())
         picture("list-planned")
 
@@ -127,7 +123,7 @@ class TripTest {
         waitFor(R.string.next_time)
         assertEquals(cream, topOf(CREAM))
         runBlocking { elin.items.untickItem(listId, item(BREAD).id) }
-        waitFor(row(BREAD) and isOff())
+        rule.waitUntilDoesNotExist(tells(say(R.string.ticked_by_you, "").trim()), WAIT)
         assertEquals(cream, topOf(CREAM))
         rule.onNode(hasText(card)).assertExists()
         waitUntilGone(card)
@@ -154,7 +150,7 @@ class TripTest {
         runBlocking { olle.items.tickItem(listId, item(BREAD).id) }
         signIn(phoneLink())
         press(LIST)
-        waitFor(R.string.in_the_cart_count, 1)
+        waitFor(R.string.ticked_off_count, 1)
         waitFor(hasText(say(R.string.clear)))
         val card = rule.activity.resources.getQuantityString(R.plurals.things_in_cart, 1, 1)
         rule.onNode(hasText(card)).assertDoesNotExist()
@@ -213,7 +209,7 @@ class TripTest {
         }
         signIn(phoneLink())
         press(LIST)
-        waitFor(row(OIL))
+        waitFor(box(OIL))
         runBlocking { listOf(OIL, RICE).forEach { olle.items.putOffItem(listId, item(it).id) } }
         val marks = rule.onAllNodes(hasText(say(R.string.next_time)), useUnmergedTree = true)
         rule.waitUntil("both have the mark", WAIT) { marks.fetchSemanticsNodes().size == 2 }
@@ -227,7 +223,7 @@ class TripTest {
     private fun Hands.startsToShop() {
         signIn(phoneLink())
         press(LIST)
-        waitFor(row(SALT))
+        waitFor(box(SALT))
         press(R.string.shop)
         waitFor(R.string.shopping_hint)
         pressIcon(R.string.close)

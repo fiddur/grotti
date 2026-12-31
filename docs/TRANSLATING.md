@@ -62,6 +62,7 @@ and `apps/android/app/src/main` finds the place.
 | `ica`                                                                        | Linking a list to one in ICA, the Swedish grocery chain. Only servers in Sweden can use it |
 | `merging`                                                                    | Making two rows into one, on a list or in the pantry                                       |
 | `sections`                                                                   | The parts of a store that a list is sorted by                                              |
+| `labels`                                                                     | What things on a list can be marked with, to start with                                    |
 | `sign_in`                                                                    | Signing in, and the first start of a server                                                |
 | `admin`                                                                      | What the superadmin sees                                                                   |
 | `navigation`, `forms`, `versions`                                            | The menu, buttons and errors that are the same everywhere, and new versions                |
@@ -70,10 +71,10 @@ and `apps/android/app/src/main` finds the place.
 | `android`                                                                    | What only the Android app says, also in Android's own menus and notifications              |
 | `units`, `written`                                                           | [Units](#units)                                                                            |
 
-A household gets the names in `sections` when it is made, in the language of whoever makes it. Everyone then sees them in
-their own language, or in that of the list if it has one, since Grotti knows them by these names. So do not change one
-that is in use without need: a section that has the old name is shown with it to everyone. When a household has the same
-one in two languages, both are shown as they are saved.
+A household gets the names in `sections` and `labels` when it is made, in the language of whoever makes it. Everyone then
+sees them in their own language, or in that of the list if it has one, since Grotti knows them by these names. So do not
+change one that is in use without need: a section or a label that has the old name is shown with it to everyone. When a
+household has the same one in two languages, both are shown as they are saved.
 
 ### Units
 

@@ -150,6 +150,32 @@ describe('a list', () => {
     expect(moved.items).toEqual([expect.objectContaining({ name: 'Mjölk', section_id: there })])
   })
 
+  it('comes with the labels of the household, and takes them along to another by their names', async () => {
+    const { ask, deps, elin, nils, household_id, list_id } = openHouse()
+    const other = makeHousehold(deps, { name: 'Stugan', runs: [elin] })
+    const set = async (id: string, ...names: string[]) => {
+      const labels = names.map((name) => ({ name, emoji: null }))
+
+      return (await ask(elin, 'set_labels', { household_id: id, labels })).labels ?? []
+    }
+    const labels = await set(household_id, 'Behövs nu', 'Till festen')
+    const there = await set(other, 'Till båten', 'Needed now')
+    expect((await ask(nils, 'get_list', { list_id })).labels).toEqual(labels)
+    const { changes } = await ask(elin, 'add_items', { list_id, items: [{ name: 'Mjölk' }, { name: 'Te' }] })
+    await ask(elin, 'update_item', {
+      list_id,
+      item_id: changes[0]?.id ?? '',
+      add_labels: labels.map(({ id }) => id),
+    })
+
+    const moved = await ask(elin, 'set_list_household', { list_id, household_id: other })
+    expect(moved.labels).toEqual(there)
+    expect(moved.items.map(({ label_ids }) => label_ids)).toEqual([[there[1]?.id], []])
+
+    const alone = await ask(elin, 'set_list_household', { list_id, household_id: null })
+    expect(alone).toMatchObject({ labels: [], items: [{ label_ids: [] }, { label_ids: [] }] })
+  })
+
   it('leaves the lists of a guest when they leave or are removed', async () => {
     const { ask, db, elin, nils, list_id, answerTo } = openHouse()
     await ask(nils, 'leave_list', { list_id })

@@ -68,7 +68,13 @@ const forNextTime = (item: Item): Item => ({
   next_time: [{ seq: 2, at: made(2).at, by: olle }],
 })
 
-const shownWith = (...items: Item[]): ShownList => ({ list, items, sections: [], unsent: new Set() })
+const shownWith = (...items: Item[]): ShownList => ({
+  list,
+  items,
+  sections: [],
+  labels: [],
+  unsent: new Set(),
+})
 
 const [milk, bread, eggs] = [added('milk'), added('bread'), added('eggs')]
 

@@ -109,6 +109,8 @@ object Icons {
     val grip = drawing("grip", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", width = 3f)
     val move = drawing("move", "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4")
     val up = drawing("up", "M6 15l6-6 6 6")
+    val undo = drawing("undo", "M8.5 5L4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11H9")
+    val label = drawing("label", "M4 4h8l8.5 8.5-7.5 7.5L4 11.5z", filled = circle(8.3f, 8.3f, 1.5f))
     val phone = drawing("phone", "M8.5 3h7a1.5 1.5 0 0 1 1.5 1.500v15a1.5 1.5 0 0 1-1.5 1.500h-7" +
         "a1.5 1.5 0 0 1-1.5-1.500v-15a1.5 1.5 0 0 1 1.5-1.500zM11 18h2")
 }

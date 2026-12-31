@@ -1,7 +1,6 @@
 package io.github.fiddur.grotti
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -121,16 +120,18 @@ class NeedsTest {
         waitFor("Biryani på fredag")
         picture("needs-item")
         goBack()
-        val tick = hasContentDescription(say(R.string.tick_off, "Jasminris"))
-        press(tick)
+        shop()
+        scrollTo(row("Jasminris"))
+        press(row("Jasminris"))
         waitFor(R.string.in_the_cart_count, 1)
+        press(R.string.done)
         press(R.string.clear)
         confirm(R.string.clear)
         waitUntilGone("Jasminris")
         waitUntil("the rice is bought") { elin.lists.getList(listId).items.none { it.name == "Jasminris" } }
 
         send(others + stew(9.0))
-        waitFor("${say(R.string.needed_amount, "12 kg")}, ${say(R.string.at_home, "2 kg")}, ${say(R.string.bought_amount, "6 kg")}")
+        scrollTo("${say(R.string.needed_amount, "12 kg")}, ${say(R.string.at_home, "2 kg")}, ${say(R.string.bought_amount, "6 kg")}")
         waitFor("4 kg")
     }
 

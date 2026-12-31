@@ -43,6 +43,7 @@ import io.github.fiddur.grotti.core.atHome
 import io.github.fiddur.grotti.core.clearable
 import io.github.fiddur.grotti.core.isAtHome
 import io.github.fiddur.grotti.core.merge.isThere
+import io.github.fiddur.grotti.core.selected
 import io.github.fiddur.grotti.core.showQuantities
 import io.github.fiddur.grotti.core.spotIn
 import io.github.fiddur.grotti.core.stockAt
@@ -51,14 +52,17 @@ import kotlinx.coroutines.launch
 
 private data class Shopping(val list: ShownList?, val pantry: ShownPantry?)
 
+/** Puts away what is ticked off, or only what was selected when there are [itemIds]. */
 @Composable
-fun PutAwayScreen(account: Account, listId: String, onBack: () -> Unit) {
+fun PutAwayScreen(account: Account, listId: String, itemIds: List<String>, onBack: () -> Unit) {
     val found by account.here(listId) {
         val list = lists.list(listId)
 
         Shopping(list, list?.list?.householdId?.let { lists.pantry.of(it) })
     }
     val (list, pantry) = found ?: return
+    val hasSelected = itemIds.isNotEmpty()
+    val items = remember(list) { if (hasSelected) list?.items.orEmpty().selected(itemIds) else list?.clearable.orEmpty() }
 
     when {
         list == null -> Nothing(stringResource(R.string.list_gone_or_hidden), onBack)
@@ -66,9 +70,10 @@ fun PutAwayScreen(account: Account, listId: String, onBack: () -> Unit) {
         pantry == null || !list.hasRead ->
             Nothing(if (list.list.householdId == null) stringResource(R.string.put_away_not_here) else readingText(account), onBack)
 
-        list.clearable.isEmpty() -> Nothing(stringResource(R.string.put_away_nothing, list.list.name), onBack)
+        items.isEmpty() ->
+            Nothing(stringResource(if (hasSelected) R.string.put_away_gone else R.string.put_away_nothing, list.list.name), onBack)
 
-        else -> Putting(list, pantry, making(account), onBack)
+        else -> Putting(list, items, pantry, making(account), canClear = !hasSelected, onBack)
     }
 }
 
@@ -80,11 +85,18 @@ private fun Nothing(text: String, onBack: () -> Unit) =
     }
 
 @Composable
-private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: () -> Unit) {
+private fun Putting(
+    shown: ShownList,
+    all: List<Item>,
+    pantry: ShownPantry,
+    make: Make,
+    canClear: Boolean,
+    onDone: () -> Unit,
+) {
     val listId = shown.list.id
     val showing = showing(pantry.household.measures)
     val order = remember { SameOrder<Item> { listOf(it.id) + it.alsoIds } }
-    val items = remember(shown) { order.of(shown.clearable) }
+    val items = remember(all) { order.of(all) }
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableStateOf(ChosenRows()) }
@@ -112,14 +124,16 @@ private fun Putting(shown: ShownList, pantry: ShownPantry, make: Make, onDone: (
                     putAll,
                     Modifier.fillMaxWidth(),
                 )
-                PlainButton(
-                    stringResource(R.string.just_clear),
-                    {
-                        make { clear(listId, items.map { it.id }) }
-                        onDone()
-                    },
-                    Modifier.fillMaxWidth(),
-                )
+                if (canClear) {
+                    PlainButton(
+                        stringResource(R.string.just_clear),
+                        {
+                            make { clear(listId, items.map { it.id }) }
+                            onDone()
+                        },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
     ) {

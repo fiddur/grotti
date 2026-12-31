@@ -58,6 +58,14 @@ const drawings = {
   home: <path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z" />,
   down: <path d="M6 9l6 6 6-6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  undo: <path d="M8.5 5L4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11H9" />,
+  label: (
+    <>
+      <path d="M4 4h8l8.5 8.5-7.5 7.5L4 11.5z" />
+      <path d="M8.3 8.3h.01" stroke-width="3" />
+    </>
+  ),
   cross: <path d="M6 6l12 12M18 6L6 18" />,
   link: (
     <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" />

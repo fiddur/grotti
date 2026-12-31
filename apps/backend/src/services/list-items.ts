@@ -129,15 +129,22 @@ const sectionNamedOn = (
   }
 }
 
-export const updateItem = (
-  call: SignedInCall,
-  { name, section_id, section_name, ...which }: ReadInputOf<'update_item'>,
-): Written => {
-  if (name === undefined && section_id === undefined && section_name === undefined) {
-    throw refused('bad_request', 'Give a name, a section_id or a section_name')
+export const updateItem = (call: SignedInCall, input: ReadInputOf<'update_item'>): Written => {
+  const { name, section_id, section_name, add_labels = [], remove_labels = [], ...which } = input
+  if (
+    name === undefined &&
+    section_id === undefined &&
+    section_name === undefined &&
+    add_labels.length === 0 &&
+    remove_labels.length === 0
+  ) {
+    throw refused('bad_request', 'Give a name, a section_id, a section_name or labels')
   }
   if (section_id !== undefined && section_name !== undefined) {
     throw refused('bad_request', 'Give either section_id or section_name')
+  }
+  if (add_labels.some((id) => remove_labels.includes(id))) {
+    throw refused('bad_request', 'A label can not be both added and removed')
   }
 
   return changingList(call, which.list_id, ({ list: on }) => {
@@ -145,7 +152,13 @@ export const updateItem = (
       section_name === undefined
         ? { section_id: section_id === '' ? null : section_id, made: [] }
         : sectionNamedOn(call, on, section_name)
-    const deed = { did: 'details' as const, name, section_id: section.section_id }
+    const deed = {
+      did: 'details' as const,
+      name,
+      section_id: section.section_id,
+      add_labels,
+      remove_labels,
+    }
 
     return [writeItem(call.deps.db, call, on, { item_id: which.item_id, deed }), ...section.made]
   })

@@ -282,7 +282,8 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 onSettings = dropUnlessResumed { navigation.navigate(ListSettings(listId)) },
                 onShare = { waysFrom(it).open(SettingsPage.ShareList(listId)) },
                 onIca = { waysFrom(it).open(SettingsPage.IcaOfList(listId)) },
-                onPutAway = { pantryWaysFrom(it).open(PantryPage.PutAway(listId)) },
+                onPutAway = { itemIds -> pantryWaysFrom(it).open(PantryPage.PutAway(listId, itemIds)) },
+                onLabels = { householdId -> waysFrom(it).open(SettingsPage.Labels(householdId)) },
                 onRecipes = { pantryWaysFrom(it).open(PantryPage.FindRecipe(listId)) },
                 onDeleted = dropUnlessResumed { navigation.navigate(DeletedOnes) },
                 onBack = { navigation.from(it) { popBackStack() } },
@@ -298,6 +299,8 @@ private fun Connected(phone: Phone, account: Account, updater: Updater, address:
                 account,
                 listId,
                 onItem = { itemId -> navigation.from(it) { navigate(OneItem(listId, itemId)) { launchSingleTop = true } } },
+                onPutAway = { itemIds -> pantryWaysFrom(it).open(PantryPage.PutAway(listId, itemIds)) },
+                onLabels = { householdId -> waysFrom(it).open(SettingsPage.Labels(householdId)) },
                 onBack = { navigation.from(it) { popBackStack() } },
             )
         }

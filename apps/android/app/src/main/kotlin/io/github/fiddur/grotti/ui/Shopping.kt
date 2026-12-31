@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -273,13 +274,15 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
 
     return Message("added meanwhile", isLate = true) {
         val one = untold.singleOrNull()
-        AddedBySomeone(
+        ToldInPassing(
+            Icons.plus,
             if (one == null) {
                 pluralStringResource(R.plurals.added_while_shopping_many, untold.size, untold.size)
             } else {
                 stringResource(R.string.added_while_shopping, whoAdded(one.second, me), one.first.name)
             },
-            onShow = {
+            stringResource(R.string.show_added),
+            onAct = {
                 close()
                 onShow(now.untold.map { it.id })
             },
@@ -292,8 +295,9 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
 @Composable
 private fun whoAdded(by: Author, me: Author): String = by.through?.takeIf { by.isMe(me) } ?: nameOf(by)
 
+/** Lies on top of the end of a page, perhaps with something to do about it, and more to tell [about] it. */
 @Composable
-private fun AddedBySomeone(text: String, onShow: () -> Unit, onClose: () -> Unit) =
+fun ToldInPassing(icon: ImageVector, text: String, act: String?, onAct: () -> Unit, onClose: () -> Unit, about: String? = null) =
     Surface(
         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         RoundedCornerShape(14.dp),
@@ -306,9 +310,12 @@ private fun AddedBySomeone(text: String, onShow: () -> Unit, onClose: () -> Unit
             Modifier.heightIn(min = 60.dp).padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Drawing(Icons.plus, Modifier.padding(end = 12.dp))
-            Text(text, Modifier.weight(1f).padding(vertical = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            TextAction(stringResource(R.string.show_added), onShow)
+            Drawing(icon, Modifier.padding(end = 12.dp))
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (about != null) Text(about, style = Type.small, color = colors.textSoft)
+            }
+            if (act != null) TextAction(act, onAct)
             IconAction(Icons.cross, stringResource(R.string.close), onClose)
         }
     }

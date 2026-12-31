@@ -40,6 +40,7 @@ export type InviteTarget = Of<'InviteTargetSchema'>
 export type Item = Of<'ItemSchema'>
 export type ItemPart = Of<'ItemPartSchema'>
 export type Kept = Of<'KeptSchema'>
+export type Label = Of<'LabelSchema'>
 export type LangName = Of<'LangNameSchema'>
 export type FormerName = Of<'FormerNameSchema'>
 export type ListChoice = Of<'ListChoiceSchema'>

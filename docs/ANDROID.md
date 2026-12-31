@@ -137,6 +137,9 @@ that it is signed in to.
 - What is in one spot of a place, such as a box, is a row that folds out below itself (`core/PantryRows.kt`). It is as high
   when it is open, and the button that puts a thing on a list takes as much room as the one that undoes it, so that
   nothing moves under the finger.
+- What someone has selected on a list stays on the page and is never sent. What they then do with it, such as giving it a
+  label, is one change for each thing, so it is merged like any other (`core/Selecting.kt`). Which labels a household has is
+  only changed with a connection.
 - That someone is shopping, and what is left for next time, is saved on the phone and sent like any other change. Each
   phone decides itself which things are out of the way, by when the shopping began on it (`core/Trips.kt`, `core/Later.kt`).
   The shopping goes on when the app is closed and opened again, until someone presses Done or has not touched the list for 3

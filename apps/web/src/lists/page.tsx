@@ -25,6 +25,8 @@ import { countedWhile, isPutOff, lastPutOff } from './later.ts'
 import { type Asked, ListDialogs } from './menu.tsx'
 import { hasAnyLeft, isBeside } from './places.ts'
 import { type Opening, Rows } from './rows.tsx'
+import { WhatIsSelected } from './selected.tsx'
+import { useSelecting } from './selecting.ts'
 import { isNarrow, isPhone, useNarrow } from './size.ts'
 import { useStill } from './still.ts'
 import { type Shopping, useShopping } from './use-shopping.ts'
@@ -293,6 +295,11 @@ const Side = ({
   )
 }
 
+const looksOf = (looks: Record<string, boolean>): string =>
+  Object.entries(looks)
+    .flatMap(([look, is]) => (is ? [` ${look}`] : []))
+    .join('')
+
 const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: string | undefined }) => {
   const { list } = shown
   const { route, goIn, goBack, at_list, isAdding, isAtList } = useMoving(list.id)
@@ -301,6 +308,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
   const { began_at } = shopping
   const { groups, leaving, page, settle } = useStill(shown, here.lang, landed, began_at)
   const { added, forget } = useAddedMeanwhile(here, shown, began_at)
+  const { selecting, ...choosing } = useSelecting(shown.items, began_at)
   const show = useLitUp()
   const narrow = useNarrow()
   const beside = began_at === undefined || narrow ? [] : groups.filter(isBeside)
@@ -357,17 +365,21 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
     leaving,
     began_at,
     opening,
+    selecting,
     onClear: () => setAsked('clear'),
     hasLinks: began_at === undefined && carted === undefined,
   }
-  const looks = [
-    ...(open === undefined ? [] : ['has-open']),
-    ...(isAdding ? ['is-adding'] : []),
-    ...(began_at === undefined ? [] : ['is-shopping']),
-  ]
+  const isCovered = open !== undefined && narrow
+  const hasSelected = choosing.selected.length > 0 && !isCovered
+  const looks = looksOf({
+    'has-open': open !== undefined,
+    'is-adding': isAdding,
+    'is-selecting': hasSelected,
+    'is-shopping': began_at !== undefined,
+  })
 
   return (
-    <div class={['list-page', ...looks].join(' ')} ref={page}>
+    <div class={`list-page${looks}`} ref={page}>
       <Head here={here} shown={shown} shopping={shopping} isShopMain={isShopMain} onAsk={setAsked} />
       <div class="list-body">
         <div class="list-main">
@@ -429,9 +441,10 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
           )}
         </Side>
       </div>
-      {isAdding || (open !== undefined && narrow) ? null : (
+      {isAdding || isCovered ? null : (
         <TellOfAdded here={here} added={added} onShow={showAdded} onClose={forget} />
       )}
+      {isCovered ? null : <WhatIsSelected here={here} shown={shown} {...choosing} />}
       {asked === undefined ? null : <ListDialogs here={here} shown={shown} asked={asked} onAsk={setAsked} />}
     </div>
   )

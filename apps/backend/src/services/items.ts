@@ -10,6 +10,7 @@ import {
   bought,
   item,
   itemAlias,
+  itemLabel,
   itemNextTime,
   itemPart,
   itemTick,
@@ -124,6 +125,12 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
     .where(inArray(itemAlias.item_id, wanted))
     .orderBy(itemAlias.id)
     .all()
+  const labels = db
+    .select()
+    .from(itemLabel)
+    .where(inArray(itemLabel.item_id, wanted))
+    .orderBy(itemLabel.label_id)
+    .all()
   const boughtOnes = boughtFor(db, parts)
   const touches = touchesOn(db, 'item_id', wanted)
   const comments = commentsOn(db, 'item_id', wanted)
@@ -142,6 +149,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
   const ticksOf = groupBy(ticks, ({ item_id }) => item_id)
   const nextTimesOf = groupBy(nextTimes, ({ item_id }) => item_id)
   const aliasesOf = groupBy(aliases, ({ item_id }) => item_id)
+  const labelsOf = groupBy(labels, ({ item_id }) => item_id)
   const boughtOf = groupBy(boughtOnes, needOf)
   const touchesOf = groupBy(touches, ({ item_id }) => item_id)
   const commentsOf = groupBy(comments, ({ item_id }) => item_id)
@@ -156,6 +164,7 @@ export const readItems = (db: Database, ids: readonly string[], reader: { id: st
       {
         ...row,
         ...(name_here === row.name ? {} : { name_here }),
+        label_ids: (labelsOf.get(row.id) ?? []).map(({ label_id }) => label_id),
         added_by: find(row.added_by),
         parts: mine.map((part) => asPart(part, reader?.id ?? null, find)),
         total: [],
@@ -262,6 +271,11 @@ const saveTicks = (
   for (const { by, at, seq } of ticks) db.insert(table).values({ item_id, by: by.id, at, seq }).run()
 }
 
+export const saveLabels = (db: Database, item_id: string, label_ids: readonly string[]): void => {
+  db.delete(itemLabel).where(eq(itemLabel.item_id, item_id)).run()
+  for (const label_id of label_ids) db.insert(itemLabel).values({ item_id, label_id }).run()
+}
+
 export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map()): void => {
   const { id, list_id, seq, name, thing_id, section_id, added_by, added_at, written } = saved
   const row = {
@@ -283,6 +297,7 @@ export const saveItem = (db: Database, saved: Item, extras: PartExtras = new Map
   saveParts(db, id, saved.parts, extras)
   saveTicks(db, itemTick, id, saved.ticks)
   saveTicks(db, itemNextTime, id, saved.next_time ?? [])
+  saveLabels(db, id, saved.label_ids ?? [])
   for (const also_id of saved.also_ids) {
     db.insert(itemAlias).values({ id: also_id, item_id: id }).onConflictDoNothing().run()
   }

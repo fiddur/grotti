@@ -72,6 +72,7 @@ const after = (item: Item, made: Made, did: 'ticked' | 'removed' | 'put_off' | '
 const shown = (items: Item[], sort: ListSummary['sort'] = 'store'): ShownList => ({
   list: { ...list, sort },
   sections,
+  labels: [],
   items,
   unsent: new Set(),
 })

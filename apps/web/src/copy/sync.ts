@@ -137,6 +137,7 @@ export const createSync = ({
 }) => {
   const checked = { is: false }
   const failures = new Map<string, number>()
+  const names_gone = new Map<string, string>()
 
   const knownNow = async (): Promise<Known> => {
     const state = await signInState()
@@ -166,9 +167,10 @@ export const createSync = ({
     )
 
   const note = (sent: Sent, waiting: Waiting, changes: readonly Change[]): void => {
+    const gone = changes.flatMap(({ kind, id }) => (kind === 'list_gone' ? [id] : []))
+    for (const id of gone) for (const name of nameOfList(store.now(), id)) names_gone.set(id, name)
     if (!changesSomething(waiting)) return
-    const gone = changes.filter(({ kind }) => kind === 'list_gone')
-    sent.lists_gone.push(...gone.flatMap(({ id }) => nameOfList(store.now(), id)))
+    sent.lists_gone.push(...gone.flatMap((id) => names_gone.get(id) ?? []))
     sent.kept.push(...keptIn(store.now(), waiting, changes))
     sent.count += 1
   }

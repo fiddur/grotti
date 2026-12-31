@@ -178,6 +178,10 @@
     "name",
     "who"
   ],
+  "label_on_some": [
+    "count",
+    "total"
+  ],
   "leave_server_first": [
     "new",
     "old"

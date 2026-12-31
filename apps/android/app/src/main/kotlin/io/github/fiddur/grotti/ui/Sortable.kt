@@ -44,7 +44,7 @@ import io.github.fiddur.grotti.core.moved
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-data class Sorted(val id: String, val name: String)
+data class Sorted(val id: String, val name: String, val emoji: String? = null)
 
 /** The new order, by the ids, and what was moved. */
 typealias Reorder = (order: List<String>, moved: String) -> Unit
@@ -128,15 +128,14 @@ fun Sortable(items: List<Sorted>, failure: String?, onOpen: ((id: String) -> Uni
 @Composable
 private fun SortableRow(one: Sorted, onOpen: ((String) -> Unit)?, grip: @Composable () -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            one.name,
+        WithEmoji(
+            one.emoji,
             Modifier
                 .weight(1f)
                 .then(if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button) { onOpen(one.id) })
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 20.dp, vertical = 17.dp),
-            style = Type.strong,
-        )
+        ) { Text(one.name, style = Type.strong) }
         grip()
     }
 

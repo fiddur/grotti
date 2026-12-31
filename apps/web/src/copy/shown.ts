@@ -2,6 +2,7 @@ import type {
   Author,
   Item,
   ItemDeed,
+  Label,
   ListSummary,
   NewItem,
   Person,
@@ -34,6 +35,7 @@ import { doneInPantry, put, putInPantry } from './shown-things.ts'
 export interface ShownList {
   list: ListSummary
   sections: Section[]
+  labels: Label[]
   items: Item[]
   unsent: ReadonlySet<string>
 }
@@ -70,6 +72,9 @@ export const isMade = (section_id: string): boolean => !section_id.startsWith(NO
 
 const sectionsHeld = ({ households }: Copy, { list, sections }: HeldList): Section[] =>
   households.find(({ id }) => id === list.household_id)?.sections ?? sections
+
+const labelsHeld = ({ households }: Copy, { list, labels = [] }: HeldList): Label[] =>
+  households.find(({ id }) => id === list.household_id)?.labels ?? labels
 
 const isIn = ({ list }: HeldList, list_id: string): boolean => list.id === list_id
 
@@ -218,20 +223,23 @@ const withDeed = (building: Items, { made }: Doing, item: Item | undefined, deed
   return changed === null ? building : put(building, withTotals(changed, null))
 }
 
+const detailsIn = ({
+  name,
+  section_id,
+  add_labels,
+  remove_labels,
+}: (Waiting & { operation: 'update_item' })['input']): ItemDeed => ({
+  did: 'details',
+  ...(name === undefined ? {} : { name }),
+  ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
+  ...(add_labels === undefined ? {} : { add_labels }),
+  ...(remove_labels === undefined ? {} : { remove_labels }),
+})
+
 const deedOn = (waiting: Waiting): { item_id: string | undefined; deed: ItemDeed } | undefined => {
   switch (waiting.operation) {
-    case 'update_item': {
-      const { item_id, name, section_id } = waiting.input
-
-      return {
-        item_id,
-        deed: {
-          did: 'details',
-          ...(name === undefined ? {} : { name }),
-          ...(section_id === undefined ? {} : { section_id: section_id === '' ? null : section_id }),
-        },
-      }
-    }
+    case 'update_item':
+      return { item_id: waiting.input.item_id, deed: detailsIn(waiting.input) }
     case 'set_item_amount': {
       const { item_id, amount, unit } = waiting.input
 
@@ -400,6 +408,7 @@ const showList = (copy: Copy, { held, all, unsent }: InList, pantries: readonly 
       ticked: items.filter(isTicked).length,
     },
     sections: sectionsOf(copy, held),
+    labels: labelsHeld(copy, held),
     items,
     unsent: new Set(unsent),
   }

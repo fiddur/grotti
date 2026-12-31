@@ -57,9 +57,36 @@ export const inGroup = (page: Page, name_of_group: string, name: string) =>
 export const inSection = (page: Page, section: string, name: string) =>
   thing(page, name).locator('.in-section').getByText(section, { exact: true })
 
+export const TICKED = '(In the cart|Ticked off)'
+
+export const shop = async (page: Page) => {
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Shop', exact: true }).filter({ visible: true }).click()
+  await page.locator('.list-head.is-green').waitFor()
+}
+
+export const done = async (page: Page) => {
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Done', exact: true }).filter({ visible: true }).click()
+  await page.locator('.list-head.is-green').waitFor({ state: 'detached' })
+}
+
 export const tick = async (page: Page, name: string) => {
   await untilStill(page)
   await page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).click()
+}
+
+export const buy = async (page: Page, ...names: string[]) => {
+  await shop(page)
+  for (const name of names) await tick(page, name)
+  await done(page)
+}
+
+export const select = async (page: Page, ...names: string[]) => {
+  for (const name of names) {
+    await untilStill(page)
+    await page.getByRole('checkbox', { name: `Select ${name}`, exact: true }).click()
+  }
 }
 
 export const backToList = async (page: Page) => {
@@ -142,6 +169,7 @@ export const merge = async (page: Page) => {
 }
 
 export const chooseInMenu = async (page: Page, what: string) => {
+  await untilStill(page)
   await page.getByRole('button', { name: 'More about the list' }).click()
   await page.getByRole('dialog').getByRole('button').filter({ hasText: what }).click()
 }

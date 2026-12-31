@@ -1,4 +1,4 @@
-import type { Change, Item, ListSummary, Notice, Section, Thing } from '@grotti/shared'
+import type { Change, Item, Label, ListSummary, Notice, Section, Thing } from '@grotti/shared'
 
 import { langs, listLangs } from '@grotti/shared'
 import { eq } from 'drizzle-orm'
@@ -25,6 +25,7 @@ const plainItem = ({
   id,
   list_id,
   section_id,
+  label_ids,
   name,
   name_here,
   parts,
@@ -40,6 +41,7 @@ const plainItem = ({
   id,
   list_id,
   section_id,
+  label_ids,
   name,
   name_here,
   parts,
@@ -78,6 +80,11 @@ const plainList = ({
 const sorted = <One extends { id: string }>(all: Iterable<One>) =>
   [...all].toSorted((one, other) => (one.id < other.id ? -1 : 1))
 
+const inItsWords = ({ sections, labels }: { sections: Section[]; labels?: Label[] | undefined }) => ({
+  sections,
+  labels,
+})
+
 const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
   const { ask, db } = house
   const lists = new Map<string, ListSummary>()
@@ -85,7 +92,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
   const things = new Map<string, Thing>()
   const households = new Set<string>()
   const notices = new Map<string, Notice>()
-  const sections = new Map<string, Section[]>()
+  const sections = new Map<string, { sections: Section[]; labels: Label[] | undefined }>()
   const at = { seen: 0 }
 
   const thingsIn = (household_id: string) =>
@@ -111,7 +118,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
     if (found !== null) things.set(id, found)
     if (list !== null) lists.set(id, list)
     for (const one of household === null ? [] : lists.values()) {
-      if (one.household_id === id) sections.set(one.id, household?.sections ?? [])
+      if (one.household_id === id && household !== null) sections.set(one.id, inItsWords(household))
     }
   }
 
@@ -119,7 +126,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
     forgetList(id)
     const read = await ask(who, 'get_list', { list_id: id })
     lists.set(id, read.list)
-    sections.set(id, read.sections)
+    sections.set(id, inItsWords(read))
     for (const one of read.items) items.set(one.id, one)
   }
 
@@ -161,7 +168,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
     for (const { id } of (await ask(who, 'list_lists', {})).lists) {
       const read = await ask(who, 'get_list', { list_id: id })
       lists.set(id, read.list)
-      sections.set(id, read.sections)
+      sections.set(id, inItsWords(read))
       at.seen = read.seen
     }
     for (const { id } of (await ask(who, 'list_households', {})).households) {
@@ -177,7 +184,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
 
     return {
       lists: sorted(found.map(plainList)),
-      sections: sorted(read.map((one) => ({ id: one.list.id, sections: one.sections }))),
+      sections: sorted(read.map((one) => ({ id: one.list.id, ...inItsWords(one) }))),
       items: sorted(read.flatMap((one) => one.items.map(plainItem))),
       things: sorted(homes.flatMap(thingsIn)),
       households: homes.toSorted(),
@@ -187,7 +194,7 @@ const follower = (house: ReturnType<typeof openHouse>, who: Someone) => {
 
   const held = () => ({
     lists: sorted([...lists.values()].map(plainList)),
-    sections: sorted([...sections].map(([id, its]) => ({ id, sections: its }))),
+    sections: sorted([...sections].map(([id, its]) => ({ id, ...its }))),
     items: sorted([...items.values()].map(plainItem)),
     things: sorted(things.values()),
     households: [...households].toSorted(),
@@ -316,6 +323,25 @@ const play = async (seed: number) => {
       const item_id = await itemOn(list)
       if (item_id === undefined || sections.length === 0) return
       await ask(elin, 'update_item', { list_id: list, item_id, section_id: pick(sections).id })
+    },
+    async () => {
+      const home = pick([household_id, other])
+      const { labels: now = [] } = await ask(elin, 'get_household', { household_id: home })
+      const labels = [
+        ...now.slice(random(2)),
+        { name: pick(['Behövs nu', 'Om det finns', 'Till festen']), emoji: pick(['❗', null]) },
+      ]
+      await ask(elin, 'set_labels', { household_id: home, labels })
+    },
+    async () => {
+      const list = await listNow()
+      const { labels = [] } = await ask(elin, 'get_list', { list_id: list })
+      const item_id = await itemOn(list)
+      if (item_id === undefined || labels.length === 0) return
+      const which = { list_id: list, item_id, change: await late(list) }
+      const ids = [pick(labels).id]
+      const wanted = pick([{ add_labels: ids }, { add_labels: ids }, { remove_labels: ids }])
+      await ask(pick([elin, maja, nils]), 'update_item', { ...which, ...wanted })
     },
     async () =>
       ask(pick([elin, maja]), 'add_items', { list_id, items: [{ name: pick(['Mjölk', 'Te', 'Ost']) }] }),

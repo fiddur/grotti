@@ -142,7 +142,8 @@ fun ListScreen(
     onSettings: () -> Unit,
     onShare: () -> Unit,
     onIca: () -> Unit,
-    onPutAway: () -> Unit,
+    onPutAway: (itemIds: List<String>) -> Unit,
+    onLabels: (householdId: String) -> Unit,
     onRecipes: () -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
@@ -169,20 +170,30 @@ fun ListScreen(
     )
     val card = if (shown == null || !shown.hasRead) null else cartCard(shown, beganAt)
     val turn = turningShopping(open, listId, make)
+    val selection = selecting(account, open, make, onPutAway, onLabels)
+    val selected = selection.bar
+    val putAwayTicked = { onPutAway(emptyList()) }
 
     FullPage(
         Modifier.touchesShopping(account, listId, beganAt),
         bottom = if (shown == null || card == null) null else ({
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AddButton(Modifier.weight(1f), onAdd)
-                val isMain = when {
-                    beganAt != null -> shown.countedWhile(beganAt).left == 0
-                    card.isShown -> false
-                    else -> !(offersPutAway(open, shown) && remember(shown) { shown.isAllDone })
+            Box(Modifier.missedWhenItMoves(selected != null)) {
+                if (selected != null) {
+                    selected()
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AddButton(Modifier.weight(1f), onAdd)
+                        val isMain = when {
+                            beganAt != null -> shown.countedWhile(beganAt).left == 0
+                            card.isShown -> false
+                            else -> !(offersPutAway(open, shown) && remember(shown) { shown.isAllDone })
+                        }
+                        ShopButton(beganAt != null, isMain, turn)
+                    }
                 }
-                ShopButton(beganAt != null, isMain, turn)
             }
         }),
+        isGreenBottom = selected != null,
         greenTop = if (shown == null || beganAt == null) null else ({
             ShoppingHeader(shown, beganAt, textOf(about ?: AboutList.Nothing, nowFor(open)).orEmpty(), onBack)
         }),
@@ -196,7 +207,7 @@ fun ListScreen(
         val icaWaits = shown.list.icaWaitsFor(open.me?.id)?.let { Message("ica") { IcaWaits(it, onIca) } }
         var toShow by remember { mutableStateOf(emptyList<String>()) }
         val added = if (beganAt == null || !shown.hasRead) null else addedMeanwhile(shown, beganAt, open.me) { toShow = it }
-        val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits, added)))
+        val told = told(listId, messages(phone, account, listId, onItem, onDeleted, onIca)?.plus(listOfNotNull(icaWaits, added, selection.told)))
         val covered = remember { Covered() }
         val lying = remember { Lying(SystemClock::elapsedRealtime) }
         if (told.first.isNotEmpty()) AboveTheList(if (beganAt == null) 0.dp else 12.dp) { Messages(told.first) }
@@ -205,7 +216,7 @@ fun ListScreen(
                 val scope = LocalContext.current.scope
                 val clear = { inMenu = InMenu.CLEAR }
                 val inCart = card.told?.let {
-                    Message("in the cart") { InTheCart(it, clear, onPutAway.takeIf { open.hasPantry }, card.close) }
+                    Message("in the cart") { InTheCart(it, clear, putAwayTicked.takeIf { open.hasPantry }, card.close) }
                 }
                 val hint = Message("hint") {
                     ShoppingHint { scope.launch { account.save { account.copy.haveShownShopping() } } }
@@ -217,14 +228,16 @@ fun ListScreen(
                     make,
                     isElsewhere = inMenu != null,
                     covered.height,
+                    selection.rows,
                     onClear = clear.takeIf { beganAt == null && !card.isShown },
-                    onPutAway,
+                    putAwayTicked,
                     onItem = { onItem(ToOpen.OnList(listId, it)) },
                     inCart = inCart,
                     onCartGone = card.close,
                     first = hint.takeIf { beganAt != null && !open.knowsShopping },
                     toShow = toShow,
                     onShown = { if (toShow == it) toShow = emptyList() },
+                    acts = selection.acts,
                 )
             } else {
                 Said(readingText(account))
@@ -233,7 +246,7 @@ fun ListScreen(
         }
     }
     if (shown != null) {
-        val lead = ListLeads(onSettings, onShare, onIca, onPutAway, onRecipes)
+        val lead = ListLeads(onSettings, onShare, onIca, putAwayTicked, onRecipes)
 
         ListMenu(account, open, shown, inMenu, onChoose = { inMenu = it }, make, lead, offersIca, onLeft = onBack)
     }
@@ -319,7 +332,8 @@ fun Said(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertica
 /**
  * While someone adds things there are only rows after what is [first], and those with [added] ids, the last one first, are at the top of them.
  * What is told of what is [inCart] goes when the rows in the cart do. They can only be seen to from the rows with an
- * [onClear]. The rows with ids [toShow] are lit up with the first of them in sight, and then [onShown] is told.
+ * [onClear]. The rows with ids [toShow] are lit up with the first of them in sight, and then [onShown] is told. When [acts]
+ * has grown, someone has done something with what they had selected, which shows at once.
  */
 @Composable
 fun ItemsOnList(
@@ -329,6 +343,7 @@ fun ItemsOnList(
     make: Make,
     isElsewhere: Boolean,
     covered: Dp,
+    selecting: Selecting,
     onClear: (() -> Unit)?,
     onPutAway: () -> Unit,
     onItem: (itemId: String) -> Unit,
@@ -338,6 +353,7 @@ fun ItemsOnList(
     first: Message? = null,
     toShow: List<String> = emptyList(),
     onShown: (List<String>) -> Unit = {},
+    acts: Int = 0,
 ) {
     val isAdding = added != null
     val beganAt = open.beganAt
@@ -351,10 +367,11 @@ fun ItemsOnList(
     val touched = remember { intArrayOf(NOT_TOUCHED) }
     val still = remember { StillRows(SystemClock::elapsedRealtime) }
     val sections = shownSections(shown.sections, shown.list.language)
+    val labels = shownLabels(shown)
     val sorted = remember(shown, sections, added, beganAt) {
         shown.copy(sections = sections).sorted(added.orEmpty(), beganAt).rows()
     }
-    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), beganAt, place, isElsewhere, toShow)
+    val placed = stillRows(still, sorted, shown.items, added.orEmpty(), beganAt, place, isElsewhere, toShow, acts)
     var isUnfolded by rememberSaveable(beganAt) { mutableStateOf(false) }
     val rows = remember(placed, isUnfolded) { placed.rows.folded(isUnfolded) }
     val nothingLeft = !isAdding && !rows.hasAnyLeft()
@@ -447,7 +464,7 @@ fun ItemsOnList(
                     if (row.group == NEXT_TIME) {
                         Later(items.map { it.name }, isUnfolded) { isUnfolded = !isUnfolded }
                     } else {
-                        Heading(row, items.size, onClear, onPutAway.takeIf { open.hasPantry })
+                        Heading(row, items.size, isShopping = beganAt != null, onClear, onPutAway.takeIf { open.hasPantry })
                     }
                 }
 
@@ -463,12 +480,14 @@ fun ItemsOnList(
                             row,
                             open,
                             shown.list,
+                            labels,
                             item.figures(open.things),
                             isFed,
                             showing,
                             now,
                             isUnsent = isWaiting && item.id in shown.unsent,
                             onOpen,
+                            selecting,
                             make,
                             cue = Modifier
                                 .then(if (row.key in placed.leaving) Modifier.waits(left) else Modifier)
@@ -531,6 +550,7 @@ private fun stillRows(
     place: LazyListState,
     isElsewhere: Boolean,
     toShow: List<String>,
+    acts: Int,
 ): RowsNow {
     var looks by remember { mutableIntStateOf(0) }
     val leave: () -> Unit = {
@@ -543,6 +563,7 @@ private fun stillRows(
         wasElsewhere = isElsewhere
     }
     LaunchedEffect(toShow) { if (toShow.isNotEmpty()) leave() }
+    LaunchedEffect(acts) { if (acts > 0) leave() }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { leave() } }
     LaunchedEffect(place) { snapshotFlow { place.isScrollInProgress }.collect { if (it) still.scroll() } }
     LaunchedEffect(next, looks) {
@@ -676,7 +697,7 @@ private fun Later(names: List<String>, isUnfolded: Boolean, onFold: () -> Unit) 
 }
 
 @Composable
-private fun Heading(row: ListRow.Heading, count: Int, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
+private fun Heading(row: ListRow.Heading, count: Int, isShopping: Boolean, onClear: (() -> Unit)?, onPutAway: (() -> Unit)?) =
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -687,7 +708,7 @@ private fun Heading(row: ListRow.Heading, count: Int, onClear: (() -> Unit)?, on
                 JUST_ADDED -> stringResource(R.string.just_added)
                 NEEDS_A_LOOK -> stringResource(R.string.needs_a_look)
                 ENOUGH_AT_HOME -> stringResource(R.string.enough_at_home)
-                TICKED_OFF -> stringResource(R.string.in_the_cart_count, count)
+                TICKED_OFF -> stringResource(if (isShopping) R.string.in_the_cart_count else R.string.ticked_off_count, count)
                 else -> row.name.orEmpty()
             },
         )

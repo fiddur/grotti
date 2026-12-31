@@ -419,6 +419,48 @@ describe('changing an item', () => {
     expect(itemIn(await ask(elin, 'update_item', { ...there, ...late() })).section_id).toBeNull()
   })
 
+  it('marks it with labels and takes them off, without touching those that are not named', async () => {
+    const house = openHouse()
+    const { ask, answerTo, elin, maja, nils, household_id } = house
+    const { labels = [] } = await ask(elin, 'set_labels', {
+      household_id,
+      labels: [
+        { name: 'Behövs nu', emoji: null },
+        { name: 'Om det finns', emoji: null },
+      ],
+    })
+    const [now = '', found = ''] = labels.map(({ id }) => id)
+    const which = await withItem(house)
+    const markedAfter = async (
+      who: typeof elin,
+      wanted: { add_labels?: string[]; remove_labels?: string[] },
+    ) => itemIn(await ask(who, 'update_item', { ...which, ...wanted })).label_ids
+
+    expect(await markedAfter(maja, { add_labels: [now] })).toEqual([now])
+    expect(await markedAfter(nils, { add_labels: [found, now] })).toEqual([now, found].toSorted())
+    expect(await markedAfter(elin, { remove_labels: [now] })).toEqual([found])
+    expect(await answerTo(elin, 'update_item', { ...which, add_labels: [now], remove_labels: [now] })).toBe(
+      'bad_request',
+    )
+    expect(await answerTo(elin, 'update_item', { ...which, add_labels: [] })).toBe('bad_request')
+  })
+
+  it('knows only the labels of the household, and leaves out one that is gone in a late change', async () => {
+    const house = openHouse()
+    const { ask, answerTo, elin, household_id } = house
+    const { labels = [] } = await ask(elin, 'set_labels', {
+      household_id,
+      labels: [{ name: 'Behövs nu', emoji: null }],
+    })
+    const [now = ''] = labels.map(({ id }) => id)
+    const which = await withItem(house)
+    const late = await seenNow(house)
+
+    expect(await answerTo(elin, 'update_item', { ...which, add_labels: ['theirs'] })).toBe('not_found')
+    const marked = await ask(elin, 'update_item', { ...which, add_labels: ['gone', now], ...late() })
+    expect(itemIn(marked).label_ids).toEqual([now])
+  })
+
   it('goes with another thing in the pantry when it gets another name', async () => {
     const house = openHouse()
     const { ask, maja } = house
