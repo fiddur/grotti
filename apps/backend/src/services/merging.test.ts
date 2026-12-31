@@ -70,7 +70,11 @@ describe('merging two items on a list', () => {
     const { ask, add, merge, elin, maja, household_id, list_id, itemCalled } = openHome()
     const { labels = [] } = await ask(elin, 'set_labels', {
       household_id,
-      labels: [{ name: 'Behövs nu' }, { name: 'Om det finns' }, { name: 'Till festen' }],
+      labels: [
+        { name: 'Behövs nu', emoji: null },
+        { name: 'Om det finns', emoji: null },
+        { name: 'Till festen', emoji: null },
+      ],
     })
     const [now = '', found = '', party = ''] = labels.map(({ id }) => id)
     await add({ name: 'Mjölk' }, { name: 'Milk' })

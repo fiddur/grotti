@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -110,7 +109,7 @@ fun ItemRow(
     val top = if (row.isFirst && !isAmongLater) 14.dp else 0.dp
     val bottom = if (row.isLast) 14.dp else 0.dp
     val recipes = item.reasons.takeIf { showsRecipes }.orEmpty()
-    val names = if (isAmongLater) emptyList() else labels.of(item).map { it.name }
+    val marked = labels.of(item).filter { it.emoji != null || !isAmongLater }
     val isSelected = beganAt == null && selecting.isSelected(item)
     val (color, chip) = if (isSelected) colors.chip to colors.surface else colors.surface to colors.chip
 
@@ -132,7 +131,7 @@ fun ItemRow(
                     ) {
                         val mark: @Composable () -> Unit = { NextTimeMark(chip) }
                         val isMarked = item.isForNextTime(list) && !item.enough
-                        NameAndMore(Modifier.weight(1f), item, isTicked, amount, names, below, recipes, chip, mark.takeIf { isMarked })
+                        NameAndMore(Modifier.weight(1f), item, isTicked, amount, marked, below, recipes, chip, mark.takeIf { isMarked })
                         Icon(Icons.next, contentDescription = null, Modifier.size(20.dp), tint = colors.textSoft)
                     }
                 } else {
@@ -142,7 +141,7 @@ fun ItemRow(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .ticksOff(item, listOfNotNull(amount.ifEmpty { null }) + names + listOfNotNull(below?.text), onOpen, make)
+                            .ticksOff(item, listOfNotNull(amount.ifEmpty { null }) + marked.map { it.name } + listOfNotNull(below?.text), onOpen, make)
                             .padding(top = 9.dp, end = 8.dp, bottom = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -150,7 +149,7 @@ fun ItemRow(
                             Tick(isTicked, isFaint = isAway && !isAmongLater)
                         }
                         val isSoft = isTicked || (isAway && !isAmongLater)
-                        NameAndMore(Modifier.weight(1f), item, isSoft, amount, names, below, recipes, chip)
+                        NameAndMore(Modifier.weight(1f), item, isSoft, amount, marked, below, recipes, chip)
                         if (!canWait) Spacer(Modifier.width(roomBeside() + 1.dp))
                     }
                     if (canWait) {
@@ -323,8 +322,8 @@ private fun HowMuch(amount: String) {
 }
 
 /**
- * The name and the amount, with room for a line under them from the start, since what is ticked gets one. The labels are on
- * that line too, so that they make no row higher.
+ * The name and the amount, with room for a line under them from the start, since what is ticked gets one. A label is an emoji
+ * beside the name, or its name on that line when it has none, so that it makes no row higher.
  */
 @Composable
 private fun NameAndMore(
@@ -332,28 +331,24 @@ private fun NameAndMore(
     item: Item,
     isSoft: Boolean,
     amount: String,
-    labels: List<String>,
+    labels: List<Label>,
     below: About?,
     recipes: List<String>,
     chip: Color,
     mark: (@Composable () -> Unit)? = null,
 ) {
     val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
-    val hasMarks = mark != null || labels.isNotEmpty()
+    val (withEmoji, tags) = labels.partition { it.emoji != null }
+    val hasMarks = mark != null || tags.isNotEmpty()
     val room = if (below == null && recipes.isEmpty() && !hasMarks) lineItWouldHave / 2 else 0.dp
     val marks: @Composable () -> Unit = {
         if (mark != null) Box(Modifier.width(IntrinsicSize.Max)) { mark() }
-        labels.forEach { LabelTag(it) }
+        tags.forEach { LabelTag(it.name) }
     }
 
     Column(modifier.padding(vertical = room)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.name,
-                Modifier.weight(1f),
-                color = if (isSoft) colors.textSoft else colors.text,
-                style = if (item.isTicked) Type.strong.copy(textDecoration = TextDecoration.LineThrough) else Type.strong,
-            )
+            NameWithLabels(item.name, withEmoji, Modifier.weight(1f), if (isSoft) colors.textSoft else colors.text, item.isTicked)
             HowMuch(amount)
         }
         if (below != null || (hasMarks && recipes.isEmpty())) {
@@ -363,7 +358,7 @@ private fun NameAndMore(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 marks()
-                if (below != null) Small(below.text, below.icon, if (labels.isEmpty()) below.lines else 1, below.said)
+                if (below != null) Small(below.text, below.icon, if (tags.isEmpty()) below.lines else 1, below.said)
             }
         }
         if (recipes.isNotEmpty()) Recipes(recipes, chip, marks.takeIf { below == null })

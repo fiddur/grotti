@@ -25,7 +25,7 @@ import io.github.fiddur.grotti.core.insisting
 import io.github.fiddur.grotti.core.labelsIn
 import io.github.fiddur.grotti.core.langNamed
 
-class Named(val name: String, val id: String? = null)
+class Named(val name: String, val id: String? = null, val emoji: String? = null)
 
 /** What the named ones become, from those that the server has now. Null when what it is about is gone. */
 private typealias Change = (List<Named>) -> List<Named>?
@@ -43,6 +43,7 @@ private class Kind(
     val read: (Household) -> List<Named>,
     val write: suspend Grotti.(householdId: String, now: List<Named>, before: List<Named>) -> Household,
     val pageOf: (householdId: String, id: String?) -> SettingsPage,
+    val hasEmoji: Boolean = false,
 )
 
 private val sections = Kind(
@@ -71,14 +72,16 @@ private val labels = Kind(
     R.string.remove_label_text,
     longest = 40,
     shown = { household ->
-        labelsIn(langNamed(stringResource(R.string.language_tag)), household.labels.orEmpty()).map { Named(it.name, it.id) }
+        labelsIn(langNamed(stringResource(R.string.language_tag)), household.labels.orEmpty())
+            .map { Named(it.name, it.id, it.emoji) }
     },
-    read = { household -> household.labels.orEmpty().map { Named(it.name, it.id) } },
+    read = { household -> household.labels.orEmpty().map { Named(it.name, it.id, it.emoji) } },
     write = { householdId, now, before ->
-        val input = { all: List<Named> -> all.map { LabelInput(it.name, it.id) } }
+        val input = { all: List<Named> -> all.map { LabelInput(it.name, it.emoji, it.id) } }
         households.setLabels(householdId, SetLabelsInput(input(now), input(before)))
     },
     pageOf = SettingsPage::OneLabel,
+    hasEmoji = true,
 )
 
 @Composable
@@ -95,7 +98,7 @@ fun LabelsScreen(account: Account, householdId: String, ways: Ways) = NamedInOrd
 fun LabelScreen(account: Account, householdId: String, labelId: String?, onBack: () -> Unit) =
     OneNamed(account, labels, householdId, labelId, onBack)
 
-private fun List<Named>.sorted(): List<Sorted> = mapNotNull { one -> one.id?.let { Sorted(it, one.name) } }
+private fun List<Named>.sorted(): List<Sorted> = mapNotNull { one -> one.id?.let { Sorted(it, one.name, one.emoji) } }
 
 private fun placed(order: List<String>, moved: String): Change = { all ->
     all.find { it.id == moved }?.let { one ->
@@ -185,7 +188,9 @@ private fun OneNamed(account: Account, kind: Kind, householdId: String, id: Stri
 @Composable
 private fun NamedForm(account: Account, kind: Kind, household: Household, named: Named?, onDone: () -> Unit) {
     val before = rememberSaveable { named?.name.orEmpty() }
+    val emojiBefore by rememberSaveable { mutableStateOf(named?.emoji) }
     var name by rememberSaveable { mutableStateOf(before) }
+    var emoji by rememberSaveable { mutableStateOf(emojiBefore) }
     val saving = ordering(account, kind, household.id, onDone)
     val moving = ordering(account, kind, household.id)
     val canChange = household.isRun && isOn(account) && !saving.isBusy && !moving.isBusy
@@ -194,12 +199,20 @@ private fun NamedForm(account: Account, kind: Kind, household: Household, named:
         when {
             !canChange || written.isEmpty() -> Unit
 
-            named == null -> saving.change { it + Named(written) }
+            named == null -> saving.change { it + Named(written, emoji = emoji) }
 
-            written == before -> onDone()
+            written == before && emoji == emojiBefore -> onDone()
 
             else -> saving.change { all ->
-                all.map { if (it.id == named.id) Named(written, it.id) else it }.takeIf { all.any { it.id == named.id } }
+                val changed = { one: Named ->
+                    Named(
+                        if (written == before) one.name else written,
+                        one.id,
+                        if (emoji == emojiBefore) one.emoji else emoji,
+                    )
+                }
+
+                all.map { if (it.id == named.id) changed(it) else it }.takeIf { all.any { it.id == named.id } }
             }
         }
     }
@@ -213,6 +226,7 @@ private fun NamedForm(account: Account, kind: Kind, household: Household, named:
             longest = kind.longest,
             onEnter = save,
         )
+        if (kind.hasEmoji) EmojiChoice(emoji) { emoji = it }
         saving.problem?.let { Problem(it) }
         MainButton(
             stringResource(if (named == null) R.string.add else R.string.save),

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -113,6 +114,7 @@ class SelectTest {
         waitFor(R.string.shop)
         waitUntil("both have the label") { labelsOf(COFFEE) == 1 && labelsOf(TEA) == 1 && labelsOf(BUNS) == 0 }
         rule.onNode(box(COFFEE)).assertIsOff()
+        waitFor(hasText(COFFEE) and hasContentDescription(label, substring = true))
         assertEquals("Labels make no row higher", tea, topOf(TEA))
         picture("list-labelled")
 

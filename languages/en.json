@@ -676,6 +676,10 @@
     "labels_text": "What you can mark things on the lists with.",
     "add_label": "Add a label",
     "label_name": "Name of the label",
+    "emoji": "Emoji",
+    "emoji_text": "Shown beside the name of a thing on the lists. Without one, the name of the label is shown there.",
+    "no_emoji": "None",
+    "other_emoji": "Another emoji",
     "remove_label": "Remove the label",
     "remove_label_text": "Things that have it lose it."
   },

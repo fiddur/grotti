@@ -154,7 +154,7 @@ describe('a list', () => {
     const { ask, deps, elin, nils, household_id, list_id } = openHouse()
     const other = makeHousehold(deps, { name: 'Stugan', runs: [elin] })
     const set = async (id: string, ...names: string[]) => {
-      const labels = names.map((name) => ({ name }))
+      const labels = names.map((name) => ({ name, emoji: null }))
 
       return (await ask(elin, 'set_labels', { household_id: id, labels })).labels ?? []
     }

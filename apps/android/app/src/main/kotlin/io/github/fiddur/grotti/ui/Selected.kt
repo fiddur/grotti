@@ -269,7 +269,7 @@ private fun OneLabel(label: Label, count: Int, all: Int, onChoose: () -> Unit) {
     ) {
         Chosen(state)
         Column(Modifier.weight(1f)) {
-            Text(label.name, style = Type.strong)
+            WithEmoji(label.emoji) { Text(label.name, style = Type.strong) }
             if (about != null) Text(about, style = Type.small, color = colors.textSoft)
         }
     }

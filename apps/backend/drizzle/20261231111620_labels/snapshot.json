@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "1c1c528c-a2bb-40d9-891c-21100069dd21",
+  "id": "50043b63-4059-408d-b02b-a332478f5153",
   "prevIds": ["07ba9a8f-3f59-4b3e-8fed-0dafa6fc87f9"],
   "ddl": [
     {
@@ -1941,6 +1941,16 @@
       "default": null,
       "generated": null,
       "name": "name",
+      "entityType": "columns",
+      "table": "label"
+    },
+    {
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "name": "emoji",
       "entityType": "columns",
       "table": "label"
     },

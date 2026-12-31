@@ -14,6 +14,7 @@ import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { isNeeded } from './figures.ts'
+import { LabelName } from './label-name.tsx'
 import { bringingBack, howManyHave, labelling, puttingBack, rememberSelected, removing } from './selecting.ts'
 import { createTurns } from './turns.ts'
 
@@ -59,7 +60,9 @@ const OneLabel = ({
       >
         <span class="box">{count === 0 ? null : <Icon name={isOnAll ? 'tick' : 'minus'} />}</span>
         <span class="grow">
-          <strong>{label.name}</strong>
+          <strong>
+            <LabelName label={label} />
+          </strong>
           {about === undefined ? null : <small>{about}</small>}
         </span>
       </button>

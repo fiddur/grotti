@@ -36,7 +36,14 @@ export const SectionSchema = named(
 export const LabelSchema = named(
   'Label',
   'What a household marks things on its lists with, such as “Needed now”',
-  z.object({ id: z.string(), name: z.string() }),
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    emoji: z
+      .string()
+      .nullable()
+      .describe('Shown beside the name of a thing that has the label, in place of the name of the label'),
+  }),
 )
 
 export const LabelsSchema = z.array(LabelSchema).optional()

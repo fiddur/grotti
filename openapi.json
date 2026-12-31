@@ -6406,11 +6406,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "emoji": {
+            "nullable": true,
+            "description": "Shown beside the name of a thing that has the label, in place of the name of the label",
+            "type": "string"
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "emoji"
         ],
         "description": "What a household marks things on its lists with, such as “Needed now”"
       },
@@ -6425,10 +6431,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40
+          },
+          "emoji": {
+            "nullable": true,
+            "description": "One emoji, which is shown on a row in place of the name. null shows the name",
+            "type": "string",
+            "maxLength": 40
           }
         },
         "required": [
-          "name"
+          "name",
+          "emoji"
         ],
         "description": "A label. Without an id it is a new one"
       },

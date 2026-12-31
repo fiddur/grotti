@@ -27,7 +27,7 @@ const before = (name: string) => {
 
 it('gives the households that are there two labels, in the language of their sections', () => {
   const handle = createDb(':memory:')
-  runMigrations(handle, before('20261231090615_labels'))
+  runMigrations(handle, before('20261231111620_labels'))
   handle.client.exec(`
     insert into household (id, name, created_at) values ('ekbacken', 'Ekbacken', ''), ('cabin', 'Cabin', '');
     insert into section (id, household_id, name, position) values ('bread', 'ekbacken', 'Bröd', 0), ('bakery', 'cabin', 'Bread', 0);
@@ -35,13 +35,13 @@ it('gives the households that are there two labels, in the language of their sec
   runMigrations(handle)
 
   const labels = handle.client
-    .prepare('select household_id, name from label order by household_id, position')
+    .prepare('select household_id, name, emoji from label order by household_id, position')
     .all()
   expect(labels.map((one) => ({ ...one }))).toEqual([
-    { household_id: 'cabin', name: 'Needed now' },
-    { household_id: 'cabin', name: 'If found' },
-    { household_id: 'ekbacken', name: 'Behövs nu' },
-    { household_id: 'ekbacken', name: 'Om det finns' },
+    { household_id: 'cabin', name: 'Needed now', emoji: '❗' },
+    { household_id: 'cabin', name: 'If found', emoji: '👀' },
+    { household_id: 'ekbacken', name: 'Behövs nu', emoji: '❗' },
+    { household_id: 'ekbacken', name: 'Om det finns', emoji: '👀' },
   ])
 })
 

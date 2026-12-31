@@ -334,7 +334,12 @@ describe('labels', () => {
   }
 
   it('of two people both stay, also when one of them has no connection', async () => {
-    const labels = ['Needed now', 'If found'].map((name, position) => ({ id: newId(), name, position }))
+    const labels = ['Needed now', 'If found'].map((name, position) => ({
+      id: newId(),
+      name,
+      emoji: null,
+      position,
+    }))
     const [now = '', found = ''] = labels.map(({ id }) => id)
     const two = await startTwo(({ deps, household_id }) => {
       deps.db

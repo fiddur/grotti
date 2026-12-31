@@ -190,6 +190,7 @@ export const label = sqliteTable(
       .notNull()
       .references(() => household.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    emoji: text('emoji'),
     position: integer('position').notNull(),
   },
   (table) => [index('label_household_idx').on(table.household_id, table.position)],

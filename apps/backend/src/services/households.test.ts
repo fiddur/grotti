@@ -25,7 +25,10 @@ describe('a new household', () => {
       places: [],
     })
     expect(made.sections.map(({ name }) => name).slice(0, 2)).toEqual(['Frukt och grönt', 'Bröd'])
-    expect(made.labels?.map(({ name }) => name)).toEqual(['Behövs nu', 'Om det finns'])
+    expect(made.labels?.map(({ name, emoji }) => [name, emoji])).toEqual([
+      ['Behövs nu', '❗'],
+      ['Om det finns', '👀'],
+    ])
     expect((await ask(nils, 'list_households', {})).households).toMatchObject([
       { name: 'Stugan', role: 'runs', people: [{ name: 'Nils Berg' }], list_count: 0 },
     ])
@@ -55,7 +58,10 @@ describe('who may do what in a household', () => {
       await whoMay('set_member_role', (house) => ({ ...majaIn(house), role: 'runs' })),
       await whoMay('remove_member', majaIn),
       await whoMay('set_store_order', (house) => ({ ...inIt(house), sections: [{ name: 'Bröd' }] })),
-      await whoMay('set_labels', (house) => ({ ...inIt(house), labels: [{ name: 'Till festen' }] })),
+      await whoMay('set_labels', (house) => ({
+        ...inIt(house),
+        labels: [{ name: 'Till festen', emoji: null }],
+      })),
       await whoMay('add_place', (house) => ({ ...inIt(house), name: 'Frysen' })),
     ]) {
       expect(answers).toEqual(forThoseWhoRunIt)
@@ -240,7 +246,10 @@ describe('the labels', () => {
   const withLabels = async () => {
     const house = openHouse()
     const { ask, elin, household_id, list_id } = house
-    const labels = [{ name: 'Behövs nu' }, { name: 'Om det finns' }]
+    const labels = [
+      { name: 'Behövs nu', emoji: '❗' },
+      { name: 'Om det finns', emoji: null },
+    ]
     const made = await ask(elin, 'set_labels', { household_id, labels })
     const [now, found] = made.labels ?? []
     if (now === undefined || found === undefined) throw new Error('Too few')
@@ -266,9 +275,12 @@ describe('the labels', () => {
     )
     expect(changes.filter(({ kind }) => kind === 'item')).toHaveLength(2)
 
-    const party = { name: 'Till festen' }
+    const party = { name: 'Till festen', emoji: '🎉' }
     const changed = await ask(elin, 'set_labels', { household_id, labels: [party, { ...now, name: 'Nu' }] })
-    expect(changed.labels?.map(({ name }) => name)).toEqual(['Till festen', 'Nu'])
+    expect(changed.labels?.map(({ name, emoji }) => [name, emoji])).toEqual([
+      ['Till festen', '🎉'],
+      ['Nu', '❗'],
+    ])
     expect(changed.labels?.[1]?.id).toBe(now.id)
     const { labels, items } = await ask(maja, 'get_list', { list_id })
     expect(labels).toEqual(changed.labels)
@@ -288,12 +300,24 @@ describe('the labels', () => {
     expect((await ask(elin, 'get_household', { household_id })).labels).toEqual([found, now])
   })
 
+  it('have one emoji or none, and changing it counts as a change', async () => {
+    const { answerTo, elin, household_id, now } = await withLabels()
+    const set = (emoji: string | null, before = now) =>
+      answerTo(elin, 'set_labels', { household_id, labels: [{ ...now, emoji }], before: [before] })
+
+    for (const wrong of ['', 'nu', '1', '❗👀', '❗ ']) expect(await set(wrong)).toBe('bad_request')
+    expect(await answerTo(elin, 'set_labels', { household_id, labels: [now] })).toBe('yes')
+    expect(await set('👨‍👩‍👧')).toBe('yes')
+    expect(await set('❗')).toBe('conflict')
+    expect(await set(null, { ...now, emoji: '👨‍👩‍👧' })).toBe('yes')
+  })
+
   it('takes none of another household, and none twice', async () => {
     const { deps, db, answerTo, elin, nils, household_id, now } = await withLabels()
     const other = makeHousehold(deps, { name: 'Stugan', runs: [nils] })
     db.insert(label).values({ id: 'theirs', household_id: other, name: 'Till båten', position: 0 }).run()
     const set = (ids: string[]) =>
-      answerTo(elin, 'set_labels', { household_id, labels: ids.map((id) => ({ id, name: id })) })
+      answerTo(elin, 'set_labels', { household_id, labels: ids.map((id) => ({ id, name: id, emoji: null })) })
 
     expect(await set(['theirs'])).toBe('bad_request')
     expect(await set([now.id, now.id])).toBe('bad_request')

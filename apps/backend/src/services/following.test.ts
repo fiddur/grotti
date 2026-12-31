@@ -327,7 +327,10 @@ const play = async (seed: number) => {
     async () => {
       const home = pick([household_id, other])
       const { labels: now = [] } = await ask(elin, 'get_household', { household_id: home })
-      const labels = [...now.slice(random(2)), { name: pick(['Behövs nu', 'Om det finns', 'Till festen']) }]
+      const labels = [
+        ...now.slice(random(2)),
+        { name: pick(['Behövs nu', 'Om det finns', 'Till festen']), emoji: pick(['❗', null]) },
+      ]
       await ask(elin, 'set_labels', { household_id: home, labels })
     },
     async () => {

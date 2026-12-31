@@ -5,6 +5,8 @@ import { langOnList, usualNames } from './usual.ts'
 
 export const usualLabels = ['label_needed_now', 'label_if_found'] as const
 
+export const usualEmojis = { label_needed_now: '❗', label_if_found: '👀' } as const
+
 export const { shownIn: labelsIn, named: labelWith } = usualNames(usualLabels)
 
 export const labelsOn = (

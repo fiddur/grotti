@@ -676,6 +676,10 @@
     "labels_text": "Det ni kan märka varor på listorna med.",
     "add_label": "Lägg till etikett",
     "label_name": "Etikettens namn",
+    "emoji": "Emoji",
+    "emoji_text": "Visas bredvid varans namn på listorna. Utan emoji visas etikettens namn där.",
+    "no_emoji": "Ingen",
+    "other_emoji": "En annan emoji",
     "remove_label": "Ta bort etiketten",
     "remove_label_text": "Varor som har den blir av med den."
   },

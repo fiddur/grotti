@@ -2,7 +2,7 @@ import type { Household, HouseholdRole, HouseholdSummary } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 import type { SQL } from 'drizzle-orm'
 
-import { sayIn, sectionWith, usualLabels, usualSections } from '@grotti/shared'
+import { sayIn, sectionWith, usualEmojis, usualLabels, usualSections } from '@grotti/shared'
 import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -68,7 +68,7 @@ export const sectionsOf = (db: Database, household_id: string) =>
 
 export const labelsIn = (db: Database, household_id: string) =>
   db
-    .select({ id: label.id, name: label.name })
+    .select({ id: label.id, name: label.name, emoji: label.emoji })
     .from(label)
     .where(eq(label.household_id, household_id))
     .orderBy(asc(label.position), asc(label.name))
@@ -122,7 +122,7 @@ export const createHousehold = (db: Database, viewer: Viewer, name: string, doin
     }
     for (const [position, key] of usualLabels.entries()) {
       db.insert(label)
-        .values({ id: newId(), household_id: id, name: say(key), position })
+        .values({ id: newId(), household_id: id, name: say(key), emoji: usualEmojis[key], position })
         .run()
     }
     if (viewer.connection !== null && !viewer.connection.every_household) {
@@ -349,14 +349,18 @@ export const sectionNamed = (
 interface InOrder {
   id?: string | undefined
   name: string
+  emoji?: string | null
 }
 
 const isSameOrder = (one: readonly InOrder[], other: readonly InOrder[]): boolean =>
   one.length === other.length &&
-  one.every(({ id, name }, at) => id === other[at]?.id && name === other[at]?.name)
+  one.every(
+    ({ id, name, emoji }, at) =>
+      id === other[at]?.id && name === other[at]?.name && emoji === other[at]?.emoji,
+  )
 
 const goneFrom = (
-  now: readonly { id: string; name: string }[],
+  now: readonly (InOrder & { id: string })[],
   {
     wanted,
     before,
@@ -412,10 +416,10 @@ export const setLabels = (
     logItems(db, inArray(item.id, marked), doing)
     db.delete(label).where(eq(label.id, id)).run()
   }
-  for (const [position, { id = newId(), name }] of labels.entries()) {
+  for (const [position, { id = newId(), name, emoji }] of labels.entries()) {
     db.insert(label)
-      .values({ id, household_id, name, position })
-      .onConflictDoUpdate({ target: label.id, set: { name, position } })
+      .values({ id, household_id, name, emoji, position })
+      .onConflictDoUpdate({ target: label.id, set: { name, emoji, position } })
       .run()
   }
   logHousehold(db, household_id, doing)

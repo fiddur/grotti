@@ -7,17 +7,22 @@ import type { InHousehold } from './page.tsx'
 import { call, gone, insisting } from '../api.ts'
 import { Dialog } from '../dialog.tsx'
 import { Button, Form, Problem, TextField } from '../form.tsx'
+import { LabelName } from '../lists/label-name.tsx'
 import { Card } from '../page.tsx'
 import { MoveButtons, Sortable } from '../sortable.tsx'
 import { useDoing } from '../use.ts'
+import { EmojiChoice } from './emoji.tsx'
 import { indexAmong, isIn, without } from './order.ts'
 
 interface Named {
   id: string
   name: string
+  emoji?: string | null
 }
 
-export type NewNamed = { id?: string; name: string }
+type Written = Omit<Named, 'id'>
+
+export type NewNamed = Written & { id?: string }
 
 type Change = (all: readonly Named[]) => NewNamed[]
 
@@ -35,18 +40,29 @@ interface Texts {
 interface Kind {
   texts: Texts
   longest: number
+  has_emoji: boolean
   read: (household: Household) => Named[]
   write: (household_id: string, now: { wanted: NewNamed[]; before: Named[] }) => Promise<Household>
 }
 
 const added =
-  (name: string): Change =>
-  (all) => [...all, { name }]
+  (written: Written): Change =>
+  (all) => [...all, written]
 
-const renamed =
-  ({ id }: Named, name: string): Change =>
+const changed =
+  ({ id }: Named, written: Partial<Written>): Change =>
   (all) =>
-    all.map((one) => (one.id === id ? { ...one, name } : one))
+    all.map((one) => (one.id === id ? { ...one, ...written } : one))
+
+const whatChanged = (named: Named | undefined, written: Written): Change | undefined => {
+  if (named === undefined) return added(written)
+  const isSameName = written.name.trim() === named.name
+  const { emoji = null } = written
+  const isSameEmoji = emoji === (named.emoji ?? null)
+  if (isSameName && isSameEmoji) return undefined
+
+  return changed(named, { ...(isSameName ? {} : { name: written.name }), ...(isSameEmoji ? {} : { emoji }) })
+}
 
 const removed =
   (named: Named): Change =>
@@ -64,7 +80,7 @@ const reordered =
 
 const NamedForm = ({
   here: { say },
-  kind: { texts, longest },
+  kind: { texts, longest, has_emoji },
   all,
   named,
   save,
@@ -77,8 +93,8 @@ const NamedForm = ({
   onClose: () => void
 }) => {
   const [name, setName] = useState(named?.name ?? '')
+  const [emoji, setEmoji] = useState(named?.emoji ?? null)
   const doing = useDoing(say)
-  const isSame = name.trim() === named?.name
   const finish = (change: Change) =>
     void doing.run(async () => {
       await save((now) => {
@@ -94,8 +110,9 @@ const NamedForm = ({
       <Form
         doing={doing}
         onSubmit={() => {
-          if (isSame) onClose()
-          else finish(named === undefined ? added(name) : renamed(named, name))
+          const change = whatChanged(named, has_emoji ? { name, emoji } : { name })
+          if (change === undefined) onClose()
+          else finish(change)
         }}
       >
         <TextField
@@ -106,6 +123,7 @@ const NamedForm = ({
           required
           autocomplete="off"
         />
+        {has_emoji ? <EmojiChoice say={say} emoji={emoji} onChosen={setEmoji} /> : null}
         <div class="buttons">
           <Button look="main" type="submit" busy={doing.busy}>
             {say(named === undefined ? 'add' : 'save')}
@@ -172,10 +190,12 @@ export const NamedInOrder = ({
         {(named) =>
           canChange ? (
             <button type="button" class="row" onClick={() => setChosen(named)}>
-              {named.name}
+              <LabelName label={{ emoji: null, ...named }} />
             </button>
           ) : (
-            <span class="row">{named.name}</span>
+            <span class="row">
+              <LabelName label={{ emoji: null, ...named }} />
+            </span>
           )
         }
       </Sortable>

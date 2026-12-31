@@ -33,8 +33,14 @@ const act = async (page: Page, name: string) => {
   await page.getByRole('toolbar').getByRole('button', { name, exact: true }).click()
 }
 
-const labelled = (page: Page, name: string, label: string) =>
+const tagged = (page: Page, name: string, label: string) =>
   thing(page, name).locator('.label-tag').getByText(label, { exact: true })
+
+const labelled = (page: Page, name: string, label: string) =>
+  thing(page, name).getByRole('img', { name: label, exact: true })
+
+const heightOf = async (page: Page, name: string): Promise<number | undefined> =>
+  (await thing(page, name).boundingBox())?.height
 
 const selected = (page: Page): Promise<string[]> => page.locator('.thing.selected strong').allTextContents()
 
@@ -64,9 +70,13 @@ const labels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =>
   await shoot(page, 'list-label')
   await page.keyboard.press('Escape')
   ok((await selected(page)).length === 2, 'closing the labels leaves what is selected')
+  const before = await heightOf(page, 'eggs')
   await markWith(page, 'Needed now')
   for (const name of ['eggs', 'wine']) await labelled(olle.page, name, 'Needed now').waitFor()
   ok((await selected(page)).length === 0, 'several things get a label at once, and everyone sees it')
+  await labelled(page, 'eggs', 'Needed now').waitFor()
+  ok((await heightOf(page, 'eggs')) === before, 'a label with an emoji makes no row higher')
+  await shoot(page, 'list-labelled')
 
   await select(page, 'eggs', 'capers')
   await act(page, 'Label')
@@ -211,7 +221,7 @@ const othersShop = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
   await group(page, TICKED).waitFor()
 }
 
-const changesLabels = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+const changesLabels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
   await page.goto('/household')
   await page.getByRole('button', { name: 'Add a label', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Name of the label').fill('On sale')
@@ -222,8 +232,20 @@ const changesLabels = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
   await labelled(olle.page, 'capers', 'If found').waitFor({ state: 'detached' })
   await select(olle.page, 'capers')
   await markWith(olle.page, 'On sale')
-  await labelled(olle.page, 'capers', 'On sale').waitFor()
+  await tagged(olle.page, 'capers', 'On sale').waitFor()
   ok(true, 'the household chooses its own labels, and what is removed goes from the things too')
+
+  await page.getByRole('button', { name: 'On sale', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Another emoji').fill('sale 🎈🦊')
+  ok(
+    (await page.getByRole('dialog').getByLabel('Another emoji').inputValue()) === '🦊',
+    'of what is written for an emoji only the last emoji is kept',
+  )
+  await shoot(page, 'label-emoji')
+  await page.getByRole('dialog').getByRole('button', { name: '💰', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await labelled(olle.page, 'capers', 'On sale').getByText('💰').waitFor()
+  ok((await tagged(olle.page, 'capers', 'On sale').count()) === 0, 'and an emoji takes the place of its name')
 }
 
 export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
@@ -239,5 +261,5 @@ export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await goesToPantry(ok, elin, olle)
   await missesWhatMoved(ok, elin, olle)
   await othersShop(ok, elin, olle)
-  await changesLabels(ok, elin, olle)
+  await changesLabels(ok, shoot, elin, olle)
 }

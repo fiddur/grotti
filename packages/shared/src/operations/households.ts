@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isEmoji } from '../emojis.ts'
 import { DoneSchema, IdSchema, NameSchema } from '../schemas/common.ts'
 import {
   HouseholdRoleSchema,
@@ -19,7 +20,16 @@ const SectionInputSchema = named(
 const LabelInputSchema = named(
   'LabelInput',
   'A label. Without an id it is a new one',
-  z.object({ id: IdSchema.optional(), name: z.string().trim().min(1).max(40) }),
+  z.object({
+    id: IdSchema.optional(),
+    name: z.string().trim().min(1).max(40),
+    emoji: z
+      .string()
+      .max(40)
+      .refine(isEmoji, 'Give one emoji')
+      .nullable()
+      .describe('One emoji, which is shown on a row in place of the name. null shows the name'),
+  }),
 )
 
 export const households = area({

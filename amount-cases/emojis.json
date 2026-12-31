@@ -1,0 +1,97 @@
+{
+  "suggested": [
+    "❗",
+    "⏰",
+    "👀",
+    "🍀",
+    "❓",
+    "⭐",
+    "❤️",
+    "💰",
+    "🎉",
+    "🎁",
+    "🍽️",
+    "🌱",
+    "❄️",
+    "👶",
+    "🐶",
+    "🐱"
+  ],
+  "last": [
+    {
+      "about": "one emoji",
+      "written": "❗",
+      "emoji": "❗"
+    },
+    {
+      "about": "one with a picture selector",
+      "written": "❤️",
+      "emoji": "❤️"
+    },
+    {
+      "about": "nothing",
+      "written": "",
+      "emoji": null
+    },
+    {
+      "about": "only letters",
+      "written": "Snart",
+      "emoji": null
+    },
+    {
+      "about": "figures are no emoji",
+      "written": "12",
+      "emoji": null
+    },
+    {
+      "about": "the one that was written last",
+      "written": "❗👀",
+      "emoji": "👀"
+    },
+    {
+      "about": "the emoji among letters",
+      "written": "Rea 💰!",
+      "emoji": "💰"
+    },
+    {
+      "about": "a flag is one",
+      "written": "🇸🇪",
+      "emoji": "🇸🇪"
+    },
+    {
+      "about": "the last of two flags",
+      "written": "🇸🇪🇳🇴",
+      "emoji": "🇳🇴"
+    },
+    {
+      "about": "a flag with tags is one",
+      "written": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      "emoji": "🏴󠁧󠁢󠁳󠁣󠁴󠁿"
+    },
+    {
+      "about": "a figure on a key is one",
+      "written": "1️⃣",
+      "emoji": "1️⃣"
+    },
+    {
+      "about": "a color of skin goes with the hand",
+      "written": "👍🏽",
+      "emoji": "👍🏽"
+    },
+    {
+      "about": "a family is one",
+      "written": "👨‍👩‍👧",
+      "emoji": "👨‍👩‍👧"
+    },
+    {
+      "about": "several joined with a selector are one",
+      "written": "❤️‍🔥",
+      "emoji": "❤️‍🔥"
+    },
+    {
+      "about": "the last after a family",
+      "written": "👨‍👩‍👧🍀",
+      "emoji": "🍀"
+    }
+  ]
+}

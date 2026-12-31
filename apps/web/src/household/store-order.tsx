@@ -24,6 +24,7 @@ export const StoreOrder = (all: InHousehold) => {
           remove_text: 'remove_section_text',
         },
         longest: 200,
+        has_emoji: false,
         read: (household) => household.sections,
         write: (household_id, { wanted, before }) =>
           call('set_store_order', { household_id, sections: wanted, before }),

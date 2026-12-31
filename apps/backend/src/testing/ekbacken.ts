@@ -44,6 +44,8 @@ type SectionName = (typeof sectionNames)[number]
 
 const labelNames = ['Behövs nu', 'Om det finns'] as const
 
+const labelEmojis = { 'Behövs nu': '❗', 'Om det finns': '👀' } as const
+
 const rooms = {
   Köket: ['Kylskåpet', 'Skafferiet', 'Kryddhyllan'],
   Källaren: ['Källarhyllan', 'Frysen', 'Jordkällaren'],
@@ -129,7 +131,8 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
 
     const labels = labelNames.map((name_of_label, position) => {
       const label_id = newId()
-      db.insert(label).values({ id: label_id, household_id: id, name: name_of_label, position }).run()
+      const emoji = labelEmojis[name_of_label]
+      db.insert(label).values({ id: label_id, household_id: id, name: name_of_label, emoji, position }).run()
 
       return [name_of_label, label_id] as const
     })

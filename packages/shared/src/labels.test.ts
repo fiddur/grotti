@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { labelsIn, labelsOf, labelsOn, labelWith } from './labels.ts'
 
 const labels = [
-  { id: 'now', name: 'Needed now' },
-  { id: 'found', name: 'If found' },
-  { id: 'party', name: 'For the party' },
+  { id: 'now', name: 'Needed now', emoji: '❗' },
+  { id: 'found', name: 'If found', emoji: null },
+  { id: 'party', name: 'For the party', emoji: null },
 ]
 
 describe('labels', () => {
@@ -15,8 +15,8 @@ describe('labels', () => {
       'Om det finns',
       'For the party',
     ])
-    expect(labelsOn({ lang: 'en' }, [{ id: 'now', name: 'Behövs nu' }], 'sv')).toEqual([
-      { id: 'now', name: 'Needed now' },
+    expect(labelsOn({ lang: 'en' }, [{ id: 'now', name: 'Behövs nu', emoji: '🔥' }], 'sv')).toEqual([
+      { id: 'now', name: 'Needed now', emoji: '🔥' },
     ])
     expect(labelsOn({ lang: 'as_written' }, labels, 'en')).toEqual(labels)
   })

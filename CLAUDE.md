@@ -91,6 +91,9 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   label on an item is merged by itself. A new household gets some sections and labels, and `packages/shared/src/usual.ts`
   shows them in the reader's language until someone renames them. Both are named and put in order on the same kind of page:
   `household/named.tsx` on the web and `ui/NamedScreens.kt` in the Android app.
+- A label may have an emoji, which stands on the line of the thing's name on a row, so that it makes no row higher, and is
+  read aloud as the name of the label. Without one the name is shown on the line below. `packages/shared/src/emojis.ts` and
+  `core/Emojis.kt` find the emoji in what someone writes, with the cases in `amount-cases/emojis.json`.
 - `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each
   sign-in with Google. `routes/pictures.ts` gives one to whoever has its id, so an id is never reused or guessable. A new
   picture gets a new one, and so does Google's when it is no longer the one that is shown. Whatever answers with a person

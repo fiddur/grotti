@@ -132,7 +132,7 @@ private fun BoxScope.Chip(name: String, isChosen: Boolean, said: String?, onChoo
 
 /** One of several that are on or off by themselves, which somebody else can turn as well. */
 @Composable
-fun ChipToTurn(name: String, isOn: Boolean, onTurn: () -> Unit) {
+fun ChipToTurn(name: String, emoji: String?, isOn: Boolean, onTurn: () -> Unit) {
     val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isOn) }
 
     Box(
@@ -146,7 +146,7 @@ fun ChipToTurn(name: String, isOn: Boolean, onTurn: () -> Unit) {
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(name, style = Type.strong)
+        WithEmoji(emoji) { Text(name, style = Type.strong) }
     }
 }
 

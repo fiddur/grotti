@@ -19,7 +19,7 @@ Self-hosted, on the web and Android, with the same functions for other apps and 
 
 - Someone ticks a thing off, and it shows at once for the others.
 - At home you select several things at once, to label them "Needed now" or "If found", remove them or put them in the
-  pantry. Each household has its own labels.
+  pantry. Each household has its own labels, with emojis.
 - In the store the list goes by section, in the order you walk. What is sold out is left for next time.
 - It works in a store without signal. Changes are merged when the connection is back.
 - The shopping goes from the list to its place in the pantry, and the pantry says where things are, down to the box.

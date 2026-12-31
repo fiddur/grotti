@@ -424,7 +424,10 @@ describe('changing an item', () => {
     const { ask, answerTo, elin, maja, nils, household_id } = house
     const { labels = [] } = await ask(elin, 'set_labels', {
       household_id,
-      labels: [{ name: 'Behövs nu' }, { name: 'Om det finns' }],
+      labels: [
+        { name: 'Behövs nu', emoji: null },
+        { name: 'Om det finns', emoji: null },
+      ],
     })
     const [now = '', found = ''] = labels.map(({ id }) => id)
     const which = await withItem(house)
@@ -445,7 +448,10 @@ describe('changing an item', () => {
   it('knows only the labels of the household, and leaves out one that is gone in a late change', async () => {
     const house = openHouse()
     const { ask, answerTo, elin, household_id } = house
-    const { labels = [] } = await ask(elin, 'set_labels', { household_id, labels: [{ name: 'Behövs nu' }] })
+    const { labels = [] } = await ask(elin, 'set_labels', {
+      household_id,
+      labels: [{ name: 'Behövs nu', emoji: null }],
+    })
     const [now = ''] = labels.map(({ id }) => id)
     const which = await withItem(house)
     const late = await seenNow(house)

@@ -1,7 +1,8 @@
-import type { Item, Tick } from '@grotti/shared'
+import type { Item, Label, Tick } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
 import { adderOf, labelsOf, labelsOn, sectionsOn } from '@grotti/shared'
+import { Fragment } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -138,12 +139,29 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
   return <WhyThere here={here} shown={shown} item={item} inColumns={inColumns} />
 }
 
-const Labels = ({ here: { lang }, shown: { list, labels }, item }: Pick<InRow, 'here' | 'shown' | 'item'>) =>
-  labelsOf(item, labelsOn(list, labels, lang)).map(({ id, name }) => (
-    <span key={id} class="label-tag">
-      {name}
-    </span>
-  ))
+const labelsShown = ({ lang }: Here, { list, labels }: ShownList, item: Item): Label[] =>
+  labelsOf(item, labelsOn(list, labels, lang))
+
+const Tags = ({ labels }: { labels: readonly Label[] }) =>
+  labels.map(({ id, name, emoji }) =>
+    emoji === null ? (
+      <span key={id} class="label-tag">
+        {name}
+      </span>
+    ) : null,
+  )
+
+const Emojis = ({ labels }: { labels: readonly Label[] }) =>
+  labels.map(({ id, name, emoji }) =>
+    emoji === null ? null : (
+      <Fragment key={id}>
+        {' '}
+        <span class="label-emoji" role="img" aria-label={name}>
+          {emoji}
+        </span>
+      </Fragment>
+    ),
+  )
 
 const homeTexts = {
   known: '',
@@ -263,6 +281,7 @@ const Row = ({
 }: InRow & { place: Place; opening: Opening; selecting: Selecting }) => {
   const { say, live } = here
   const ticked = isTicked(item)
+  const labels = labelsShown(here, shown, item)
   const tick = () => {
     const input = { list_id: item.list_id, item_id: item.id }
     void live.make({ operation: ticked ? 'untick_item' : 'tick_item', input })
@@ -285,10 +304,13 @@ const Row = ({
         />
       )}
       <div class="grow">
-        <strong>{item.name}</strong>
+        <span class="name-line">
+          <strong>{item.name}</strong>
+          <Emojis labels={labels} />
+        </span>
         {place === 'left_for_later' ? null : (
           <div class="second-line">
-            <Labels here={here} shown={shown} item={item} />
+            <Tags labels={labels} />
             <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
           </div>
         )}

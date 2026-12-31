@@ -188,6 +188,16 @@ class SettingsTest {
         waitOnServer("The label is") { labelsOf(householdId).last() == "Till helgen" }
         waitFor(R.string.labels_text)
         press("Till helgen")
+        write(R.string.other_emoji, "nej 🎈🦊")
+        waitFor("🦊")
+        picture("label-emoji")
+        press("🎁")
+        press(R.string.save)
+        waitOnServer("The label has an emoji") {
+            households.getHousehold(householdId).labels.orEmpty().last().emoji == "🎁"
+        }
+        waitFor(R.string.labels_text)
+        press("Till helgen")
         press(R.string.remove_label)
         waitOnServer("The label is gone") { "Till helgen" !in labelsOf(householdId) }
         waitFor(R.string.labels_text)

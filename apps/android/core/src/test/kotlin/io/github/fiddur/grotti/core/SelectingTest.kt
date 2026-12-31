@@ -20,8 +20,8 @@ class SelectingTest {
     private var minute = 0L
     private val waiting = Waiting(sql, copy, "0.9.0", { Instant.parse(NOON).plusSeconds(60 * ++minute) }, { "c${++made}" })
     private val lists = Lists(copy, waiting)
-    private val now = Label("now", "Needed now")
-    private val found = Label("found", "If found")
+    private val now = Label("now", "Needed now", "❗")
+    private val found = Label("found", "If found", null)
 
     init {
         copy.belongsTo(me())
@@ -97,6 +97,6 @@ class SelectingTest {
     @Test
     fun `knows the labels of a list also when the household is not there to see`() {
         assertEquals(listOf(now), lists.list("party")?.labels)
-        assertEquals(listOf("Behövs nu", "Till festen"), labelsIn(Lang.SV, listOf(now, Label("party", "Till festen"))).map { it.name })
+        assertEquals(listOf("Behövs nu", "Till festen"), labelsIn(Lang.SV, listOf(now, Label("party", "Till festen", null))).map { it.name })
     }
 }

@@ -19,6 +19,7 @@ import { MergeDialog } from '../merge.tsx'
 import { canRemember, leftOfBoth, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
+import { LabelName } from './label-name.tsx'
 import { isPutOff, lastPutOff } from './later.ts'
 import { NameField } from './name-field.tsx'
 import { SectionField } from './section-field.tsx'
@@ -132,7 +133,7 @@ const LabelButton = ({ here: { live }, item, label }: Omit<InItem, 'shown'> & { 
         if (turns.mayTurn()) void live.make(...labelling([item], label))
       }}
     >
-      {label.name}
+      <LabelName label={label} />
     </button>
   )
 }

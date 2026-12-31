@@ -188,7 +188,9 @@ private fun Labels(item: Item, shown: ShownList, make: Make) {
         ) {
             shownLabels(shown).forEach { label ->
                 key(label.id) {
-                    ChipToTurn(label.name, listOf(item).countWith(label) > 0) { make { turnLabel(listOf(item), label) } }
+                    ChipToTurn(label.name, label.emoji, listOf(item).countWith(label) > 0) {
+                        make { turnLabel(listOf(item), label) }
+                    }
                 }
             }
         }

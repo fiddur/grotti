@@ -518,6 +518,11 @@ nav a[aria-current] .count {
   background: var(--surface);
 }
 
+.name-line {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
 .thing strong {
   font-size: 18px;
   font-weight: 600;
@@ -910,6 +915,12 @@ button.next-time:hover > .pill {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.label-emoji {
+  display: inline-block;
+  font-size: 16px;
+  line-height: 1.25;
 }
 
 .label-tag {
