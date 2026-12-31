@@ -132,10 +132,10 @@ const labels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =>
   await openList(olle.page, LIST)
 }
 
-const needLongNames = async (page: Page) => {
+const needLongNames = async (page: Page): Promise<string> => {
   const list_id = listIdIn(page)
   const household_id = textIn(await answerOf(page, 'GET', `/api/lists/${list_id}`), 'list', 'household_id')
-  const { key } = await connectApp(page, list_id, household_id)
+  const { key, app_id } = await connectApp(page, list_id, household_id)
   await asApp(page, key, 'POST', `/api/households/${household_id}/things`, {
     things: NEEDED.map((name) => ({ name })),
   })
@@ -147,13 +147,15 @@ const needLongNames = async (page: Page) => {
     ...(at % 2 === 0 ? { label: 'Stew on Thursday' } : {}),
   }))
   await asApp(page, key, 'PUT', `/api/lists/${list_id}/needs`, { needs })
+
+  return app_id
 }
 
 const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
   await page.goto('/')
   await makeList(page, 'Long names')
   await add(page, ...LONG_NAMES)
-  await needLongNames(page)
+  const app_id = await needLongNames(page)
   await openList(page, 'Long names')
   await thing(page, NEEDED.at(-1) ?? '').waitFor()
   await openList(olle.page, 'Long names')
@@ -207,6 +209,7 @@ const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shoppe
     'the cart beside the list keeps its low rows, without labels',
   )
   await done(page)
+  await answerOf(page, 'DELETE', `/api/me/apps/${app_id}`)
 }
 
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
