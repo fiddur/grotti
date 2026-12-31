@@ -11,8 +11,10 @@ import {
   household,
   invite,
   item,
+  itemLabel,
   itemPart,
   itemTick,
+  label,
   list,
   member,
   place,
@@ -39,6 +41,8 @@ const sectionNames = [
 ] as const
 
 type SectionName = (typeof sectionNames)[number]
+
+const labelNames = ['Behövs nu', 'Om det finns'] as const
 
 const rooms = {
   Köket: ['Kylskåpet', 'Skafferiet', 'Kryddhyllan'],
@@ -78,6 +82,7 @@ interface Wanted {
   name: string
   parts: Part[]
   minutes?: number
+  label?: (typeof labelNames)[number]
   ticked?: { by: Someone; minutes: number }
   said?: Said[]
 }
@@ -122,7 +127,18 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       return [section_name, section_id] as const
     })
 
-    return { id, sections: new Map<string, string>(sections) }
+    const labels = labelNames.map((name_of_label, position) => {
+      const label_id = newId()
+      db.insert(label).values({ id: label_id, household_id: id, name: name_of_label, position }).run()
+
+      return [name_of_label, label_id] as const
+    })
+
+    return {
+      id,
+      sections: new Map<string, string>(sections),
+      labels: new Map<string, string>(labels),
+    }
   }
 
   const ekbacken = startHousehold('Ekbacken', [
@@ -301,7 +317,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       .from(list)
       .all()
       .find((one) => one.id === list_id)?.household_id
-    for (const { name, parts, minutes = 120, ticked, said = [] } of wanted) {
+    for (const { name, parts, minutes = 120, label: marked, ticked, said = [] } of wanted) {
       const [first] = parts
       if (first === undefined) throw new Error(`${name} has no parts`)
       const id = newId()
@@ -339,6 +355,8 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
         })
         .run()
       for (const part of parts) addPart(id, part, added, minutes)
+      const label_id = marked === undefined ? undefined : ekbacken.labels.get(marked)
+      if (label_id !== undefined) db.insert(itemLabel).values({ item_id: id, label_id }).run()
       for (const [index, one] of said.entries()) say({ item_id: id }, one, seqs[index + 1] ?? added)
       if (ticked !== undefined) {
         db.insert(itemTick)
@@ -377,7 +395,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
   const scones = 'Glutenfria mandelscones'
   fill(lists.veckohandling, [
     { name: 'Gul lök', parts: [{ by: elin, amount: 1, unit: 'kg' }] },
-    { name: 'Äpplen', parts: [{ by: maja, amount: 6 }] },
+    { name: 'Äpplen', parts: [{ by: maja, amount: 6 }], label: 'Om det finns' },
     { name: 'Dill', parts: [{ by: gun }], said: [{ by: gun, text: 'Färsk, inte fryst.' }] },
     {
       name: 'Mjölk',
@@ -386,7 +404,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
         { by: olle, amount: 1, unit: 'l' },
       ],
     },
-    { name: 'Vispgrädde', parts: [{ by: elin, amount: 5, unit: 'dl' }] },
+    { name: 'Vispgrädde', parts: [{ by: elin, amount: 5, unit: 'dl' }], label: 'Behövs nu' },
     { name: 'Mandelmjöl', parts: [{ by: elin, amount: 58, unit: 'g', recipe: scones }] },
     { name: 'Vaniljpulver', parts: [{ by: elin, amount: 1, unit: 'krm', recipe: scones }] },
     { name: 'Diskmedel', parts: [{ by: olle }] },

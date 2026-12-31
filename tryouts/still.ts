@@ -4,14 +4,18 @@ import type { Shopper } from './shopping.ts'
 
 import {
   add,
+  buy,
   chooseInMenu,
   connect,
   cut,
+  done,
   inGroup,
   makeList,
   openList,
+  shop,
   thing,
   tick,
+  TICKED,
   tickedBy,
   untilStill,
 } from './shopping.ts'
@@ -32,7 +36,7 @@ const topOf = async (page: Page, name: string): Promise<number> => {
 }
 
 const tickAt = async (page: Page, name: string) => {
-  const box = await page.getByRole('checkbox', { name: `Tick off ${name}`, exact: true }).boundingBox()
+  const box = await thing(page, name).getByRole('checkbox').boundingBox()
   if (box === null) throw new Error(`${name} cannot be ticked`)
 
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -41,6 +45,8 @@ const tickAt = async (page: Page, name: string) => {
 const ticked = (page: Page): Promise<string[]> => page.locator('.thing.ticked strong').allTextContents()
 
 const LONG_ENOUGH = 20_000
+
+const A_WHILE_AFTER = 1000
 
 export const seenAtOnce = async (what: Locator, is_there = true) => {
   const deadline = Date.now() + LONG_ENOUGH
@@ -66,7 +72,7 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await add(other, 'screws')
   await openList(olle.page, SPARE)
   await cut(olle)
-  await tick(olle.page, 'screws')
+  await buy(olle.page, 'screws')
   await openList(other, SPARE)
   await chooseInMenu(other, 'Delete the list')
   await other.getByRole('dialog').getByRole('button', { name: 'Delete the list' }).click()
@@ -84,8 +90,8 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   })
   await page.mouse.click(goal.x, goal.y)
   await page.waitForTimeout(300)
-  const isTicked = (await ticked(page)).includes('thing 06')
-  ok(isTicked, 'a tap just after an item opens beside the list ticks the right row')
+  const isSelected = (await page.locator('.thing.selected strong').allTextContents()).join() === 'thing 06'
+  ok(isSelected, 'a tap just after an item opens beside the list selects the right row')
   await page.locator('.on-top .notice').getByRole('button', { name: 'Got it' }).click()
 }
 
@@ -136,14 +142,17 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await makeList(page, LIST)
   await add(page, ...THINGS)
   await openList(olle.page, LIST)
+  await shop(olle.page)
   await page.setViewportSize(phone)
   await openList(page, LIST)
+  await shop(page)
+  await page.waitForTimeout(A_WHILE_AFTER)
 
   await staysWhile(ok, page, 'somebody else ticks one above it', async () => {
     await tick(olle.page, 'thing 03')
     await tickedBy(thing(page, 'thing 03'), 'Olle').waitFor()
   })
-  await inGroup(page, 'In the cart', 'thing 03').waitFor()
+  await inGroup(page, TICKED, 'thing 03').waitFor()
 
   await untilStill(page)
   const both = await tickAt(page, 'thing 07')
@@ -152,7 +161,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await page.mouse.click(both.x, both.y)
   await page.waitForTimeout(300)
   ok((await ticked(page)).includes('thing 07'), 'a tap on what somebody else just ticked leaves it ticked')
-  await inGroup(page, 'In the cart', 'thing 07').waitFor()
+  await inGroup(page, TICKED, 'thing 07').waitFor()
 
   await untilStill(page)
   const spot = await tickAt(page, 'thing 05')
@@ -166,7 +175,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await page.mouse.click(spot.x, spot.y)
   await tickedBy(thing(page, 'thing 05'), 'you').waitFor()
 
-  await inGroup(page, 'In the cart', 'thing 05').waitFor()
+  await inGroup(page, TICKED, 'thing 05').waitFor()
 
   await staysWhile(ok, page, 'the connection is lost', () => cut(elin))
   await page.setViewportSize({ width: 360, height: 640 })
@@ -198,7 +207,7 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await tick(olle.page, 'thing 01')
   await tickedBy(thing(page, 'thing 01'), 'Olle').waitFor({ state: 'attached' })
   await looksOften(page)
-  await seenAtOnce(inGroup(page, 'In the cart', 'thing 01'))
+  await seenAtOnce(inGroup(page, TICKED, 'thing 01'))
   await page.mouse.click(goal.x, goal.y)
   await page.waitForTimeout(300)
   const more = (await ticked(page)).filter((name) => !before.includes(name) && name !== 'thing 01')
@@ -212,14 +221,21 @@ export const rowsStay = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await untilStill(page)
   const above = await tickAt(page, 'thing 09')
   const lower = await tickAt(page, 'thing 11')
+  const until_now = await ticked(page)
   await page.mouse.click(lower.x, lower.y + 20)
-  await seenAtOnce(inGroup(page, 'In the cart', 'thing 11'))
+  await seenAtOnce(inGroup(page, TICKED, 'thing 11'))
   await page.mouse.click(above.x, above.y)
   await page.waitForTimeout(300)
-  const all = await ticked(page)
-  ok(!all.includes('thing 08'), 'a tap on a row that the page has just scrolled away ticks no other row')
+  const meant = [...until_now, 'thing 09', 'thing 11']
+  const others = (await ticked(page)).filter((name) => !meant.includes(name))
+  ok(
+    others.length === 0,
+    `a tap on a row that the page has just scrolled away ticks no other row (${others.join()})`,
+  )
 
   await page.setViewportSize(wide)
+  await done(page)
+  await done(olle.page)
   await opensBeside(ok, elin, olle)
   await staysHeld(ok, elin, olle)
 }

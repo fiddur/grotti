@@ -1,7 +1,7 @@
 import type { Item, Tick } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
-import { adderOf, sectionsOn } from '@grotti/shared'
+import { adderOf, labelsOf, labelsOn, sectionsOn } from '@grotti/shared'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -16,13 +16,18 @@ import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures
 import { isForNextTime, isPutOff, lastPutOff } from './later.ts'
 import { NextTime } from './next-time.tsx'
 import { isOutOfTheWay } from './places.ts'
-import { TickOff } from './tick-off.tsx'
+import { Select, TickOff } from './tick-off.tsx'
 import { amountOf, isCutOff, isMe, keptBetween, nameOf, whoIs } from './words.ts'
 
 export interface Opening {
   isOpen: (item: Item) => boolean
   onLink: (event: MouseEvent, item_id: string) => void
   onHold: (item_id: string) => void
+}
+
+export interface Selecting {
+  isSelected: (item: Item) => boolean
+  onSelect: (item: Item) => void
 }
 
 interface InRow {
@@ -132,6 +137,13 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
 
   return <WhyThere here={here} shown={shown} item={item} inColumns={inColumns} />
 }
+
+const Labels = ({ here: { lang }, shown: { list, labels }, item }: Pick<InRow, 'here' | 'shown' | 'item'>) =>
+  labelsOf(item, labelsOn(list, labels, lang)).map(({ id, name }) => (
+    <span key={id} class="label-tag">
+      {name}
+    </span>
+  ))
 
 const homeTexts = {
   known: '',
@@ -247,7 +259,8 @@ const Row = ({
   began_at,
   place,
   opening: { isOpen, onLink, onHold },
-}: InRow & { place: Place; opening: Opening }) => {
+  selecting: { isSelected, onSelect },
+}: InRow & { place: Place; opening: Opening; selecting: Selecting }) => {
   const { say, live } = here
   const ticked = isTicked(item)
   const tick = () => {
@@ -257,16 +270,27 @@ const Row = ({
 
   return (
     <>
-      <TickOff
-        name={say('tick_off', { name: item.name })}
-        isOn={ticked}
-        onTurn={tick}
-        onHold={place === 'planned' ? undefined : () => onHold(item.id)}
-      />
+      {place === 'planned' ? (
+        <Select
+          name={say('select_item', { name: item.name })}
+          isOn={isSelected(item)}
+          onTurn={() => onSelect(item)}
+        />
+      ) : (
+        <TickOff
+          name={say('tick_off', { name: item.name })}
+          isOn={ticked}
+          onTurn={tick}
+          onHold={() => onHold(item.id)}
+        />
+      )}
       <div class="grow">
         <strong>{item.name}</strong>
         {place === 'left_for_later' ? null : (
-          <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
+          <div class="second-line">
+            <Labels here={here} shown={shown} item={item} />
+            <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
+          </div>
         )}
       </div>
       {inColumns ? null : <Reasons item={item} />}
@@ -306,18 +330,19 @@ const lookOf = (
   is_gone: boolean,
   isLeaving: boolean,
   isOpen: boolean,
+  isSelected: boolean,
   began_at: string | undefined,
 ): string => {
   const leaves = isLeaving ? ' leaving' : ''
   if (is_gone) return ` gone${leaves}`
   const isAway = began_at !== undefined && isPutOff(item, began_at)
 
-  return `${isTicked(item) ? ' ticked' : ''}${isAway ? ' away' : ''}${isOpen ? ' open' : ''}${leaves}`
+  return `${isTicked(item) ? ' ticked' : ''}${isAway ? ' away' : ''}${isOpen ? ' open' : ''}${isSelected ? ' selected' : ''}${leaves}`
 }
 
 const howMany = ({ rows }: PlacedGroup): number => rows.filter(({ is_gone }) => !is_gone).length
 
-const titleOf = ({ say }: Here, group: PlacedGroup): string | undefined => {
+const titleOf = ({ say }: Here, group: PlacedGroup, began_at: string | undefined): string | undefined => {
   switch (group.kind) {
     case 'landed':
       return say('just_added')
@@ -332,7 +357,7 @@ const titleOf = ({ say }: Here, group: PlacedGroup): string | undefined => {
     case 'later':
       return say('next_time_count', { count: howMany(group) })
     case 'cart':
-      return say('in_the_cart_count', { count: howMany(group) })
+      return say(began_at === undefined ? 'ticked_off_count' : 'in_the_cart_count', { count: howMany(group) })
     case 'all':
       return undefined
   }
@@ -375,10 +400,12 @@ interface InGroup {
   inColumns: boolean
   leaving: ReadonlySet<string>
   opening: Opening
+  selecting: Selecting
 }
 
-const Lines = ({ here, group, leaving, opening, ...others }: InGroup) => {
+const Lines = ({ here, group, leaving, opening, selecting, ...others }: InGroup) => {
   const { began_at } = others
+  const isSelected = (item: Item) => began_at === undefined && selecting.isSelected(item)
   const place = began_at === undefined ? 'planned' : group.kind === 'later' ? 'left_for_later' : 'shopped'
 
   return (
@@ -387,13 +414,13 @@ const Lines = ({ here, group, leaving, opening, ...others }: InGroup) => {
         <Line
           key={item.id}
           id={`thing-${item.id}`}
-          look={lookOf(item, is_gone, leaving.has(item.id), opening.isOpen(item), began_at)}
+          look={lookOf(item, is_gone, leaving.has(item.id), opening.isOpen(item), isSelected(item), began_at)}
           place={`${group.id} ${item.id}`}
         >
           {is_gone ? (
             <Gone here={here} item={item} />
           ) : (
-            <Row {...others} here={here} item={item} place={place} opening={opening} />
+            <Row {...others} here={here} item={item} place={place} opening={opening} selecting={selecting} />
           )}
         </Line>
       ))}
@@ -447,6 +474,7 @@ export const Rows = ({
   began_at,
   hasLinks,
   opening,
+  selecting,
   onClear,
 }: {
   here: Here
@@ -456,14 +484,15 @@ export const Rows = ({
   began_at: string | undefined
   hasLinks: boolean
   opening: Opening
+  selecting: Selecting
   onClear: () => void
 }) => {
   const inColumns = began_at === undefined && shown.items.some((item) => isNeeded(item))
   const first = groups.find((group) => !isOutOfTheWay(group))
 
   return groups.map((group) => {
-    const title = titleOf(here, group)
-    const all = { here, shown, group, began_at, inColumns, leaving, opening }
+    const title = titleOf(here, group, began_at)
+    const all = { here, shown, group, began_at, inColumns, leaving, opening, selecting }
     if (group.kind === 'later' && title !== undefined) return <Later key={group.id} title={title} {...all} />
 
     return (

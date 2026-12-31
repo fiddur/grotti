@@ -63,7 +63,7 @@ const added = (name: string, by: Author): Item => {
   return item
 }
 
-const shown = (items: Item[]): ShownList => ({ list, sections: [], items, unsent: new Set() })
+const shown = (items: Item[]): ShownList => ({ list, sections: [], labels: [], items, unsent: new Set() })
 
 const BEGAN = at(0)
 

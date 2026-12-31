@@ -88,7 +88,7 @@ export const createMoves = (now: () => number) => {
 
 const NAMED = '[data-still]'
 const ON_TOP = '.on-top > div'
-const HELD = '.panel, .at-end'
+const HELD = '.panel, .at-end, .add'
 
 const liesOf = (element: Element): Spot['lies'] => {
   if (element.closest(ON_TOP) !== null) return 'on_top'

@@ -230,6 +230,7 @@ export const Add = ({
   return (
     <section class="add" ref={section}>
       <form
+        data-still="add or shop"
         onSubmit={(event) => {
           event.preventDefault()
           add(written)

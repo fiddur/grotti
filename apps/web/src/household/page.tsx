@@ -11,6 +11,7 @@ import { Card, Loaded, Page } from '../page.tsx'
 import { AlwaysAtHome } from '../pantry/always.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { useAnswer, useDoing } from '../use.ts'
+import { Labels } from './labels.tsx'
 import { People } from './people.tsx'
 import { Places } from './places.tsx'
 import { StoreOrder } from './store-order.tsx'
@@ -93,6 +94,7 @@ const Shown = ({ here, household, put }: InHousehold) => {
         <div>
           <Places {...all} />
           <StoreOrder {...all} />
+          <Labels {...all} />
           {pantry === undefined ? null : (
             <AlwaysAtHome here={here} pantry={pantry} canChange={household.role === 'runs'} />
           )}
