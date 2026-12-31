@@ -35,14 +35,14 @@ private const val NAME = "Rökt paprikapulver"
 private const val AMOUNT = "2 pkt"
 
 private const val WHO = "Olle, 11:25"
-private const val FIGURES = "8 kg behövs, inte räknat hemma än"
+private const val FIGURES = "8 kg behövs, 2 kg hemma"
 
 private val widths = 150..330 step 6
 
 /** What else a row says. */
 private enum class More { NOTHING, WHO, FIGURES, RECIPE, BOTH }
 
-/** The emojis of labels stand beside the name or under it, and never make a row higher. */
+/** The emojis of labels stand beside the name or under it, and make no row higher that has room for them. */
 @RunWith(AndroidJUnit4::class)
 class NameLinesTest {
     @get:Rule

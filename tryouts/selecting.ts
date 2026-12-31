@@ -30,7 +30,7 @@ const LIST = 'Saturday'
 
 const LONGER_THAN_ROWS_STAY = 5000
 
-const WIDTHS = [320, 340, 360, 375, 390, 412, 430, 600, 1280]
+const WIDTHS = [320, 340, 360, 375, 390, 412, 430, 600, 680, 1280]
 
 const LONG_NAMES = [
   'soap',
@@ -57,14 +57,20 @@ const tagged = (page: Page, name: string, label: string) =>
 const labelled = (page: Page, name: string, label: string) =>
   thing(page, name).getByRole('img', { name: label, exact: true })
 
-const heightsNow = (page: Page): Promise<number[]> =>
-  page
-    .locator('.thing')
-    .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))
+const heightsNow = (page: Page): Promise<string[]> =>
+  page.locator('.thing').evaluateAll((rows) =>
+    rows.map((row) => {
+      const { height, bottom } = row.getBoundingClientRect()
+      const emojis = [...row.querySelectorAll('.label-emojis > span')]
+      const isOutside = emojis.some((emoji) => emoji.getBoundingClientRect().bottom > bottom)
 
-const heightsOf = async (page: Page): Promise<number[]> => {
+      return `${Math.round(height)}${isOutside ? ' with emojis outside' : ''}`
+    }),
+  )
+
+const heightsOf = async (page: Page): Promise<string[]> => {
   const before = page.viewportSize()
-  const all: number[] = []
+  const all: string[] = []
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 })
     await page.waitForTimeout(100)
@@ -133,7 +139,13 @@ const needLongNames = async (page: Page) => {
   await asApp(page, key, 'POST', `/api/households/${household_id}/things`, {
     things: NEEDED.map((name) => ({ name })),
   })
-  const needs = NEEDED.map((name) => ({ key: name, name, amount: 8, unit: 'kg', label: 'Stew on Thursday' }))
+  const needs = NEEDED.map((name, at) => ({
+    key: name,
+    name,
+    amount: 8,
+    unit: 'kg',
+    ...(at % 2 === 0 ? { label: 'Stew on Thursday' } : {}),
+  }))
   await asApp(page, key, 'PUT', `/api/lists/${list_id}/needs`, { needs })
 }
 
@@ -177,8 +189,18 @@ const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shoppe
   if (wide !== null) await page.setViewportSize(wide)
   ok(
     (await heights()) === without,
-    'labels with emojis make no row higher in any width, at home or in the store',
+    'labels with emojis make no row higher in any width and stay within it, at home or in the store',
   )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shop(page)
+  await untilStill(page)
+  const row = page.locator('.thing:has(.emojis-below)').first()
+  const name = await row.locator('strong').boundingBox()
+  await page.mouse.click((name?.x ?? 0) + 20, (name?.y ?? 0) + 10)
+  await row.and(page.locator('.ticked')).waitFor()
+  ok(true, 'a tap on a name with emojis under it ticks the row in the store')
+  await done(page)
+  if (wide !== null) await page.setViewportSize(wide)
 }
 
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {

@@ -320,7 +320,7 @@ private fun HowMuch(amount: String) {
     )
 }
 
-/** A label is an emoji beside the name, or its name on the line below when it has none. Neither makes a row higher. */
+/** A label is an emoji beside the name, or its name on the line below when it has none, before the recipes. */
 @Composable
 private fun NameAndMore(
     modifier: Modifier,
