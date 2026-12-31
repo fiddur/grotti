@@ -295,9 +295,9 @@ fun addedMeanwhile(shown: ShownList, beganAt: String, me: Author?, onShow: (ids:
 @Composable
 private fun whoAdded(by: Author, me: Author): String = by.through?.takeIf { by.isMe(me) } ?: nameOf(by)
 
-/** Lies on top of the end of a page, perhaps with something to do about it. */
+/** Lies on top of the end of a page, perhaps with something to do about it, and more to tell [about] it. */
 @Composable
-fun ToldInPassing(icon: ImageVector, text: String, act: String?, onAct: () -> Unit, onClose: () -> Unit) =
+fun ToldInPassing(icon: ImageVector, text: String, act: String?, onAct: () -> Unit, onClose: () -> Unit, about: String? = null) =
     Surface(
         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         RoundedCornerShape(14.dp),
@@ -311,7 +311,10 @@ fun ToldInPassing(icon: ImageVector, text: String, act: String?, onAct: () -> Un
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Drawing(icon, Modifier.padding(end = 12.dp))
-            Text(text, Modifier.weight(1f).padding(vertical = 6.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (about != null) Text(about, style = Type.small, color = colors.textSoft)
+            }
             if (act != null) TextAction(act, onAct)
             IconAction(Icons.cross, stringResource(R.string.close), onClose)
         }

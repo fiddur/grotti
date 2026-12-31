@@ -169,6 +169,10 @@ nav a[aria-current] .count {
   color: var(--text);
 }
 
+.sent-now small {
+  display: block;
+}
+
 .list-page {
   display: flex;
   flex-direction: column;

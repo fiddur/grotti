@@ -69,7 +69,7 @@ class SelectingTest {
         lists.remove(removed)
         assertEquals(listOf("butter"), shown().items.map { it.id })
 
-        lists.regretRemoving(removed)
+        lists.regretRemoving(removed.map { it.id })
         assertEquals(listOf("now"), labelled()["milk"])
         assertEquals(setOf("milk", "butter", "eggs"), shown().items.map { it.id }.toSet())
         assertEquals(emptyList(), shown().items.filter { it.kept != null })

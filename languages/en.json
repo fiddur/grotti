@@ -195,6 +195,7 @@
     "thing_removed": "{name} was removed",
     "things_removed": "{count, plural, one {# thing was removed} other {# things were removed}}",
     "undo_remove": "Undo",
+    "removed_for_good": "What a recipe or an app needs cannot be brought back.",
     "ticked_by": "Ticked off by {who}, {when}",
     "ticked_by_you": "Ticked off by you, {when}",
     "who_when": "{who}, {when}",

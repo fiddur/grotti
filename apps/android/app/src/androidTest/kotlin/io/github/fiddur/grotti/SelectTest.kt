@@ -117,6 +117,7 @@ class SelectTest {
         picture("list-labelled")
 
         removesAndRegrets()
+        regretsAfterAnotherPage()
         putsBack()
         putsAway()
     }
@@ -132,6 +133,22 @@ class SelectTest {
         waitFor(box(BUNS))
         waitFor(box(MARMALADE))
         waitUntil("both are back") { items().size == 4 }
+    }
+
+    private fun Hands.regretsAfterAnotherPage() {
+        SystemClock.sleep(JUST_LONGER)
+        select(BUNS)
+        press(R.string.remove)
+        waitFor(say(R.string.thing_removed, BUNS))
+        SystemClock.sleep(JUST_LONGER)
+        press(tells(TEA) and !isToggleable())
+        waitFor(R.string.labels)
+        goBack()
+        waitFor(R.string.undo_remove)
+        SystemClock.sleep(JUST_LONGER)
+        press(R.string.undo_remove)
+        waitFor(box(BUNS))
+        waitUntil("the buns are back") { items().size == 4 }
     }
 
     private fun Hands.putsBack() {

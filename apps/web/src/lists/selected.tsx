@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 
 import { labelsOn } from '@grotti/shared'
 import { createPortal } from 'preact/compat'
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
 import type { Here } from '../here.ts'
@@ -14,10 +14,8 @@ import { Dialog, focusSomewhere } from '../dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { isNeeded } from './figures.ts'
-import { bringingBack, howManyHave, labelling, puttingBack, removing } from './selecting.ts'
+import { bringingBack, howManyHave, labelling, puttingBack, rememberSelected, removing } from './selecting.ts'
 import { createTurns } from './turns.ts'
-
-const UNDO_FOR = 10 * 1000
 
 const mayChangeLabels = ({ households }: Here, { list }: ShownList): boolean =>
   households.some(({ id, role }) => id === list.household_id && role === 'runs')
@@ -135,7 +133,7 @@ const Act = ({
       {inside}
     </button>
   ) : (
-    <a class="act" href={href} aria-label={label}>
+    <a class="act" href={href} aria-label={label} onClick={onClick}>
       {inside}
     </a>
   )
@@ -165,6 +163,8 @@ const Selected = ({
   const [isLabelling, setLabelling] = useState(false)
   const count = selected.length
   const hasLabels = labels.length > 0 || mayChangeLabels(here, shown)
+  const hasPantry = pantryOf(here, list.household_id) !== undefined
+  const hasTicked = selected.some(isTicked)
   const leave = () => {
     onDone()
     setTimeout(focusSomewhere)
@@ -176,7 +176,7 @@ const Selected = ({
         class="selected-things"
         role="toolbar"
         aria-label={say('selected_actions')}
-        data-still="selected"
+        data-still={`selected ${[hasLabels, hasPantry, hasTicked].join()}`}
       >
         <button type="button" class="round" aria-label={say('select_none')} onClick={leave}>
           <Icon name="cross" />
@@ -190,16 +190,17 @@ const Selected = ({
             {say('label_it')}
           </Act>
         ) : null}
-        {pantryOf(here, list.household_id) === undefined ? null : (
+        {hasPantry ? (
           <Act
             icon="pantry"
             label={say('put_away')}
             href={`/lists/${list.id}/put-away?items=${selected.map(({ id }) => id).join()}`}
+            onClick={() => rememberSelected(selected)}
           >
             {say('pantry')}
           </Act>
-        )}
-        {selected.some(isTicked) ? (
+        ) : null}
+        {hasTicked ? (
           <Act
             icon="undo"
             onClick={() => {
@@ -245,6 +246,7 @@ const TellOfRemoved = ({
 }) => {
   const [one] = removed
   if (one === undefined) return null
+  const can_come_back = removed.filter((item) => !isNeeded(item))
 
   return onTopOfPage(
     <section class="sent-now" role="status" data-still="removed now">
@@ -253,13 +255,14 @@ const TellOfRemoved = ({
         {removed.length === 1
           ? say('thing_removed', { name: one.name })
           : say('things_removed', { count: removed.length })}
+        {can_come_back.length === removed.length ? null : <small>{say('removed_for_good')}</small>}
       </p>
-      {removed.some(isNeeded) ? null : (
+      {can_come_back.length === 0 ? null : (
         <button
           type="button"
           class="as-link show-added"
           onClick={() => {
-            void live.make(...bringingBack(removed))
+            void live.make(...bringingBack(can_come_back))
             onClose()
           }}
         >
@@ -276,32 +279,24 @@ const TellOfRemoved = ({
 export const WhatIsSelected = ({
   here,
   shown,
-  began_at,
   selected,
   selectNone,
+  removed,
+  setRemoved,
+  forgetRemoved,
 }: {
   here: Here
   shown: ShownList
-  began_at: string | undefined
   selected: readonly Item[]
   selectNone: () => void
-}) => {
-  const [removed, setRemoved] = useState<readonly Item[]>([])
-  const forget = () => setRemoved([])
-
-  useEffect(() => {
-    if (removed.length === 0) return undefined
-    const timer = setTimeout(forget, UNDO_FOR)
-
-    return () => clearTimeout(timer)
-  }, [removed])
-
-  return began_at === undefined ? (
-    <>
-      <TellOfRemoved here={here} removed={removed} onClose={forget} />
-      {selected.length === 0 ? null : (
-        <Selected here={here} shown={shown} selected={selected} onRemoved={setRemoved} onDone={selectNone} />
-      )}
-    </>
-  ) : null
-}
+  removed: readonly Item[]
+  setRemoved: (items: readonly Item[]) => void
+  forgetRemoved: () => void
+}) => (
+  <>
+    <TellOfRemoved here={here} removed={removed} onClose={forgetRemoved} />
+    {selected.length === 0 ? null : (
+      <Selected here={here} shown={shown} selected={selected} onRemoved={setRemoved} onDone={selectNone} />
+    )}
+  </>
+)

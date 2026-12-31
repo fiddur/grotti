@@ -195,6 +195,7 @@
     "thing_removed": "{name} togs bort",
     "things_removed": "{count, plural, one {# vara togs bort} other {# varor togs bort}}",
     "undo_remove": "Ångra",
+    "removed_for_good": "Det som ett recept eller en app behöver går inte att ta tillbaka.",
     "ticked_by": "Avbockad av {who}, {when}",
     "ticked_by_you": "Avbockad av dig, {when}",
     "who_when": "{who}, {when}",

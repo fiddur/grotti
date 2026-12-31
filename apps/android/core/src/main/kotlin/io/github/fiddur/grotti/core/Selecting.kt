@@ -26,6 +26,6 @@ fun Lists.turnLabel(items: List<Item>, label: Label) {
 fun Lists.remove(items: List<Item>) = items.forEach { remove(it.listId, it.id) }
 
 /** Brings back what has just been removed, as it was. */
-fun Lists.regretRemoving(items: List<Item>) = items.forEach { resolveKept(it.id, keep = true) }
+fun Lists.regretRemoving(itemIds: List<String>) = itemIds.forEach { resolveKept(it, keep = true) }
 
 fun Lists.putBack(items: List<Item>) = items.filter { it.isTicked }.forEach { untick(it.listId, it.id) }

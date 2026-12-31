@@ -72,7 +72,7 @@ The server decides where each need goes when an app sends them:
 - If two items on the list have become the same thing in the pantry, the needs move to the first of them, so that
   what is at home counts once. An item that is ticked stays as it is, unless more is needed of it.
 - An item that nobody needs any more is removed. It stays if it is ticked, and with a mark if somebody has commented
-  on it, changed its name or section, or chosen to keep it. The mark goes away if an app needs it again.
+  on it, changed its name, section or labels, or chosen to keep it. The mark goes away if an app needs it again.
 - What an app needs is remembered on a removed item for as long as the app sends it, also after 30 days. What was
   bought for a need that is no longer sent is forgotten after 30 days.
 

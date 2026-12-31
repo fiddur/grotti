@@ -196,7 +196,11 @@ const Putting = ({ selected_ids, ...all }: InPutAway & { selected_ids: string | 
   return (
     <div class="put-away-page">
       <header class="page-head with-back">
-        <a class="round" href={back} aria-label={say('back_to_list')}>
+        <a
+          class="round"
+          href={selected_ids === undefined ? back : `${back}?selected=${selected_ids}`}
+          aria-label={say('back_to_list')}
+        >
           <Icon name="back" />
         </a>
         <div>

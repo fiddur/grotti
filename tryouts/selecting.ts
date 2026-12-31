@@ -18,6 +18,7 @@ import {
   TICKED,
   untilStill,
 } from './shopping.ts'
+import { seenAtOnce } from './still.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -105,11 +106,44 @@ const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =
   ok(true, 'what was removed is brought back as it was')
 }
 
-const goesToPantry = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+const undoWaits = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
   await select(page, 'eggs')
+  await act(page, 'Remove')
+  await page.getByText('eggs was removed').waitFor()
+  await openItem(page, 'wine')
+  await page.getByRole('button', { name: 'Undo', exact: true }).waitFor({ state: 'detached' })
+  await page.goBack()
+  await untilStill(page)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await thing(olle.page, 'eggs').getByText('12').waitFor()
+  ok(true, 'what was removed can be brought back after a look at something else')
+  if (before !== null) await page.setViewportSize(before)
+}
+
+const toPantry = async (page: Page) => {
   await untilStill(page)
   await page.getByRole('toolbar').getByRole('link', { name: 'Put in the pantry' }).click()
   await page.getByRole('heading', { level: 1, name: 'Put in the pantry', exact: true }).waitFor()
+}
+
+const goesToPantry = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  await select(page, 'eggs')
+  const address = page.url()
+  for (const leave of [
+    () => page.goBack(),
+    () => page.getByRole('link', { name: 'To the list', exact: true }).click(),
+  ]) {
+    await toPantry(page)
+    await leave()
+    await page.getByText('1 selected').waitFor()
+    ok(
+      (await selected(page)).join() === 'eggs' && page.url() === address,
+      'what was selected still is after a look at where it goes',
+    )
+  }
+  await toPantry(page)
   ok((await page.locator('.to-put').count()) === 1, 'only what was selected goes to the pantry')
   await page.getByLabel('Where eggs goes').selectOption({ label: 'Not in the pantry' })
   await untilStill(page)
@@ -117,6 +151,46 @@ const goesToPantry = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
   await page.getByRole('heading', { level: 1, name: LIST }).waitFor()
   await thing(olle.page, 'eggs').waitFor({ state: 'detached' })
   ok(true, 'and it is taken off the list without being ticked')
+}
+
+const missesWhatMoved = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const middleOf = async (name: string) => {
+    const box = await page.getByRole('toolbar').getByText(name, { exact: true }).boundingBox()
+    if (box === null) throw new Error(`${name} is not offered`)
+
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const put_back = page.getByRole('toolbar').getByRole('button', { name: 'Put back' })
+  await shop(olle.page)
+  await tick(olle.page, 'wine')
+  await inGroup(page, 'Ticked off', 'wine').waitFor()
+  await select(page, 'wine')
+  await untilStill(page)
+  const goal = await middleOf('Put back')
+  await tick(olle.page, 'wine')
+  await seenAtOnce(put_back, false)
+  await page.mouse.click(goal.x, goal.y)
+  await page.waitForTimeout(700)
+  ok(
+    (await selected(page)).join() === 'wine',
+    'a tap on Put back does not remove what somebody else has just put back',
+  )
+  const pantry = await middleOf('Pantry')
+  await tick(olle.page, 'wine')
+  await seenAtOnce(put_back)
+  await page.mouse.click(pantry.x + 40, pantry.y)
+  await page.waitForTimeout(700)
+  ok(
+    (await selected(page)).join() === 'wine' && (await olle.page.locator('.thing.ticked').count()) === 1,
+    'a tap on Pantry puts nothing back when somebody else has just ticked it off',
+  )
+  await page.getByRole('button', { name: 'Stop selecting' }).click()
+  await tick(olle.page, 'wine')
+  await group(page, 'Ticked off').waitFor({ state: 'detached' })
+  await done(olle.page)
+  if (before !== null) await page.setViewportSize(before)
 }
 
 const othersShop = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
@@ -161,7 +235,9 @@ export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await onlySelects(ok, shoot, elin, olle)
   await labels(ok, shoot, elin, olle)
   await removes(ok, shoot, elin, olle)
+  await undoWaits(ok, elin, olle)
   await goesToPantry(ok, elin, olle)
+  await missesWhatMoved(ok, elin, olle)
   await othersShop(ok, elin, olle)
   await changesLabels(ok, elin, olle)
 }

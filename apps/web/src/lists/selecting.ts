@@ -1,7 +1,8 @@
 import type { Item, Label } from '@grotti/shared'
 
 import { hasId } from '@grotti/shared'
-import { useEffect, useState } from 'preact/hooks'
+import { useLocation } from 'preact-iso'
+import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { Making } from '../copy/waiting.ts'
 
@@ -45,12 +46,53 @@ export const puttingBack = (items: readonly Item[]): Making[] =>
     .filter(isTicked)
     .map(({ list_id, id }) => ({ operation: 'untick_item', input: { list_id, item_id: id } }))
 
+const UNDO_FOR = 10 * 1000
+
+const useRemoved = () => {
+  const [removed, setRemoved] = useState<readonly Item[]>([])
+  const forgetRemoved = () => setRemoved([])
+
+  useEffect(() => {
+    if (removed.length === 0) return undefined
+    const timer = setTimeout(forgetRemoved, UNDO_FOR)
+
+    return () => clearTimeout(timer)
+  }, [removed])
+
+  return { removed, setRemoved, forgetRemoved }
+}
+
+const rememberInAddress = (ids: string | undefined) => {
+  const address = new URL(location.href)
+  if (ids === undefined) address.searchParams.delete('selected')
+  else address.searchParams.set('selected', ids)
+  history.replaceState(history.state, '', `${address.pathname}${address.search}`)
+}
+
+export const rememberSelected = (items: readonly Item[]) =>
+  rememberInAddress(items.map(({ id }) => id).join())
+
+const useRemembered = (): string[] => {
+  const { selected } = useLocation().query
+
+  useEffect(() => {
+    if (selected !== undefined) rememberInAddress(undefined)
+  }, [])
+
+  return selected?.split(',') ?? []
+}
+
 export const useSelecting = (items: readonly Item[], began_at: string | undefined) => {
-  const [ids, setIds] = useState<readonly string[]>([])
+  const [ids, setIds] = useState<readonly string[]>(useRemembered())
+  const of_removed = useRemoved()
   const selected = began_at === undefined ? selectedIn(items, ids) : []
   const selectNone = () => setIds([])
+  const began = useRef(began_at)
 
-  useEffect(selectNone, [began_at])
+  useEffect(() => {
+    if (began.current !== began_at) selectNone()
+    began.current = began_at
+  }, [began_at])
 
   useEffect(() => {
     if (ids.length === 0) return undefined
@@ -63,6 +105,7 @@ export const useSelecting = (items: readonly Item[], began_at: string | undefine
   }, [ids])
 
   return {
+    ...of_removed,
     selected,
     selectNone,
     selecting: {

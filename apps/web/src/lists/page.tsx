@@ -444,7 +444,7 @@ const OpenList = ({ here, shown, open }: { here: Here; shown: ShownList; open: s
       {isAdding || isCovered ? null : (
         <TellOfAdded here={here} added={added} onShow={showAdded} onClose={forget} />
       )}
-      {isCovered ? null : <WhatIsSelected here={here} shown={shown} began_at={began_at} {...choosing} />}
+      {isCovered ? null : <WhatIsSelected here={here} shown={shown} {...choosing} />}
       {asked === undefined ? null : <ListDialogs here={here} shown={shown} asked={asked} onAsk={setAsked} />}
     </div>
   )

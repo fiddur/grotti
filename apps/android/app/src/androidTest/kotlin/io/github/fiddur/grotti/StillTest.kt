@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fiddur.grotti.ui.ChangingRows
 import io.github.fiddur.grotti.ui.GrottiTheme
+import io.github.fiddur.grotti.ui.missedWhenNew
 import io.github.fiddur.grotti.ui.missingWhatJustMoved
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -138,5 +140,14 @@ class StillTest {
         letGo()
         assertEquals(listOf("rice"), tap(last))
         assertEquals(listOf("bread"), tapWhenMoved("eggs", places.getValue("bread"), listOf("milk", "bread", "eggs")))
+    }
+
+    @Test
+    fun missesAllOfWhatHasAnotherPart() = on({ Column(Modifier.missedWhenNew(rows)) { rows.forEach { key(it) { Row(it) } } } }) {
+        val last = places.getValue("eggs")
+        assertEquals(listOf("eggs"), tap(last))
+        assertEquals(emptyList<String>(), tapWhenMoved("eggs", last, listOf("milk", "bread", "rice", "eggs")))
+        letGo()
+        assertEquals(listOf("rice"), tap(last))
     }
 }

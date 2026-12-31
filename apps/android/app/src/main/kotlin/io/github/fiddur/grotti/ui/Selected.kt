@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,14 +56,20 @@ import io.github.fiddur.grotti.core.selected
 import io.github.fiddur.grotti.core.turnLabel
 import io.github.fiddur.grotti.core.turned
 import kotlinx.coroutines.delay
+import java.io.Serializable
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val UNDO_FOR = 10.seconds
 
+/** What was removed [at] a time, of which [back] can be brought back. It is kept when the phone is turned or another page opened. */
+private data class Removed(val count: Int, val name: String, val back: List<String>, val at: Long) : Serializable
+
 /**
  * What someone has selected on a list at home, and what they can do with it. [bar] takes the place of what is at the bottom
  * of the page, and [told] says what was removed. [acts] counts what they have done, which shows at once among the rows, and
- * [closed] how many times the bar has gone when it was pressed. The web has the same in lists/selected.tsx.
+ * [closed] how many times the bar has gone when it was pressed, or when somebody else took away all that was selected. The web
+ * has the same in lists/selected.tsx.
  */
 class Selection(val rows: Selecting, val bar: (@Composable () -> Unit)?, val told: Message?, val acts: Int, val closed: Int)
 
@@ -73,7 +80,7 @@ private val OpenList.mayChangeLabels get() = household?.isRun == true && househo
 fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> Unit, onLabels: (householdId: String) -> Unit): Selection {
     var ids by rememberSaveable(open.beganAt) { mutableStateOf(emptyList<String>()) }
     var isLabelling by rememberSaveable(open.beganAt) { mutableStateOf(false) }
-    var removed by remember(open.beganAt) { mutableStateOf(emptyList<Item>()) }
+    var removed by rememberSaveable { mutableStateOf<Removed?>(null) }
     var acts by remember { mutableIntStateOf(0) }
     var closed by remember { mutableIntStateOf(0) }
     val shown = open.shown?.takeIf { open.beganAt == null }
@@ -86,30 +93,31 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
 
     BackHandler(items.isNotEmpty(), selectNone)
     LaunchedEffect(removed) {
-        if (removed.isNotEmpty()) delay(UNDO_FOR)
-        removed = emptyList()
+        removed?.let { delay(UNDO_FOR - (SystemClock.elapsedRealtime() - it.at).milliseconds) }
+        removed = null
     }
 
-    val gone = removed
-    val undo: () -> Unit = {
-        make { regretRemoving(gone) }
-        removed = emptyList()
-        acts++
-    }
-    val told = gone.firstOrNull()?.let { one ->
+    val told = removed?.let { gone ->
+        val undo: () -> Unit = {
+            make { regretRemoving(gone.back) }
+            removed = null
+            acts++
+        }
         Message("removed", isLate = true) {
             ToldInPassing(
                 Icons.trash,
-                if (gone.size == 1) stringResource(R.string.thing_removed, one.name)
-                else pluralStringResource(R.plurals.things_removed, gone.size, gone.size),
-                stringResource(R.string.undo_remove).takeIf { gone.none { it.isNeeded } },
+                if (gone.count == 1) stringResource(R.string.thing_removed, gone.name)
+                else pluralStringResource(R.plurals.things_removed, gone.count, gone.count),
+                stringResource(R.string.undo_remove).takeIf { gone.back.isNotEmpty() },
                 undo,
-                onClose = { removed = emptyList() },
+                onClose = { removed = null },
+                about = stringResource(R.string.removed_for_good).takeIf { gone.back.size < gone.count },
             )
         }
     }
     if (shown == null || items.isEmpty()) {
         if (isLabelling) SideEffect { isLabelling = false }
+        if (shown?.hasRead == true && ids.isNotEmpty()) SideEffect(selectNone)
         return Selection(rows, null, told, acts, closed)
     }
 
@@ -138,7 +146,7 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
     }
     val remove = Act(Icons.trash, stringResource(R.string.remove)) {
         make { remove(items) }
-        removed = items
+        removed = Removed(items.size, items.first().name, items.filterNot { it.isNeeded }.map { it.id }, SystemClock.elapsedRealtime())
         selectNone()
         acts++
     }
@@ -154,14 +162,21 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
 
 private class Act(val icon: ImageVector, val text: String, val said: String? = null, val onClick: () -> Unit)
 
-/** As high as what is at the bottom of the page otherwise, so that the list keeps its place. */
+/**
+ * As high as what is at the bottom of the page otherwise, so that the list keeps its place. What can be done depends on what
+ * others do to the selected things, so a finger that comes down just when that has changed does nothing.
+ */
 @Composable
 private fun Acts(count: Int, acts: List<Act>, onNone: () -> Unit) {
     val title = stringResource(R.string.selected_actions)
     val counted = pluralStringResource(R.plurals.selected_count, count, count)
 
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp).semantics { paneTitle = title },
+        Modifier
+            .missedWhenNew(acts.map { it.text })
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .semantics { paneTitle = title },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(Icons.cross, stringResource(R.string.select_none), onNone)
