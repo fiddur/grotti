@@ -1,0 +1,14 @@
+const act=(p,re)=>p.locator('.selected-things').locator('button,a').filter({hasText:re}).first();
+const hh=await elin.evaluate(H=>fetch('/api/households/'+H).then(r=>r.json()),H);
+const put=ls=>elin.evaluate(([H,ls])=>fetch(`/api/households/${H}/labels`,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({labels:ls})}).then(async r=>r.status+' '+(r.ok?'':await r.text())),[H,ls]);
+await olle.keyboard.press('Escape');await olle.reload();await olle.locator('.thing').nth(9).waitFor();await sleep(1500);
+await boxOf(olle,'sak 05');await boxOf(olle,'sak 01');await sleep(700);await act(olle,/Märk/).click();await sleep(700);
+log('put',await put([hh.labels[0],{name:'Extrapris på nästan allt i hela butiken.',emoji:null},{name:'Rea',emoji:null}]));await sleep(1200);
+log('dialog now',(await olle.locator('dialog [role=checkbox]').allInnerTexts()).join(' / ').replace(/\n/g,' '));await shot(olle,'j3-dlg');await olle.locator('dialog [role=checkbox]').nth(1).click();await sleep(1200);
+await boxOf(olle,'sak 05');await boxOf(olle,'sak 01');await sleep(700);await act(olle,/Märk/).click();await sleep(700);await olle.locator('dialog [role=checkbox]').nth(2).click();await sleep(1200);
+log((await olle.locator('.thing:has(.label-tag)').allInnerTexts()).join(' ; ').replace(/\n/g,'|'));await olle.locator('.thing',{hasText:'sak 05'}).evaluate(e=>e.scrollIntoView({block:'center'}));await sleep(500);await shot(olle,'j3-tag');await elin.locator('.thing',{hasText:'sak 05'}).evaluate(e=>e.scrollIntoView({block:'center'}));await sleep(500);await shot(elin,'j3-tag-w');
+await olle.goto('/household');await sleep(1500);await olle.getByRole('heading',{name:'Etiketter'}).evaluate(e=>e.scrollIntoView());await sleep(500);await shot(olle,'j3-hh');
+await elin.goto('/household');await sleep(1500);await elin.getByRole('heading',{name:'Labels'}).evaluate(e=>e.scrollIntoView());await sleep(500);await shot(elin,'j3-hh-w');
+await elin.getByRole('button',{name:/Add a label/}).click();await sleep(700);await shot(elin,'j3-add-w');await elin.keyboard.press('Escape');
+await olle.getByRole('button',{name:/Extrapris/}).click();await sleep(700);await shot(olle,'j3-edit');await olle.keyboard.press('Escape');
+log('back',await put([hh.labels[0],{name:'If found',emoji:'👀'}]));

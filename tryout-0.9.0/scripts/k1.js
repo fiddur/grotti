@@ -1,0 +1,13 @@
+const act=(p,re)=>p.locator('.selected-things').locator('button,a').filter({hasText:re}).first();
+const ica=async js=>{const r=await fetch('http://172.17.0.1:3990/x',{method:'POST',body:js});return r.json().catch(()=>'')};
+log('sign in',(await api(elin,'POST','/api/ica',{personal_number:'199001019802',password:'Långt lösenord 7'})).s);
+const L=await mk(elin,'Med ICA',8);const r=await api(elin,'POST',`/api/lists/${L}/ica`,{list_id:L,new_name:'Med ICA'});log('link',r.s,JSON.stringify(r.b).slice(0,200));
+const rows=()=>ica("return ica.lists.find(l=>l.title==='Med ICA').rows.map(r=>r.productName+(r.isStrikedOver?' STRUCK':'')+(r.commentText?' '+r.commentText:''))");
+await elin.goto('/lists/'+L);await elin.locator('.thing').nth(6).waitFor();await sleep(4000);log('ICA',await rows());
+await boxOf(elin,'sak 02');await boxOf(elin,'sak 03');await sleep(700);await act(elin,/Label/).click();await sleep(700);await elin.locator('dialog [role=checkbox]').first().click();await sleep(6000);log('labelled, ICA',await rows());
+await boxOf(elin,'sak 02');await boxOf(elin,'sak 04');await sleep(700);await act(elin,/Remove/).click();await sleep(6500);log('removed, ICA',await rows());await elin.locator('.sent-now .show-added').click();await sleep(8000);log('undo, ICA',await rows());
+await ica("const x=ica.lists.find(l=>l.title==='Med ICA').rows.find(r=>/sak 05/i.test(r.productName));x.isStrikedOver=true;x.latestChange=new Date().toISOString();ica.lists.find(l=>l.title==='Med ICA').latestChange=new Date().toISOString();return 1");
+await api(elin,'POST',`/api/lists/${L}/ica/sync`,{list_id:L});await sleep(6500);log('struck in ICA:',await elin.locator('main h2').allInnerTexts(),(await elin.locator('.thing.ticked').allInnerTexts()).join().replace(/\n/g,'|'));
+await boxOf(elin,'sak 05');await sleep(700);await act(elin,/Put back/).click();await sleep(8000);log('put back, ICA',await rows(),await elin.locator('main h2').allInnerTexts());
+const it=(await api(elin,'GET','/api/lists/'+L)).b.items.map(i=>i.name+(i.label_ids||[]).length+(i.kept?' KEPT':'')+(i.ticks.length?' T':''));log('Grotti',it);
+await api(elin,'DELETE','/api/lists/'+L+'/ica');
