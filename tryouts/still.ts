@@ -92,7 +92,9 @@ const opensBeside = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await page.waitForTimeout(300)
   const isSelected = (await page.locator('.thing.selected strong').allTextContents()).join() === 'thing 06'
   ok(isSelected, 'a tap just after an item opens beside the list selects the right row')
+  await untilStill(page)
   await page.locator('.on-top .notice').getByRole('button', { name: 'Got it' }).click()
+  await page.locator('.notice').waitFor({ state: 'detached' })
 }
 
 const staysHeld = async (ok: Ok, { page }: Shopper, olle: Shopper) => {
