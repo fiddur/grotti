@@ -438,8 +438,12 @@ nav a[aria-current] .count {
   border-top: 1px solid var(--line);
 }
 
-.thing > .grow:not(.emojis-below, :has(.sub, .label-tag)) {
+.thing > .grow:not(:has(.sub, .label-tag)) {
   padding-block: 10.8px;
+}
+
+.thing > .emojis-below:not(:has(.sub, .label-tag)) {
+  padding-block: 0 21.6px;
 }
 
 .thing:first-child {
@@ -907,11 +911,11 @@ button.next-time:hover > .pill {
   min-width: 0;
 }
 
-.grow:not(.emojis-below) > .second-line:not(:has(.sub, .label-tag)) {
+.second-line:not(:has(.sub, .label-tag)) {
   display: none;
 }
 
-.second-line > :is(.label-tag, .label-emojis) ~ .sub {
+.label-tag ~ .sub > .words {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -919,22 +923,44 @@ button.next-time:hover > .pill {
 
 .label-emojis {
   display: inline-flex;
-  flex: none;
   gap: 5px;
-  height: 19.6px;
+  width: 0;
+  height: 22.5px;
   font-size: 16px;
+  line-height: 22.5px;
+  vertical-align: top;
+  pointer-events: none;
+}
+
+.label-emojis > :first-child {
+  margin-inline-start: 5px;
+}
+
+.emojis-below > .name-line {
+  position: relative;
+}
+
+.emojis-below .label-emojis {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  height: 19.6px;
   line-height: 19.6px;
 }
 
-.name-line > .label-emojis {
-  width: 0;
-  height: 22.5px;
-  line-height: 22.5px;
-  vertical-align: top;
+.emojis-below .label-emojis > :first-child {
+  margin-inline-start: 0;
 }
 
-.name-line > .label-emojis > :first-child {
-  margin-inline-start: 5px;
+.emojis-below > .second-line {
+  padding-inline-start: calc(var(--emojis) + 6px);
+}
+
+.emojis-below > .second-line .words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
 }
 
 .label-tag {
@@ -954,7 +980,7 @@ button.next-time:hover > .pill {
   white-space: nowrap;
 }
 
-:is(.label-tag, .label-emojis) ~ .sub {
+.label-tag ~ .sub {
   flex: 1 1000 0;
 }
 

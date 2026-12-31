@@ -2,6 +2,8 @@ import type { Page } from 'playwright-core'
 
 import type { Shopper } from './shopping.ts'
 
+import { answerOf, textIn } from './asking.ts'
+import { asApp, connectApp, listIdIn } from './needs.ts'
 import {
   add,
   buy,
@@ -40,6 +42,10 @@ const LONG_NAMES = [
   '3 bottles sparkling water with lemon and lime',
 ]
 
+const NEEDED = Array.from({ length: 12 }, (_, at) =>
+  'Beans in tomato sauce, two sorts'.slice(0, 9 + at * 2).trim(),
+)
+
 const act = async (page: Page, name: string) => {
   await untilStill(page)
   await page.getByRole('toolbar').getByRole('button', { name, exact: true }).click()
@@ -51,17 +57,18 @@ const tagged = (page: Page, name: string, label: string) =>
 const labelled = (page: Page, name: string, label: string) =>
   thing(page, name).getByRole('img', { name: label, exact: true })
 
+const heightsNow = (page: Page): Promise<number[]> =>
+  page
+    .locator('.thing')
+    .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))
+
 const heightsOf = async (page: Page): Promise<number[]> => {
   const before = page.viewportSize()
   const all: number[] = []
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 })
     await page.waitForTimeout(100)
-    all.push(
-      ...(await page
-        .locator('.thing')
-        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))),
-    )
+    all.push(...(await heightsNow(page)))
   }
   if (before !== null) await page.setViewportSize(before)
 
@@ -119,11 +126,25 @@ const labels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =>
   await openList(olle.page, LIST)
 }
 
-const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
+const needLongNames = async (page: Page) => {
+  const list_id = listIdIn(page)
+  const household_id = textIn(await answerOf(page, 'GET', `/api/lists/${list_id}`), 'list', 'household_id')
+  const { key } = await connectApp(page, list_id, household_id)
+  await asApp(page, key, 'POST', `/api/households/${household_id}/things`, {
+    things: NEEDED.map((name) => ({ name })),
+  })
+  const needs = NEEDED.map((name) => ({ key: name, name, amount: 8, unit: 'kg', label: 'Stew on Thursday' }))
+  await asApp(page, key, 'PUT', `/api/lists/${list_id}/needs`, { needs })
+}
+
+const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
   await page.goto('/')
   await makeList(page, 'Long names')
   await add(page, ...LONG_NAMES)
+  await needLongNames(page)
   await openList(page, 'Long names')
+  await thing(page, NEEDED.at(-1) ?? '').waitFor()
+  await openList(olle.page, 'Long names')
   const names = await page.locator('.thing strong').allTextContents()
   const heights = async () => {
     const atHome = await heightsOf(page)
@@ -136,16 +157,28 @@ const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
     return [...atHome, ...inStore].join()
   }
   const without = await heights()
-  for (const label of ['Needed now', 'If found']) {
-    await select(page, ...names)
-    await markWith(page, label)
-    for (const name of names) await labelled(page, name, label).waitFor()
-    ok((await heights()) === without, `“${label}” makes no row higher, on any phone`)
-  }
   const wide = page.viewportSize()
   await page.setViewportSize({ width: 360, height: 800 })
+  await page.waitForTimeout(100)
+  const seen = (await heightsNow(page)).join()
+  for (const label of ['Needed now', 'If found']) {
+    await select(olle.page, ...names)
+    await markWith(olle.page, label)
+    for (const name of names) await labelled(page, name, label).waitFor()
+    ok(
+      (await heightsNow(page)).join() === seen,
+      `no row gets higher or lower when someone else adds “${label}”`,
+    )
+    await select(page, 'soap')
+    ok((await heightsNow(page)).join() === seen, 'nor when something is selected after that')
+    await select(page, 'soap')
+  }
   await shoot(page, 'list-long-names')
   if (wide !== null) await page.setViewportSize(wide)
+  ok(
+    (await heights()) === without,
+    'labels with emojis make no row higher in any width, at home or in the store',
+  )
 }
 
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
@@ -313,6 +346,7 @@ export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await goesToPantry(ok, elin, olle)
   await missesWhatMoved(ok, elin, olle)
   await othersShop(ok, elin, olle)
-  await takesNoRoom(ok, shoot, elin)
+  await takesNoRoom(ok, shoot, elin, olle)
+  await openList(olle.page, LIST)
   await changesLabels(ok, shoot, elin, olle)
 }

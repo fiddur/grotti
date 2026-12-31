@@ -1,27 +1,30 @@
 import type { Label } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
-import { useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 
 const SPACE = 5
-
-const Emojis = ({ labels }: { labels: readonly Label[] }) => (
-  <span class="label-emojis">
-    {labels.map(({ id, name, emoji }) => (
-      <span key={id} role="img" aria-label={name}>
-        {emoji}
-      </span>
-    ))}
-  </span>
-)
+const LINE = 19.6
 
 const widthOf = ({ firstElementChild: first, lastElementChild: last }: Element): number =>
   (last?.getBoundingClientRect().right ?? 0) - (first?.getBoundingClientRect().left ?? 0)
 
-const hasRoomBeside = (line: HTMLElement, emojis: Element): boolean => {
-  const last = [...(line.querySelector('strong')?.getClientRects() ?? [])].at(-1)
+const hasRoomBeside = (line: Element, name: Element, width: number): boolean => {
+  const last = [...name.getClientRects()].at(-1)
 
-  return last === undefined || last.right + SPACE + widthOf(emojis) <= line.getBoundingClientRect().right
+  return last === undefined || last.right + SPACE + width <= line.getBoundingClientRect().right
+}
+
+const placeEmojis = (all: HTMLElement) => {
+  const [line, below] = all.children
+  const [name, emojis] = line?.children ?? []
+  const width = emojis === undefined ? 0 : widthOf(emojis)
+  all.classList.remove('emojis-below')
+  if (line === undefined || name === undefined || width === 0 || hasRoomBeside(line, name, width)) return
+  const lines = Math.round((below?.getBoundingClientRect().height ?? 0) / LINE)
+  all.style.setProperty('--emojis', `${width}px`)
+  all.style.setProperty('--lines', `${Math.max(1, lines)}`)
+  all.classList.add('emojis-below')
 }
 
 export const NameLines = ({
@@ -33,45 +36,48 @@ export const NameLines = ({
   labels: readonly Label[]
   children?: ComponentChildren
 }) => {
-  const line = useRef<HTMLSpanElement>(null)
-  const [isBeside, setBeside] = useState(true)
-  const [withEmoji, tags] = [
-    labels.filter(({ emoji }) => emoji !== null),
-    labels.filter(({ emoji }) => emoji === null),
-  ]
+  const all = useRef<HTMLDivElement>(null)
+  const withEmoji = labels.filter(({ emoji }) => emoji !== null)
   const hasEmoji = withEmoji.length > 0
-  const measure = () => {
-    const emojis = line.current?.parentElement?.querySelector('.label-emojis')
-    if (line.current !== null && emojis) setBeside(hasRoomBeside(line.current, emojis))
+  const place = () => {
+    if (all.current !== null) placeEmojis(all.current)
   }
-  useLayoutEffect(measure)
+  useLayoutEffect(place)
   useLayoutEffect(() => {
-    if (line.current === null || !hasEmoji) return undefined
-    const watch = new ResizeObserver(measure)
-    watch.observe(line.current)
-    void document.fonts.ready.then(measure)
+    if (all.current === null || !hasEmoji) return undefined
+    const watch = new ResizeObserver(place)
+    watch.observe(all.current)
+    void document.fonts.ready.then(place)
 
     return () => watch.disconnect()
   }, [hasEmoji])
-  const emojis = hasEmoji ? <Emojis labels={withEmoji} /> : null
 
   return (
-    <div class={`grow${isBeside || !hasEmoji ? '' : ' emojis-below'}`}>
-      <span class="name-line" ref={line}>
+    <div class="grow" ref={all}>
+      <span class="name-line">
         <strong>{name}</strong>
-        {isBeside ? emojis : null}
-      </span>
-      <div class="second-line">
-        {isBeside ? null : emojis}
-        {children === undefined
-          ? null
-          : tags.map((label) => (
-              <span key={label.id} class="label-tag">
-                {label.name}
+        {hasEmoji ? (
+          <span class="label-emojis">
+            {withEmoji.map((label) => (
+              <span key={label.id} role="img" aria-label={label.name}>
+                {label.emoji}
               </span>
             ))}
-        {children}
-      </div>
+          </span>
+        ) : null}
+      </span>
+      {children === undefined ? null : (
+        <div class="second-line">
+          {labels.map(({ id, name: called, emoji }) =>
+            emoji === null ? (
+              <span key={id} class="label-tag">
+                {called}
+              </span>
+            ) : null,
+          )}
+          {children}
+        </div>
+      )}
     </div>
   )
 }

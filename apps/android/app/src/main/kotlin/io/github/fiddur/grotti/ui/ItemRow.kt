@@ -8,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -342,10 +341,15 @@ private fun NameAndMore(
         tags.forEach { LabelTag(it.name) }
     }
 
-    NameLines(modifier, item.name, isSoft, item.isTicked, withEmoji, { HowMuch(amount) }) {
-        if (below == null && recipes.isEmpty() && !hasMarks) return@NameLines
-        Column {
-            if (below != null || recipes.isEmpty()) {
+    NameLines(
+        modifier,
+        item.name,
+        isSoft,
+        item.isTicked,
+        withEmoji,
+        amount = { HowMuch(amount) },
+        below = {
+            if (below != null || (hasMarks && recipes.isEmpty())) {
                 Row(
                     Modifier.heightIn(min = lineItWouldHave),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -355,9 +359,12 @@ private fun NameAndMore(
                     if (below != null) Small(below.text, below.icon, if (tags.isEmpty()) below.lines else 1, below.said)
                 }
             }
-            if (recipes.isNotEmpty()) Recipes(recipes, chip, marks.takeIf { below == null })
-        }
-    }
+        },
+        chips = {
+            if (below == null && recipes.isNotEmpty()) marks()
+            recipes.forEach { Recipe(it, chip) }
+        },
+    )
 }
 
 /** Somebody has removed it. The row stays for a while, so that the ones under it do not move. */
@@ -469,24 +476,10 @@ private fun Small(text: String, icon: ImageVector? = null, lines: Int = 1, said:
         )
     }
 
-/** What it is for. Each has its full width, since a row as low as it can be otherwise has no room for the last ones. */
+/** What it is for. */
 @Composable
-private fun Recipes(recipes: List<String>, chip: Color, marks: (@Composable () -> Unit)?) =
-    FlowRow(
-        Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        marks?.invoke()
-        recipes.forEach {
-            Text(
-                it,
-                Modifier.width(IntrinsicSize.Max).background(chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp),
-                style = Type.small,
-            )
-        }
-    }
+private fun Recipe(name: String, chip: Color) =
+    Text(name, Modifier.background(chip, CircleShape).padding(horizontal = 10.dp, vertical = 2.dp), style = Type.small)
 
 @Composable
 private fun Tick(isTicked: Boolean, isFaint: Boolean = false) {

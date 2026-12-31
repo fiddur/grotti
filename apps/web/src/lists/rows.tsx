@@ -39,6 +39,12 @@ interface InRow {
   began_at: string | undefined
 }
 
+const Words = ({ where = '', children }: { where?: string; children: ComponentChildren }) => (
+  <span class={`sub ${where}`}>
+    <span class="words">{children}</span>
+  </span>
+)
+
 const enoughText = ({ say }: Here, needed: string): string =>
   needed === '' ? say('enough_text_plain') : say('enough_text', { amount: needed })
 
@@ -50,13 +56,13 @@ const WhyThere = ({ here, shown, item, inColumns }: Omit<InRow, 'began_at'>) => 
     const text = isUnseen ? enoughText(here, figures.needed) : figuresIn(here, figures)
 
     return item.enough || !inColumns ? (
-      <span class="sub">{text}</span>
+      <Words>{text}</Words>
     ) : (
       <>
-        <span class="sub without-columns">{text}</span>
-        <span class="sub with-columns">
+        <Words where="without-columns">{text}</Words>
+        <Words where="with-columns">
           {[figures.reasons, boughtText(here, figures)].filter(Boolean).join(', ')}
-        </span>
+        </Words>
       </>
     )
   }
@@ -64,7 +70,7 @@ const WhyThere = ({ here, shown, item, inColumns }: Omit<InRow, 'began_at'>) => 
   const adder = adderOf(item.added_by, shown.list.fed_by)
   const by_whom = isMe(here, adder) ? say('added_by_you') : say('added_by', { who: nameOf(here, adder) })
 
-  return <span class="sub">{reasonsOf(item).join(', ') || by_whom}</span>
+  return <Words>{reasonsOf(item).join(', ') || by_whom}</Words>
 }
 
 interface InRoom {
@@ -109,7 +115,7 @@ const tickedText = (here: Here, { by, at }: Tick): InRoom => {
 
 const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
   const { say } = here
-  if (item.kept !== null) return <span class="sub">{keptBetween(here, item.kept)}</span>
+  if (item.kept !== null) return <Words>{keptBetween(here, item.kept)}</Words>
   const put_off = lastPutOff(item)
   if (began_at !== undefined && put_off !== undefined && !isTicked(item)) {
     return <Fitting {...putOffText(here, item, put_off, began_at)} />
@@ -118,7 +124,7 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
     return (
       <span class="sub">
         <Icon name="clock" />
-        {say('not_sent_yet')}
+        <span class="words">{say('not_sent_yet')}</span>
       </span>
     )
   }
