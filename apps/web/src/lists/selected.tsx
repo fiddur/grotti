@@ -10,7 +10,7 @@ import type { Here } from '../here.ts'
 import type { IconName } from '../icons.tsx'
 
 import { isTicked } from '../copy/shown.ts'
-import { Dialog, focusSomewhere } from '../dialog.tsx'
+import { Dialog, focusInPlace } from '../dialog.tsx'
 import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { isNeeded } from './figures.ts'
@@ -169,8 +169,9 @@ const Selected = ({
   const hasPantry = pantryOf(here, list.household_id) !== undefined
   const hasTicked = selected.some(isTicked)
   const leave = () => {
+    const focusAfter = focusInPlace()
     onDone()
-    setTimeout(focusSomewhere)
+    focusAfter()
   }
 
   return onTopOfPage(
