@@ -2,6 +2,28 @@ import type { Release } from '@grotti/shared'
 
 export const releases: Release[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-31',
+    notes: [
+      {
+        sv: 'När du planerar en lista bockar du inte av längre, du väljer. Tryck på rutan framför en eller flera varor, så visas längst ner vad du kan göra med dem: märka dem, lägga dem i skafferiet eller ta bort dem. Inget försvinner av sig självt. I butiken, när du har tryckt på ”Handla”, bockar du av som förut',
+        en: 'When you plan a list you no longer tick things off, you select them. Press the box in front of one or more things, and what you can do with them shows at the bottom: label them, put them in the pantry or remove them. Nothing goes away by itself. In the store, once you have pressed “Shop”, you tick off as before',
+      },
+      {
+        sv: 'Märk varor med etiketter, till exempel ”Behövs nu” och ”Om det finns”. De syns på raden både hemma och i butiken, och i ICA:s app syns de inte. Varje hushåll har sina egna etiketter, som de ansvariga ändrar på hushållets sida',
+        en: 'Mark things with labels, such as “Needed now” and “If found”. They show on the row both at home and in the store, but not in ICA’s app. Each household has its own labels, and those who run the household change them on its page',
+      },
+      {
+        sv: 'Tar du bort något du har valt kan du ångra det i tio sekunder',
+        en: 'When you remove what you have selected, you can undo it for ten seconds',
+      },
+      {
+        sv: 'Assistenter och andra appar kan märka varor och ändra hushållets etiketter',
+        en: 'Assistants and other apps can label things and change the labels of a household',
+      },
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-29',
     notes: [

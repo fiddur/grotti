@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +54,7 @@ import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.addedByDoer
 import io.github.fiddur.grotti.core.adderOn
+import io.github.fiddur.grotti.core.countWith
 import io.github.fiddur.grotti.core.figures
 import io.github.fiddur.grotti.core.intoNewSection
 import io.github.fiddur.grotti.core.intoSection
@@ -64,6 +67,7 @@ import io.github.fiddur.grotti.core.readQuantity
 import io.github.fiddur.grotti.core.reasons
 import io.github.fiddur.grotti.core.section
 import io.github.fiddur.grotti.core.showQuantities
+import io.github.fiddur.grotti.core.turnLabel
 import java.time.Instant
 
 @Composable
@@ -145,6 +149,7 @@ fun ItemScreen(
             Amount(item, showing, make)
             item.figures(open.things)?.let { WhatIsNeeded(it, item.reasons, showing, onThing) }
             ToSection(item, shown, isInStore = beganAt != null && shown.sections.isNotEmpty(), onSection)
+            Labels(item, shown, make)
             PlainButton(stringResource(R.string.merge), onMerge)
             Parts(item, open.me, showing)
             Comments(item.comments, stringResource(R.string.no_comments), open.me, now) { make { deleteComment(it) } }
@@ -167,6 +172,25 @@ private fun ToSection(item: Item, shown: ShownList, isInStore: Boolean, onSectio
                 style = Type.small,
                 color = colors.textSoft,
             )
+        }
+    }
+}
+
+@Composable
+private fun Labels(item: Item, shown: ShownList, make: Make) {
+    if (shown.labels.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.labels), Modifier.semantics { heading() }, style = Type.group)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            shownLabels(shown).forEach { label ->
+                key(label.id) {
+                    ChipToTurn(label.name, listOf(item).countWith(label) > 0) { make { turnLabel(listOf(item), label) } }
+                }
+            }
         }
     }
 }

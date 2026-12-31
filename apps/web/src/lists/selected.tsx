@@ -249,7 +249,11 @@ const TellOfRemoved = ({
   return onTopOfPage(
     <section class="sent-now" role="status" data-still="removed now">
       <Icon name="trash" />
-      <p class="grow">{say('things_removed', { count: removed.length, name: one.name })}</p>
+      <p class="grow">
+        {removed.length === 1
+          ? say('thing_removed', { name: one.name })
+          : say('things_removed', { count: removed.length })}
+      </p>
       {removed.some(isNeeded) ? null : (
         <button
           type="button"

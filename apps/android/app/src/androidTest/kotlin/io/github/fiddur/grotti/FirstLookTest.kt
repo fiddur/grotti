@@ -54,6 +54,9 @@ class FirstLookTest {
 
     private fun press(id: Int) = rule.onNodeWithText(say(id)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
+    /** Also what has just moved, which a finger would miss. */
+    private fun press(what: SemanticsMatcher) = rule.onNode(what).performSemanticsAction(SemanticsActions.OnClick)
+
     @Before
     fun startWithoutServer() = runBlocking { rule.activity.phone.leaveServer() }
 
@@ -87,7 +90,11 @@ class FirstLookTest {
         rule.onNodeWithText("Veckohandling").performScrollTo().performClick()
         waitFor("Dill")
         shoot("list")
+        press(hasText(say(R.string.shop)))
+        waitFor(say(R.string.done))
         ticksTheTopRowAndStaysThere()
+        press(hasText(say(R.string.done)))
+        waitFor(say(R.string.shop))
         rule.onNodeWithContentDescription(say(R.string.back)).performClick()
         waitFor("Veckohandling")
 
@@ -108,14 +115,16 @@ class FirstLookTest {
     private fun ticksTheTopRowAndStaysThere() {
         val rows = rule.onNode(hasScrollToIndexAction())
         rows.performScrollToIndex(0)
-        val tick = hasContentDescription(say(R.string.tick_off, "Dill"))
-        rule.onNode(tick).assertIsOff().performClick()
+        val tick = hasContentDescription(say(R.string.tick_off, "Dill"), substring = true)
+        rule.onNode(tick).assertIsOff()
+        press(tick)
         rule.waitUntilExactlyOneExists(hasText("Gul lök"))
         rule.waitUntil(20_000) { rule.onAllNodes(tick and isOff()).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Gul lök").assertIsDisplayed()
 
         rows.performScrollToNode(tick)
-        rule.onNode(tick).assertIsOn().performClick()
+        rule.onNode(tick).assertIsOn()
+        press(tick)
         rows.performScrollToIndex(0)
         rule.waitUntilExactlyOneExists(tick and isOff(), 20_000)
     }

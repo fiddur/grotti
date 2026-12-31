@@ -28,6 +28,8 @@ import io.github.fiddur.grotti.api.models.Member
 import io.github.fiddur.grotti.api.models.RefusalCode
 import io.github.fiddur.grotti.api.models.SetMemberRoleInput
 import io.github.fiddur.grotti.api.models.UpdateHouseholdInput
+import io.github.fiddur.grotti.core.labelsIn
+import io.github.fiddur.grotti.core.langNamed
 
 val Household.isRun: Boolean
     get() = role == HouseholdRole.RUNS
@@ -69,7 +71,7 @@ fun HouseholdTab(household: Household, myId: String?, lead: FromHome, onLeave: (
         Column {
             GroupName(stringResource(R.string.how_it_works))
             Rows(
-                listOf(
+                listOfNotNull(
                     {
                         val (count, rooms) = household.places.size to household.places.map { it.room }.distinct()
                         GoTo(
@@ -93,6 +95,14 @@ fun HouseholdTab(household: Household, myId: String?, lead: FromHome, onLeave: (
                             stringResource(R.string.store_order),
                             pluralStringResource(R.plurals.sections, household.sections.size, household.sections.size),
                         ) { onOpen(SettingsPage.StoreOrder(household.id)) }
+                    },
+                    household.labels?.let { labels ->
+                        {
+                            val names = labelsIn(langNamed(stringResource(R.string.language_tag)), labels).joinToString { it.name }
+                            GoTo(Icons.label, stringResource(R.string.labels), names.ifEmpty { stringResource(R.string.none_yet) }) {
+                                onOpen(SettingsPage.Labels(household.id))
+                            }
+                        }
                     },
                     {
                         GoTo(

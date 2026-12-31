@@ -154,7 +154,12 @@ private fun addedIn(deed: JsonObject): AddedItem {
 
 private fun itemDeedIn(deed: JsonObject): ItemDeed = when (val did = deed.text("did")) {
     "amount" -> ItemDeed.WriteAmount(deed.text("part_id"), deed.amount(), deed.maybe("unit"))
-    "details" -> ItemDeed.WriteDetails(deed.new("name"), deed.new("section_id"))
+    "details" -> ItemDeed.WriteDetails(
+        deed.new("name"),
+        deed.new("section_id"),
+        deed.new<List<String>>("add_labels")?.value.orEmpty(),
+        deed.new<List<String>>("remove_labels")?.value.orEmpty(),
+    )
     "ticked" -> ItemDeed.Tick
     "unticked" -> ItemDeed.Untick
     "put_off" -> ItemDeed.PutOff

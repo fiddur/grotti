@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Author
 import io.github.fiddur.grotti.api.models.Deed
+import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.Measures
 import io.github.fiddur.grotti.api.models.Section
@@ -23,10 +24,13 @@ import io.github.fiddur.grotti.core.InPantry
 import io.github.fiddur.grotti.core.KeptBetween
 import io.github.fiddur.grotti.core.LastChanged
 import io.github.fiddur.grotti.core.Showing
+import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.actingThrough
 import io.github.fiddur.grotti.core.instantOf
 import io.github.fiddur.grotti.core.isSamePersonAs
+import io.github.fiddur.grotti.core.labelsIn
 import io.github.fiddur.grotti.core.langNamed
+import io.github.fiddur.grotti.core.language
 import io.github.fiddur.grotti.core.lastChanged
 import io.github.fiddur.grotti.core.sectionsIn
 import io.github.fiddur.grotti.core.showQuantities
@@ -48,6 +52,10 @@ fun showing(measures: Measures?): Showing {
 @Composable
 fun shownSections(sections: List<Section>, listLang: Lang? = null): List<Section> =
     sectionsIn(listLang ?: langNamed(stringResource(R.string.language_tag)), sections)
+
+@Composable
+fun shownLabels(shown: ShownList): List<Label> =
+    labelsIn(shown.list.language ?: langNamed(stringResource(R.string.language_tag)), shown.labels)
 
 /** Half a bottle is one bottle in a language that only tells one from many. */
 private fun showingIn(tag: String, measures: Measures): Showing {

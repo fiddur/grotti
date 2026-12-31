@@ -37,7 +37,6 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-private const val JUST_LONGER = 700L
 private const val WAIT = 10L
 
 /** What a finger does that comes down before anything else has happened since the rows moved. */

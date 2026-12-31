@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fiddur.grotti.R
+import io.github.fiddur.grotti.core.Turns
 
 private val round = RoundedCornerShape(10.dp)
 
@@ -124,6 +127,26 @@ private fun BoxScope.Chip(name: String, isChosen: Boolean, said: String?, onChoo
         Box(Modifier.align(Alignment.TopEnd).background(colors.link, CircleShape).padding(2.dp)) {
             Drawing(Icons.check, size = 14.dp, tint = colors.surface)
         }
+    }
+}
+
+/** One of several that are on or off by themselves, which somebody else can turn as well. */
+@Composable
+fun ChipToTurn(name: String, isOn: Boolean, onTurn: () -> Unit) {
+    val turns = remember { Turns(SystemClock::elapsedRealtime) }.apply { shows(isOn) }
+
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (isOn) colors.chip else colors.surface)
+            .border(if (isOn) CHOSEN else 1.dp, if (isOn) colors.controlOn else colors.line, CircleShape)
+            .watchingTurns(turns)
+            .toggleable(isOn, role = Role.Checkbox) { if (turns.mayTurn()) onTurn() }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name, style = Type.strong)
     }
 }
 

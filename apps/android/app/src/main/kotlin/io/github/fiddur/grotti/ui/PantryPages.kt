@@ -31,8 +31,9 @@ sealed interface PantryPage {
     @Serializable
     data class AlwaysAtHome(val householdId: String) : PantryPage
 
+    /** What is ticked off, or only the things with [itemIds]. */
     @Serializable
-    data class PutAway(val listId: String) : PantryPage
+    data class PutAway(val listId: String, val itemIds: List<String> = emptyList()) : PantryPage
 
     @Serializable
     data class FindRecipe(val listId: String) : PantryPage
@@ -94,7 +95,10 @@ fun NavGraphBuilder.pantryPages(account: Account, waysFrom: (NavBackStackEntry) 
             ways.back,
         )
     }
-    page<PantryPage.PutAway> { PutAwayScreen(account, it.toRoute<PantryPage.PutAway>().listId, waysFrom(it).back) }
+    page<PantryPage.PutAway> {
+        val (listId, itemIds) = it.toRoute<PantryPage.PutAway>()
+        PutAwayScreen(account, listId, itemIds, waysFrom(it).back)
+    }
     page<PantryPage.FindRecipe> {
         val (listId) = it.toRoute<PantryPage.FindRecipe>()
         val ways = waysFrom(it)

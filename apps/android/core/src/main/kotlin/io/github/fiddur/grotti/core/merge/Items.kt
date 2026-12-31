@@ -35,6 +35,8 @@ sealed interface ItemDeed {
     data class WriteDetails(
         val name: NewValue<String>? = null,
         val sectionId: NewValue<String?>? = null,
+        val addLabels: List<String> = emptyList(),
+        val removeLabels: List<String> = emptyList(),
     ) : ItemDeed
     data object Tick : ItemDeed
     data object Untick : ItemDeed
@@ -102,9 +104,24 @@ private fun Item.withDetails(made: Made, deed: ItemDeed.WriteDetails): Item {
         ?.let { copy(name = it.value, nameHere = null, written = written + ("name" to made.at)) }
         ?: this
 
-    return deed.sectionId?.takeIf { before.mayWrite(made, "section_id", it.value, sectionId) }
+    val placed = deed.sectionId?.takeIf { before.mayWrite(made, "section_id", it.value, sectionId) }
         ?.let { named.copy(sectionId = it.value, written = named.written + ("section_id" to made.at)) }
         ?: named
+    val marked = deed.addLabels.fold(placed) { item, id -> item.withLabel(made, id, isMarked = true) }
+
+    return deed.removeLabels.fold(marked) { item, id -> item.withLabel(made, id, isMarked = false) }
+}
+
+/** Each label is a field of its own, so that two people can mark an item with one each. */
+private fun Item.withLabel(made: Made, id: String, isMarked: Boolean): Item {
+    val marked = labelIds.orEmpty()
+    val field = "label:$id"
+    if (!Fields(seq, written).mayWrite(made, field, isMarked, id in marked)) return this
+
+    return copy(
+        labelIds = if (isMarked) (marked - id + id).sorted() else marked - id,
+        written = written + (field to made.at),
+    )
 }
 
 private fun Item.withoutComment(id: String): Item {
@@ -168,6 +185,7 @@ private fun newItem(listId: String, made: Made, deed: AddedItem) = Item(
     name = deed.name,
     thingId = deed.thingId,
     sectionId = deed.sectionId,
+    labelIds = emptyList(),
     addedBy = made.by,
     addedAt = made.at,
     parts = emptyList(),

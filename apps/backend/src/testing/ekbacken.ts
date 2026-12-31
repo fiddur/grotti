@@ -311,6 +311,11 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
       })
       .run()
 
+  const mark = (item_id: string, name: string | undefined) => {
+    const label_id = name === undefined ? undefined : ekbacken.labels.get(name)
+    if (label_id !== undefined) db.insert(itemLabel).values({ item_id, label_id }).run()
+  }
+
   const fill = (list_id: string, wanted: Wanted[]) => {
     const household_id = db
       .select()
@@ -355,8 +360,7 @@ export const seedEkbacken = (deps: Pick<Deps, 'db' | 'now'>): Ekbacken => {
         })
         .run()
       for (const part of parts) addPart(id, part, added, minutes)
-      const label_id = marked === undefined ? undefined : ekbacken.labels.get(marked)
-      if (label_id !== undefined) db.insert(itemLabel).values({ item_id: id, label_id }).run()
+      mark(id, marked)
       for (const [index, one] of said.entries()) say({ item_id: id }, one, seqs[index + 1] ?? added)
       if (ticked !== undefined) {
         db.insert(itemTick)

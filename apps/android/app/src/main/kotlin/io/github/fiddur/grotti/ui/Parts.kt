@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -47,6 +48,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -192,14 +194,15 @@ fun MainAction(text: String, modifier: Modifier, onClick: () -> Unit) =
     }
 
 /**
- * A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard, and what is
- * in [greenTop] is green all the way up.
+ * A page on top of the others, no wider than is good to read. What is in [bottom] stays above the keyboard, and is green
+ * all the way down when [isGreenBottom]. What is in [greenTop] is green all the way up.
  */
 @Composable
 fun FullPage(
     modifier: Modifier = Modifier,
     bottom: (@Composable () -> Unit)? = null,
     greenTop: (@Composable () -> Unit)? = null,
+    isGreenBottom: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) =
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -211,17 +214,20 @@ fun FullPage(
             content = content,
         )
         if (bottom != null) {
+            if (isGreenBottom) LightBottom()
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(colors.surface)
+                    .background(if (isGreenBottom) colors.bar else colors.surface)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                HorizontalDivider(color = colors.line)
-                Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 12.dp, vertical = 10.dp)) { bottom() }
+                HorizontalDivider(color = if (isGreenBottom) colors.barLine else colors.line)
+                CompositionLocalProvider(LocalContentColor provides if (isGreenBottom) colors.barText else colors.text) {
+                    Box(Modifier.widthIn(max = 720.dp).padding(horizontal = 12.dp, vertical = 10.dp)) { bottom() }
+                }
             }
         }
     }

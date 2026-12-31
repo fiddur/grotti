@@ -49,6 +49,20 @@ fun LightClock() {
     }
 }
 
+/** The same for what the phone draws at the bottom of the screen. */
+@Composable
+fun LightBottom() {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+
+    DisposableEffect(window, view) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightNavigationBars = false
+        onDispose { bars.isAppearanceLightNavigationBars = before }
+    }
+}
+
 @Composable
 fun OutsidePage(headline: String, content: @Composable ColumnScope.() -> Unit) {
     LightClock()
