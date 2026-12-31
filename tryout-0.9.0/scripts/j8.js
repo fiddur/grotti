@@ -1,0 +1,10 @@
+const p=olle;const y=()=>p.evaluate(()=>Math.round(scrollY));
+await p.evaluate(async()=>{for(const n of (await (await fetch('/api/notices')).json()).notices)await fetch('/api/notices/'+n.id,{method:'DELETE'})});
+await p.setViewportSize({width:390,height:420});
+const hd=async w=>log(w,'scroll',await y(),'h1',await p.locator('main h1').first().innerText(),'path',await p.evaluate(()=>location.pathname.replace(/[0-9a-f-]{36}/g,'…')),'focus',await p.evaluate(()=>document.activeElement.tagName));
+const id=(await api(elin,'GET',`/api/households/${H}/pantry`)).b.things.find(t=>t.name==='Tmp vara i skafferiet').id;
+await p.goto('/pantry');await sleep(2500);await p.evaluate(()=>scrollTo(0,900));await sleep(300);
+await p.goto('/pantry/things/'+id);await sleep(1800);await p.evaluate(()=>scrollTo(0,9999));await sleep(500);await hd('thing');
+const m=p.locator('main button[aria-label*="Tmp vara"], main button[aria-label*="Mer"]').first();log(await m.getAttribute('aria-label'));await m.evaluate(e=>e.scrollIntoView());await sleep(800);await m.click();await sleep(700);await p.getByRole('button',{name:/^Ta bort/}).filter({visible:true}).first().click();await sleep(900);
+const d=p.locator('dialog[open]');log('dialogs',await d.count());if(await d.count()){await hd('dialog');await d.getByRole('button',{name:/^Ta bort/}).first().click();await sleep(1500)}await hd('removed');
+await p.setViewportSize({width:390,height:844});
