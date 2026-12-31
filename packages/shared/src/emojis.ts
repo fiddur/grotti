@@ -25,6 +25,10 @@ export const suggestedEmojis: readonly string[] = [
   '🐱',
 ]
 
-export const lastEmoji = (text: string): string | null => text.match(emojis)?.at(-1) ?? null
+export const emojiWritten = (text: string, before: string | null): string | null => {
+  const all = [...(text.match(emojis) ?? [])]
 
-export const isEmoji = (text: string): boolean => lastEmoji(text) === text
+  return all.findLast((emoji) => emoji !== before) ?? all[0] ?? null
+}
+
+export const isEmoji = (text: string): boolean => emojiWritten(text, null) === text

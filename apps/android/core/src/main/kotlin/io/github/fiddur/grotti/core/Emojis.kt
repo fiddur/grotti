@@ -11,5 +11,9 @@ private val emojis = Regex("$REGION$REGION|[0-9#*]\\uFE0F?\\u20E3|$DRESSED(?:\\u
 /** What a label can have with one press. The web has the same in packages/shared/src/emojis.ts. */
 val SUGGESTED_EMOJIS = listOf("❗", "⏰", "👀", "🍀", "❓", "⭐", "❤️", "💰", "🎉", "🎁", "🍽️", "🌱", "❄️", "👶", "🐶", "🐱")
 
-/** The one that was written last, without what stands around it. */
-fun lastEmoji(text: String): String? = emojis.findAll(text).lastOrNull()?.value
+/** The emoji that somebody has written, where [before] was. Without one before it is the last, and what stands around it is left out. */
+fun emojiWritten(text: String, before: String?): String? {
+    val all = emojis.findAll(text).map { it.value }.toList()
+
+    return all.findLast { it != before } ?: all.firstOrNull()
+}

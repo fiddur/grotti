@@ -28,6 +28,18 @@ const LIST = 'Saturday'
 
 const LONGER_THAN_ROWS_STAY = 5000
 
+const WIDTHS = [320, 340, 360, 375, 390, 412, 430, 600, 1280]
+
+const LONG_NAMES = [
+  'soap',
+  'toilet paper',
+  '2 packets red lentils',
+  '1 jar roasted red peppers',
+  '500 g organic chicken fillets',
+  '12 packets gluten free crispbread',
+  '3 bottles sparkling water with lemon and lime',
+]
+
 const act = async (page: Page, name: string) => {
   await untilStill(page)
   await page.getByRole('toolbar').getByRole('button', { name, exact: true }).click()
@@ -39,8 +51,22 @@ const tagged = (page: Page, name: string, label: string) =>
 const labelled = (page: Page, name: string, label: string) =>
   thing(page, name).getByRole('img', { name: label, exact: true })
 
-const heightOf = async (page: Page, name: string): Promise<number | undefined> =>
-  (await thing(page, name).boundingBox())?.height
+const heightsOf = async (page: Page): Promise<number[]> => {
+  const before = page.viewportSize()
+  const all: number[] = []
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(100)
+    all.push(
+      ...(await page
+        .locator('.thing')
+        .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)))),
+    )
+  }
+  if (before !== null) await page.setViewportSize(before)
+
+  return all
+}
 
 const selected = (page: Page): Promise<string[]> => page.locator('.thing.selected strong').allTextContents()
 
@@ -70,12 +96,9 @@ const labels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =>
   await shoot(page, 'list-label')
   await page.keyboard.press('Escape')
   ok((await selected(page)).length === 2, 'closing the labels leaves what is selected')
-  const before = await heightOf(page, 'eggs')
   await markWith(page, 'Needed now')
   for (const name of ['eggs', 'wine']) await labelled(olle.page, name, 'Needed now').waitFor()
   ok((await selected(page)).length === 0, 'several things get a label at once, and everyone sees it')
-  await labelled(page, 'eggs', 'Needed now').waitFor()
-  ok((await heightOf(page, 'eggs')) === before, 'a label with an emoji makes no row higher')
   await shoot(page, 'list-labelled')
 
   await select(page, 'eggs', 'capers')
@@ -94,6 +117,35 @@ const labels = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) =>
   await labelled(page, 'capers', 'If found').waitFor()
   ok(true, 'a thing gets a label on its own page too')
   await openList(olle.page, LIST)
+}
+
+const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
+  await page.goto('/')
+  await makeList(page, 'Long names')
+  await add(page, ...LONG_NAMES)
+  await openList(page, 'Long names')
+  const names = await page.locator('.thing strong').allTextContents()
+  const heights = async () => {
+    const atHome = await heightsOf(page)
+    await untilStill(page)
+    await shop(page)
+    const inStore = await heightsOf(page)
+    await untilStill(page)
+    await done(page)
+
+    return [...atHome, ...inStore].join()
+  }
+  const without = await heights()
+  for (const label of ['Needed now', 'If found']) {
+    await select(page, ...names)
+    await markWith(page, label)
+    for (const name of names) await labelled(page, name, label).waitFor()
+    ok((await heights()) === without, `“${label}” makes no row higher, on any phone`)
+  }
+  const wide = page.viewportSize()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await shoot(page, 'list-long-names')
+  if (wide !== null) await page.setViewportSize(wide)
 }
 
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
@@ -261,5 +313,6 @@ export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await goesToPantry(ok, elin, olle)
   await missesWhatMoved(ok, elin, olle)
   await othersShop(ok, elin, olle)
+  await takesNoRoom(ok, shoot, elin)
   await changesLabels(ok, shoot, elin, olle)
 }

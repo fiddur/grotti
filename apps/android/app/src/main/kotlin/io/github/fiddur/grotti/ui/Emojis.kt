@@ -18,52 +18,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.fiddur.grotti.R
-import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.core.SUGGESTED_EMOJIS
-import io.github.fiddur.grotti.core.lastEmoji
+import io.github.fiddur.grotti.core.emojiWritten
 
 private const val LONGEST_WRITTEN = 80
 
 private val shape = RoundedCornerShape(10.dp)
-
-/** The name of a thing and the emojis of its labels in one text, so that they follow its last word. The labels are read aloud. */
-@Composable
-fun NameWithLabels(name: String, labels: List<Label>, modifier: Modifier, color: Color, isCrossedOut: Boolean) {
-    val style = SpanStyle(textDecoration = if (isCrossedOut) TextDecoration.LineThrough else null)
-    val written = buildAnnotatedString {
-        withStyle(style) { append(name) }
-        labels.forEach { append(" ${it.emoji}") }
-    }
-    val said = (listOf(name) + labels.map { it.name }).joinToString()
-
-    Text(
-        written,
-        if (labels.isEmpty()) {
-            modifier
-        } else {
-            modifier.clearAndSetSemantics {
-                text = AnnotatedString(name)
-                contentDescription = said
-            }
-        },
-        color = color,
-        style = Type.strong,
-    )
-}
 
 /** A name with its emoji before it, which is only seen. */
 @Composable
@@ -74,7 +40,9 @@ fun WithEmoji(emoji: String?, modifier: Modifier = Modifier, name: @Composable (
     }
 
 @Composable
-fun EmojiChoice(emoji: String?, onChoose: (String?) -> Unit) =
+fun EmojiChoice(emoji: String?, onChoose: (String?) -> Unit) {
+    val other = emoji?.takeIf { it !in SUGGESTED_EMOJIS }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.emoji), style = Type.strong)
         FlowRow(
@@ -103,8 +71,8 @@ fun EmojiChoice(emoji: String?, onChoose: (String?) -> Unit) =
             }
         }
         Field(
-            emoji?.takeIf { it !in SUGGESTED_EMOJIS }.orEmpty(),
-            { onChoose(lastEmoji(it)) },
+            other.orEmpty(),
+            { text -> emojiWritten(text, other).let { if (it != other) onChoose(it) } },
             Modifier.widthIn(max = 200.dp),
             label = stringResource(R.string.other_emoji),
             longest = LONGEST_WRITTEN,
@@ -112,3 +80,4 @@ fun EmojiChoice(emoji: String?, onChoose: (String?) -> Unit) =
         )
         Hint(stringResource(R.string.emoji_text))
     }
+}

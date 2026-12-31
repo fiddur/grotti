@@ -438,7 +438,7 @@ nav a[aria-current] .count {
   border-top: 1px solid var(--line);
 }
 
-.thing > .grow:not(:has(.sub, .label-tag)) {
+.thing > .grow:not(.emojis-below, :has(.sub, .label-tag)) {
   padding-block: 10.8px;
 }
 
@@ -907,20 +907,34 @@ button.next-time:hover > .pill {
   min-width: 0;
 }
 
-.second-line:not(:has(.sub, .label-tag)) {
+.grow:not(.emojis-below) > .second-line:not(:has(.sub, .label-tag)) {
   display: none;
 }
 
-.second-line > .label-tag ~ .sub {
+.second-line > :is(.label-tag, .label-emojis) ~ .sub {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.label-emoji {
-  display: inline-block;
+.label-emojis {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  height: 19.6px;
   font-size: 16px;
-  line-height: 1.25;
+  line-height: 19.6px;
+}
+
+.name-line > .label-emojis {
+  width: 0;
+  height: 22.5px;
+  line-height: 22.5px;
+  vertical-align: top;
+}
+
+.name-line > .label-emojis > :first-child {
+  margin-inline-start: 5px;
 }
 
 .label-tag {
@@ -940,7 +954,7 @@ button.next-time:hover > .pill {
   white-space: nowrap;
 }
 
-.label-tag ~ .sub {
+:is(.label-tag, .label-emojis) ~ .sub {
   flex: 1 1000 0;
 }
 

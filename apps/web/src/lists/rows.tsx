@@ -2,7 +2,6 @@ import type { Item, Label, Tick } from '@grotti/shared'
 import type { ComponentChildren } from 'preact'
 
 import { adderOf, labelsOf, labelsOn, sectionsOn } from '@grotti/shared'
-import { Fragment } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -15,6 +14,7 @@ import { Icon } from '../icons.tsx'
 import { pantryOf } from '../pantry/words.ts'
 import { boughtText, figuresIn, figuresOf, isNeeded, reasonsOf } from './figures.ts'
 import { isForNextTime, isPutOff, lastPutOff } from './later.ts'
+import { NameLines } from './name-lines.tsx'
 import { NextTime } from './next-time.tsx'
 import { isOutOfTheWay } from './places.ts'
 import { Select, TickOff } from './tick-off.tsx'
@@ -141,27 +141,6 @@ const Sub = ({ here, shown, item, inColumns, began_at }: InRow) => {
 
 const labelsShown = ({ lang }: Here, { list, labels }: ShownList, item: Item): Label[] =>
   labelsOf(item, labelsOn(list, labels, lang))
-
-const Tags = ({ labels }: { labels: readonly Label[] }) =>
-  labels.map(({ id, name, emoji }) =>
-    emoji === null ? (
-      <span key={id} class="label-tag">
-        {name}
-      </span>
-    ) : null,
-  )
-
-const Emojis = ({ labels }: { labels: readonly Label[] }) =>
-  labels.map(({ id, name, emoji }) =>
-    emoji === null ? null : (
-      <Fragment key={id}>
-        {' '}
-        <span class="label-emoji" role="img" aria-label={name}>
-          {emoji}
-        </span>
-      </Fragment>
-    ),
-  )
 
 const homeTexts = {
   known: '',
@@ -303,18 +282,11 @@ const Row = ({
           onHold={() => onHold(item.id)}
         />
       )}
-      <div class="grow">
-        <span class="name-line">
-          <strong>{item.name}</strong>
-          <Emojis labels={labels} />
-        </span>
-        {place === 'left_for_later' ? null : (
-          <div class="second-line">
-            <Tags labels={labels} />
-            <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
-          </div>
+      <NameLines name={item.name} labels={labels}>
+        {place === 'left_for_later' ? undefined : (
+          <Sub here={here} shown={shown} item={item} inColumns={inColumns} began_at={began_at} />
         )}
-      </div>
+      </NameLines>
       {inColumns ? null : <Reasons item={item} />}
       {place === 'planned' ? <Planned here={here} shown={shown} item={item} began_at={began_at} /> : null}
       {inColumns && !ticked && !item.enough ? <Figures here={here} shown={shown} item={item} /> : null}

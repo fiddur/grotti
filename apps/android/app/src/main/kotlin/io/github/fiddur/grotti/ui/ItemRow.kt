@@ -321,10 +321,7 @@ private fun HowMuch(amount: String) {
     )
 }
 
-/**
- * The name and the amount, with room for a line under them from the start, since what is ticked gets one. A label is an emoji
- * beside the name, or its name on that line when it has none, so that it makes no row higher.
- */
+/** A label is an emoji beside the name, or its name on the line below when it has none. Neither makes a row higher. */
 @Composable
 private fun NameAndMore(
     modifier: Modifier,
@@ -340,28 +337,26 @@ private fun NameAndMore(
     val lineItWouldHave = with(LocalDensity.current) { Type.small.lineHeight.toDp() }
     val (withEmoji, tags) = labels.partition { it.emoji != null }
     val hasMarks = mark != null || tags.isNotEmpty()
-    val room = if (below == null && recipes.isEmpty() && !hasMarks) lineItWouldHave / 2 else 0.dp
     val marks: @Composable () -> Unit = {
         if (mark != null) Box(Modifier.width(IntrinsicSize.Max)) { mark() }
         tags.forEach { LabelTag(it.name) }
     }
 
-    Column(modifier.padding(vertical = room)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            NameWithLabels(item.name, withEmoji, Modifier.weight(1f), if (isSoft) colors.textSoft else colors.text, item.isTicked)
-            HowMuch(amount)
-        }
-        if (below != null || (hasMarks && recipes.isEmpty())) {
-            Row(
-                Modifier.heightIn(min = lineItWouldHave),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                marks()
-                if (below != null) Small(below.text, below.icon, if (tags.isEmpty()) below.lines else 1, below.said)
+    NameLines(modifier, item.name, isSoft, item.isTicked, withEmoji, { HowMuch(amount) }) {
+        if (below == null && recipes.isEmpty() && !hasMarks) return@NameLines
+        Column {
+            if (below != null || recipes.isEmpty()) {
+                Row(
+                    Modifier.heightIn(min = lineItWouldHave),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    marks()
+                    if (below != null) Small(below.text, below.icon, if (tags.isEmpty()) below.lines else 1, below.said)
+                }
             }
+            if (recipes.isNotEmpty()) Recipes(recipes, chip, marks.takeIf { below == null })
         }
-        if (recipes.isNotEmpty()) Recipes(recipes, chip, marks.takeIf { below == null })
     }
 }
 

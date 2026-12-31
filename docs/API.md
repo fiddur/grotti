@@ -260,7 +260,7 @@ it change them with `set_labels`. They come as `labels` with the household and w
 them in. A list without a household has none.
 
 Each label has a name and may have an `emoji`, exactly one. On a row the apps show the emoji beside the name of the thing, or
-the name of the label when it has none. Give both for each label in `set_labels`, with `null` for no emoji.
+the name of the label under it when it has none. Give both for each label in `set_labels`, with `null` for no emoji.
 
 `label_ids` in an item says which it has. Mark it with `update_item`: `add_labels` and `remove_labels` take ids, and what is
 not named there stays as it is. Everyone who sees the list may do it, guests too. The first two are shown to each person in

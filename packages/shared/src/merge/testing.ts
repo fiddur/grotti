@@ -178,7 +178,14 @@ export const SameThingCasesSchema = z.strictObject({
 
 export const EmojiCasesSchema = z.strictObject({
   suggested: z.array(z.string()),
-  last: z.array(z.strictObject({ about: z.string(), written: z.string(), emoji: z.string().nullable() })),
+  written: z.array(
+    z.strictObject({
+      about: z.string(),
+      before: z.string().nullable(),
+      written: z.string(),
+      emoji: z.string().nullable(),
+    }),
+  ),
 })
 
 export const SpotCasesSchema = z.array(

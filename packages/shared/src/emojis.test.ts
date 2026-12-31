@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import cases from '../../../amount-cases/emojis.json' with { type: 'json' }
-import { isEmoji, lastEmoji, suggestedEmojis } from './emojis.ts'
+import { emojiWritten, isEmoji, suggestedEmojis } from './emojis.ts'
 import { usualEmojis } from './labels.ts'
 import { EmojiCasesSchema } from './merge/testing.ts'
 
-const { suggested, last } = EmojiCasesSchema.parse(cases)
+const { suggested, written: all } = EmojiCasesSchema.parse(cases)
 
 describe('the cases for emojis', () => {
-  it.each(last)('$about', ({ written, emoji }) => {
-    expect(lastEmoji(written)).toBe(emoji)
+  it.each(all)('$about', ({ before, written, emoji }) => {
+    expect(emojiWritten(written, before)).toBe(emoji)
     if (emoji !== null) expect(isEmoji(emoji)).toBe(true)
     expect(isEmoji(written)).toBe(written === emoji)
   })

@@ -1,6 +1,6 @@
 import type { Say } from '@grotti/shared'
 
-import { lastEmoji, suggestedEmojis } from '@grotti/shared'
+import { emojiWritten, suggestedEmojis } from '@grotti/shared'
 import { useId } from 'preact/hooks'
 
 export const EmojiChoice = ({
@@ -13,7 +13,7 @@ export const EmojiChoice = ({
   onChosen: (emoji: string | null) => void
 }) => {
   const id = useId()
-  const isSuggested = emoji !== null && suggestedEmojis.includes(emoji)
+  const other = emoji === null || suggestedEmojis.includes(emoji) ? null : emoji
 
   return (
     <div class="field">
@@ -33,13 +33,13 @@ export const EmojiChoice = ({
       <label class="other-emoji">
         {say('other_emoji')}
         <input
-          value={emoji === null || isSuggested ? '' : emoji}
+          value={other ?? ''}
           maxLength={80}
           autocomplete="off"
           onInput={({ currentTarget }) => {
-            const written = lastEmoji(currentTarget.value)
+            const written = emojiWritten(currentTarget.value, other)
             currentTarget.value = written ?? ''
-            onChosen(written)
+            if (written !== other) onChosen(written)
           }}
         />
       </label>

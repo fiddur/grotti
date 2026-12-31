@@ -17,81 +17,126 @@
     "🐶",
     "🐱"
   ],
-  "last": [
+  "written": [
     {
       "about": "one emoji",
+      "before": null,
       "written": "❗",
       "emoji": "❗"
     },
     {
       "about": "one with a picture selector",
+      "before": null,
       "written": "❤️",
       "emoji": "❤️"
     },
     {
       "about": "nothing",
+      "before": null,
       "written": "",
       "emoji": null
     },
     {
       "about": "only letters",
+      "before": null,
       "written": "Snart",
       "emoji": null
     },
     {
       "about": "figures are no emoji",
+      "before": null,
       "written": "12",
       "emoji": null
     },
     {
       "about": "the one that was written last",
+      "before": null,
       "written": "❗👀",
       "emoji": "👀"
     },
     {
       "about": "the emoji among letters",
+      "before": null,
       "written": "Rea 💰!",
       "emoji": "💰"
     },
     {
       "about": "a flag is one",
+      "before": null,
       "written": "🇸🇪",
       "emoji": "🇸🇪"
     },
     {
       "about": "the last of two flags",
+      "before": null,
       "written": "🇸🇪🇳🇴",
       "emoji": "🇳🇴"
     },
     {
       "about": "a flag with tags is one",
+      "before": null,
       "written": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
       "emoji": "🏴󠁧󠁢󠁳󠁣󠁴󠁿"
     },
     {
       "about": "a figure on a key is one",
+      "before": null,
       "written": "1️⃣",
       "emoji": "1️⃣"
     },
     {
       "about": "a color of skin goes with the hand",
+      "before": null,
       "written": "👍🏽",
       "emoji": "👍🏽"
     },
     {
       "about": "a family is one",
+      "before": null,
       "written": "👨‍👩‍👧",
       "emoji": "👨‍👩‍👧"
     },
     {
       "about": "several joined with a selector are one",
+      "before": null,
       "written": "❤️‍🔥",
       "emoji": "❤️‍🔥"
     },
     {
       "about": "the last after a family",
+      "before": null,
       "written": "👨‍👩‍👧🍀",
       "emoji": "🍀"
+    },
+    {
+      "about": "a new one after the one that was there",
+      "before": "🦊",
+      "written": "🦊🎈",
+      "emoji": "🎈"
+    },
+    {
+      "about": "a new one before the one that was there",
+      "before": "🦊",
+      "written": "🎈🦊",
+      "emoji": "🎈"
+    },
+    {
+      "about": "the same one once more",
+      "before": "🦊",
+      "written": "🦊🦊",
+      "emoji": "🦊"
+    },
+    {
+      "about": "letters beside the one that was there",
+      "before": "🦊",
+      "written": "f🦊",
+      "emoji": "🦊"
+    },
+    {
+      "about": "nothing where one was",
+      "before": "🦊",
+      "written": "",
+      "emoji": null
     }
   ]
 }
