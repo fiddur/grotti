@@ -170,7 +170,7 @@ fun ListScreen(
     )
     val card = if (shown == null || !shown.hasRead) null else cartCard(shown, beganAt)
     val turn = turningShopping(open, listId, make)
-    val selection = selecting(open, make, onPutAway, onLabels)
+    val selection = selecting(account, open, make, onPutAway, onLabels)
     val selected = selection.bar
     val putAwayTicked = { onPutAway(emptyList()) }
 

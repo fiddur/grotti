@@ -16,6 +16,7 @@ import io.github.fiddur.grotti.core.LocalCopy
 import io.github.fiddur.grotti.core.Overview
 import io.github.fiddur.grotti.core.PhoneLink
 import io.github.fiddur.grotti.core.Pictures
+import io.github.fiddur.grotti.core.Removed
 import io.github.fiddur.grotti.core.ServerClock
 import io.github.fiddur.grotti.core.ServerState
 import io.github.fiddur.grotti.core.SignInAnswer
@@ -118,6 +119,9 @@ class Account(
     @Volatile
     var overview: Overview? = null
         private set
+
+    /** What was removed last, which every page of its list offers to bring back for a while. */
+    val removed = MutableStateFlow<Removed?>(null)
 
     /** When it was first told that there is no connection, which every page tells of. By the clock that never stops. */
     var cutOffAt: Long? = null

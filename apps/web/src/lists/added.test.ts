@@ -191,6 +191,13 @@ describe('what others add while someone shops', () => {
     }
   })
 
+  it('is what somebody else brings back after it was removed, not what the person brings back', () => {
+    const back = (by: Author, added_by: Author) => later(added('eggs', added_by), 3, by, { did: 'kept' })
+    expect(told(follow([milk], [milk, back(me, olle)]))).toEqual([])
+    expect(told(follow([milk], [milk, back(maja, me)]))).toEqual(['Maja eggs'])
+    expect(told(follow([milk], [later(milk, 3, maja, { did: 'kept' })]))).toEqual([])
+  })
+
   it('is what an app needs more of, when it was in the cart', () => {
     const app = { ...me, through: 'Byggvir' }
     const needs = { did: 'needs' as const, parts: [], drops: [], needs_more: true }

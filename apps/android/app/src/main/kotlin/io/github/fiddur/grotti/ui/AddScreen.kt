@@ -306,7 +306,7 @@ fun AddScreen(
         }
     }
 
-    val selection = selecting(open, make, onPutAway, onLabels)
+    val selection = selecting(account, open, make, onPutAway, onLabels)
     val covered = remember { Covered() }
     val lying = remember { Lying(SystemClock::elapsedRealtime) }
 

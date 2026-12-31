@@ -1,4 +1,4 @@
-import type { Author, Item, Touch } from '@grotti/shared'
+import type { Author, Deed, Item, Touch } from '@grotti/shared'
 
 import { adderOf, doerOf } from '@grotti/shared'
 
@@ -24,7 +24,9 @@ export interface AddedMeanwhile {
 
 const idsOf = ({ id, also_ids }: Item): string[] => [id, ...also_ids]
 
-const isAdding = ({ did }: Touch): boolean => did === 'added' || did === 'needs'
+const adding: readonly Deed[] = ['added', 'needs', 'kept']
+
+const isAdding = ({ did }: Touch): boolean => adding.includes(did)
 
 const newestAfter = <Known extends { seq: number }>(seen: number, all: Known[]): Known[] =>
   all.filter(({ seq }) => seq > seen).toSorted((one, other) => other.seq - one.seq)

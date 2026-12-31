@@ -1,6 +1,8 @@
 package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.ItemPart
+import io.github.fiddur.grotti.api.models.ItemPartKind
 import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.api.models.Lang
 import io.github.fiddur.grotti.api.models.ShoppingList
@@ -73,6 +75,14 @@ class SelectingTest {
         assertEquals(listOf("now"), labelled()["milk"])
         assertEquals(setOf("milk", "butter", "eggs"), shown().items.map { it.id }.toSet())
         assertEquals(emptyList(), shown().items.filter { it.kept != null })
+    }
+
+    @Test
+    fun `cannot bring back what an app needs`() {
+        val part = ItemPart("part", 1, ItemPartKind.NEED, elin, NOON, amount = null, unit = null, label = null, url = null)
+        val removed = listOf(items("milk").single().copy(parts = listOf(part)), items("eggs").single()).removedAt(5)
+
+        assertEquals(Removed("week", 2, "milk", listOf("eggs"), 5), removed)
     }
 
     @Test

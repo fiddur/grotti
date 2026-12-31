@@ -25,6 +25,11 @@ fun Lists.turnLabel(items: List<Item>, label: Label) {
 
 fun Lists.remove(items: List<Item>) = items.forEach { remove(it.listId, it.id) }
 
+/** What was removed from a list [at] a time, of which [back] can be brought back. */
+data class Removed(val listId: String, val count: Int, val name: String, val back: List<String>, val at: Long)
+
+fun List<Item>.removedAt(at: Long) = Removed(first().listId, size, first().name, filterNot { it.isNeeded }.map { it.id }, at)
+
 /** Brings back what has just been removed, as it was. */
 fun Lists.regretRemoving(itemIds: List<String>) = itemIds.forEach { resolveKept(it, keep = true) }
 

@@ -2,7 +2,7 @@ import type { Item, Label } from '@grotti/shared'
 
 import { hasId } from '@grotti/shared'
 import { useLocation } from 'preact-iso'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { Making } from '../copy/waiting.ts'
 
@@ -94,7 +94,7 @@ export const useSelecting = (items: readonly Item[], began_at: string | undefine
     began.current = began_at
   }, [began_at])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (ids.length === 0) return undefined
     const leave = ({ key }: KeyboardEvent) => {
       if (key === 'Escape' && document.querySelector('dialog[open]') === null) selectNone()

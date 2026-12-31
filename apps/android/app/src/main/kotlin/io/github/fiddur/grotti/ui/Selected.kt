@@ -42,28 +42,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.fiddur.grotti.Account
 import io.github.fiddur.grotti.R
 import io.github.fiddur.grotti.api.models.Item
 import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.core.ShownList
 import io.github.fiddur.grotti.core.countWith
-import io.github.fiddur.grotti.core.isNeeded
 import io.github.fiddur.grotti.core.isTicked
 import io.github.fiddur.grotti.core.putBack
 import io.github.fiddur.grotti.core.regretRemoving
 import io.github.fiddur.grotti.core.remove
+import io.github.fiddur.grotti.core.removedAt
 import io.github.fiddur.grotti.core.selected
 import io.github.fiddur.grotti.core.turnLabel
 import io.github.fiddur.grotti.core.turned
 import kotlinx.coroutines.delay
-import java.io.Serializable
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val UNDO_FOR = 10.seconds
-
-/** What was removed [at] a time, of which [back] can be brought back. It is kept when the phone is turned or another page opened. */
-private data class Removed(val count: Int, val name: String, val back: List<String>, val at: Long) : Serializable
 
 /**
  * What someone has selected on a list at home, and what they can do with it. [bar] takes the place of what is at the bottom
@@ -77,10 +75,16 @@ class Selection(val rows: Selecting, val bar: (@Composable () -> Unit)?, val tol
 private val OpenList.mayChangeLabels get() = household?.isRun == true && household.labels != null
 
 @Composable
-fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> Unit, onLabels: (householdId: String) -> Unit): Selection {
+fun selecting(
+    account: Account,
+    open: OpenList,
+    make: Make,
+    onPutAway: (itemIds: List<String>) -> Unit,
+    onLabels: (householdId: String) -> Unit,
+): Selection {
     var ids by rememberSaveable(open.beganAt) { mutableStateOf(emptyList<String>()) }
     var isLabelling by rememberSaveable(open.beganAt) { mutableStateOf(false) }
-    var removed by rememberSaveable { mutableStateOf<Removed?>(null) }
+    val removed by account.removed.collectAsStateWithLifecycle()
     var acts by remember { mutableIntStateOf(0) }
     var closed by remember { mutableIntStateOf(0) }
     val shown = open.shown?.takeIf { open.beganAt == null }
@@ -93,14 +97,16 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
 
     BackHandler(items.isNotEmpty(), selectNone)
     LaunchedEffect(removed) {
-        removed?.let { delay(UNDO_FOR - (SystemClock.elapsedRealtime() - it.at).milliseconds) }
-        removed = null
+        removed?.let {
+            delay(UNDO_FOR - (SystemClock.elapsedRealtime() - it.at).milliseconds)
+            account.removed.compareAndSet(it, null)
+        }
     }
 
-    val told = removed?.let { gone ->
+    val told = removed?.takeIf { it.listId == open.shown?.list?.id }?.let { gone ->
         val undo: () -> Unit = {
             make { regretRemoving(gone.back) }
-            removed = null
+            account.removed.value = null
             acts++
         }
         Message("removed", isLate = true) {
@@ -110,7 +116,7 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
                 else pluralStringResource(R.plurals.things_removed, gone.count, gone.count),
                 stringResource(R.string.undo_remove).takeIf { gone.back.isNotEmpty() },
                 undo,
-                onClose = { removed = null },
+                onClose = { account.removed.value = null },
                 about = stringResource(R.string.removed_for_good).takeIf { gone.back.size < gone.count },
             )
         }
@@ -146,7 +152,7 @@ fun selecting(open: OpenList, make: Make, onPutAway: (itemIds: List<String>) -> 
     }
     val remove = Act(Icons.trash, stringResource(R.string.remove)) {
         make { remove(items) }
-        removed = Removed(items.size, items.first().name, items.filterNot { it.isNeeded }.map { it.id }, SystemClock.elapsedRealtime())
+        account.removed.value = items.removedAt(SystemClock.elapsedRealtime())
         selectNone()
         acts++
     }
