@@ -5,7 +5,7 @@ import { named } from './named.ts'
 
 export const HouseholdRoleSchema = named(
   'HouseholdRole',
-  'runs: may also change people, places, store order and what is always at home',
+  'runs: may also change people, places, store order, labels and what is always at home',
   z.enum(['runs', 'member']),
 )
 
@@ -33,6 +33,14 @@ export const SectionSchema = named(
   z.object({ id: z.string(), name: z.string() }),
 )
 
+export const LabelSchema = named(
+  'Label',
+  'What a household marks things on its lists with, such as “Needed now”',
+  z.object({ id: z.string(), name: z.string() }),
+)
+
+export const LabelsSchema = z.array(LabelSchema).optional()
+
 export const MemberSchema = named(
   'Member',
   'Someone in a household',
@@ -59,7 +67,7 @@ export const HouseholdsSchema = named(
 
 export const HouseholdSchema = named(
   'Household',
-  'A household with its people, its storage places and the order of its store',
+  'A household with its people, its storage places, the order of its store and its labels',
   z.object({
     id: z.string(),
     name: z.string(),
@@ -68,6 +76,7 @@ export const HouseholdSchema = named(
     members: z.array(MemberSchema),
     places: z.array(PlaceSchema),
     sections: z.array(SectionSchema).describe('In the order you walk through the store'),
+    labels: LabelsSchema.describe('What its things on lists can be marked with, in the order they are shown'),
   }),
 )
 

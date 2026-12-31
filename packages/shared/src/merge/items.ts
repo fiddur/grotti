@@ -37,7 +37,13 @@ interface NextTimeDeed {
 export type ItemDeed =
   | NextTimeDeed
   | { did: 'amount'; part_id: string; amount: number | null; unit: string | null }
-  | { did: 'details'; name?: string; section_id?: string | null }
+  | {
+      did: 'details'
+      name?: string
+      section_id?: string | null
+      add_labels?: readonly string[]
+      remove_labels?: readonly string[]
+    }
   | { did: 'ticked' | 'unticked' | 'kept' | 'removed' | 'cleared' | 'put_away' }
   | { did: 'commented'; comment_id: string; text: string }
   | { did: 'comment_deleted'; comment_id: string }
@@ -47,6 +53,12 @@ export type ItemDeed =
 export type ItemWrite = { item_id?: never; deed: AddedItem } | { item_id: string; deed: ItemDeed }
 
 export type ItemChange = ItemWrite & { list_id: string }
+
+const LABEL = 'label:'
+
+const labelField = (id: string): string => `${LABEL}${id}`
+
+export const isLabelField = (field: string): boolean => field.startsWith(LABEL)
 
 const withoutKnownTicks = (item: Item, made: Made & { did?: Deed }): Item => ({
   ...item,
@@ -103,15 +115,35 @@ const setAmount = (item: Item, made: Made, { part_id, amount, unit }: ItemDeed &
 
 const withoutNameHere = ({ name_here: _, ...item }: Item): Item => item
 
-const write = (item: Item, made: Made, { name, section_id }: ItemDeed & { did: 'details' }): Item => {
+const mark = (item: Item, made: Made, id: string, isMarked: boolean): Item => {
+  const { label_ids = [] } = item
+  const field = labelField(id)
+  if (!mayWrite(item, made, field, isMarked, label_ids.includes(id))) return item
+  const others = label_ids.filter((one) => one !== id)
+
+  return {
+    ...item,
+    label_ids: isMarked ? [...others, id].toSorted() : others,
+    written: { ...item.written, [field]: made.at },
+  }
+}
+
+const write = (item: Item, made: Made, deed: ItemDeed & { did: 'details' }): Item => {
+  const { name, section_id, add_labels = [], remove_labels = [] } = deed
   const named =
     name !== undefined && mayWrite(item, made, 'name', name, item.name)
       ? { ...withoutNameHere(item), name, written: { ...item.written, name: made.at } }
       : item
 
-  return section_id !== undefined && mayWrite(item, made, 'section_id', section_id, item.section_id)
-    ? { ...named, section_id, written: { ...named.written, section_id: made.at } }
-    : named
+  const placed =
+    section_id !== undefined && mayWrite(item, made, 'section_id', section_id, item.section_id)
+      ? { ...named, section_id, written: { ...named.written, section_id: made.at } }
+      : named
+
+  return [
+    ...add_labels.map((id) => ({ id, on: true })),
+    ...remove_labels.map((id) => ({ id, on: false })),
+  ].reduce((one, { id, on }) => mark(one, made, id, on), placed)
 }
 
 export const withComment = (
@@ -199,6 +231,7 @@ const newItem = (list_id: string, made: Made, { id, name, thing_id, section_id }
   name,
   thing_id,
   section_id,
+  label_ids: [],
   added_by: made.by,
   added_at: made.at,
   parts: [],

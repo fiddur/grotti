@@ -16,6 +16,12 @@ const SectionInputSchema = named(
   z.object({ id: IdSchema.optional(), name: NameSchema }),
 )
 
+const LabelInputSchema = named(
+  'LabelInput',
+  'A label. Without an id it is a new one',
+  z.object({ id: IdSchema.optional(), name: z.string().trim().min(1).max(40) }),
+)
+
 export const households = area({
   list_households: {
     method: 'GET',
@@ -29,7 +35,8 @@ export const households = area({
   create_household: {
     method: 'POST',
     path: '/api/households',
-    about: 'Start a household. The person then runs it. It gets the usual sections of a store.',
+    about:
+      'Start a household. The person then runs it. It gets the usual sections of a store, and two labels to start with.',
     needs: { all: ['households:write'] },
     reads: false,
     input: z.object({ name: NameSchema }),
@@ -38,7 +45,7 @@ export const households = area({
   get_household: {
     method: 'GET',
     path: '/api/households/{household_id}',
-    about: 'A household: its people, storage places and store order.',
+    about: 'A household: its people, storage places, store order and labels.',
     needs: { one_of: ['pantry:read', 'households:write'] },
     reads: true,
     input: z.object({ household_id: IdSchema }),
@@ -107,6 +114,26 @@ export const households = area({
         .optional()
         .describe(
           'The sections as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed',
+        ),
+    }),
+    output: HouseholdSchema,
+  },
+  set_labels: {
+    method: 'PUT',
+    path: '/api/households/{household_id}/labels',
+    about:
+      'Set the labels that things on the household’s lists can be marked with, in the order they are shown. Send all of them: one that is left out is removed, also from the things that have it. For those who run the household.',
+    needs: { all: ['households:write'] },
+    reads: false,
+    input: z.object({
+      household_id: IdSchema,
+      labels: z.array(LabelInputSchema).max(30),
+      before: z
+        .array(LabelInputSchema)
+        .max(30)
+        .optional()
+        .describe(
+          'The labels as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed',
         ),
     }),
     output: HouseholdSchema,

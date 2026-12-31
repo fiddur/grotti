@@ -133,6 +133,10 @@ export const ItemSchema = named(
         'What it is in the household’s pantry. Always null for guests, and for apps that may not see the pantry',
       ),
     section_id: z.string().nullable(),
+    label_ids: z
+      .array(z.string())
+      .optional()
+      .describe('The labels it is marked with. The list has their names, and the order to show them in'),
     added_by: AuthorSchema,
     added_at: TimeSchema,
     parts: z.array(ItemPartSchema),

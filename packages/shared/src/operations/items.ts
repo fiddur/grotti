@@ -9,6 +9,8 @@ import { area } from './define.ts'
 
 const item = { list_id: IdSchema, item_id: IdSchema }
 
+const LabelIdsSchema = z.array(IdSchema).max(100)
+
 const NeedSchema = named(
   'Need',
   'Something another app needs on a list',
@@ -69,7 +71,7 @@ export const items = area({
     method: 'PATCH',
     path: '/api/lists/{list_id}/items/{item_id}',
     about:
-      'Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.',
+      'Change the name of an item, the section of the store it is in, or its labels. The section can be a new one, with section_name. The labels are those of the household, which come with the list. Labels that are not named stay as they are.',
     needs: { all: ['lists:write'] },
     reads: false,
     input: z.object({
@@ -79,6 +81,8 @@ export const items = area({
       section_name: NameSchema.optional().describe(
         'The section by its name, instead of section_id. If the household has none with that name, it is made and comes last in the store. Making one is for those who run the household, and needs the right households:write too',
       ),
+      add_labels: LabelIdsSchema.optional().describe('Ids of labels to mark it with'),
+      remove_labels: LabelIdsSchema.optional().describe('Ids of labels to take off'),
       ...sent,
     }),
     output: WrittenSchema,

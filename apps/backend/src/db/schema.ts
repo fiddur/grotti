@@ -182,6 +182,19 @@ export const section = sqliteTable(
   (table) => [index('section_household_idx').on(table.household_id, table.position)],
 )
 
+export const label = sqliteTable(
+  'label',
+  {
+    id: text('id').primaryKey(),
+    household_id: text('household_id')
+      .notNull()
+      .references(() => household.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    position: integer('position').notNull(),
+  },
+  (table) => [index('label_household_idx').on(table.household_id, table.position)],
+)
+
 export const list = sqliteTable(
   'list',
   {
@@ -632,6 +645,22 @@ export const itemNextTime = sqliteTable(
     seq: integer('seq').notNull(),
   },
   (table) => [primaryKey({ columns: [table.item_id, table.by] })],
+)
+
+export const itemLabel = sqliteTable(
+  'item_label',
+  {
+    item_id: text('item_id')
+      .notNull()
+      .references(() => item.id, { onDelete: 'cascade' }),
+    label_id: text('label_id')
+      .notNull()
+      .references(() => label.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.item_id, table.label_id] }),
+    index('item_label_label_idx').on(table.label_id),
+  ],
 )
 
 export const touch = sqliteTable(

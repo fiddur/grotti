@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { listLangs } from '../lang.ts'
 import { AuthorSchema, PersonSchema, QuantitySchema, SeqSchema, TimeSchema } from './common.ts'
-import { HouseholdSchema, SectionSchema } from './households.ts'
+import { HouseholdSchema, LabelsSchema, SectionSchema } from './households.ts'
 import { IcaLinkStateSchema } from './ica.ts'
 import { DeedSchema, ItemSchema, KeptSchema, StockLevelSchema, ThingSchema } from './items.ts'
 import { named } from './named.ts'
@@ -98,6 +98,9 @@ export const ShoppingListSchema = named(
   z.object({
     list: ListSummarySchema,
     sections: z.array(SectionSchema).describe('In the order you walk through the store'),
+    labels: LabelsSchema.describe(
+      'What things on the list can be marked with, in the order they are shown. Empty for a list without a household',
+    ),
     items: z.array(ItemSchema),
     seen: SeqSchema.describe('The last change number that this answer includes'),
   }),

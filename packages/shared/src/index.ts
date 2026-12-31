@@ -1,5 +1,6 @@
 export * from './amounts.ts'
 export * from './names.ts'
+export * from './labels.ts'
 export * from './lang.ts'
 export * from './refusals.ts'
 export * from './compared.ts'

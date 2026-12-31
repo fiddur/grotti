@@ -2,7 +2,9 @@ import type { Author, Item, LangName, Made, Purchase, Stock, Thing, Tick } from 
 
 import {
   addUp,
+  compareTimes,
   emptied,
+  isLabelField,
   isThere,
   joinedParts,
   langNameField,
@@ -52,12 +54,30 @@ export const onListOfBoth = ({ one, other }: Sides<Item>): OnList => {
 const idsOfBoth = ({ one, other }: Sides<Item | Thing>): string[] =>
   [...one.also_ids, other.id, ...other.also_ids].toSorted()
 
+const labelsOfBoth = (item: Item, other: Item): Pick<Item, 'label_ids' | 'written'> => {
+  const isLater = (field: string, at: string): boolean => {
+    const own = item.written[field]
+
+    return own === undefined || compareTimes(own, at) < 0
+  }
+  const theirs = Object.entries(other.written).filter(
+    ([field, at]) => isLabelField(field) && isLater(field, at),
+  )
+
+  return {
+    label_ids: [...new Set([...(item.label_ids ?? []), ...(other.label_ids ?? [])])].toSorted(),
+    written: { ...item.written, ...Object.fromEntries(theirs) },
+  }
+}
+
 export const joinedItem = (item: Item, other: Item, made: Made): Item => {
   const sides = { one: item, other }
+  const { label_ids, written } = labelsOfBoth(item, other)
 
   return {
     ...item,
     ...onListOfBoth(sides),
+    label_ids,
     seq: made.seq,
     section_id: item.section_id ?? other.section_id,
     comments: [...item.comments, ...other.comments],
@@ -65,7 +85,7 @@ export const joinedItem = (item: Item, other: Item, made: Made): Item => {
     also_ids: idsOfBoth(sides),
     touches: [...item.touches, ...other.touches],
     removals: [],
-    written: { ...item.written, name: made.at },
+    written: { ...written, name: made.at },
   }
 }
 

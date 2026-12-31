@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import itemCases from '../../../../merge-cases/items.json' with { type: 'json' }
 import thingCases from '../../../../merge-cases/things.json' with { type: 'json' }
-import { account, author, needSet, place, section, thing } from '../db/schema.ts'
+import { account, author, label, needSet, place, section, thing } from '../db/schema.ts'
 import { testDeps } from '../testing/harness.ts'
 import { makeHousehold, makeList, makePerson } from '../testing/people.ts'
 import { readItems, saveItem } from './items.ts'
@@ -34,6 +34,9 @@ const setup = (people: Record<string, Author>) => {
   }
   for (const id of ['dairy', 'cold']) {
     db.insert(section).values({ id, household_id, name: id, position: 0 }).run()
+  }
+  for (const id of ['now', 'found']) {
+    db.insert(label).values({ id, household_id, name: id, position: 0 }).run()
   }
 
   return { db, household_id, list_id }

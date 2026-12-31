@@ -66,6 +66,30 @@ describe('merging two items on a list', () => {
     ])
   })
 
+  it('has the labels of both, and what somebody did to them before they knew counts', async () => {
+    const { ask, add, merge, elin, maja, household_id, list_id, itemCalled } = openHome()
+    const { labels = [] } = await ask(elin, 'set_labels', {
+      household_id,
+      labels: [{ name: 'Behövs nu' }, { name: 'Om det finns' }, { name: 'Till festen' }],
+    })
+    const [now = '', found = '', party = ''] = labels.map(({ id }) => id)
+    await add({ name: 'Mjölk' }, { name: 'Milk' })
+    const [mjolk, milk] = [await itemCalled('Mjölk'), await itemCalled('Milk')]
+    const mark = (item_id: string, add_labels: string[]) =>
+      ask(elin, 'update_item', { list_id, item_id, add_labels })
+    await mark(mjolk.id, [now])
+    await mark(milk.id, [now, found])
+    const { seen } = await ask(maja, 'get_list', { list_id })
+    const change = { id: crypto.randomUUID(), made_at: new Date().toISOString(), seen }
+
+    const item = itemIn(await merge(['Mjölk', 'Milk']))
+    expect(item.label_ids).toEqual([now, found].toSorted())
+
+    const late = { list_id, item_id: milk.id, add_labels: [party], remove_labels: [found], change }
+    await ask(maja, 'update_item', late)
+    expect((await itemCalled('Mjölk')).label_ids).toEqual([now, party].toSorted())
+  })
+
   it('is ticked off only when both were', async () => {
     const { ask, add, merge, elin, maja, list_id, itemCalled, shown } = openHome()
     const tick = async (who: typeof elin, name: string) =>

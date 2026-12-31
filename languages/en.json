@@ -666,6 +666,10 @@
     "section_drinks": "Drinks",
     "section_cleaning": "Cleaning and paper"
   },
+  "labels": {
+    "label_needed_now": "Needed now",
+    "label_if_found": "If found"
+  },
   "join": {
     "join_list": "{who} wants to shop with you",
     "join_household": "{who} wants you in the household {name}",

@@ -1,7 +1,8 @@
 import type { Household, HouseholdRole, HouseholdSummary } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
+import type { SQL } from 'drizzle-orm'
 
-import { sayIn, sectionWith, usualSections } from '@grotti/shared'
+import { sayIn, sectionWith, usualLabels, usualSections } from '@grotti/shared'
 import { and, asc, count, eq, inArray, isNull, max } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -15,6 +16,8 @@ import {
   household,
   invite,
   item,
+  itemLabel,
+  label,
   list,
   listGuest,
   member,
@@ -63,6 +66,14 @@ export const sectionsOf = (db: Database, household_id: string) =>
     .orderBy(asc(section.position), asc(section.name))
     .all()
 
+export const labelsIn = (db: Database, household_id: string) =>
+  db
+    .select({ id: label.id, name: label.name })
+    .from(label)
+    .where(eq(label.household_id, household_id))
+    .orderBy(asc(label.position), asc(label.name))
+    .all()
+
 const described = (db: Database, { household: { id, name, measures }, role }: SeenHousehold): Household => ({
   id,
   name,
@@ -75,6 +86,7 @@ const described = (db: Database, { household: { id, name, measures }, role }: Se
   })),
   places: placesOf(db, id),
   sections: sectionsOf(db, id),
+  labels: labelsIn(db, id),
 })
 
 export const getHousehold = (db: Database, viewer: Viewer, household_id: string): Household =>
@@ -105,6 +117,11 @@ export const createHousehold = (db: Database, viewer: Viewer, name: string, doin
     db.insert(member).values({ household_id: id, account_id, role: 'runs', joined_at: doing.at }).run()
     for (const [position, key] of usualSections.entries()) {
       db.insert(section)
+        .values({ id: newId(), household_id: id, name: say(key), position })
+        .run()
+    }
+    for (const [position, key] of usualLabels.entries()) {
+      db.insert(label)
         .values({ id: newId(), household_id: id, name: say(key), position })
         .run()
     }
@@ -287,12 +304,12 @@ export const joinHousehold = (
   logPeopleIn(db, household_id, doing)
 }
 
-const logItems = (db: Database, section_id: string, { by, at }: Doing): void => {
+const logItems = (db: Database, which: SQL | undefined, { by, at }: Doing): void => {
   const theirs = db
     .select({ id: item.id, list_id: item.list_id, household_id: list.household_id })
     .from(item)
     .innerJoin(list, eq(list.id, item.list_id))
-    .where(eq(item.section_id, section_id))
+    .where(which)
     .all()
   for (const { id, ...where } of theirs) {
     const seq = logChange(db, { at, made_at: at, by, kind: 'item', object_id: id, did: 'details', ...where })
@@ -329,11 +346,33 @@ export const sectionNamed = (
   return { id, made: { seq, household: getHousehold(db, viewer, household_id) } }
 }
 
-type Sections = ReadInputOf<'set_store_order'>['sections']
+interface InOrder {
+  id?: string | undefined
+  name: string
+}
 
-const isSameOrder = (one: Sections, other: Sections): boolean =>
+const isSameOrder = (one: readonly InOrder[], other: readonly InOrder[]): boolean =>
   one.length === other.length &&
   one.every(({ id, name }, at) => id === other[at]?.id && name === other[at]?.name)
+
+const goneFrom = (
+  now: readonly { id: string; name: string }[],
+  {
+    wanted,
+    before,
+    what,
+  }: { wanted: readonly InOrder[]; before: readonly InOrder[] | undefined; what: string },
+): string[] => {
+  if (before !== undefined && !isSameOrder(now, before)) {
+    throw refused('conflict', `Someone has changed the ${what}s since you read them`)
+  }
+  const known = now.map(({ id }) => id)
+  const kept = wanted.flatMap(({ id }) => (id === undefined ? [] : [id]))
+  if (kept.some((id) => !known.includes(id))) throw refused('bad_request', `There is no ${what} with that id`)
+  if (new Set(kept).size < kept.length) throw refused('bad_request', `A ${what} can only be there once`)
+
+  return known.filter((id) => !kept.includes(id))
+}
 
 export const setStoreOrder = (
   db: Database,
@@ -342,24 +381,41 @@ export const setStoreOrder = (
   doing: Doing,
 ): Household => {
   householdRun(db, viewer, household_id)
-  const now = sectionsOf(db, household_id)
-  if (before !== undefined && !isSameOrder(now, before)) {
-    throw refused('conflict', 'Someone has changed the sections since you read them')
-  }
-  const known = now.map(({ id }) => id)
-  const kept = sections.flatMap(({ id }) => (id === undefined ? [] : [id]))
-  if (kept.some((id) => !known.includes(id))) throw refused('bad_request', 'There is no section with that id')
-  if (new Set(kept).size < kept.length) throw refused('bad_request', 'A section can only be there once')
-
-  for (const id of known.filter((one) => !kept.includes(one))) {
+  const gone = goneFrom(sectionsOf(db, household_id), { wanted: sections, before, what: 'section' })
+  for (const id of gone) {
     logThings(db, eq(thing.section_id, id), 'details', doing)
-    logItems(db, id, doing)
+    logItems(db, eq(item.section_id, id), doing)
     db.delete(section).where(eq(section.id, id)).run()
   }
   for (const [position, { id = newId(), name }] of sections.entries()) {
     db.insert(section)
       .values({ id, household_id, name, position })
       .onConflictDoUpdate({ target: section.id, set: { name, position } })
+      .run()
+  }
+  logHousehold(db, household_id, doing)
+  tellToReadAgain(db, household_id, doing)
+
+  return getHousehold(db, viewer, household_id)
+}
+
+export const setLabels = (
+  db: Database,
+  viewer: Viewer,
+  { household_id, labels, before }: ReadInputOf<'set_labels'>,
+  doing: Doing,
+): Household => {
+  householdRun(db, viewer, household_id)
+  const gone = goneFrom(labelsIn(db, household_id), { wanted: labels, before, what: 'label' })
+  for (const id of gone) {
+    const marked = db.select({ id: itemLabel.item_id }).from(itemLabel).where(eq(itemLabel.label_id, id))
+    logItems(db, inArray(item.id, marked), doing)
+    db.delete(label).where(eq(label.id, id)).run()
+  }
+  for (const [position, { id = newId(), name }] of labels.entries()) {
+    db.insert(label)
+      .values({ id, household_id, name, position })
+      .onConflictDoUpdate({ target: label.id, set: { name, position } })
       .run()
   }
   logHousehold(db, household_id, doing)

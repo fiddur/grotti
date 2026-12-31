@@ -36,6 +36,8 @@ same person can use several apps. `isSamePerson` tells.
   the added parts that the writer knew of, and recipes keep only their names. If two people write it, the last
   one wins. It also goes before what another app needs.
 - **Name and section:** each is by itself, and what was written last wins.
+- **Labels:** each label is by itself too. Two people can mark an item with one each, and it gets both. Whoever last marked it
+  with a label, or took that one off, wins.
 - **Another name** makes it the thing in the pantry with that name, or none. What another app needs stays the thing
   it was if nothing has the new name. The server does this, and the apps while a change waits, since they know the
   whole pantry.
@@ -142,6 +144,7 @@ merge if that does not work. It cannot be undone. One of them keeps its name and
 - It is ticked if both were. The apps only offer to merge what is ticked with what is ticked, and what is left with what
   is left.
 - It is left for next time if both were.
+- It has the labels of both.
 - The row becomes the same thing as the one that is left, unless only the other is still in the pantry.
 - **In the pantry** what there is in the same place is added up, and plenty of one is plenty of both. A place that only one
   of them is in stays as it is. If they were in different boxes, it is in both, but not in the box of one
@@ -181,7 +184,7 @@ was about, and passes on what that alters. The result is the same as if the chan
 - When somebody who knew wants to keep the row, the one that the mark was about is kept.
 - What an app needs is about the one it needs it of. When it needs more of one that was ticked or bought, that one is left to
   buy again, whatever happens to the other.
-- Changing a name, a section or a note is about the row that is left. New other names do not take away the name of the one
+- Changing a name, a section, a label or a note is about the row that is left. New other names do not take away the name of the one
   that is gone.
 
 What somebody who knew writes after the merge stands. A count of the thing is not changed by a count of one of the two, and

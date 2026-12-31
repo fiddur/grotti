@@ -253,6 +253,16 @@ than that.
 An app that acts for people without an account here can leave things for next time for them, but nobody is told that
 those people are shopping.
 
+## Labels
+
+A household has labels to mark things on its lists with. It starts with two, “Needed now” and “If found”, and those who run
+it change them with `set_labels`. They come as `labels` with the household and with each of its lists, in the order to show
+them in. A list without a household has none.
+
+`label_ids` in an item says which it has. Mark it with `update_item`: `add_labels` and `remove_labels` take ids, and what is
+not named there stays as it is. Everyone who sees the list may do it, guests too. The first two are shown to each person in
+their own language, as long as nobody has given them other names, and the API gives the names as they are saved.
+
 ## A whole pantry at once
 
 `add_things` takes up to 1000 things, each with every place it is in. Places can be given by name, and new names

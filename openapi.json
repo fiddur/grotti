@@ -648,7 +648,7 @@
           "households"
         ],
         "summary": "Start a household",
-        "description": "Start a household. The person then runs it. It gets the usual sections of a store.\n\nNeeds the right households:write.",
+        "description": "Start a household. The person then runs it. It gets the usual sections of a store, and two labels to start with.\n\nNeeds the right households:write.",
         "requestBody": {
           "required": true,
           "content": {
@@ -689,8 +689,8 @@
         "tags": [
           "households"
         ],
-        "summary": "A household: its people, storage places and store order",
-        "description": "A household: its people, storage places and store order.\n\nNeeds one of the rights pantry:read, households:write.",
+        "summary": "A household: its people, storage places, store order and labels",
+        "description": "A household: its people, storage places, store order and labels.\n\nNeeds one of the rights pantry:read, households:write.",
         "parameters": [
           {
             "name": "household_id",
@@ -969,6 +969,59 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SetStoreOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Household"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Not done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/households/{household_id}/labels": {
+      "put": {
+        "operationId": "set_labels",
+        "tags": [
+          "households"
+        ],
+        "summary": "Set the labels that things on the household’s lists can be marked with, in the order they are shown",
+        "description": "Set the labels that things on the household’s lists can be marked with, in the order they are shown. Send all of them: one that is left out is removed, also from the things that have it. For those who run the household.\n\nNeeds the right households:write.",
+        "parameters": [
+          {
+            "name": "household_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLabelsInput"
               }
             }
           }
@@ -1854,8 +1907,8 @@
         "tags": [
           "items"
         ],
-        "summary": "Change the name of an item, or the section of the store it is in",
-        "description": "Change the name of an item, or the section of the store it is in. The section can be a new one, with section_name.\n\nNeeds the right lists:write.",
+        "summary": "Change the name of an item, the section of the store it is in, or its labels",
+        "description": "Change the name of an item, the section of the store it is in, or its labels. The section can be a new one, with section_name. The labels are those of the household, which come with the list. Labels that are not named stay as they are.\n\nNeeds the right lists:write.",
         "parameters": [
           {
             "name": "list_id",
@@ -5671,6 +5724,13 @@
               "$ref": "#/components/schemas/Section"
             },
             "description": "In the order you walk through the store"
+          },
+          "labels": {
+            "description": "What its things on lists can be marked with, in the order they are shown",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            }
           }
         },
         "required": [
@@ -5682,7 +5742,7 @@
           "places",
           "sections"
         ],
-        "description": "A household with its people, its storage places and the order of its store"
+        "description": "A household with its people, its storage places, the order of its store and its labels"
       },
       "HouseholdRole": {
         "type": "string",
@@ -5690,7 +5750,7 @@
           "runs",
           "member"
         ],
-        "description": "runs: may also change people, places, store order and what is always at home"
+        "description": "runs: may also change people, places, store order, labels and what is always at home"
       },
       "HouseholdSummary": {
         "type": "object",
@@ -6101,6 +6161,13 @@
             "nullable": true,
             "type": "string"
           },
+          "label_ids": {
+            "description": "The labels it is marked with. The list has their names, and the order to show them in",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "added_by": {
             "$ref": "#/components/schemas/Author"
           },
@@ -6330,6 +6397,40 @@
           "because"
         ],
         "description": "Somebody took this away while others changed it, so it is still here until someone chooses to keep or remove it"
+      },
+      "Label": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "description": "What a household marks things on its lists with, such as “Needed now”"
+      },
+      "LabelInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,60}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "A label. Without an id it is a new one"
       },
       "Lang": {
         "type": "string",
@@ -8235,6 +8336,29 @@
           "unit"
         ]
       },
+      "SetLabelsInput": {
+        "type": "object",
+        "properties": {
+          "labels": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelInput"
+            }
+          },
+          "before": {
+            "description": "The labels as they were when you read them. If someone has changed them since, the answer is conflict and nothing is changed",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelInput"
+            }
+          }
+        },
+        "required": [
+          "labels"
+        ]
+      },
       "SetListHouseholdInput": {
         "type": "object",
         "properties": {
@@ -8374,6 +8498,13 @@
               "$ref": "#/components/schemas/Section"
             },
             "description": "In the order you walk through the store"
+          },
+          "labels": {
+            "description": "What things on the list can be marked with, in the order they are shown. Empty for a list without a household",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            }
           },
           "items": {
             "type": "array",
@@ -9147,6 +9278,24 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "add_labels": {
+            "description": "Ids of labels to mark it with",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
+          },
+          "remove_labels": {
+            "description": "Ids of labels to take off",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[\\w-]{1,60}$"
+            }
           },
           "change": {
             "description": "Leave out when the change is sent at once. It then counts as made now, by someone who has seen everything",

@@ -37,7 +37,7 @@ meanwhile is sent then.
 | Things that are left to buy, with the amounts | New things and their amounts | Comments, recipes and who did what      |
 | Ticks                                         | Ticks                        | What there is enough of at home         |
 | New names and amounts                         | New names and amounts        | What was ticked before the lists linked |
-| What was removed or put away                  | What was removed             |                                         |
+| What was removed or put away                  | What was removed             | Labels                                  |
 
 - Things with the same name become one when the lists are linked, also when the pantry knows the thing by another name.
   Each list keeps its own name for it.
