@@ -32,6 +32,8 @@ const LONGER_THAN_ROWS_STAY = 5000
 
 const WIDTHS = [320, 340, 360, 375, 390, 412, 430, 600, 680, 1280]
 
+const A_ROW = 120
+
 const LONG_NAMES = [
   'soap',
   'toilet paper',
@@ -212,6 +214,32 @@ const takesNoRoom = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shoppe
   await answerOf(page, 'DELETE', `/api/me/apps/${app_id}`)
 }
 
+const staysInPlace = async (ok: Ok, { page }: Shopper) => {
+  const before = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const names = await page.locator('.thing strong').allTextContents()
+  const name = names.at(names.length / 2) ?? ''
+  const scrolled = () => page.evaluate(() => scrollY)
+  for (const { what, end } of [
+    { what: 'a label is chosen', end: () => markWith(page, 'Needed now') },
+    { what: 'nothing is selected any more', end: () => act(page, 'Stop selecting') },
+    { what: 'something is removed', end: () => act(page, 'Remove') },
+  ]) {
+    await thing(page, name).evaluate((row) => row.scrollIntoView({ block: 'center' }))
+    await select(page, name)
+    await untilStill(page)
+    const started = await scrolled()
+    await end()
+    await page.getByRole('toolbar').waitFor({ state: 'detached' })
+    await untilStill(page)
+    ok(
+      started > A_ROW && Math.abs((await scrolled()) - started) < A_ROW,
+      `a long list does not jump when ${what}`,
+    )
+  }
+  if (before !== null) await page.setViewportSize(before)
+}
+
 const removes = async (ok: Ok, shoot: Shoot, { page }: Shopper, olle: Shopper) => {
   await select(page, 'eggs', 'capers')
   await untilStill(page)
@@ -378,6 +406,7 @@ export const selectsAtHome = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: S
   await missesWhatMoved(ok, elin, olle)
   await othersShop(ok, elin, olle)
   await takesNoRoom(ok, shoot, elin, olle)
+  await staysInPlace(ok, elin)
   await openList(olle.page, LIST)
   await changesLabels(ok, shoot, elin, olle)
 }
