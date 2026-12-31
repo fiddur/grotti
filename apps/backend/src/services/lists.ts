@@ -1,7 +1,7 @@
 import type { Change, ListSummary, ShoppingList, Written } from '@grotti/shared'
 import type { ReadInputOf } from '@grotti/shared/operations'
 
-import { hasRight, nameHere, sectionWith } from '@grotti/shared'
+import { hasRight, labelWith, nameHere, sectionWith } from '@grotti/shared'
 import { and, desc, eq, isNull } from 'drizzle-orm'
 
 import type { Database } from '../db/client.ts'
@@ -11,7 +11,7 @@ import type { SeenList } from './access.ts'
 import type { Doing } from './sight.ts'
 import type { Reading } from './summaries.ts'
 
-import { change, connectionList, item, list, listGuest, notice } from '../db/schema.ts'
+import { change, connectionList, item, itemLabel, list, listGuest, notice } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { newId } from '../tokens.ts'
 import {
@@ -26,8 +26,8 @@ import {
 } from './access.ts'
 import { authorOf } from './authors.ts'
 import { lastSeq, logChange, NOTHING, writtenOf } from './changes.ts'
-import { sectionsOf, stopLinksForMany } from './households.ts'
-import { itemsOn } from './items.ts'
+import { labelsIn, sectionsOf, stopLinksForMany } from './households.ts'
+import { itemsOn, saveLabels } from './items.ts'
 import { dropNotices, giveNotice } from './notices.ts'
 import { peopleOn } from './people.ts'
 import { changingSight, logList, tellListIsNew } from './sight.ts'
@@ -60,6 +60,7 @@ export const getList = (call: Reading, list_id: string): ShoppingList => {
   return {
     list: summaryOf(call, seen),
     sections: household_id === null ? [] : sectionsOf(db, household_id),
+    labels: household_id === null ? [] : labelsIn(db, household_id),
     items: itemsOn(db, list_id, call.viewer.account).map((one) => itemFor(call.viewer, seen, one)),
     seen: lastSeq(db),
   }
@@ -157,6 +158,11 @@ const moveItems = (
     return name === undefined ? null : (sectionWith(sections, name)?.id ?? null)
   }
 
+  const labels = household_id === null ? [] : labelsIn(db, household_id)
+  const labelLike = new Map(
+    (from === null ? [] : labelsIn(db, from)).map(({ id, name }) => [id, labelWith(labels, name)?.id]),
+  )
+
   for (const { id, name, thing_id, section_id } of db
     .select()
     .from(item)
@@ -165,13 +171,15 @@ const moveItems = (
     const known = household_id === null ? null : thingNamed(db, household_id, name)
     const usual = household_id === null || known === null ? null : sectionOfThing(db, household_id, known)
     const moved = { thing_id: known, section_id: sectionLike(section_id) ?? usual }
-    if (moved.thing_id !== thing_id || moved.section_id !== section_id) {
+    const marked = db.select().from(itemLabel).where(eq(itemLabel.item_id, id)).all()
+    if (moved.thing_id !== thing_id || moved.section_id !== section_id || marked.length > 0) {
       const about = { object_id: id, list_id, household_id }
       const seq = logChange(db, { at, made_at: at, by, kind: 'item', ...about })
       db.update(item)
         .set({ ...moved, seq })
         .where(eq(item.id, id))
         .run()
+      saveLabels(db, id, [...new Set(marked.flatMap(({ label_id }) => labelLike.get(label_id) ?? []))])
     }
   }
 }

@@ -5,6 +5,7 @@ import io.github.fiddur.grotti.api.models.Change
 import io.github.fiddur.grotti.api.models.ChangeKind
 import io.github.fiddur.grotti.api.models.Household
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Me
 import io.github.fiddur.grotti.api.models.Notice
@@ -31,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap
  * A THING has its household as its list, and a RECIPE its source. SECTIONS and PANTRY also tell that a list and a pantry
  * have been read.
  */
-private enum class Kind { ITEM, LIST, SECTIONS, HOUSEHOLD, NOTICE, PANTRY, THING, RECIPE }
+private enum class Kind { ITEM, LIST, SECTIONS, LABELS, HOUSEHOLD, NOTICE, PANTRY, THING, RECIPE }
 
 private const val PERSON_ID = "person_id"
 private const val PERSON_NAME = "person_name"
@@ -189,6 +190,12 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         return household?.sections ?: one(Kind.SECTIONS, listId, ListSerializer(Section.serializer())).orEmpty()
     }
 
+    fun labels(listId: String): List<Label> {
+        val household = list(listId)?.householdId?.let(::household)
+
+        return household?.labels ?: one(Kind.LABELS, listId, ListSerializer(Label.serializer())).orEmpty()
+    }
+
     fun chooseHousehold(id: String) {
         if (chosenHousehold != id) write { setFact(CHOSEN, id) }
     }
@@ -303,6 +310,7 @@ class LocalCopy(private val sql: Sql, private val app: String) {
         startOverIfOlder(read.seen)
         saveList(read.list)
         save(Kind.SECTIONS, id, id, read.seen, json.encodeToString(ListSerializer(Section.serializer()), read.sections))
+        save(Kind.LABELS, id, id, read.seen, json.encodeToString(ListSerializer(Label.serializer()), read.labels.orEmpty()))
         val there = read.items.map { it.id }.toSet()
         idsUpTo(Kind.ITEM, id, read.seen).filterNot { it in there }.forEach(::forgetItem)
         read.items.forEach(::saveItem)

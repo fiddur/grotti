@@ -1,7 +1,7 @@
 import type { Page } from 'playwright-core'
 
 import { answerOf, textIn } from './asking.ts'
-import { comment, inGroup, makeList, openItem, openList, thing, tick, untilStill } from './shopping.ts'
+import { buy, comment, inGroup, makeList, openItem, openList, thing, TICKED, untilStill } from './shopping.ts'
 
 type Ok = (held: boolean, what: string) => void
 
@@ -29,7 +29,7 @@ const others = [
 
 const rice = (amount: number) => kilos('rice/thursday', 'Rice', amount, 'Stew on Thursday')
 
-const asApp = async (page: Page, key: string, method: string, url: string, data: object) => {
+export const asApp = async (page: Page, key: string, method: string, url: string, data: object) => {
   const answer = await fetch(new URL(url, page.url()), {
     method,
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
@@ -38,9 +38,20 @@ const asApp = async (page: Page, key: string, method: string, url: string, data:
   if (!answer.ok) throw new Error(`${method} ${url} answered ${answer.status}: ${await answer.text()}`)
 }
 
-const listIdIn = (page: Page): string => new URL(page.url()).pathname.split('/').at(2) ?? ''
+export const listIdIn = (page: Page): string => new URL(page.url()).pathname.split('/').at(2) ?? ''
 
 const amountOf = (page: Page, name: string) => thing(page, name).locator('.how-much')
+
+export const connectApp = async (page: Page, list_id: string, household_id: string) => {
+  const answer = await answerOf(page, 'POST', '/api/me/keys', {
+    name: APP,
+    rights: ['lists:write', 'pantry:write', 'people:act'],
+    list_ids: [list_id],
+    household_ids: [household_id],
+  })
+
+  return { key: textIn(answer, 'key'), app_id: textIn(answer, 'app', 'id') }
+}
 
 export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page) => {
   await owner.goto('/')
@@ -48,12 +59,7 @@ export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page
   const list_id = listIdIn(owner)
   const made = await answerOf(owner, 'GET', `/api/lists/${list_id}`)
   const household_id = textIn(made, 'list', 'household_id')
-  const { key, app_id } = await answerOf(owner, 'POST', '/api/me/keys', {
-    name: APP,
-    rights: ['lists:write', 'pantry:write', 'people:act'],
-    list_ids: [list_id],
-    household_ids: [household_id],
-  }).then((answer) => ({ key: textIn(answer, 'key'), app_id: textIn(answer, 'app', 'id') }))
+  const { key, app_id } = await connectApp(owner, list_id, household_id)
   const send = (needs: object[]) => asApp(owner, key, 'PUT', `/api/lists/${list_id}/needs`, { needs })
   await answerOf(owner, 'POST', `/api/households/${household_id}/things`, {
     things: [
@@ -76,8 +82,8 @@ export const planMeals = async (ok: Ok, shoot: Shoot, owner: Page, shopper: Page
   await shoot(owner, 'needs')
   await shoot(shopper, 'needs')
 
-  await tick(shopper, 'Rice')
-  await inGroup(shopper, 'In the cart', 'Rice').waitFor()
+  await buy(shopper, 'Rice')
+  await inGroup(shopper, TICKED, 'Rice').waitFor()
   await untilStill(shopper)
   await shopper.getByRole('button', { name: 'Clear', exact: true }).click()
   await shopper.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()

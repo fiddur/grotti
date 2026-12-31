@@ -20,7 +20,7 @@ import { saveSettings } from '../apps/backend/src/services/settings.ts'
 import { seedEkbacken } from '../apps/backend/src/testing/ekbacken.ts'
 import { makeIca } from '../apps/backend/src/testing/ica.ts'
 import { answerOf } from './asking.ts'
-import { add, untilStill } from './shopping.ts'
+import { add, inGroup, TICKED, untilStill } from './shopping.ts'
 import { seenAtOnce } from './still.ts'
 import { looks, ok, openBrowser, press, pressStill, walking, write } from './walk.ts'
 
@@ -194,7 +194,7 @@ try {
   await press(page, 'Send and fetch now')
   await page.getByText(/Last sent .*, last fetched/).waitFor()
   await closeIca(page)
-  await page.getByRole('checkbox', { name: 'Tick off Knäckebröd', checked: true }).waitFor()
+  await inGroup(page, TICKED, 'Knäckebröd').waitFor()
   ok(true, 'what is ticked off in ICA is ticked off here')
 
   const adding = /^(Add to the list|Lägg till på listan)$/

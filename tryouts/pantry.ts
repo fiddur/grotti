@@ -5,6 +5,7 @@ import type { Shopper } from './shopping.ts'
 import {
   add,
   backToList,
+  buy,
   chooseInMenu,
   connect,
   cut,
@@ -20,7 +21,7 @@ import {
   pickToMerge,
   remove,
   thing,
-  tick,
+  TICKED,
   untilStill,
 } from './shopping.ts'
 import { pantryStays } from './still-pantry.ts'
@@ -223,14 +224,14 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.goto('/')
   await makeList(page, SUNDAY)
   await add(page, '58 g almond flour', '1.5 kg porridge rice', '2 l milk', '1 bottle dish soap', '3 lemons')
-  for (const name of ['almond flour', 'porridge rice', 'milk', 'dish soap']) await tick(page, name)
+  await buy(page, 'almond flour', 'porridge rice', 'milk', 'dish soap')
   await openList(olle.page, SUNDAY)
-  await inGroup(olle.page, 'In the cart', 'dish soap').waitFor()
+  await inGroup(olle.page, TICKED, 'dish soap').waitFor()
 
   await cut(elin)
-  await inGroup(page, 'In the cart', 'dish soap').waitFor()
+  await inGroup(page, TICKED, 'dish soap').waitFor()
   await untilStill(page)
-  await group(page, 'In the cart').getByRole('link', { name: 'Put in the pantry', exact: true }).click()
+  await page.locator('.cart-card').getByRole('link', { name: 'Put in the pantry', exact: true }).click()
   await page.getByRole('heading', { level: 1, name: 'Put in the pantry', exact: true }).waitFor()
   ok(
     (await page.getByLabel('Where porridge rice goes').locator('option:checked').textContent()) === 'Larder',
@@ -258,7 +259,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
   ok(true, 'a tap works just when the address bar of the phone has gone')
   if (size !== null) await page.setViewportSize(size)
-  await group(page, 'In the cart').waitFor({ state: 'detached' })
+  await group(page, TICKED).waitFor({ state: 'detached' })
   await thing(page, 'lemons').waitFor()
   ok(true, 'the shopping is put away without a connection')
 
@@ -284,7 +285,7 @@ const putAwayOffline = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper
   await untilStill(olle.page)
   await olle.page.getByRole('button', { name: 'Put 3 in the pantry' }).click()
   await olle.page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
-  await group(olle.page, 'In the cart').waitFor({ state: 'detached' })
+  await group(olle.page, TICKED).waitFor({ state: 'detached' })
 
   await connect(elin)
   for (const one of [page, olle.page]) {
@@ -319,15 +320,14 @@ const sameForBoth = async (ok: Ok, elin: Shopper, olle: Shopper) => {
 const lastTimesPlace = async (ok: Ok, { page }: Shopper) => {
   await openList(page, SUNDAY)
   await add(page, '1 l milk', '1 bottle dish soap')
-  await tick(page, 'milk')
-  await tick(page, 'dish soap')
+  await buy(page, 'milk', 'dish soap')
   await chooseInMenu(page, 'Put in the pantry')
   const milk = await page.getByLabel('Where milk goes').locator('option:checked').textContent()
   const soap = await page.getByLabel('Where dish soap goes').locator('option:checked').textContent()
   ok(milk === 'Fridge' && soap === 'Not in the pantry', 'the next time, each thing goes where it went last')
   await page.getByRole('button', { name: 'Just clear them' }).click()
   await page.getByRole('heading', { level: 1, name: SUNDAY }).waitFor()
-  await group(page, 'In the cart').waitFor({ state: 'detached' })
+  await group(page, TICKED).waitFor({ state: 'detached' })
   await openPantry(page)
   await inPlace(page, 'Fridge', 'milk').getByText('2 l').waitFor()
   ok(true, 'just clearing leaves the pantry as it is')
@@ -661,7 +661,6 @@ export const lookAfterPantry = async (ok: Ok, shoot: Shoot, elin: Page, olle: Pa
   await pantryStays(ok, ...people, SUNDAY)
   await wordsHoldInTable(ok, elin)
   await openList(elin, SUNDAY)
-  await tick(elin, 'milk')
-  await tick(elin, 'lemons')
+  await buy(elin, 'milk', 'lemons')
   await elin.locator('.cut-off').waitFor({ state: 'detached' })
 }

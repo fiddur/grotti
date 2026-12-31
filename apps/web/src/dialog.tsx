@@ -7,8 +7,20 @@ import { Button } from './form.tsx'
 import { Icon } from './icons.tsx'
 import { useDoing } from './use.ts'
 
-export const focusSomewhere = () => {
-  if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1')?.focus()
+const heading = () => document.querySelector<HTMLElement>('main h1')
+
+export const focusSomewhere = (before?: HTMLElement | null) => {
+  if (document.activeElement !== document.body) return
+  const now = heading()
+  now?.focus({ preventScroll: now === before })
+}
+
+export const focusInPlace = () => {
+  const before = heading()
+
+  return () => {
+    setTimeout(() => focusSomewhere(before))
+  }
 }
 
 export const Dialog = ({
@@ -29,12 +41,13 @@ export const Dialog = ({
 
   useLayoutEffect(() => {
     const shown = dialog.current
+    const focusAfter = focusInPlace()
     shown?.showModal()
 
     return () => {
       is_gone.current = true
       shown?.close()
-      setTimeout(focusSomewhere)
+      focusAfter()
     }
   }, [])
 

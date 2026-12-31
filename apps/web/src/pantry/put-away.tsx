@@ -12,6 +12,7 @@ import { clearable, thingFor } from '../copy/shown.ts'
 import { Button, Problem } from '../form.tsx'
 import { Icon } from '../icons.tsx'
 import { useInOrder, useKeys } from '../keys.ts'
+import { selectedIn } from '../lists/selecting.ts'
 import { amountOf } from '../lists/words.ts'
 import { Page, useTitle } from '../page.tsx'
 import { placeOptions } from './add.tsx'
@@ -149,7 +150,7 @@ const Row = ({
   )
 }
 
-const Putting = (all: InPutAway) => {
+const Putting = ({ selected_ids, ...all }: InPutAway & { selected_ids: string | undefined }) => {
   const { here, shown, pantry } = all
   const { say, live } = here
   const { list } = shown
@@ -157,7 +158,15 @@ const Putting = (all: InPutAway) => {
   const [chosen, setChosen] = useState<Readonly<Record<string, Chosen>>>({})
   const [isChecked, setChecked] = useState(false)
   const keyOf = useKeys()
-  const items = useInOrder(useMemo(() => clearable(shown.items), [shown.items]))
+  const items = useInOrder(
+    useMemo(
+      () =>
+        selected_ids === undefined
+          ? clearable(shown.items)
+          : selectedIn(shown.items, selected_ids.split(',')),
+      [shown.items, selected_ids],
+    ),
+  )
   const usual = useMemo(() => {
     const goes = whereItGoes(pantry)
 
@@ -187,14 +196,18 @@ const Putting = (all: InPutAway) => {
   return (
     <div class="put-away-page">
       <header class="page-head with-back">
-        <a class="round" href={back} aria-label={say('back_to_list')}>
+        <a
+          class="round"
+          href={selected_ids === undefined ? back : `${back}?selected=${selected_ids}`}
+          aria-label={say('back_to_list')}
+        >
           <Icon name="back" />
         </a>
         <div>
           <h1 tabIndex={-1}>{say('put_away')}</h1>
           <p class="soft">
             {items.length === 0
-              ? say('put_away_nothing', { list: list.name })
+              ? say(selected_ids === undefined ? 'put_away_nothing' : 'put_away_gone', { list: list.name })
               : say('put_away_text', {
                   count: items.length,
                   list: list.name,
@@ -232,7 +245,9 @@ const Putting = (all: InPutAway) => {
             ))}
           </ul>
           <div class="buttons at-end" data-still="put away">
-            <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
+            {selected_ids === undefined ? (
+              <Button onClick={() => void justClear()}>{say('just_clear')}</Button>
+            ) : null}
             <Button look="main" type="submit">
               {kept === 0 ? say('take_off_list') : say('put_in', { count: kept })}
             </Button>
@@ -245,6 +260,7 @@ const Putting = (all: InPutAway) => {
 
 export const PutAwayPage = ({ here, params: { id } }: { here: Here; params: { id?: string } }) => {
   const { say, lists, live, contact, copy } = here
+  const { query } = useLocation()
   const shown = lists.find(({ list }) => list.id === id)
   const pantry = pantryOf(here, shown?.list.household_id)
 
@@ -256,7 +272,9 @@ export const PutAwayPage = ({ here, params: { id } }: { here: Here; params: { id
   }, [id])
 
   if (shown !== undefined && pantry !== undefined) {
-    return <Putting key={shown.list.id} here={here} shown={shown} pantry={pantry} />
+    return (
+      <Putting key={shown.list.id} here={here} shown={shown} pantry={pantry} selected_ids={query['items']} />
+    )
   }
   if (contact === 'asking' || (copy.read_by === null && contact === 'good')) {
     return <p class="soft">{say('waiting')}</p>

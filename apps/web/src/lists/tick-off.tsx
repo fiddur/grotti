@@ -31,7 +31,7 @@ const ignoreRelease = () => {
   window.addEventListener('pointercancel', stop, { capture: true, once: true })
 }
 
-const useHold = (onHold: (() => void) | undefined) => {
+const useHold = (onHold: () => void) => {
   const holding = useRef<Holding>()
   const was_held = useRef(false)
 
@@ -53,7 +53,7 @@ const useHold = (onHold: (() => void) | undefined) => {
     press: ({ pointerType, clientX, clientY, isPrimary }: PointerEvent) => {
       letGo()
       was_held.current = false
-      if (onHold === undefined || !isPrimary || (pointerType === 'mouse' && !isPhone())) return
+      if (!isPrimary || (pointerType === 'mouse' && !isPhone())) return
       const timer = window.setTimeout(() => {
         was_held.current = true
         ignoreRelease()
@@ -69,6 +69,19 @@ const useHold = (onHold: (() => void) | undefined) => {
   }
 }
 
+export const Select = ({ name, isOn, onTurn }: { name: string; isOn: boolean; onTurn: () => void }) => (
+  <button
+    type="button"
+    class="tick-off selects"
+    role="checkbox"
+    aria-checked={isOn}
+    aria-label={name}
+    onClick={onTurn}
+  >
+    <span>{isOn ? <Icon name="tick" /> : null}</span>
+  </button>
+)
+
 export const TickOff = ({
   name,
   isOn,
@@ -78,7 +91,7 @@ export const TickOff = ({
   name: string
   isOn: boolean
   onTurn: () => void
-  onHold?: (() => void) | undefined
+  onHold: () => void
 }) => {
   const [turns] = useState(() => createTurns(() => performance.now()))
   const hold = useHold(onHold)

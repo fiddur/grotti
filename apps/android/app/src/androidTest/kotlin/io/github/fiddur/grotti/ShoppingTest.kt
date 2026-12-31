@@ -199,8 +199,8 @@ class ShoppingTest {
         waitFor(R.string.here_too, "Olle Ek")
         onServer { items.addItems(listId, AddItemsInput(listOf(NewItem("Kaffe", amount = 2.0, unit = "pkt")))) }
         waitFor("Kaffe")
-        pressIcon(R.string.tick_off, "sylt")
-        waitFor(R.string.in_the_cart_count, 1)
+        onServer { items.tickItem(listId, requireNotNull(itemOnServer(listId, "sylt")).id) }
+        waitFor(R.string.ticked_off_count, 1)
         picture("list-live")
 
         looksAfter(listId)
@@ -218,8 +218,8 @@ class ShoppingTest {
         enter("sylt")
         waitFor(R.string.added_now, "sylt")
         waitFor(R.string.just_added)
-        waitFor(hasContentDescription(say(R.string.tick_off, "Mjölk")))
-        waitFor(hasContentDescription(say(R.string.tick_off, "sylt")))
+        waitFor(hasContentDescription(say(R.string.select_item, "Mjölk")))
+        waitFor(hasContentDescription(say(R.string.select_item, "sylt")))
         picture("adding")
 
         write(R.string.add, "1 l mjölk")
@@ -320,7 +320,7 @@ class ShoppingTest {
     }
 
     private fun topOf(name: String): Float =
-        rule.onNode(hasContentDescription(say(R.string.tick_off, name))).fetchSemanticsNode().boundsInRoot.top
+        rule.onNode(hasContentDescription(say(R.string.select_item, name))).fetchSemanticsNode().boundsInRoot.top
 
     @Test
     fun keepsRowsWhereTheyAre() {
@@ -329,21 +329,21 @@ class ShoppingTest {
         val listId = runBlocking { elin.lists.createList(CreateListInput("Stilla", home)) }.list.id
         onServer { items.addItems(listId, AddItemsInput(names.map { NewItem(it) })) }
         fun idOf(name: String) = requireNotNull(itemOnServer(listId, name)).id
-        fun tick(name: String) = hasContentDescription(say(R.string.tick_off, name))
         signIn(phoneLink())
         press("Stilla")
-        names.forEach { waitFor(tick(it)) }
+        names.forEach { waitFor(hasContentDescription(say(R.string.select_item, it))) }
         rule.waitForIdle()
         val before = topOf("ost")
 
         onServer { items.tickItem(listId, idOf("bröd")) }
-        waitFor(tick("bröd") and isOn())
+        val ticked = say(R.string.ticked_by, "Olle Ek", "").trim()
+        waitFor(hasText(ticked, substring = true) or hasContentDescription(ticked, substring = true))
         assertEquals(before, topOf("ost"))
         onServer { items.removeItem(listId, idOf("mjölk")) }
         waitFor(R.string.item_gone)
         assertEquals(before, topOf("ost"))
         picture("list-still")
-        waitFor(R.string.in_the_cart_count, 1)
+        waitFor(R.string.ticked_off_count, 1)
         rule.waitUntilDoesNotExist(hasText("mjölk"), WAIT)
 
         runBlocking { elin.lists.deleteList(listId) }
@@ -358,13 +358,15 @@ class ShoppingTest {
         signIn(if (isAlwaysConnected) between.phoneLink else phoneLink())
         press("Byggvaror")
         waitFor(name)
+        press(R.string.shop)
+        waitFor(R.string.done)
 
         val before = serverTime()
         val start = SystemClock.elapsedRealtime()
         network(isOn = false)
         SystemClock.sleep(OFFLINE)
 
-        val tick = hasContentDescription(say(R.string.tick_off, name))
+        val tick = hasContentDescription(say(R.string.tick_off, name), substring = true)
         rule.onNode(tick).assertIsOff()
         press(tick)
         waitFor(tick and isOn())
@@ -389,6 +391,8 @@ class ShoppingTest {
         waitFor(hasText(say(R.string.back_online), substring = true))
         picture("online-again")
 
+        press(R.string.done)
+        waitFor(R.string.shop)
         val both = listOfNotNull(itemOnServer(listId, name), itemOnServer(listId, "plåtskruv"))
         onServer { both.forEach { items.removeItem(listId, it.id) } }
     }

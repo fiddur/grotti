@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti
 
+import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -20,6 +21,9 @@ import androidx.compose.ui.test.performTextReplacement
 import kotlinx.coroutines.runBlocking
 
 private const val WAIT = 30_000L
+
+/** A finger on what has just moved or changed does nothing. */
+const val JUST_LONGER = 700L
 
 val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
@@ -68,6 +72,21 @@ class Hands(private val rule: AndroidComposeTestRule<*, MainActivity>) {
         }
 
     fun scrollTo(text: String) = scrollTo(hasText(text))
+
+    /** At home, where it only selects. */
+    fun box(name: String) = hasContentDescription(say(R.string.select_item, name))
+
+    /** While someone shops, when all of the row ticks it off. */
+    fun row(name: String) = hasContentDescription(say(R.string.tick_off, name), substring = true)
+
+    /** What is short on a phone is said in full. */
+    fun tells(text: String) = hasText(text, substring = true) or hasContentDescription(text, substring = true)
+
+    fun shop() {
+        press(R.string.shop)
+        waitFor(R.string.done)
+        SystemClock.sleep(JUST_LONGER)
+    }
 
     fun write(field: SemanticsMatcher, text: String) {
         val wanted = field and hasSetTextAction()

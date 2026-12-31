@@ -31,7 +31,7 @@ import type { AuthorRow } from './authors.ts'
 import type { NewChange } from './changes.ts'
 import type { PartExtras } from './items.ts'
 
-import { change, comment, item, itemAlias, itemPart, place, section, thing } from '../db/schema.ts'
+import { change, comment, item, itemAlias, itemPart, label, place, section, thing } from '../db/schema.ts'
 import { refused } from '../refusal.ts'
 import { isOutsider, listSeenOrDeleted } from './access.ts'
 import { asAuthor, authorOf } from './authors.ts'
@@ -115,9 +115,9 @@ type Logged = Pick<NewChange, 'did' | 'amount' | 'unit' | 'text' | 'place_id'>
 const whatWasAdded = (deed: AddedItem | AddedThing): Logged => {
   if ('details' in deed) return { did: 'added', text: deed.name }
 
-  const { kind, amount, unit, label } = deed.part
+  const { kind, amount, unit, label: text } = deed.part
 
-  return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text: label }
+  return { did: kind === 'need' ? 'needs' : 'added', amount, unit, text }
 }
 
 type QuietDeed = AnyDeed & { did: 'comment_deleted' | 'put_off' | 'brought_back' }
@@ -205,7 +205,7 @@ const forgetComment = (db: Database, comments: readonly Comment[], id: string): 
   }
 }
 
-type InHousehold = typeof place | typeof section | typeof thing
+type InHousehold = typeof label | typeof place | typeof section | typeof thing
 
 const isIn = (db: Database, household_id: string | null, table: InHousehold, id: string): boolean =>
   household_id !== null &&
@@ -236,6 +236,12 @@ const checkedIn = (db: Database, { made }: SignedInCall, household_id: string | 
 
       return undefined
     },
+    withoutUnknown: (table: InHousehold, ids: readonly string[] | undefined): string[] | undefined => {
+      const known = ids?.filter((id) => has(table, id))
+      if (known?.length !== ids?.length && made.seen === 'everything') throw refused('not_found')
+
+      return known
+    },
   }
 }
 
@@ -264,10 +270,17 @@ const itemWriteChecked = (db: Database, wanted: ItemWrite, checked: Checked): It
     }
   }
   const { item_id, deed } = wanted
+  if (deed.did !== 'details') return wanted
 
-  return deed.did === 'details'
-    ? { item_id, deed: { ...deed, section_id: checked.orLeftOut(section, deed.section_id) } }
-    : wanted
+  return {
+    item_id,
+    deed: {
+      ...deed,
+      section_id: checked.orLeftOut(section, deed.section_id),
+      add_labels: checked.withoutUnknown(label, deed.add_labels),
+      remove_labels: checked.withoutUnknown(label, deed.remove_labels),
+    },
+  }
 }
 
 const thingDeedChecked = (deed: ThingDeed, checked: Checked): ThingDeed => {

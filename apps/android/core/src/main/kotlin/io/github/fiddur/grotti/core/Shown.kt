@@ -190,6 +190,9 @@ private fun WaitingChange.isAbout(listId: String): Boolean = text("list_id")?.le
 
 internal fun WaitingChange.text(field: String): String? = (input[field] as? JsonPrimitive)?.contentOrNull
 
+private fun WaitingChange.texts(field: String): List<String> =
+    (input[field] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+
 private fun WaitingChange.amount(): Double? = input["amount"]?.jsonPrimitive?.doubleOrNull
 
 private fun WaitingChange.keeps(): Boolean = input["keep"]?.jsonPrimitive?.booleanOrNull ?: true
@@ -309,6 +312,8 @@ private fun itemDeedIn(change: WaitingChange): ItemDeed? = when (change.operatio
     "update_item" -> ItemDeed.WriteDetails(
         name = change.text("name")?.let(::NewValue),
         sectionId = change.text("section_id")?.let { id -> NewValue(id.ifEmpty { null }) },
+        addLabels = change.texts("add_labels"),
+        removeLabels = change.texts("remove_labels"),
     )
 
     "set_item_amount" -> ItemDeed.WriteAmount(change.stamp.id, change.amount(), change.text("unit"))

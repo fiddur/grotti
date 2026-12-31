@@ -161,6 +161,7 @@ class SettingsTest {
         waitOnServer("The section is gone") { "Blommor" !in sectionsOf(householdId) }
         waitFor(R.string.store_order_text)
         goBack()
+        changesTheLabels(householdId)
 
         press(R.string.invite_to_household)
         press(R.string.invite_by_link)
@@ -176,6 +177,35 @@ class SettingsTest {
         waitFor(R.string.remove_from_household)
         picture("member")
     }
+
+    private fun changesTheLabels(householdId: String) {
+        press(R.string.labels)
+        waitFor(R.string.labels_text)
+        picture("labels")
+        press(R.string.add_label)
+        write(R.string.label_name, "Till helgen")
+        press(R.string.add)
+        waitOnServer("The label is") { labelsOf(householdId).last() == "Till helgen" }
+        waitFor(R.string.labels_text)
+        press("Till helgen")
+        write(R.string.other_emoji, "nej 🎈🦊")
+        waitFor("🦊")
+        picture("label-emoji")
+        press("🎁")
+        press(R.string.save)
+        waitOnServer("The label has an emoji") {
+            households.getHousehold(householdId).labels.orEmpty().last().emoji == "🎁"
+        }
+        waitFor(R.string.labels_text)
+        press("Till helgen")
+        press(R.string.remove_label)
+        waitOnServer("The label is gone") { "Till helgen" !in labelsOf(householdId) }
+        waitFor(R.string.labels_text)
+        goBack()
+    }
+
+    private suspend fun Grotti.labelsOf(householdId: String): List<String> =
+        households.getHousehold(householdId).labels.orEmpty().map { it.name }
 
     private suspend fun Grotti.sectionsOf(householdId: String): List<String> =
         households.getHousehold(householdId).sections.map { it.name }

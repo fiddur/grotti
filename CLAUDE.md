@@ -77,13 +77,28 @@ Android app. It uses the same tools and conventions as [Byggvir](https://github.
   device. The setting `store` is saved as before for older apps, but shown as A to Z.
 - A list page has its rows in `lists/rows.tsx`, its bar in `lists/head.tsx` and the card about what is in the cart in
   `lists/cart-card.tsx`, which only comes when someone presses "Done". In the Android app that is `ui/ItemRow.kt` and
-  `ui/Shopping.kt`. `tryouts/trip.ts` and `TripTest.kt` shop a whole trip.
+  `ui/Shopping.kt`. `tryouts/trip.ts` and `TripTest.kt` shop a whole trip, and `tryouts/selecting.ts` and `SelectTest.kt` see
+  to several things at once at home.
 - In the store the name of a section stays at the top while its rows pass, with how many are left, and what has no section
   comes first. What somebody else adds meanwhile goes to its section, and a message at the end of the page tells of it with
   "Show": `lists/added.ts` and `lists/added-meanwhile.tsx`, and `core/AddedMeanwhile.kt` in the Android app.
-- At home the ring ticks and the rest of the row opens the thing, with a thin line where the two meet. In the store the whole
-  row ticks. A row says who did what in few words when it is narrow (`Fitting` in `rows.tsx`, `shortMoment` in
-  `ui/Words.kt`).
+- At home nothing is ticked off. The square box selects and the rest of the row opens the thing, with a thin line where the
+  two meet. What is selected stays on the page and is never sent, and what can be done with it takes the place of "Add" and
+  "Shop": `lists/selecting.ts` and `lists/selected.tsx` on the web, `core/Selecting.kt` and `ui/Selected.kt` in the Android
+  app. In the store the whole row ticks. A row says who did what in few words when it is narrow (`Fitting` in `rows.tsx`,
+  `shortMoment` in `ui/Words.kt`). What is ticked by others shows at home too, and is "Ticked off" there, not "In the cart".
+- Labels belong to a household (`setLabels` in `services/households.ts`), and an item says which it has in `label_ids`. Each
+  label on an item is merged by itself. A new household gets some sections and labels, and `packages/shared/src/usual.ts`
+  shows them in the reader's language until someone renames them. Both are named and put in order on the same kind of page:
+  `household/named.tsx` on the web and `ui/NamedScreens.kt` in the Android app.
+- A label may have an emoji, which follows the last word of the thing's name on a row and is read aloud as the name of the
+  label. Where it has no room there, it goes to the line below, which has its room from the start, and what else that line says
+  gets no more lines for it. In the Android app it goes after the recipes when they are what is there. So an emoji makes no row
+  higher, unless recipes fill every line (`lists/name-lines.tsx` and `ui/NameLines.kt`). Without an emoji the name of the
+  label is shown on that line. In the Android app it stands before the recipes then, which may take one line more for it. The
+  cart beside the list in a wide window has only names and amounts, and no labels.
+  `packages/shared/src/emojis.ts` and `core/Emojis.kt` find the emoji in what someone writes, with the cases in
+  `amount-cases/emojis.json`.
 - `apps/backend/src/services/pictures.ts`: people's pictures, their own and the one from Google, which the server fetches at each
   sign-in with Google. `routes/pictures.ts` gives one to whoever has its id, so an id is never reused or guessable. A new
   picture gets a new one, and so does Google's when it is no longer the one that is shown. Whatever answers with a person

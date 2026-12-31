@@ -3,14 +3,17 @@ import type { Page } from 'playwright-core'
 import type { Shopper } from './shopping.ts'
 
 import { seesItLand } from './landing.ts'
+import { selectsAtHome } from './selecting.ts'
 import {
   add,
   backToList,
+  buy,
   chooseInMenu,
   chooseToMerge,
   comment,
   connect,
   cut,
+  done,
   group,
   inGroup,
   inSection,
@@ -23,8 +26,10 @@ import {
   remove,
   rename,
   setAmount,
+  shop,
   thing,
   tick,
+  TICKED,
   tickedBy,
   untilStill,
 } from './shopping.ts'
@@ -49,32 +54,32 @@ const tickedAtOnce = async (ok: Ok, elin: Shopper, olle: Shopper) => {
   await elin.page.getByText('Olle is here too').waitFor()
   ok(true, 'one sees that the other has the list open')
 
+  await shop(olle.page)
+  await elin.page.getByText('Olle is shopping now').waitFor()
+  ok(true, 'one sees that the other shops')
   const started = Date.now()
   await tick(olle.page, 'flour')
   await tickedBy(thing(elin.page, 'flour'), 'Olle').waitFor()
   const took = Date.now() - started
   ok(took < 2000, `a tick shows in the other browser at once, after ${took} ms`)
-  await elin.page.getByText('Olle is ticking things off right now').waitFor()
-  ok(true, 'one sees that the other is ticking things off')
-
-  await inGroup(elin.page, 'In the cart', 'flour').waitFor()
-  ok(true, 'what is ticked goes to the cart when nobody has touched the list for a while')
+  await inGroup(elin.page, TICKED, 'flour').waitFor()
+  ok(true, 'what is ticked goes to the end when nobody has touched the list for a while')
 
   await tick(olle.page, 'flour')
-  await inGroup(elin.page, 'In the cart', 'flour').waitFor({ state: 'detached' })
+  await inGroup(elin.page, TICKED, 'flour').waitFor({ state: 'detached' })
   ok(true, 'taking a tick back shows in the other browser')
+  await done(olle.page)
 }
 
 const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) => {
   await cut(elin)
-  await tick(elin.page, 'apples')
-  await tick(elin.page, 'milk')
+  await buy(elin.page, 'apples', 'milk')
   await setAmount(elin.page, 'coffee', '1 packet')
   await add(elin.page, '1 packet rice')
   await remove(elin.page, 'dill')
   await remove(elin.page, 'butter')
   await elin.page.getByText('6 changes waiting').waitFor()
-  await inGroup(elin.page, 'In the cart', 'milk').getByText('Waiting to be sent').waitFor()
+  await inGroup(elin.page, TICKED, 'milk').getByText('Waiting to be sent').waitFor()
   await shoot(elin.page, 'list-offline')
 
   await elin.page.reload()
@@ -83,21 +88,21 @@ const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   await thing(elin.page, 'rice').getByText('1 packet').waitFor()
   ok(true, 'Grotti opens without a connection, with every change still there')
 
-  await tick(olle.page, 'apples')
+  await buy(olle.page, 'apples')
   await setAmount(olle.page, 'milk', '2 l')
   await setAmount(olle.page, 'coffee', '3 packets')
   await add(olle.page, '2 packets rice')
   await comment(olle.page, 'dill', 'We need it for the salmon too.')
-  await tick(olle.page, 'butter')
+  await buy(olle.page, 'butter')
   ok((await thing(elin.page, 'dill').count()) === 0, 'without a connection, what was removed is gone')
 
   await connect(elin)
   const both = [elin, olle]
-  await tickedBy(inGroup(olle.page, 'In the cart', 'apples'), 'Elin').waitFor()
-  await tickedBy(inGroup(elin.page, 'In the cart', 'apples'), 'you').waitFor()
+  await tickedBy(inGroup(olle.page, TICKED, 'apples'), 'Elin').waitFor()
+  await tickedBy(inGroup(elin.page, TICKED, 'apples'), 'you').waitFor()
   ok(true, 'two who ticked the same: it is ticked, by the first of them')
 
-  await seesOnBoth(both, (page) => inGroup(page, 'In the cart', 'milk').getByText('2 l').waitFor())
+  await seesOnBoth(both, (page) => inGroup(page, TICKED, 'milk').getByText('2 l').waitFor())
   ok(true, 'one ticked and one changed the amount: both count')
 
   await seesOnBoth(both, (page) => thing(page, 'coffee').getByText('3 packets').waitFor())
@@ -117,10 +122,10 @@ const mergedLater = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopper) =
   ok(true, 'removed by one and commented on by another: it is kept and marked')
 
   await seesOnBoth(both, async (page) => {
-    const butter = page.getByRole('checkbox', { name: 'Tick off butter' })
-    await inGroup(page, 'Needs a look', 'butter').waitFor()
+    const butter = inGroup(page, 'Needs a look', 'butter')
+    await butter.waitFor()
     ok(
-      (await butter.getAttribute('aria-checked')) === 'true',
+      await butter.evaluate(({ classList }) => classList.contains('ticked')),
       'removed by one, ticked by another: it is back',
     )
   })
@@ -160,7 +165,7 @@ const deletedMeanwhile = async (ok: Ok, shoot: Shoot, elin: Shopper, olle: Shopp
   await openList(olle.page, HARDWARE)
   await thing(olle.page, 'screws').waitFor()
   await cut(olle)
-  await tick(olle.page, 'screws')
+  await buy(olle.page, 'screws')
   await chooseInMenu(elin.page, 'Delete the list')
   await elin.page.getByRole('dialog').getByRole('button', { name: 'Delete the list' }).click()
   await elin.page.getByRole('heading', { level: 1, name: 'Ekbacken' }).waitFor()
@@ -258,7 +263,7 @@ const changed = async (ok: Ok, shoot: Shoot, { page }: Shopper) => {
   await untilStill(page)
   await page.getByRole('button', { name: 'Clear', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click()
-  await group(page, 'In the cart').waitFor({ state: 'detached' })
+  await group(page, TICKED).waitFor({ state: 'detached' })
   ok(true, 'what is ticked is cleared')
   await add(page, '2 l milk')
   await page.getByLabel('Add to the list', { exact: true }).fill('3 packets ri')
@@ -320,10 +325,12 @@ const withoutAPlaceToKeep = async (ok: Ok, { page }: Shopper) => {
     }
   })
   await openList(tab, FOOD)
+  await shop(tab)
   await tick(tab, 'tea')
-  await inGroup(page, 'In the cart', 'tea').waitFor()
+  await inGroup(page, TICKED, 'tea').waitFor()
   await tick(tab, 'tea')
-  await inGroup(page, 'In the cart', 'tea').waitFor({ state: 'detached' })
+  await inGroup(page, TICKED, 'tea').waitFor({ state: 'detached' })
+  await done(tab)
   await tab.close()
   ok(true, 'the lists work in a browser that keeps nothing')
 }
@@ -400,6 +407,7 @@ export const goShopping = async (ok: Ok, shoot: Shoot, elin: Page, olle: Page) =
   await renamedAndLeft(ok, people[0])
   await changed(ok, shoot, people[0])
   await leftWhileWriting(ok, people[0])
+  await selectsAtHome(ok, shoot, ...people)
   await shopsTogether(ok, shoot, ...people)
   await rowsStay(ok, ...people)
   await seesItLand(ok, shoot, people[0])

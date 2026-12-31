@@ -23,6 +23,7 @@ export const routes = {
   remove_member: ['DELETE', '/api/households/{household_id}/members/{account_id}'],
   leave_household: ['POST', '/api/households/{household_id}/leave'],
   set_store_order: ['PUT', '/api/households/{household_id}/sections'],
+  set_labels: ['PUT', '/api/households/{household_id}/labels'],
   create_invite: ['POST', '/api/invites'],
   list_invites: ['GET', '/api/invites'],
   revoke_invite: ['DELETE', '/api/invites/{invite_id}'],

@@ -2,6 +2,7 @@ package io.github.fiddur.grotti.core
 
 import io.github.fiddur.grotti.api.models.Deed
 import io.github.fiddur.grotti.api.models.Item
+import io.github.fiddur.grotti.api.models.Label
 import io.github.fiddur.grotti.api.models.Latest
 import io.github.fiddur.grotti.api.models.ListSummary
 import io.github.fiddur.grotti.api.models.Notice
@@ -33,6 +34,7 @@ data class ShownList(
     val boughtBefore: List<String> = emptyList(),
     val hasRead: Boolean = true,
     val seen: Long = 0,
+    val labels: List<Label> = emptyList(),
 ) {
     fun item(id: String): Item? = items.find { it.hasId(id) }
 }
@@ -42,9 +44,15 @@ data class RefusedChanges(val changes: List<WaitingChange>, val names: List<Stri
 
 /**
  * What someone writes about an item. Null leaves it as it is, and an empty section is none. The server makes the section
- * [sectionName] if there is none with that name.
+ * [sectionName] if there is none with that name. A label has its id.
  */
-data class NewDetails(val name: String? = null, val sectionId: String? = null, val sectionName: String? = null)
+data class NewDetails(
+    val name: String? = null,
+    val sectionId: String? = null,
+    val sectionName: String? = null,
+    val addLabel: String? = null,
+    val removeLabel: String? = null,
+)
 
 class Lists(
     private val copy: LocalCopy,
@@ -74,7 +82,16 @@ class Lists(
             val (_, _, items, unsent) = onTop.list(id)
             val (gone, there) = items.partition { it.removed != null }
 
-            ShownList(counted(list, items), onTop.sections(id), there, unsent, boughtIn(list, gone), copy.hasRead(id), copy.seen)
+            ShownList(
+                counted(list, items),
+                onTop.sections(id),
+                there,
+                unsent,
+                boughtIn(list, gone),
+                copy.hasRead(id),
+                copy.seen,
+                copy.labels(id),
+            )
         }
     }
 
@@ -170,6 +187,8 @@ class Lists(
         details.name?.let { put("name", it) }
         details.sectionId?.let { put("section_id", it) }
         details.sectionName?.let { put("section_name", it) }
+        details.addLabel?.let { putJsonArray("add_labels") { add(it) } }
+        details.removeLabel?.let { putJsonArray("remove_labels") { add(it) } }
     }
 
     /** Only what was ticked when the person chose to clear, since others may tick more before this is sent. */

@@ -1,6 +1,6 @@
-import type { Item, ItemPart } from '@grotti/shared'
+import type { Item, ItemPart, Label } from '@grotti/shared'
 
-import { adderOf, doerOf, hasId, sectionsOn } from '@grotti/shared'
+import { adderOf, doerOf, hasId, labelsOn, sectionsOn } from '@grotti/shared'
 import { useRef, useState } from 'preact/hooks'
 
 import type { ShownList } from '../copy/shown.ts'
@@ -19,9 +19,11 @@ import { MergeDialog } from '../merge.tsx'
 import { canRemember, leftOfBoth, mergeable } from '../merging.ts'
 import { pantryOf } from '../pantry/words.ts'
 import { figuresIn, figuresOf } from './figures.ts'
+import { LabelName } from './label-name.tsx'
 import { isPutOff, lastPutOff } from './later.ts'
 import { NameField } from './name-field.tsx'
 import { SectionField } from './section-field.tsx'
+import { howManyHave, labelling } from './selecting.ts'
 import { createTurns } from './turns.ts'
 import { amountOf, deedOf, isMe, nameOf, whoIs } from './words.ts'
 
@@ -113,6 +115,41 @@ const Merge = ({ here, shown, item, onClose }: InItem & { onClose: () => void })
       }
       onClose={onClose}
     />
+  )
+}
+
+const LabelButton = ({ here: { live }, item, label }: Omit<InItem, 'shown'> & { label: Label }) => {
+  const [turns] = useState(() => createTurns(() => performance.now()))
+  const isOn = howManyHave([item], label) > 0
+  turns.shows(isOn)
+
+  return (
+    <button
+      type="button"
+      aria-pressed={isOn}
+      onPointerDown={turns.press}
+      onPointerUp={turns.release}
+      onClick={() => {
+        if (turns.mayTurn()) void live.make(...labelling([item], label))
+      }}
+    >
+      <LabelName label={label} />
+    </button>
+  )
+}
+
+const Labels = ({ here, shown: { list, labels }, item }: InItem) => {
+  const title = here.say('labels')
+
+  return labels.length === 0 ? null : (
+    <section class="item-labels" data-still={`labels ${item.id}`}>
+      <h3>{title}</h3>
+      <div class="choose-chips" role="group" aria-label={title}>
+        {labelsOn(list, labels, here.lang).map((label) => (
+          <LabelButton key={label.id} here={here} item={item} label={label} />
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -253,6 +290,7 @@ export const ItemPanel = ({
         </p>
       )}
       <SectionField here={here} shown={shown} item={item} isShopping={began_at !== undefined} />
+      <Labels here={here} shown={shown} item={item} />
       <div class="buttons" data-still="merge the item">
         <Button onClick={() => setMerging(true)}>{say('merge')}</Button>
       </div>

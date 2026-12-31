@@ -37,6 +37,12 @@ sealed interface SettingsPage {
     data class OneSection(val householdId: String, val sectionId: String? = null) : SettingsPage
 
     @Serializable
+    data class Labels(val householdId: String) : SettingsPage
+
+    @Serializable
+    data class OneLabel(val householdId: String, val labelId: String? = null) : SettingsPage
+
+    @Serializable
     data class AboutHousehold(val householdId: String) : SettingsPage
 
     @Serializable
@@ -137,6 +143,13 @@ fun NavGraphBuilder.settingsPages(
     page<SettingsPage.OneSection> {
         val (householdId, sectionId) = it.toRoute<SettingsPage.OneSection>()
         SectionScreen(account, householdId, sectionId, waysFrom(it).back)
+    }
+    page<SettingsPage.Labels> {
+        LabelsScreen(account, it.toRoute<SettingsPage.Labels>().householdId, waysFrom(it))
+    }
+    page<SettingsPage.OneLabel> {
+        val (householdId, labelId) = it.toRoute<SettingsPage.OneLabel>()
+        LabelScreen(account, householdId, labelId, waysFrom(it).back)
     }
     page<SettingsPage.AboutHousehold> {
         AboutHouseholdScreen(account, it.toRoute<SettingsPage.AboutHousehold>().householdId, waysFrom(it).back)

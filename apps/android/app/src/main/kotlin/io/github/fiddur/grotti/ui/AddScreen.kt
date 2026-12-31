@@ -1,5 +1,6 @@
 package io.github.fiddur.grotti.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,8 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -46,6 +47,7 @@ import io.github.fiddur.grotti.api.models.Quantity
 import io.github.fiddur.grotti.api.models.StockLevel
 import io.github.fiddur.grotti.api.models.Suggestion
 import io.github.fiddur.grotti.core.Contact
+import io.github.fiddur.grotti.core.Lying
 import io.github.fiddur.grotti.core.Matching
 import io.github.fiddur.grotti.core.Showing
 import io.github.fiddur.grotti.core.ShownList
@@ -276,7 +278,14 @@ private fun Hint(added: String) = Text(
  * all of it is in its section when this is left.
  */
 @Composable
-fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit, onBack: () -> Unit) {
+fun AddScreen(
+    account: Account,
+    listId: String,
+    onItem: (itemId: String) -> Unit,
+    onPutAway: (itemIds: List<String>) -> Unit,
+    onLabels: (householdId: String) -> Unit,
+    onBack: () -> Unit,
+) {
     val found by account.opened(listId)
     val open = found ?: return
     val shown = open.shown
@@ -297,7 +306,15 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
         }
     }
 
-    FullPage(Modifier.touchesShopping(account, listId, open.beganAt)) {
+    val selection = selecting(account, open, make, onPutAway, onLabels)
+    val covered = remember { Covered() }
+    val lying = remember { Lying(SystemClock::elapsedRealtime) }
+
+    FullPage(
+        Modifier.touchesShopping(account, listId, open.beganAt),
+        bottom = selection.bar,
+        isGreenBottom = selection.bar != null,
+    ) {
         if (shown == null) {
             PageHeader(stringResource(R.string.lists), "", onBack)
             Said(stringResource(R.string.list_gone_or_hidden))
@@ -305,7 +322,7 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
         }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val often = oftenBought(account, shown)
-        BoxWithConstraints(Modifier.weight(1f)) {
+        BoxWithConstraints(Modifier.weight(1f).missedWhereItLay(lying).missedWhenNew(selection.closed)) {
             val isLow = maxHeight < LOW * LocalDensity.current.fontScale
             Column {
                 if (!isLow) PageHeader(stringResource(R.string.add_to, shown.list.name), "", onBack)
@@ -329,7 +346,8 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
                             shown,
                             make,
                             isElsewhere = false,
-                            covered = 0.dp,
+                            covered.height,
+                            selection.rows,
                             onClear = null,
                             onPutAway = {},
                             onItem,
@@ -340,6 +358,7 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
                                     if (often.isNotEmpty()) OftenInARow(often, shown, showing, add)
                                 }
                             },
+                            acts = selection.acts,
                         )
                     } else {
                         Column(
@@ -352,6 +371,7 @@ fun AddScreen(account: Account, listId: String, onItem: (itemId: String) -> Unit
                     }
                 }
             }
+            OnTop(listOfNotNull(selection.told), covered, lying)
         }
     }
 }

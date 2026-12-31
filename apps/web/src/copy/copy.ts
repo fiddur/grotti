@@ -3,6 +3,7 @@ import type {
   Household,
   HouseholdSummary,
   Item,
+  Label,
   ListSummary,
   Me,
   Notice,
@@ -30,6 +31,7 @@ export interface Known {
 export interface HeldList {
   list: ListSummary
   sections: Section[]
+  labels?: Label[] | undefined
   items: Item[]
 }
 
@@ -260,10 +262,10 @@ export const withChange = (copy: Copy, change: Change): Copy => {
   }
 }
 
-export const withList = (copy: Copy, { list, sections, items, seen }: ShoppingList): Copy => {
+export const withList = (copy: Copy, { list, sections, labels, items, seen }: ShoppingList): Copy => {
   const at = copy.lists.findIndex((held) => held.list.id === list.id)
   const later = (copy.lists[at]?.items ?? []).filter(({ seq }) => seq > seen)
-  const read = { list, sections, items: later.reduce(withLatest, items) }
+  const read = { list, sections, labels, items: later.reduce(withLatest, items) }
 
   return { ...copy, lists: at === -1 ? [...copy.lists, read] : copy.lists.with(at, read) }
 }
@@ -304,6 +306,6 @@ export const withEverything = (
   households: households.map(({ household }) => household),
   pantries: households.map(({ pantry: { household_id, things } }) => ({ household_id, things })),
   notices,
-  lists: lists.map(({ list, sections, items }) => ({ list, sections, items })),
+  lists: lists.map(({ list, sections, labels, items }) => ({ list, sections, labels, items })),
   waiting: seen < copy.seen ? copy.waiting.map((one) => ({ ...one, seen: 0 })) : copy.waiting,
 })

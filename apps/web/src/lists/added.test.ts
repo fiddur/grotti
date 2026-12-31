@@ -63,7 +63,7 @@ const added = (name: string, by: Author): Item => {
   return item
 }
 
-const shown = (items: Item[]): ShownList => ({ list, sections: [], items, unsent: new Set() })
+const shown = (items: Item[]): ShownList => ({ list, sections: [], labels: [], items, unsent: new Set() })
 
 const BEGAN = at(0)
 
@@ -189,6 +189,13 @@ describe('what others add while someone shops', () => {
       )
       expect(told(follow([inCart], [back]))).toEqual(['Maja milk'])
     }
+  })
+
+  it('is what somebody else brings back after it was removed, not what the person brings back', () => {
+    const back = (by: Author, added_by: Author) => later(added('eggs', added_by), 3, by, { did: 'kept' })
+    expect(told(follow([milk], [milk, back(me, olle)]))).toEqual([])
+    expect(told(follow([milk], [milk, back(maja, me)]))).toEqual(['Maja eggs'])
+    expect(told(follow([milk], [later(milk, 3, maja, { did: 'kept' })]))).toEqual([])
   })
 
   it('is what an app needs more of, when it was in the cart', () => {

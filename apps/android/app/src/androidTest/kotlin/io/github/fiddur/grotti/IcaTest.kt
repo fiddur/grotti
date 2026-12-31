@@ -1,7 +1,6 @@
 package io.github.fiddur.grotti
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -194,8 +193,12 @@ class IcaTest {
         picture("ica-linked")
         goBack()
 
-        press(hasContentDescription(say(R.string.tick_off, "Knäckebröd")))
+        shop()
+        scrollTo(row("Knäckebröd"))
+        press(row("Knäckebröd"))
         waitUntil("It is ticked there") { Regex("\"isStrikedOver\":true").findAll(atIca()).count() == 1 }
+        press(R.string.done)
+        waitFor(R.string.shop)
 
         takesNamesFromIca()
         leadsToThePantry()

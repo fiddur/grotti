@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, it } from 'vitest'
 
@@ -15,6 +15,35 @@ const withExtra = (sql: string) => {
 
   return folder
 }
+
+const before = (name: string) => {
+  const folder = tempDir()
+  for (const one of readdirSync(migrationsFolder).filter((there) => there < name)) {
+    cpSync(path.join(migrationsFolder, one), path.join(folder, one), { recursive: true })
+  }
+
+  return folder
+}
+
+it('gives the households that are there two labels, in the language of their sections', () => {
+  const handle = createDb(':memory:')
+  runMigrations(handle, before('20261231111620_labels'))
+  handle.client.exec(`
+    insert into household (id, name, created_at) values ('ekbacken', 'Ekbacken', ''), ('cabin', 'Cabin', '');
+    insert into section (id, household_id, name, position) values ('bread', 'ekbacken', 'Bröd', 0), ('bakery', 'cabin', 'Bread', 0);
+  `)
+  runMigrations(handle)
+
+  const labels = handle.client
+    .prepare('select household_id, name, emoji from label order by household_id, position')
+    .all()
+  expect(labels.map((one) => ({ ...one }))).toEqual([
+    { household_id: 'cabin', name: 'Needed now', emoji: '❗' },
+    { household_id: 'cabin', name: 'If found', emoji: '👀' },
+    { household_id: 'ekbacken', name: 'Behövs nu', emoji: '❗' },
+    { household_id: 'ekbacken', name: 'Om det finns', emoji: '👀' },
+  ])
+})
 
 it('keeps what is in the database when it runs again', () => {
   const handle = createDb(':memory:')

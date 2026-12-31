@@ -7,6 +7,7 @@ import {
   leaveHousehold,
   listHouseholds,
   removeMember,
+  setLabels,
   setMemberRole,
   setStoreOrder,
   updateHousehold,
@@ -38,6 +39,9 @@ export const households = {
   ),
   set_store_order: handle(operations.set_store_order, (call, input) =>
     setStoreOrder(call.deps.db, call.viewer, input, doingOf(call)),
+  ),
+  set_labels: handle(operations.set_labels, (call, input) =>
+    setLabels(call.deps.db, call.viewer, input, doingOf(call)),
   ),
   add_place: handle(operations.add_place, (call, input) =>
     addPlace(call.deps.db, call.viewer, input, doingOf(call)),

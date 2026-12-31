@@ -117,9 +117,9 @@ class UpdateTest {
         assertEquals(by, whoTicked(list, item))
     }
 
-    /** Compose gives what a box is called to a node inside it. */
+    /** Compose gives what a row is called to a node inside it, with the rest of what is written there. */
     private fun findTick(item: String, isTicked: Boolean) =
-        find(By.checkable(true).checked(isTicked).hasChild(By.desc("Tick off $item")))
+        find(By.checkable(true).checked(isTicked).hasChild(By.descStartsWith("Tick off $item")))
 
     /** A notice that comes in above the list moves the row, and what is pressed just then is the notice. */
     private fun tick(item: String) {
@@ -128,6 +128,15 @@ class UpdateTest {
             if (device.wait(Until.hasObject(By.checked(true)), 5_000)) return
         }
         findTick(item, isTicked = true)
+    }
+
+    /** Nothing happens when it is pressed just as the page has come in. */
+    private fun shop() {
+        repeat(3) {
+            press("Shop")
+            if (device.wait(Until.hasObject(By.text("Done")), 5_000)) return
+        }
+        find(By.text("Done"))
     }
 
     private fun swipe(down: Boolean) {
@@ -185,6 +194,7 @@ class UpdateTest {
         device.pressEnter()
         pressFurtherAway("Presenter")
         find(By.text("Ullstrumpor"))
+        shop()
         between.takesOldApp = false
         tick("Bok till Maja")
         assertEquals(emptyList<String>(), whoTicked("Presenter", "Bok till Maja"))
